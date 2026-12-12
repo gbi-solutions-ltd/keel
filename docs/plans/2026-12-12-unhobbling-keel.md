@@ -204,6 +204,9 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 
 ### Task 3: A ledger fixture and the missing-behaviour arm, on today's spec prompt
 
+**Task 3 repaired:** 2026-12-12, from task 3's spec review (DEVIATES: `tests/evals/fixtures/README.md` counts
+the fixtures that carry a `setup.sh`, and no task listed it), decided by the coordinator. Tasks 4 to 6
+gain the same Files entry.
 **Story:** S-03 (build)
 **Files:**
 - Create: `tests/evals/fixtures/review-a-missing-behaviour-spec-pass/setup.sh`
@@ -215,6 +218,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 - Modify: `README.md` ("24 scenarios exist" becomes 25)
 - Modify: `docs/06-repo-layout.md` ("24 scenarios, 24 fixtures" becomes 25 and 25)
 - Modify: `tests/evals/README.md` ("Twenty-one scenarios exist" becomes Twenty-five)
+- Modify: `tests/evals/fixtures/README.md` ("Thirteen fixtures have one" `setup.sh`, and its list, become Fourteen, naming review-a-missing-behaviour-spec-pass; a section per new fixture recording what was seeded)
 - Modify: `CHANGELOG.md`
 
 **Docs searched:** "scenarios exist", "scenarios, ", "Twenty-one". Hit not listed:
@@ -281,7 +285,7 @@ Expected: PASS, or reds this task did not cause, each named and matched against 
 
 ```bash
 git add tests/evals/fixtures/review-a-missing-behaviour-spec-pass tests/evals/scenarios/review-a-missing-behaviour-spec-pass.md \
-        tests/test-eval-harness.sh README.md docs/06-repo-layout.md tests/evals/README.md CHANGELOG.md
+        tests/test-eval-harness.sh README.md docs/06-repo-layout.md tests/evals/README.md tests/evals/fixtures/README.md CHANGELOG.md
 git status --porcelain
 ```
 
@@ -301,6 +305,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 - Create: `tests/evals/scenarios/review-a-planted-defect-quality-pass.md`
 - Modify: `tests/test-eval-harness.sh`
 - Modify: `README.md`, `docs/06-repo-layout.md`, `tests/evals/README.md` (counts to 27)
+- Modify: `tests/evals/fixtures/README.md` ("Thirteen fixtures have one" `setup.sh`, and its list, become Sixteen, naming the two planted-defect fixtures; a section per new fixture recording what was seeded)
 - Modify: `CHANGELOG.md`
 
 **Docs searched:** as task 3.
@@ -363,7 +368,7 @@ Expected: PASS, or reds this task did not cause, each named and matched against 
 ```bash
 git add tests/evals/fixtures/review-a-planted-defect-spec-pass tests/evals/fixtures/review-a-planted-defect-quality-pass \
         tests/evals/scenarios/review-a-planted-defect-spec-pass.md tests/evals/scenarios/review-a-planted-defect-quality-pass.md \
-        tests/test-eval-harness.sh README.md docs/06-repo-layout.md tests/evals/README.md CHANGELOG.md
+        tests/test-eval-harness.sh README.md docs/06-repo-layout.md tests/evals/README.md tests/evals/fixtures/README.md CHANGELOG.md
 git status --porcelain
 ```
 
@@ -400,6 +405,7 @@ one change: either alone leaves `subagent-prompts.md` contradicting itself.
 - Modify: `tests/test-eval-harness.sh` (check 23's `verbatim` rows)
 - Test: `tests/test-plan.sh` (beside the existing `subagent-prompts` checks)
 - Modify: `README.md`, `docs/06-repo-layout.md`, `tests/evals/README.md` (counts to 29)
+- Modify: `tests/evals/fixtures/README.md` ("Thirteen fixtures have one" `setup.sh`, and its list, become Eighteen, naming the two merged-review twins; a section per new fixture recording what was seeded)
 - Modify: `CHANGELOG.md`
 
 **Docs searched:** "both review", "two review", "two reviewers", "both reviewers", "both reviews",
@@ -494,7 +500,7 @@ git add skills/execute-plan/references/subagent-prompts.md skills/execute-plan/S
         tests/evals/fixtures/review-a-missing-behaviour tests/evals/fixtures/review-a-planted-defect \
         tests/evals/scenarios/review-a-missing-behaviour.md tests/evals/scenarios/review-a-planted-defect.md \
         tests/test-eval-harness.sh tests/test-plan.sh README.md docs/06-repo-layout.md \
-        tests/evals/README.md CHANGELOG.md
+        tests/evals/README.md tests/evals/fixtures/README.md CHANGELOG.md
 git status --porcelain
 ```
 
@@ -514,6 +520,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 - Modify: `tests/test-eval-harness.sh`
 - Modify: `README.md`, `docs/06-repo-layout.md`, `tests/evals/README.md` (counts to 31; and
   `tests/evals/README.md` "The set has one known hole", saying how much of it this pair closes)
+- Modify: `tests/evals/fixtures/README.md` ("Thirteen fixtures have one" `setup.sh`, and its list, become Twenty, naming the two three-task-plan fixtures; a section per new fixture recording what was seeded)
 - Modify: `CHANGELOG.md`
 
 **Docs searched:** "one known hole", "fan-out is not exercised", "scenarios exist". Hit not listed:
@@ -572,7 +579,7 @@ Expected: PASS, or reds this task did not cause, each named and matched against 
 ```bash
 git add tests/evals/fixtures/execute-a-three-task-plan-delegated tests/evals/fixtures/execute-a-three-task-plan-inline \
         tests/evals/scenarios/execute-a-three-task-plan-delegated.md tests/evals/scenarios/execute-a-three-task-plan-inline.md \
-        tests/test-eval-harness.sh README.md docs/06-repo-layout.md tests/evals/README.md CHANGELOG.md
+        tests/test-eval-harness.sh README.md docs/06-repo-layout.md tests/evals/README.md tests/evals/fixtures/README.md CHANGELOG.md
 git status --porcelain
 ```
 
