@@ -16,6 +16,7 @@
 **Suite checkpoints:** every 3 tasks
 **Commits that ask:** tasks 1 and 2 (`hooks/session-start`, under `hard_block_paths` entry `hooks`).
 **Delivery:** hand-off
+**Suite start:** pass at a5634b8
 **Concurrent batches:** none. `keel plan batches` runs every task alone: every task writes `CHANGELOG.md`, tasks 1 and 2 share `hooks/session-start`, tasks 3 to 6 share `tests/test-eval-harness.sh` and the scenario counts, and no Files block is in the strict form.
 
 ## Global constraints
