@@ -553,6 +553,30 @@ else
     chmod 755 "$s/home"
 fi
 
+# ---- when the handoff was written ----------------------------------------------------------------
+#
+# The pointer carries the handoff's modification date, so a session can tell a summary of the
+# conversation it just lost from one written weeks ago about other work. Read with
+# `date -r <file> +%F`, which GNU and BSD date both accept, so this case runs on macOS and in CI.
+s="$tmp/hd1"; handoff_scratch "$s"
+touch -t 202611181445 "$s/p/.keel/handoff.md"
+out="$( cd "$s/p" && HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"
+case "$out" in
+    *"Read .keel/handoff.md first, written 2026-11-18 when context was compacted."*)
+        ok "the handoff pointer carries the handoff's modification date" ;;
+    *) bad "the handoff pointer carries the handoff's modification date" "no 'written 2026-11-18' in the pointer" ;;
+esac
+
+# A date that cannot be read drops the date, not the pointer, and never the hook.
+s="$tmp/hd2"; handoff_scratch "$s"
+mkdir -p "$s/bin" && printf '#!/bin/sh\nexit 1\n' > "$s/bin/date" && chmod +x "$s/bin/date"
+out="$( cd "$s/p" && PATH="$s/bin:$PATH" HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"; rc=$?
+case "$rc:$out" in
+    0:*"Read .keel/handoff.md first, written when context was compacted."*)
+        ok "an unreadable date gives the dateless pointer and exit 0" ;;
+    *) bad "an unreadable date gives the dateless pointer and exit 0" "exit $rc, or no dateless pointer" ;;
+esac
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
 

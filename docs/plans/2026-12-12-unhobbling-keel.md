@@ -180,7 +180,7 @@ Paste the `git status --porcelain` output into your report.
 
 **Done when:** `tests/test-session-start.sh` passes.
 
-- [ ] **Step 2.1: Build it test first**
+- [x] **Step 2.1: Build it test first** Note: behaviour 4 passed on arrival; behaviour 2 seen on macOS only, not in Linux CI
 
 Follow `keel:tdd` for behaviours 1 to 4: write a case for each from its example, run them, and watch
 behaviours 1 and 3 fail because the sentence has today's wording, then change the hook and watch
@@ -192,7 +192,7 @@ Expected after: PASS. Quote the failing output in your report.
 Run: the lint command from Global constraints. Run no `tests/run-tests.sh` (suite checkpoints).
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add hooks/session-start tests/test-session-start.sh CHANGELOG.md

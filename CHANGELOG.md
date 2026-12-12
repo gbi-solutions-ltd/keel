@@ -13,6 +13,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   absolute `$XDG_STATE_HOME`) instead of `$TMPDIR`, which macOS clears after about three days, so a
   weeks-old handoff is no longer named again as new. Every existing handoff is named once more after
   upgrading.
+- `hooks/session-start` dates the handoff pointer: `Read .keel/handoff.md first, written
+  YYYY-MM-DD when context was compacted.`, from the file's modification date, or without the date
+  when it cannot be read.
 
 ## 0.31.0 - 2026-11-23
 

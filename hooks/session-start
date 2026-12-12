@@ -4,7 +4,8 @@
 # STATIC IS THE POINT. Prompt caching holds only while the front of the request is byte-identical,
 # so this must print the same bytes on every run, forever. No date, no branch, no git status, no
 # counter, no reading of any file that changes. One volatile byte here costs the cache on every
-# request in every session.
+# request in every session. The one exception is the handoff pointer near the end, date included:
+# it appears once per handoff, so it changes the bytes of one session only.
 #
 # THE EXCEPTIONS, AND THE BOUND THEY SHARE. The bound is not how many forms the output can take.
 # It is that every change to it follows a deliberate act, so it costs one cache miss on the session
@@ -39,7 +40,8 @@
 # was nineteen characters and six are left. The fail threshold in tests/validate-skills.sh is 1,286
 # and not 1,285, because 1285*10/36 truncates to 356 and 356 is not over 356.
 #
-# Nothing further goes in this output without taking words out first.
+# Nothing further goes in this output without taking words out first. The handoff pointer's date
+# kept that rule: the dated sentence has fewer words than the one it replaced.
 #
 # NO python3 HERE. This runs before every session, so it must not depend on an interpreter being
 # present or pay its startup. The profile is matched with a builtin `case`, which also means the
@@ -218,8 +220,11 @@ esac
 seen=""
 [ -n "$state" ] && seen="$state/keel/handoff-seen/${PWD//\//_}"
 if [ -s .keel/handoff.md ] && { [ -z "$seen" ] || [ .keel/handoff.md -nt "$seen" ]; }; then
+    # The date says whether the summary is of the conversation just lost or of one weeks old.
+    # `date -r <file> +%F` works in GNU and BSD date alike; a failure drops the date, not the hook.
+    when="$(date -r .keel/handoff.md +%F 2>/dev/null)" || when=""
     CONTEXT="$CONTEXT
-Read .keel/handoff.md first: the previous context was compacted into it."
+Read .keel/handoff.md first, written ${when:+$when }when context was compacted."
     # Best-effort marker write: mkdir and the touch can each fail (e.g. a read-only state dir), and
     # `|| true` covering either is the point, never fail the hook over this marker.
     # shellcheck disable=SC2015
