@@ -113,7 +113,7 @@ paragraphs (context-watch's stop and PreCompact, unaffected).
 
 **Done when:** `tests/test-session-start.sh` passes.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first** Note: behaviours 4 and 6: red not seen for the stated reason (4) or passed on arrival (6), per implementer report
 
 Follow `keel:tdd` for behaviours 1 to 6: write a case for each from its example, run them, and watch
 behaviours 1 to 4 fail for the reason they name (the marker is under `$TMPDIR`; nothing reads
@@ -128,7 +128,7 @@ boundary. Run no `tests/run-tests.sh`: the coordinator runs the suite at checkpo
 the last one's record as your start record.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add hooks/session-start tests/test-session-start.sh docs/05-token-and-memory-design.md CHANGELOG.md

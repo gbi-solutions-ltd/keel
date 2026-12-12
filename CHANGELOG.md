@@ -7,6 +7,13 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- `hooks/session-start` keeps its handoff marker in `~/.local/state/keel/handoff-seen` (or an
+  absolute `$XDG_STATE_HOME`) instead of `$TMPDIR`, which macOS clears after about three days, so a
+  weeks-old handoff is no longer named again as new. Every existing handoff is named once more after
+  upgrading.
+
 ## 0.31.0 - 2026-11-23
 
 - Two skills, `mockup` and `convert-mockup`, and the `keel-port-worker` agent. `mockup` builds a
