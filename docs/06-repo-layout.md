@@ -220,7 +220,7 @@ keel/
 │   ├── validate-skills.sh
 │   ├── withheld.sh
 │   ├── fixtures/                       # per-stack detection fixtures, and an APEX capture
-│   ├── evals/                          # 27 scenarios, 27 fixtures, results.md
+│   ├── evals/                          # 29 scenarios, 29 fixtures, results.md
 │   └── plugin-evals/                   # 2 pilot cases for `claude plugin eval`, run by hand
 │
 ├── .github/

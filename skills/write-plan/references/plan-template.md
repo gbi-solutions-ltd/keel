@@ -148,15 +148,15 @@ git add src/main/java/com/example/config/SecurityProperties.java \
 git status --porcelain
 ```
 
-Stage exactly those paths and stop. **Do not commit.** The coordinator commits after both review
-passes, with `git commit -m "fix(config): reject an empty apiKeys at startup"`. Paste the
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -m "fix(config): reject an empty apiKeys at startup"`. Paste the
 `git status --porcelain` output into your report; if it lists anything this task did not touch, say
 so and leave it unstaged.
 ````
 
 ### Why the implementer stages and the coordinator commits
 
-**Nothing reaches shared history before both review passes.** That is the guarantee the whole
+**Nothing reaches shared history before the task's review.** That is the guarantee the whole
 delegated design rests on, and a per-task commit run by the implementer breaks it: the commit lands
 first and review can then only be acted on by rewriting history, which is not a gate.
 
@@ -457,7 +457,7 @@ two feature commits, where the plan change read as part of the feature.
 4. Every **verifying** command comes from `profile.verify`. Investigative commands (`grep`,
    `git log`, `ls`) need no entry, and demanding one makes the check reject correct plans.
 5. Every task ends with a hand-over step that stages named paths and names the commit the
-   coordinator will make after both review passes. Only a task in a declared concurrent batch commits
+   coordinator will make after review. Only a task in a declared concurrent batch commits
    for itself, and then only inside its own worktree.
 6. No task depends on a file no task creates.
 7. Every step's bold title opens with its id, `Step <task>.<step>:`, and no id repeats:

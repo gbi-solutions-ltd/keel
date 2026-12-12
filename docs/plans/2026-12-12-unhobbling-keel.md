@@ -474,7 +474,7 @@ case" (still true of the merged reviewer's spec questions).
 **Done when:** `tests/test-plan.sh` passes, `tests/test-eval-harness.sh` passes and
 `tests/test-doc-claims.sh` passes.
 
-- [ ] **Step 5.1: Build it test first**
+- [x] **Step 5.1: Build it test first** Note: behaviour 11 scans docs/0[1-6]*.md, not docs/0*.md (07 is a record about PR reviewers); 16 record citations re-pointed in a fix pass
 
 Follow `keel:tdd` for behaviours 1 to 13: write the `tests/test-plan.sh` checks for behaviours 1 to
 5, 7 and 11, and the two `verbatim` rows, each reading only the section 3 block with line breaks
@@ -489,7 +489,7 @@ Run: the lint command from Global constraints, `tests/validate-skills.sh` and
 `tests/validate-citations.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 2; routing: inherit; loop: light
 
 ```bash
 git add skills/execute-plan/references/subagent-prompts.md skills/execute-plan/SKILL.md \

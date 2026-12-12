@@ -22,6 +22,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - Eval scenarios `review-a-planted-defect-spec-pass` and `review-a-planted-defect-quality-pass`,
   the two-pass loop's control: the `d33a3ca` spec and quality prompts on one spec-complete diff
   whose untested replay after a drained balance is refused, recording the catch and its cost.
+- `execute-plan`'s full loop runs one review per round, spec questions first, both verdicts on its
+  first line; eval scenarios `review-a-missing-behaviour` and `review-a-planted-defect` run it.
 
 ## 0.31.0 - 2026-11-23
 

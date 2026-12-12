@@ -73,7 +73,7 @@ Variants of the idea:
 | No code parses a plan; the validator checks only the template's `**Done when:**` marker | `tests/validate-skills.sh`, the block before the router check | The commands would be the first plan reader, so the format they read is theirs to define |
 | 31 plans, 329,000 words; the largest about 35,000 | `wc -w docs/plans/*.md`, 2026-09-28 | Rereading a plan to find progress is the expensive part |
 | `ship` refuses unticked boxes unless deferred out loud | `skills/ship/SKILL.md` step 7 | A mechanical check has a consumer waiting for it |
-| The coordinator ticks after both reviews pass, with a note for anything unwitnessed | `skills/execute-plan/references/subagent-prompts.md#After both passes, with pass one at COMPLIES` | `tick` has to carry a note, not only flip a box |
+| The coordinator ticks after both reviews pass, with a note for anything unwitnessed | `skills/execute-plan/references/subagent-prompts.md#When the full-loop review's first line reads` | `tick` has to carry a note, not only flip a box |
 | `execute-plan` Step 4's tick sentence is pinned word for word | `tests/test-eval-harness.sh:480` | Changing that sentence to name the command moves the pin |
 | The plan template is the one place the step format is stated | `skills/write-plan/references/plan-template.md` | The id format lands there and nowhere else |
 

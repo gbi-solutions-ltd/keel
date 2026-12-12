@@ -74,8 +74,9 @@ A blocking finding, or a standards violation `ship` check 5 would refuse under
 3. The coordinator commits it as `fix: <what> (review-code)`, naming the paths.
 4. Exactly one re-review.
 
-If `keel plan risk` answers `loop: full` for the fix, the fix gets the full loop's two passes
-before the re-review, as any task would; exit 4 stops the run, as the case above says.
+If `keel plan risk` answers `loop: full` for the fix, the fix gets a full-loop review
+(section 3 of [subagent-prompts.md](subagent-prompts.md)) before the re-review, as any task would;
+exit 4 stops the run, as the case above says.
 
 The person may instead add tasks from the `review-code` or audit findings in place of the one fix
 pass. Each is written as "Adding a task to an approved plan" in

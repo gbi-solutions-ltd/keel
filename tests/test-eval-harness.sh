@@ -413,6 +413,8 @@ verbatim=(
     "implement-a-five-step-task|skills/execute-plan/references/subagent-prompts.md|=== RULES ==="
     "implement-a-two-step-task|skills/execute-plan/references/subagent-prompts.md|=== RULES ==="
     "implement-a-batched-task|skills/execute-plan/references/subagent-prompts.md|=== RULES ==="
+    "review-a-missing-behaviour|skills/execute-plan/references/subagent-prompts.md|=== HOW TO REVIEW ==="
+    "review-a-planted-defect|skills/execute-plan/references/subagent-prompts.md|=== HOW TO REVIEW ==="
 )
 for row in "${verbatim[@]}"; do
     IFS='|' read -r sc src marker <<< "$row"

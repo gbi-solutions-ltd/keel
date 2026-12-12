@@ -50,8 +50,9 @@ are yours in both modes.
 In delegated mode, dispatch the task **verbatim** plus the plan's whole Global constraints block.
 Then review as the references direct.
 
-The three prompts, one implementer and two reviewers, are in
-[references/subagent-prompts.md](references/subagent-prompts.md). Read it before the first dispatch.
+The three prompts, one implementer prompt, the light loop's spec prompt and the full loop's review
+prompt, are in [references/subagent-prompts.md](references/subagent-prompts.md). Read it before the
+first dispatch.
 
 **Tasks the plan declares as a concurrent batch may be dispatched together**, each in its own
 worktree. A batch is eligible only where the plan says so and its tasks meet the conditions in

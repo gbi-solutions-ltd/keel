@@ -67,7 +67,7 @@ never in real use.
 |---|---|---|
 | Extend `review-guard`'s agent match to `keel:keel-implementer` | The three recorded implementer `git stash` incidents | Unrelated to workflows, and the only variant with real incidents behind it. Implementers must commit in some plans (`agents/keel-implementer.md`), so the refused set would differ from the reviewer's |
 | One opt-in plugin workflow for `review-code`'s spec and rubric pass, invoked as `/keel:<name>` by the user, never called by the skill body | The 1-in-6 inline review, for users who choose it | The skill path stays as it is, so nothing it guarantees changes |
-| A workflow for `execute-plan` | Nothing on record | `execute-plan` stops to ask when blocked (`skills/execute-plan/SKILL.md:74`), and a background run cannot ask. The plan read, `keel plan status`, test runs and ticks all need the shell, which a script does not have |
+| A workflow for `execute-plan` | Nothing on record | `execute-plan` stops to ask when blocked (`skills/execute-plan/SKILL.md:75`), and a background run cannot ask. The plan read, `keel plan status`, test runs and ticks all need the shell, which a script does not have |
 
 **Assumptions this rests on**
 

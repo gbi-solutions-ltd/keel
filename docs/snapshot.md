@@ -290,7 +290,7 @@ defaults 9, backlog 3, sample 6, departures 4.
   derived, and D-4 scopes python3 to one command while `have_python` gates at least eight sites.
 - `execute-plan`'s subagent brief lives only in its references, against the document's rule that a
   dispatched brief stays in the body
-  (`skills/execute-plan/references/subagent-prompts.md#Dispatch implementation and both reviews`).
+  (`skills/execute-plan/references/subagent-prompts.md#Dispatch implementation and every review`).
 
 ## 9. Health metrics
 

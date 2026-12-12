@@ -51,7 +51,7 @@ That is the whole value of the plan, gone, with every checkbox ticked.
 Dispatch the batch in one message, each implementer on the plan's `**Implementer routing:**`
 (model `inherit` when the plan has none, delegation profile `keel-implementer` when it names it),
 with each description starting `inherit: ` or `keel-implementer: ` to match, each agent working in
-its own checkout so no two write the same tree. Both reviews stay `inherit`.
+its own checkout so no two write the same tree. Every review stays `inherit`.
 
 Batch implementers follow the same routing rule as [subagent-prompts.md](subagent-prompts.md), since
 a batch is that work run concurrently rather than different work.
@@ -118,13 +118,13 @@ Then, in one place and by you:
    through a stale read.
 4. Confirm each task's own commit landed with only its own paths in it, then commit the merge.
 
-**In the full loop, a task that came back DEVIATES is not merged.** Its one fix pass, for a first
-rejection whose fix scope is a list, amends the task's commit in the worktree. Only a second
-rejection, or a `redo`, resets or deletes its worktree and re-dispatches it from the commit the
-batch started from, so the fresh subagent gets the state the first one had. Merging it first and
-correcting afterwards puts rejected work into shared history and leaves the re-dispatch building on
-top of it. A light-loop task is not reset: its one fix pass amends the task's commit in the
-worktree, as above, and it is merged once its spec pass complies.
+**In the full loop, a task whose review did not read `Spec: COMPLIES; quality: nothing blocks` is
+not merged.** Its one fix pass, for a first rejection whose fix scope is a list, amends the task's
+commit in the worktree. Only a second rejection, or a `redo`, resets or deletes its worktree and
+re-dispatches it from the commit the batch started from, so the fresh subagent gets the state the
+first one had. Merging it first and correcting afterwards puts rejected work into shared history and
+leaves the re-dispatch building on top of it. A light-loop task is not reset: its one fix pass
+amends the task's commit in the worktree, as above, and it is merged once its spec pass complies.
 
 A red suite at the join is a real finding about the combination, which is exactly what no task could
 have discovered alone. Use `keel:debug` through Phase 3, then send its Phase 4 to a fresh

@@ -272,11 +272,12 @@ routing, checkpoints, delivery and commits that ask; a pull request runs `execut
 **Does:** two modes, one of them the default.
 
 - **Delegated, the default:** a fresh subagent per task, from superpowers'
-  `subagent-driven-development`; `keel plan risk` picks two-stage review (full loop) or one spec
-  pass (light). Implementation noise stays in subagents. Where the plan declares a concurrent batch,
-  its tasks are dispatched together, each in its own worktree. The coordinator dispatches, reviews,
-  ticks, commits and reports, and writes no production code at any size: every reviewer is fed the
-  subagent's diff, so a coordinator's own edit is the only change in the run nobody reviews.
+  `subagent-driven-development`; `keel plan risk` picks one review per round, spec questions then
+  quality (full loop), or one spec pass (light). Implementation noise stays in subagents. Where the
+  plan declares a concurrent batch, its tasks are dispatched together, each in its own worktree. The
+  coordinator dispatches, reviews, ticks, commits and reports, and writes no production code at any
+  size: every reviewer is fed the subagent's diff, so a coordinator's own edit is the only change in
+  the run nobody reviews.
 - **Inline:** executes tasks in the current session with a checkpoint after each. Right for
   small plans and when the user wants to watch, and taken by naming it and why, not by drifting.
 

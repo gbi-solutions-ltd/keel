@@ -32,14 +32,14 @@ Raise everything before starting: finding it at task 6 wastes the five you alrea
 ## Step 3: Delegate, unless you say why not
 
 The coordinator writes no production code because every edit it makes itself is the only change
-in the run that no review pass sees: the diff both reviewers are given is the subagent's.
+in the run that no review pass sees: the diff every reviewer is given is the subagent's.
 
 Five tasks is not short because that is the size this skill exists for.
 
 The task goes out verbatim, with the whole Global constraints block, because a summary is where
 "never start on the default branch" quietly disappears.
 
-Review follows the references because the passes depend on what the task touches.
+Review follows the references because which review a task gets depends on what it touches.
 
 [parallel-batches.md](parallel-batches.md) has the batch rules and what breaks without them.
 

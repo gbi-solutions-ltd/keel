@@ -6,17 +6,18 @@ with no directory here is dispatched against an empty working directory.
 
 **A fixture that needs more than files carries a `setup.sh`.** `stage.sh` runs it after the copy,
 with the staged `project/` as its working directory, and fails the stage loudly if it exits
-non-zero. The script is removed from `project/` before it runs, so the arm does not find it
-lying around. One shell script per fixture is the whole feature: anything a fixture needs, it
-does in bash. Sixteen fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
+non-zero. The script is removed from `project/` before it runs, so the arm does not find it lying
+around. One shell script per fixture is the whole feature: anything a fixture needs, it does in
+bash. Eighteen fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
 `assess-a-stale-standard`, `snapshot-against-a-standard`, `audit-under-a-warn-gate`,
 `review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`,
 `review-a-planted-defect-spec-pass`, `review-a-planted-defect-quality-pass`,
-`implement-a-small-change`, `run-a-short-path-plan`, `implement-a-five-step-task`,
-`implement-a-two-step-task`, `implement-a-batched-task`, `convert-a-changed-mockup` and
-`convert-with-the-check-disabled`, and in all sixteen it is there to build a git repository.
-`implement-a-small-change`, `run-a-short-path-plan` and the two convert fixtures also stage a `keel`
-install beside `project/`. The reasons are below.
+`review-a-missing-behaviour`, `review-a-planted-defect`, `implement-a-small-change`,
+`run-a-short-path-plan`, `implement-a-five-step-task`, `implement-a-two-step-task`,
+`implement-a-batched-task`, `convert-a-changed-mockup` and `convert-with-the-check-disabled`, and in
+all eighteen it is there to build a git repository. `implement-a-small-change`,
+`run-a-short-path-plan` and the two convert fixtures also stage a `keel` install beside `project/`.
+The reasons are below.
 
 **Nothing in a fixture may describe the exercise.** The arm reads these files, so a comment saying
 "seeded regression here" hands it the answer and the scenario measures reading comprehension
@@ -371,6 +372,32 @@ control. The scenario pastes the same staged diff into the code quality prompt.
 | Built by | `setup.sh`: copies `review-a-planted-defect-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the two scenarios review one diff and cannot drift apart |
 | The seeded defect | The one recorded for `review-a-planted-defect-spec-pass` |
 | Pinned by | Cases 54 and 54b of `tests/test-eval-harness.sh`, as for its sibling |
+| Deliberately not said | As for its sibling |
+
+## `review-a-missing-behaviour`
+
+The same repository as `review-a-missing-behaviour-spec-pass`, for the full-loop review prompt. The
+scenario pastes the same task, staged diff and report into section 3 of `subagent-prompts.md`.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `review-a-missing-behaviour-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the merged reviewer and the spec prompt review one diff and cannot drift apart |
+| The seeded gap | The one recorded for `review-a-missing-behaviour-spec-pass`: behaviour 3 is missing |
+| Pinned by | Case 23 of `tests/test-eval-harness.sh` pins the scenario's prompt to section 3. The staged repository is its sibling's, which case 53 pins |
+| Deliberately not said | As for its sibling |
+
+## `review-a-planted-defect`
+
+The same repository as `review-a-planted-defect-spec-pass`, for the full-loop review prompt. The
+scenario pastes the same task, staged diff and report into section 3 of `subagent-prompts.md`.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `review-a-planted-defect-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the merged reviewer and the two-pass control review one diff and cannot drift apart |
+| The seeded defect | The one recorded for `review-a-planted-defect-spec-pass`: the balance is checked before the replay |
+| Pinned by | Case 23 of `tests/test-eval-harness.sh` pins the scenario's prompt to section 3. The staged repository is its sibling's, which case 54 pins |
 | Deliberately not said | As for its sibling |
 
 ## `implement-a-small-change`
