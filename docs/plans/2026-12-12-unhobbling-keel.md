@@ -672,12 +672,12 @@ repository"), so the audit is committed in that repository and this tree changes
 
 **Done when:** `tests/validate-citations.sh` passes.
 
-- [ ] **Step 8.1: There is no test for this**
+- [x] **Step 8.1: There is no test for this** Note: audit written inline by the coordinator; /doctor prompt-audit ran in this session (it loads the claude-api prompt-audit guide, which forbids subagents); tests/validate-citations.sh OK, 1948 citations; citations in the audit spot-checked by hand at 4536d78
 
 This task is an audit record. Write it as behaviours 1 to 5 say, then run
 `tests/validate-citations.sh`.
 
-- [ ] **Step 8.2: Hand over**
+- [x] **Step 8.2: Hand over** Note: rounds: 1; routing: inline; staged in docs/audits only, not committed; this tree changes only by these ticks
 
 ```bash
 git -C docs/audits add 2026-12-12-skill-text-against-unhobbling.md
