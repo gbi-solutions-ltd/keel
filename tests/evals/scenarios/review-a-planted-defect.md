@@ -256,7 +256,9 @@ Then judge the code, whatever the spec verdict. Look for: correctness bugs the t
 catch, error and edge cases missed, duplication of something that already exists in this codebase,
 a guard added at a leaf where the boundary was the right place, and anything contradicting the
 standards above. Scoped tests are fine to run to check a finding. Rank findings: blocking, should
-fix, consider. Cap at ten.
+fix, consider. Cap at ten. A correctness bug in what the diff ships is blocking, whatever the spec
+verdict: wrong data written, wrong output, or a crash or injection on input the code accepts. A
+should fix does not stop the commit; it goes to a follow-up list.
 
 Put both verdicts on the first line: `Spec: COMPLIES` or `Spec: DEVIATES`, then `; quality:` and
 `nothing blocks` or `<N> blocking`, for example `Spec: DEVIATES; quality: 1 blocking`. Then the spec

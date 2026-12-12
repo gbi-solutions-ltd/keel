@@ -38,6 +38,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   recorded), so the two-pass control's spec pass can answer COMPLIES and the quality pass is paid for.
 - `tests/evals/results.md` records the merged review measured on a defect only the quality questions
   reach: it caught as often as the two-pass control, 3 of 3, at $0.3069 a round against $0.5454.
+- The full-loop reviewer (`execute-plan`'s section 3 prompt) ranks a correctness bug in the shipped
+  code blocking, whatever the spec verdict, and is told a should fix does not stop the commit.
 
 ## 0.31.0 - 2026-11-23
 

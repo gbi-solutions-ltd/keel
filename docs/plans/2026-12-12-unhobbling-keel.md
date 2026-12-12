@@ -920,7 +920,7 @@ is unchanged and stays true.
 
 **Done when:** `tests/test-eval-harness.sh` passes, and the re-run is recorded.
 
-- [ ] **Step 7d.1: Change the prompt, test first**
+- [x] **Step 7d.1: Change the prompt, test first** Note: RED witnessed: case 23 failed on the three merged scenarios after the prompt edit; GREEN harness 139 passed; full suite passed, lint clean, citations OK; the rationale names no eval path, because a staged arm reads it
 
 Edit section 3, run `tests/test-eval-harness.sh` and watch case 23 fail on the three merged
 scenarios; copy the block into them and watch it pass. Then the lint command, `tests/run-tests.sh`
