@@ -631,9 +631,12 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 ### Task 8: Audit skill text against the article's anti-patterns
 
 **Story:** S-10 (no test: an audit record)
+**Task 8 repaired:** 2026-12-12, by the coordinator at suite start: `docs/audits/` is git-ignored
+here, a clone of a separate private repository (`.gitignore`, "docs/audits is a clone of a private
+repository"), so the audit is committed in that repository and this tree changes nothing.
 **Files:**
-- Create: `docs/audits/2026-12-12-skill-text-against-unhobbling.md` (dated the day it runs)
-- Modify: `CHANGELOG.md`
+- Create: `docs/audits/2026-12-12-skill-text-against-unhobbling.md` (dated the day it runs), in the
+  private audits repository cloned at `docs/audits/`
 
 **Docs searched:** none: the audit is a record and changes no live document.
 
@@ -670,12 +673,14 @@ This task is an audit record. Write it as behaviours 1 to 5 say, then run
 - [ ] **Step 8.2: Hand over**
 
 ```bash
-git add docs/audits/2026-12-12-skill-text-against-unhobbling.md CHANGELOG.md
-git status --porcelain
+git -C docs/audits add 2026-12-12-skill-text-against-unhobbling.md
+git -C docs/audits status --porcelain
 ```
 
-Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
-`git commit -m "docs(audits): skill text against the unhobbling article"`.
+Stage exactly that path in the audits repository and stop. **Do not commit.** The coordinator
+commits it there after review, with
+`git -C docs/audits commit -m "skill text against the unhobbling article"`. This tree's
+`git status --porcelain` stays empty.
 
 ### Task 9: The release gate passes after the merge
 
