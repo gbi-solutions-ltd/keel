@@ -795,7 +795,7 @@ questions reach.
 
 **Done when:** `tests/test-eval-harness.sh` passes and `tests/test-doc-claims.sh` passes.
 
-- [ ] **Step 7b.1: Build it test first**
+- [x] **Step 7b.1: Build it test first** Note: RED witnessed: 8 new checks failed, no fixture or scenario; GREEN harness 139 passed, doc-claims 65 passed, citations OK after repairing two CHANGELOG.md:41 citations in the 2026-10-29 plan; behaviour 5 applied per prompt: the quality prompt carries only the DIFF block, so TASK and REPORT are compared across the spec and merged arms
 
 Follow `keel:tdd`: write the checks for behaviours 1, 2, 5 and 6, run them, and watch them fail
 because no fixture exists; then build the fixtures and scenarios, update the counts, and watch both
@@ -804,7 +804,7 @@ Run: `tests/test-eval-harness.sh`, then `tests/test-doc-claims.sh`, the lint com
 `tests/validate-citations.sh`.
 Expected before the implementation: FAIL, the new checks find no fixture. Expected after: PASS.
 
-- [ ] **Step 7b.2: Hand over**
+- [x] **Step 7b.2: Hand over** Note: rounds: 1; routing: inline; loop: light; full suite and lint list passed; also staged docs/plans/2026-10-29-claude-code-only.md (citation repair)
 
 ```bash
 git add tests/evals/fixtures/review-an-unvalidated-amount-spec-pass \

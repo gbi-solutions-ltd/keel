@@ -33,6 +33,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - `tests/evals/gate.sh`'s dispatch puts an arm's staged `keel/bin` first on `PATH`, as
   `tests/evals/README.md` already said, and its dry-run lines show it. Before, the scenarios that
   need `keel` ran without it.
+- Eval scenarios `review-an-unvalidated-amount-spec-pass`, `review-an-unvalidated-amount-quality-pass`
+  and `review-an-unvalidated-amount`: a planted defect no behaviour names (a non-integer amount is
+  recorded), so the two-pass control's spec pass can answer COMPLIES and the quality pass is paid for.
 
 ## 0.31.0 - 2026-11-23
 

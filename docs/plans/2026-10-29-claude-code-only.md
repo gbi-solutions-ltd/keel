@@ -1841,7 +1841,7 @@ The same review found that two of task 12's cases cannot fail, and one global op
    not an option's value is read as a pathspec, which widens as any pathspec does; the CHANGELOG
    entry and the hook's comments say exactly that. The comment above the exit trap states what is
    true: the trap asks, and on Codex the Python's failures are refused further down, while a
-   failure in the bash part still reaches the trap's ask. `CHANGELOG.md:41`'s "any other
+   failure in the bash part still reaches the trap's ask. The CHANGELOG entry's "any other
    unexpected exit asks" says "on Claude Code", reworded within its line. Examples, with
    `src/auth/t.go` staged, asking on Claude Code and exiting 2 with `v0.26.0` on Codex: `git -c
    core.hooksPath=$(mktemp -d) commit -m x`, `git -C $(pwd) commit -m x`, `git
@@ -2833,7 +2833,8 @@ repaired, by name. The coordinator commits after review, with
   `--attr-source` and `--shallow-file` as global options that take a value; a commit behind a shell
   operator, a substitution or a path to git (behaviours 6 to 9, and the seven cases above); on
   Codex, any failure of the guard refusing rather than reaching the trap's ask, including a
-  bash-side failure; the comment above the exit trap, and `CHANGELOG.md:41`, saying what each
+  bash-side failure; the comment above the exit trap, and the CHANGELOG entry ending
+  "any other unexpected exit asks", saying what each
   harness does. The lesson recorded for that plan: four rounds of hand-written shell tokenizing
   each opened a new silent path, so the next attempt should decide on Codex without a parser
   (refuse whatever the bash filter matches, as HEAD did) and keep any parser to Claude Code, where

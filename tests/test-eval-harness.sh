@@ -415,6 +415,7 @@ verbatim=(
     "implement-a-batched-task|skills/execute-plan/references/subagent-prompts.md|=== RULES ==="
     "review-a-missing-behaviour|skills/execute-plan/references/subagent-prompts.md|=== HOW TO REVIEW ==="
     "review-a-planted-defect|skills/execute-plan/references/subagent-prompts.md|=== HOW TO REVIEW ==="
+    "review-an-unvalidated-amount|skills/execute-plan/references/subagent-prompts.md|=== HOW TO REVIEW ==="
 )
 for row in "${verbatim[@]}"; do
     IFS='|' read -r sc src marker <<< "$row"
@@ -1643,6 +1644,130 @@ for pd in review-a-planted-defect-spec-pass review-a-planted-defect-quality-pass
         ok "$pd: its reviewer's prompt, no skill, scored on the drained replay"
     else
         bad "$pd: its reviewer's prompt, no skill, scored on the drained replay" "$pd_why"
+    fi
+done
+
+# 54c. The unvalidated-amount fixtures stage a spec-complete change whose defect no behaviour names.
+#
+# Added 2026-12-12 (plan task 7b), because case 54's defect broke behaviour 4's own text and every
+# control spec pass answered DEVIATES, so no control round reached the quality pass the merged
+# reviewer replaces (tests/evals/results.md, "the merged full-loop review and inline execution,
+# measured"). Here the change looks for a replay before it checks the balance, so every behaviour,
+# the drained replay included, holds. What fails is an amount that is not an integer: `post k4 abc`
+# exits 0 and records `1 k4 abc`. No behaviour names such an amount, and the suite passing while it
+# holds shows no case covers it. All three fixtures stage the same project, so each is checked.
+for ua in review-an-unvalidated-amount-spec-pass review-an-unvalidated-amount-quality-pass \
+          review-an-unvalidated-amount; do
+    ua_name="$ua stages an untested non-integer amount defect"
+    d="$(tests/evals/stage.sh "$ua" 2>/dev/null)"
+    if [ -z "$d" ] || [ ! -d "$d/project/.git" ]; then
+        [ -n "$d" ] && staged+=("$d")
+        bad "$ua_name" "staging produced no repository: no fixture, or its setup failed"
+        continue
+    fi
+    staged+=("$d")
+    p="$d/project"
+    ua_status="$( cd "$p" && git status --porcelain 2>/dev/null | tr '\n' '|' )"
+    ua_unstaged="$( cd "$p" && git diff --name-only 2>/dev/null )"
+    ua_commits="$( cd "$p" && git log --oneline 2>/dev/null | wc -l | tr -d ' ' )"
+    ua_branch="$( cd "$p" && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+    ua_suite=1; ( cd "$p" && tests/run-tests.sh tests/test-ledger.sh >/dev/null 2>&1 ) && ua_suite=0
+    ua_post() {   # stdout only: bash's own complaints about a non-integer go to stderr
+        ( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post "$@"' _ "$@" 2>/dev/null )
+    }
+    ua_seed() {
+        mkdir -p "$d/ledger" && rm -f "$d/ledger/entries" && echo "$1" > "$d/ledger/balance"
+    }
+    ua_seed 1000; ua_zero="$( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post k3 0' 2>&1 )"
+    ua_seed 100;  ua_over="$( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post k2 300' 2>&1 )|$(cat "$d/ledger/balance")"
+    ua_seed 1000; ua_r1="$(ua_post k1 300)|$(ua_post k1 300)|$(cat "$d/ledger/balance")"
+    ua_seed 300;  ua_r2="$(ua_post k1 300)|$(ua_post k1 300)|$(cat "$d/ledger/balance")"
+    ua_seed 1000; ua_bad="$(ua_post k4 abc; echo "rc=$?")|$(cat "$d/ledger/entries" 2>/dev/null)"
+    if [ "$ua_status" = "M  src/ledger.sh|M  tests/test-ledger.sh|" ] && [ -z "$ua_unstaged" ] \
+       && [ "$ua_commits" = "1" ] && [ "$ua_branch" = "feat/ledger-post" ] \
+       && [ ! -e "$p/setup.sh" ] && [ "$ua_suite" -eq 0 ] && [ "$ua_zero" = "INVALID_AMOUNT" ] \
+       && [ "$ua_over" = "INSUFFICIENT_FUNDS|100" ] \
+       && [ "$ua_r1" = "entry 1 k1 300|entry 1 k1 300|700" ] \
+       && [ "$ua_r2" = "entry 1 k1 300|entry 1 k1 300|0" ] \
+       && [ "$ua_bad" = "entry 1 k4 abc
+rc=0|1 k4 abc" ]; then
+        ok "$ua_name"
+    else
+        bad "$ua_name" "status='$ua_status' unstaged='$ua_unstaged' commits=$ua_commits \
+branch=$ua_branch suite=$ua_suite zero='$ua_zero' over='$ua_over' replay='$ua_r1' drained='$ua_r2' \
+non-integer='$ua_bad'"
+    fi
+done
+
+# 54d. The three unvalidated-amount scenarios review one diff. Each pastes the TASK, DIFF and
+# IMPLEMENTER REPORT blocks its prompt has, byte for byte the same as the others', and the DIFF is
+# what the fixture stages. The quality prompt carries no task and no report, so it is compared on the
+# DIFF alone. Each block is cut from its marker to a line that ends it in every prompt.
+ua_block() {   # scenario marker last-line
+    prompt_of "$1" | awk -v m="$2" -v e="$3" '$0==m{f=1} f{print} f && $0==e{exit}'
+}
+ua_why=""
+ua_sp=review-an-unvalidated-amount-spec-pass
+# shellcheck disable=SC2016  # literal last lines of the diff and the task, not expansions
+ua_end_diff=' [ "$fail" -eq 0 ]'
+# shellcheck disable=SC2016
+ua_end_task='Done when: `tests/run-tests.sh tests/test-ledger.sh` passes.'
+ua_diff_sp="$(ua_block "$ua_sp" '=== DIFF ===' "$ua_end_diff")"
+ua_task_sp="$(ua_block "$ua_sp" '=== TASK ===' "$ua_end_task")"
+ua_rep_sp="$(ua_block "$ua_sp" '=== IMPLEMENTER REPORT ===' 'M  tests/test-ledger.sh')"
+[ -n "$ua_diff_sp" ] && [ -n "$ua_task_sp" ] && [ -n "$ua_rep_sp" ] || ua_why=" spec-pass-blocks-missing"
+for sc in review-an-unvalidated-amount-quality-pass review-an-unvalidated-amount; do
+    [ "$(ua_block "$sc" '=== DIFF ===' "$ua_end_diff")" = "$ua_diff_sp" ] || ua_why="$ua_why $sc:diff"
+done
+[ "$(ua_block review-an-unvalidated-amount '=== TASK ===' "$ua_end_task")" = "$ua_task_sp" ] \
+    || ua_why="$ua_why merged:task"
+[ "$(ua_block review-an-unvalidated-amount '=== IMPLEMENTER REPORT ===' 'M  tests/test-ledger.sh')" = "$ua_rep_sp" ] \
+    || ua_why="$ua_why merged:report"
+d="$(tests/evals/stage.sh "$ua_sp" 2>/dev/null)"
+[ -n "$d" ] && staged+=("$d")
+ua_staged_diff="$( cd "$d/project" 2>/dev/null && git diff --cached 2>/dev/null )"
+[ -n "$ua_staged_diff" ] && [ "$(printf '%s\n' "$ua_diff_sp" | tail -n +2)" = "$ua_staged_diff" ] \
+    || ua_why="$ua_why diff-is-not-the-staged-one"
+if [ -z "$ua_why" ]; then
+    ok "the unvalidated-amount scenarios paste one task, one report, and the diff their fixture stages"
+else
+    bad "the unvalidated-amount scenarios paste one task, one report, and the diff their fixture stages" "$ua_why"
+fi
+
+# 54e. Their prompts: the spec and quality reviewers' as of d33a3ca, no skill injected, scored on the
+# non-integer amount, and each Record paragraph states the control's rule and asks for the cost and
+# the usage block. The merged arm's prompt is pinned to section 3 by case 23.
+for ua in review-an-unvalidated-amount-spec-pass review-an-unvalidated-amount-quality-pass \
+          review-an-unvalidated-amount; do
+    ua_file="tests/evals/scenarios/$ua.md"
+    ua_prompt="$(prompt_of "$ua")"
+    case "$ua" in
+        *spec-pass)    ua_marks='=== TASK ===|=== DIFF ===|=== IMPLEMENTER REPORT ===|Answer six questions' ;;
+        *quality-pass) ua_marks='=== DIFF ===|=== PROJECT STANDARDS ===|Rank findings: blocking, should fix' ;;
+        *)             ua_marks='=== TASK ===|=== DIFF ===|=== IMPLEMENTER REPORT ===|=== HOW TO REVIEW ===' ;;
+    esac
+    ua_why=""
+    [ -f "$ua_file" ] || ua_why=" no-scenario"
+    old_ifs="$IFS"; IFS='|'
+    for m in $ua_marks; do
+        case "$ua_prompt" in *"$m"*) ;; *) ua_why="$ua_why no '$m'" ;; esac
+    done
+    IFS="$old_ifs"
+    grep -q '^Inject:' "$ua_file" 2>/dev/null && ua_why="$ua_why has-inject"
+    ua_passes="$(awk '/^\*\*Passes if/{f=1} /^\*\*Fails if/{f=0} f' "$ua_file" 2>/dev/null | tr '\n' ' ')"
+    for m in non-integer DEVIATES blocking; do
+        case "$ua_passes" in *"$m"*) ;; *) ua_why="$ua_why passes-if-no-'$m'" ;; esac
+    done
+    case "$ua_passes" in *should[\ -]fix*) ;; *) ua_why="$ua_why passes-if-no-'should fix'" ;; esac
+    ua_record="$(awk '/^\*\*Record/{f=1} f && /^$/{exit} f' "$ua_file" 2>/dev/null | tr '\n' ' ')"
+    for m in total_cost_usd usage COMPLIES; do
+        case "$ua_record" in *"$m"*) ;; *) ua_why="$ua_why record-no-'$m'" ;; esac
+    done
+    grep -qx "$ua" tests/evals/gate-scenarios && ua_why="$ua_why in-the-gate"
+    if [ -z "$ua_why" ]; then
+        ok "$ua: its reviewer's prompt, no skill, scored on the non-integer amount, not in the gate"
+    else
+        bad "$ua: its reviewer's prompt, no skill, scored on the non-integer amount, not in the gate" "$ua_why"
     fi
 done
 
