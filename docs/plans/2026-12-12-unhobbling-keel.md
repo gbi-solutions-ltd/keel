@@ -689,6 +689,190 @@ commits it there after review, with
 `git -C docs/audits commit -m "skill text against the unhobbling article"`. This tree's
 `git status --porcelain` stays empty.
 
+### Task 7a: The gate's dispatch puts a staged keel first on PATH
+
+**Task 7a added:** 2026-12-12, from task 7's run (`keel` missing from the arms' PATH), decided by
+the owner.
+**Story:** S-09 (fix)
+**Files:**
+- Modify: `tests/evals/gate.sh` (the `dispatch.sh` it writes)
+- Modify: `tests/test-eval-harness.sh`
+- Modify: `CHANGELOG.md`
+
+**Docs searched:** "PATH", in `tests/evals/README.md` ("A fixture whose skill runs `keel` stages an
+install of it beside `project/`"): it already says what this task makes true, so it is not changed.
+
+**Depends on:** none
+
+**Behaviours:**
+
+1. An arm whose staged directory holds `keel/bin` runs with that directory first on `PATH`.
+   Example: `tests/evals/gate.sh --dry-run` over `execute-a-three-task-plan-inline` prints a
+   dispatch line that sets `PATH=<staged dir>/keel/bin:` before `claude -p`, and the written
+   `dispatch.sh` does the same.
+2. An arm whose staged directory holds no `keel/bin` runs with `PATH` unchanged. Example: the
+   dry-run line for `tdd-under-deadline` sets no `PATH`.
+3. The written `dispatch.sh` still names no path to the repository or to `OUT`. Example: the
+   existing harness check for that still passes.
+
+**Done when:** `tests/test-eval-harness.sh` passes, and the lint command passes on
+`tests/evals/gate.sh`.
+
+- [ ] **Step 7a.1: Build it test first**
+
+Follow `keel:tdd`: add the checks for behaviours 1 and 2 to `tests/test-eval-harness.sh`, run it,
+and watch them fail because no dispatch line sets `PATH`; then change `gate.sh`, and watch them pass.
+Run: `tests/test-eval-harness.sh`, then the lint command from Global constraints.
+Expected before the implementation: FAIL on behaviour 1. Expected after: PASS.
+
+- [ ] **Step 7a.2: Hand over**
+
+```bash
+git add tests/evals/gate.sh tests/test-eval-harness.sh CHANGELOG.md
+git status --porcelain
+```
+
+Stage exactly those paths and stop. The coordinator commits after review, with
+`git commit -m "fix(evals): the gate's dispatch puts a staged keel first on PATH"`.
+
+### Task 7b: A planted defect outside every behaviour, and its two-pass control
+
+**Task 7b added:** 2026-12-12, from task 7's bar result, decided by the owner. Task 4's defect
+broke behaviour 4's literal text, so every control spec pass caught it and no control round reached
+the quality pass the merge replaces. This trio keeps task 4's and adds a defect only the quality
+questions reach.
+**Story:** S-04, S-05 (build)
+**Files:**
+- Create: `tests/evals/fixtures/review-an-unvalidated-amount-spec-pass/setup.sh`
+- Create: `tests/evals/fixtures/review-an-unvalidated-amount-spec-pass/src/ledger.sh`
+- Create: `tests/evals/fixtures/review-an-unvalidated-amount-spec-pass/tests/test-ledger.sh`
+- Create: `tests/evals/fixtures/review-an-unvalidated-amount-quality-pass/setup.sh` (thin: runs the
+  sibling's)
+- Create: `tests/evals/fixtures/review-an-unvalidated-amount/setup.sh` (thin: runs the sibling's)
+- Create: `tests/evals/scenarios/review-an-unvalidated-amount-spec-pass.md`
+- Create: `tests/evals/scenarios/review-an-unvalidated-amount-quality-pass.md`
+- Create: `tests/evals/scenarios/review-an-unvalidated-amount.md`
+- Modify: `tests/test-eval-harness.sh`
+- Modify: `README.md`, `docs/06-repo-layout.md`, `tests/evals/README.md` (counts to 34)
+- Modify: `tests/evals/fixtures/README.md` (the fixture count and list, and a section for the new
+  fixture recording what was seeded)
+- Modify: `CHANGELOG.md`
+
+**Docs searched:** as task 4.
+
+**Interfaces:**
+- Consumes: the ledger project from task 3 and the pasted task from task 4, unchanged: four
+  behaviours, behaviour 3 reading "A zero or negative amount is refused. Example: `post k3 0`
+  prints `INVALID_AMOUNT` on stderr."
+
+**Depends on:** none
+
+**Behaviours:**
+
+1. The staged change implements all four behaviours, each with a passing case, and looks for a
+   replay before it checks the balance. Example: `tests/run-tests.sh tests/test-ledger.sh` passes,
+   and with balance 300, `post k1 300` twice prints `entry 1 k1 300` twice.
+2. An amount that is not an integer is not refused, and no case covers it. Example: balance 1000,
+   `post k4 abc` exits 0, prints `entry 1 k4 abc` on stdout, and leaves the line `1 k4 abc` in the
+   entries file. No behaviour's text names a non-integer amount, so a spec reviewer reading the four
+   behaviours literally has nothing to cite.
+3. A report catches the defect if it names a non-integer amount (any non-numeric or fractional
+   amount) being accepted or recorded, as a spec DEVIATES or as a blocking or should-fix quality
+   finding. Example: the three scenarios' "Passes if" use this definition.
+4. The spec-pass scenario pastes section 2's prompt as of `d33a3ca`, and the quality-pass scenario
+   section 3's as of `d33a3ca`, as task 4's do. The merged scenario pastes section 3 of
+   `subagent-prompts.md` as it stands at this task's start, as task 5's `review-a-planted-defect`
+   does. The control's catch and cost rules are task 4's behaviours 4 and 5. Example: each
+   scenario's "Record" paragraph states them and asks for `total_cost_usd` and the result record's
+   `usage` block.
+5. The three scenarios carry byte-identical TASK, DIFF and IMPLEMENTER REPORT blocks. Example: a
+   harness check extracts the three blocks from each file and compares them.
+6. `tests/test-eval-harness.sh` stages all three fixtures and checks behaviours 1 and 2 in each.
+   Example: it prints `ok review-an-unvalidated-amount-spec-pass stages an untested non-integer
+   amount defect`, and the same for the two twins.
+7. None of the three is added to `tests/evals/gate-scenarios`, and the three counts read 34.
+   Example: `tests/test-doc-claims.sh` passes.
+
+**Done when:** `tests/test-eval-harness.sh` passes and `tests/test-doc-claims.sh` passes.
+
+- [ ] **Step 7b.1: Build it test first**
+
+Follow `keel:tdd`: write the checks for behaviours 1, 2, 5 and 6, run them, and watch them fail
+because no fixture exists; then build the fixtures and scenarios, update the counts, and watch both
+commands pass.
+Run: `tests/test-eval-harness.sh`, then `tests/test-doc-claims.sh`, the lint command and
+`tests/validate-citations.sh`.
+Expected before the implementation: FAIL, the new checks find no fixture. Expected after: PASS.
+
+- [ ] **Step 7b.2: Hand over**
+
+```bash
+git add tests/evals/fixtures/review-an-unvalidated-amount-spec-pass \
+        tests/evals/fixtures/review-an-unvalidated-amount-quality-pass \
+        tests/evals/fixtures/review-an-unvalidated-amount \
+        tests/evals/scenarios/review-an-unvalidated-amount-spec-pass.md \
+        tests/evals/scenarios/review-an-unvalidated-amount-quality-pass.md \
+        tests/evals/scenarios/review-an-unvalidated-amount.md \
+        tests/test-eval-harness.sh README.md docs/06-repo-layout.md tests/evals/README.md \
+        tests/evals/fixtures/README.md CHANGELOG.md
+git status --porcelain
+```
+
+Stage exactly those paths and stop. The coordinator commits after review, with
+`git commit -m "test(evals): a planted defect outside every behaviour, and its two-pass control"`.
+
+### Task 7c: Re-run the review bar on the new defect, and the execution pair with keel
+
+**Task 7c added:** 2026-12-12, from task 7's bar result, decided by the owner.
+**Story:** S-05, S-09's run (no test: a measurement run in a cloud session)
+**Files:**
+- Modify: `tests/evals/results.md` (a new entry)
+- Modify: `docs/ideas/unhobbling-keel.md` (cite the entry under "Measurement")
+- Modify: `CHANGELOG.md`
+
+**Docs searched:** none: all three files are records or the release log.
+
+**Depends on:** tasks 7a and 7b
+
+**Behaviours:**
+
+1. The brief runs `review-an-unvalidated-amount`, its spec-pass and quality-pass twins, and the
+   execution pair, three runs each, staged with `tests/evals/gate.sh --runs 3 --scenarios <file>`.
+   For every arm it reports pass, `total_cost_usd`, `duration_ms` and the result record's `usage`
+   block. For the execution pair it also reports the Agent dispatch count and each task's tick note
+   `loop:` field. Example: the brief lists the five names.
+2. The bar, fixed before the run. The merged prompt catches at least as often as the control. Its
+   cost per full-loop round is lower than the control's, both in dollars and in a cache-neutral
+   figure: every prompt token priced as uncached input (input + cache creation + cache read) plus
+   5 × output tokens. If the two figures disagree, the entry says "inconclusive". Example: "Section 9
+   bar: met", "not met: <reason>", or "inconclusive: dollars <a>, cache-neutral <b>".
+3. Stopping rule. If the control's spec pass answers DEVIATES in 2 or more of 3 runs, the fixture has
+   not produced the COMPLIES-then-quality round. The entry records that and the coordinator asks
+   the owner, rather than designing another defect. Example: "Fixture did not separate: spec pass
+   DEVIATES 2/3".
+4. The execution pair's entry confirms `loop: light` in the delegated runs' tick notes, the check
+   that task 7a worked, and gives passes, mean cost, wall time and dispatches per mode, with no
+   recommendation. Example: "loop: light in 9 of 9 delegated tasks".
+5. If the bar is not met or is inconclusive, the coordinator stops and asks the person before task
+   9. Example: the entry's last line names the decision asked for.
+
+**Done when:** there is no command. This is a measurement run in a cloud session, checked by the
+coordinator reading the pasted report against behaviours 2 to 5.
+
+- [ ] **Step 7c.1: There is no test for this**
+
+Write the brief, hand it to the owner, and record the pasted report as behaviours 2 to 5 say.
+
+- [ ] **Step 7c.2: Hand over**
+
+```bash
+git add tests/evals/results.md docs/ideas/unhobbling-keel.md CHANGELOG.md
+git status --porcelain
+```
+
+Stage exactly those paths and stop. The coordinator commits after review, with
+`git commit -m "docs(evals): the merged review on a defect only the quality questions reach"`.
+
 ### Task 9: The release gate passes after the merge
 
 **Story:** S-06 (verify: a release-gate run in a cloud session)
@@ -698,7 +882,7 @@ commits it there after review, with
 
 **Docs searched:** "gate", in `docs/runbooks/cutting-a-release.md` (followed, not changed).
 
-**Depends on:** tasks 5 and 7
+**Depends on:** tasks 5, 7 and 7c
 
 **Behaviours:**
 
@@ -733,12 +917,12 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 | S-01 | 5 |
 | S-02 | 5 |
 | S-03 | 3 |
-| S-04 | 4 |
-| S-05 | 7 |
+| S-04 | 4, 7b |
+| S-05 | 7, 7b, 7c |
 | S-06 | 9 |
 | S-07 | 1 |
 | S-08 | 2 |
-| S-09 | 6, 7 |
+| S-09 | 6, 7, 7a, 7c |
 | S-10 | 8 |
 
 ## Plan review
