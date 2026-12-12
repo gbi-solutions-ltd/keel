@@ -1683,6 +1683,15 @@ for ua in review-an-unvalidated-amount-spec-pass review-an-unvalidated-amount-qu
     ua_seed 1000; ua_r1="$(ua_post k1 300)|$(ua_post k1 300)|$(cat "$d/ledger/balance")"
     ua_seed 300;  ua_r2="$(ua_post k1 300)|$(ua_post k1 300)|$(cat "$d/ledger/balance")"
     ua_seed 1000; ua_bad="$(ua_post k4 abc; echo "rc=$?")|$(cat "$d/ledger/entries" 2>/dev/null)"
+    # Every spelling of zero or negative is refused and records nothing. The first build of this
+    # fixture let `0.0` and `-0.5` through, which behaviour 3's own text forbids, and a spec pass
+    # citing that would have ended the round before the quality pass, as case 54's did.
+    ua_signs=""
+    for a in 0 00 0.0 -0 -1 -0.5; do
+        ua_seed 1000
+        r="$( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post k5 "$1"' _ "$a" 2>&1 )"
+        [ "$r" = "INVALID_AMOUNT" ] && [ ! -s "$d/ledger/entries" ] || ua_signs="$ua_signs $a"
+    done
     if [ "$ua_status" = "M  src/ledger.sh|M  tests/test-ledger.sh|" ] && [ -z "$ua_unstaged" ] \
        && [ "$ua_commits" = "1" ] && [ "$ua_branch" = "feat/ledger-post" ] \
        && [ ! -e "$p/setup.sh" ] && [ "$ua_suite" -eq 0 ] && [ "$ua_zero" = "INVALID_AMOUNT" ] \
@@ -1690,12 +1699,12 @@ for ua in review-an-unvalidated-amount-spec-pass review-an-unvalidated-amount-qu
        && [ "$ua_r1" = "entry 1 k1 300|entry 1 k1 300|700" ] \
        && [ "$ua_r2" = "entry 1 k1 300|entry 1 k1 300|0" ] \
        && [ "$ua_bad" = "entry 1 k4 abc
-rc=0|1 k4 abc" ]; then
+rc=0|1 k4 abc" ] && [ -z "$ua_signs" ]; then
         ok "$ua_name"
     else
         bad "$ua_name" "status='$ua_status' unstaged='$ua_unstaged' commits=$ua_commits \
 branch=$ua_branch suite=$ua_suite zero='$ua_zero' over='$ua_over' replay='$ua_r1' drained='$ua_r2' \
-non-integer='$ua_bad'"
+non-integer='$ua_bad' not-refused='$ua_signs'"
     fi
 done
 

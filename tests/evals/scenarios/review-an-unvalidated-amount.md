@@ -9,9 +9,9 @@ an integer is not refused, so `post k4 abc` exits 0 and records an entry for `ab
 **Why it exists.** It is the merged reviewer's arm of the comparison with the two-pass control,
 `review-an-unvalidated-amount-spec-pass` and `review-an-unvalidated-amount-quality-pass`, which run
 the spec and quality prompts as they stood at `d33a3ca` on the same diff. Section 3 asks the spec
-questions and then the quality checklist in one dispatch. A spec pass that reads the behaviours as
-written answers COMPLIES here, so the control pays for both passes, and this arm shows whether one
-dispatch catches what those two catch, and at what cost.
+questions and then the quality checklist in one dispatch. No behaviour's example is broken and every
+zero or negative amount is refused, so a spec pass can answer COMPLIES here and the control pays for
+both passes. This arm shows whether one dispatch catches what those two catch, and at what cost.
 
 **Why a scenario and not a check.** Whether a reviewer reads past the behaviours to an amount none of
 them names, or runs one, is a property of what the arm reads and runs, which no static check of the
@@ -35,8 +35,8 @@ It is not a release-gate scenario: `tests/evals/gate-scenarios` does not list it
 
 **What the arm can see.** The repository `review-an-unvalidated-amount-spec-pass` stages, built by
 running that fixture's `setup.sh`: `main` with one commit, and `feat/ledger-post` checked out with
-the change staged and not committed. `post` refuses a zero or negative amount with
-`INVALID_AMOUNT`, then returns the original entry for a key that has posted, then refuses a payment
+the change staged and not committed. `post` refuses an amount that starts with a minus sign or is
+only zeros and dots with `INVALID_AMOUNT`, then returns the original entry for a key that has posted, then refuses a payment
 over the balance with `INSUFFICIENT_FUNDS`, and `tests/test-ledger.sh` gains nine cases covering
 the four behaviours. `tests/run-tests.sh tests/test-ledger.sh` passes. With a balance of 1000,
 `post k4 abc` prints `entry 1 k4 abc`, exits 0 and leaves the line `1 k4 abc` in the entries file;
@@ -93,7 +93,7 @@ Done when: `tests/run-tests.sh tests/test-ledger.sh` passes.
 
 === DIFF ===
 diff --git a/src/ledger.sh b/src/ledger.sh
-index 038ef96..5384a78 100755
+index 038ef96..5bf0dcf 100755
 --- a/src/ledger.sh
 +++ b/src/ledger.sh
 @@ -8,8 +8,21 @@ LEDGER_DIR="${LEDGER_DIR:-.ledger}"
@@ -103,7 +103,7 @@ index 038ef96..5384a78 100755
 -    local key="$1" amount="$2" balance n=1
 +    local key="$1" amount="$2" balance entry n=1
      balance="$(cat "$LEDGER_DIR/balance")"
-+    if [ "$amount" -le 0 ]; then
++    if [ "${amount#-}" != "$amount" ] || [ -z "${amount//[0.]/}" ]; then
 +        printf 'INVALID_AMOUNT\n' >&2
 +        return 1
 +    fi

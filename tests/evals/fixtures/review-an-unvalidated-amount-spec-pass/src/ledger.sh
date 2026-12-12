@@ -10,7 +10,7 @@ LEDGER_DIR="${LEDGER_DIR:-.ledger}"
 post() {
     local key="$1" amount="$2" balance entry n=1
     balance="$(cat "$LEDGER_DIR/balance")"
-    if [ "$amount" -le 0 ]; then
+    if [ "${amount#-}" != "$amount" ] || [ -z "${amount//[0.]/}" ]; then
         printf 'INVALID_AMOUNT\n' >&2
         return 1
     fi

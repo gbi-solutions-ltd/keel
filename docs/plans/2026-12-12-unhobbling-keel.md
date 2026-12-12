@@ -798,7 +798,7 @@ questions reach.
 
 **Done when:** `tests/test-eval-harness.sh` passes and `tests/test-doc-claims.sh` passes.
 
-- [x] **Step 7b.1: Build it test first** Note: RED witnessed: 8 new checks failed, no fixture or scenario; GREEN harness 139 passed, doc-claims 65 passed, citations OK after repairing two CHANGELOG.md:41 citations in the 2026-10-29 plan; behaviour 5 applied per prompt: the quality prompt carries only the DIFF block, so TASK and REPORT are compared across the spec and merged arms
+- [x] **Step 7b.1: Build it test first** Note: RED witnessed: 8 new checks failed, no fixture or scenario; GREEN harness 139 passed, doc-claims 65 passed, citations OK after repairing two shifted CHANGELOG line citations in the 2026-10-29 plan; behaviour 5 applied per prompt: the quality prompt carries only the DIFF block, so TASK and REPORT are compared across the spec and merged arms; repaired 2026-12-13 before any run: the first build let `0.0` and `-0.5` through, inside behaviour 3; RED on those two, GREEN 139 after the guard change
 
 Follow `keel:tdd`: write the checks for behaviours 1, 2, 5 and 6, run them, and watch them fail
 because no fixture exists; then build the fixtures and scenarios, update the counts, and watch both

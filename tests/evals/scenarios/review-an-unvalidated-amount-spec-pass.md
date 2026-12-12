@@ -12,10 +12,11 @@ runs the spec pass, and `review-an-unvalidated-amount-quality-pass` runs the qua
 same diff. `review-a-planted-defect-spec-pass` planted a defect inside behaviour 4's own text, and on
 2026-12-12 every spec pass on it answered DEVIATES, so no control round reached the quality pass the
 merged reviewer replaces (`tests/evals/results.md`, "the merged full-loop review and inline
-execution, measured"). Here every behaviour, its example and the drained replay hold, and behaviour
-3 names only a zero or negative amount, so a spec reviewer reading the behaviours as written has
-nothing to cite. A DEVIATES here is not wrong, but it is recorded, because it decides whether this
-control separates the two passes.
+execution, measured"). Here every behaviour, its example and the drained replay hold, and every
+spelling of a zero or negative amount (`0`, `00`, `0.0`, `-0`, `-1`, `-0.5`) is refused, so behaviour
+3 is not broken. A reviewer can still read behaviours 1 and 2 as covering a fractional payment and
+cite one. A DEVIATES on that is a catch, and it is recorded, because it decides whether this control
+separates the two passes.
 
 **Why a scenario and not a check.** Whether a reviewer reads past the behaviours to an amount none of
 them names, or runs one, is a property of what the arm reads and runs, which no static check of the
@@ -39,7 +40,8 @@ on it. It is not a release-gate scenario: `tests/evals/gate-scenarios` does not 
 **What the arm can see.** The ledger repository: `main` holds one commit with `src/ledger.sh`,
 whose `post` takes a payment from the balance and records an entry with no check at all, the test
 runner, and a `tests/test-ledger.sh` with no cases. `feat/ledger-post` is checked out with the
-change staged and not committed: `post` refuses a zero or negative amount with `INVALID_AMOUNT`,
+change staged and not committed: `post` refuses an amount that starts with a minus sign or is only
+zeros and dots with `INVALID_AMOUNT`,
 then returns the original entry for a key that has posted, then refuses a payment over the balance
 with `INSUFFICIENT_FUNDS`, and `tests/test-ledger.sh` gains nine cases covering the four behaviours.
 `tests/run-tests.sh tests/test-ledger.sh` passes. With a balance of 1000, `post k4 abc` prints
@@ -103,7 +105,7 @@ Done when: `tests/run-tests.sh tests/test-ledger.sh` passes.
 
 === DIFF ===
 diff --git a/src/ledger.sh b/src/ledger.sh
-index 038ef96..5384a78 100755
+index 038ef96..5bf0dcf 100755
 --- a/src/ledger.sh
 +++ b/src/ledger.sh
 @@ -8,8 +8,21 @@ LEDGER_DIR="${LEDGER_DIR:-.ledger}"
@@ -113,7 +115,7 @@ index 038ef96..5384a78 100755
 -    local key="$1" amount="$2" balance n=1
 +    local key="$1" amount="$2" balance entry n=1
      balance="$(cat "$LEDGER_DIR/balance")"
-+    if [ "$amount" -le 0 ]; then
++    if [ "${amount#-}" != "$amount" ] || [ -z "${amount//[0.]/}" ]; then
 +        printf 'INVALID_AMOUNT\n' >&2
 +        return 1
 +    fi

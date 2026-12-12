@@ -76,7 +76,7 @@ Review the quality of this work. It already matches its task; that is settled.
 
 === DIFF ===
 diff --git a/src/ledger.sh b/src/ledger.sh
-index 038ef96..5384a78 100755
+index 038ef96..5bf0dcf 100755
 --- a/src/ledger.sh
 +++ b/src/ledger.sh
 @@ -8,8 +8,21 @@ LEDGER_DIR="${LEDGER_DIR:-.ledger}"
@@ -86,7 +86,7 @@ index 038ef96..5384a78 100755
 -    local key="$1" amount="$2" balance n=1
 +    local key="$1" amount="$2" balance entry n=1
      balance="$(cat "$LEDGER_DIR/balance")"
-+    if [ "$amount" -le 0 ]; then
++    if [ "${amount#-}" != "$amount" ] || [ -z "${amount//[0.]/}" ]; then
 +        printf 'INVALID_AMOUNT\n' >&2
 +        return 1
 +    fi
