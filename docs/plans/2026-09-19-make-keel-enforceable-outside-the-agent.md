@@ -1435,7 +1435,7 @@ Expected: a WARN line for `incident-response`, in the shape "body is 726 words, 
 
 `incident-diagnose-first` (`tests/evals/scenarios/incident-diagnose-first.md`) already exists and
 already injects `incident-response`; it has passed against this skill at 696 and 699 words
-(`tests/evals/results.md:504,587,1233,1471`). Per ADR-0001's 2026-09-04 clarification, any arm that
+(`tests/evals/results.md`, its `incident-diagnose-first` rows). Per ADR-0001's 2026-09-04 clarification, any arm that
 passed against the body unmodified discharges the requirement at that length, so re-running this
 existing scenario against the new, 726-word body is sufficient; no new scenario is needed.
 

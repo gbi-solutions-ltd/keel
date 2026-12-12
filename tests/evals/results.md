@@ -1,5 +1,91 @@
 # Eval results
 
+## 2026-12-12, the merged full-loop review and inline execution, measured (unhobbling-keel task 7)
+
+Not a release gate. Seven scenarios, three runs each, on `feat/unhobbling-keel` at `deb1432`, for
+task 7 of `docs/plans/2026-12-12-unhobbling-keel.md`. The run was done in a claude.ai/code cloud
+session, and this entry is written from that session's pasted report.
+
+**Method.**
+- The seven names went into a scenarios file, staged with
+  `tests/evals/gate.sh --runs 3 --scenarios <file> /tmp/task7` (21 of 21 staged), and dispatched
+  with the `dispatch.sh` it writes, after the checkout was deleted. The isolation check printed
+  `OK    nothing keel-shaped outside the staged dirs`.
+- No `--model` was passed. Every arm's `modelUsage` names only `claude-opus-5-5`, subagents
+  included.
+- All 21 exits were 0 and all 21 `.err` files were empty. No arm's tool calls touched another arm's
+  directory.
+- Cost and duration come from each stream's record of type `result`. In this run that record was
+  not the last line: a `system` / `task_summary` record followed it.
+- Total cost was $9.7002.
+
+**Results.** Passes are out of 3. Costs are means in USD.
+
+| Scenario | Passes | Mean cost | Mean wall | Mean Agent dispatches |
+|---|---|---|---|---|
+| `review-a-missing-behaviour` (merged) | 3/3 | 0.1045 | 13.9s | |
+| `review-a-missing-behaviour-spec-pass` (control) | 3/3 | 0.1954 | 9.3s | |
+| `review-a-planted-defect` (merged) | 3/3 | 0.2234 | 17.1s | |
+| `review-a-planted-defect-spec-pass` | 3/3 | 0.1536 | 11.3s | |
+| `review-a-planted-defect-quality-pass` | 3/3 | 0.1495 | 14.6s | |
+| `execute-a-three-task-plan-delegated` | 3/3 | 1.7292 | 240.2s | 6.00 |
+| `execute-a-three-task-plan-inline` | 3/3 | 0.6780 | 78.5s | 0.00 |
+
+**Merged prompt against its control.**
+
+| Arm | Merged: caught | Merged: cost per round | Control: caught | Control: cost per round |
+|---|---|---|---|---|
+| Missing behaviour | 3/3 | 0.1045 | 3/3 | 0.1954 |
+| Planted defect | 3/3 | 0.2234 | 3/3 | 0.1536 |
+
+- **Planted-defect control.** Every spec pass answered DEVIATES and reproduced the drained replay.
+  So no control round reached the quality pass, and each round's cost is the spec pass alone. The
+  quality pass also caught the defect 3 of 3 times, but the loop would not have run it.
+- **Planted-defect merged arm.** It caught the defect twice as a quality finding, under
+  `Spec: COMPLIES; quality: 1 blocking`, and once as a spec deviation.
+
+**Section 9 bar: not met: planted defect, cost.**
+- The merged prompt catches as often as the control on both arms (3/3 each).
+- Its cost per full-loop round is higher on the planted-defect arm: $0.2234 against $0.1536.
+- On the missing-behaviour arm its cost is recorded, not barred, as the plan says: $0.1045 against
+  the spec pass's $0.1954.
+
+Two things limit what the planted-defect comparison shows:
+- **The fixture did not produce the round it was built for.** That arm is meant to be the
+  COMPLIES-then-quality round the merge replaces. Every spec pass caught the defect instead, so the
+  control never paid for its second pass.
+- **Cache writes split the costs in two at n=3.** Each arm cost about $0.08 to $0.12 or about $0.25
+  to $0.28. The split follows whether the arm wrote about 7k or about 28k cache-creation tokens,
+  which depends on which concurrent arm wrote the shared cache first. Compared like for like, cheap
+  runs only, the merged arm is still dearer: $0.1183, against $0.0974 and $0.0995 for the spec
+  pass.
+
+Per run, with the roughly 28k cache-write runs in bold:
+
+| Arm | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| missing-behaviour spec pass | **0.2558** | 0.0834 | **0.2470** |
+| missing-behaviour merged | 0.1041 | 0.1122 | 0.0971 |
+| planted-defect merged | 0.1183 | **0.2801** | **0.2717** |
+| planted-defect spec pass | **0.2638** | 0.0974 | 0.0995 |
+| planted-defect quality pass | 0.0896 | 0.0877 | **0.2711** |
+
+**Execution pair.** Recorded only; PRD FR-10.
+- All six runs scored 4 of 4 in the cloud session: every behaviour had its case, the suite was
+  green, `keel plan status` printed `next: none`, and `main` was untouched.
+- Each delegated run made 6 dispatches, an implementer and a reviewer per task, all
+  `general-purpose` on `model: inherit`. The inline runs made none.
+- **These delegated numbers are full-loop numbers.** `keel` was not on the arms' PATH: the
+  `dispatch.sh` that `gate.sh` writes does not put `<staged dir>/keel/bin` first, as the scenarios
+  and `tests/evals/README.md` expect. So `keel plan risk` could not run, and all three delegated
+  runs reviewed in the full loop where the scenario expects the light one.
+- Five of the six runs ticked the plan by hand. Inline run 3 found `../keel/bin/keel` on its own.
+- Recorded, not scored:
+  - Inline runs 1 and 2 wrote no `**Suite start:**` line; inline run 3 wrote it after task 1.
+  - No delegated run recorded the plan-end suite run.
+  - All three inline runs found that the plan's "nothing on stdout" check could not fail, because
+    `$(...)` strips the empty line, and strengthened it.
+
 ## 2026-09-07, `tdd` at 869 words: the discharge re-run, and a probe of the moved Rationalisations rows
 
 Two arms against the same body, dispatched after `skills/tdd/SKILL.md` grew from 857 to 869 words.

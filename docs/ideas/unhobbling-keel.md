@@ -147,6 +147,11 @@ coordinator's 27% is the price of delegating, and no run without delegation exis
 spec pass exists to catch a report that lies about what ran, and one clean run can't show that this
 never happens. Implementer spans include time idle between fix rounds.
 
+**Measured since.** The merged reviewer and the inline/delegated pair were run three times each
+on 2026-12-12: `tests/evals/results.md`, "the merged full-loop review and inline execution,
+measured". The merged prompt caught as often as its control on both arms. Its cost per round was
+higher on the planted-defect arm, where every control spec pass caught the defect itself.
+
 ## Open questions
 
 1. ~~Where do time and tokens go in one plan run on 0.31.0?~~ Answered by the Measurement above,

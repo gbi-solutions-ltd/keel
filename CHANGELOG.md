@@ -26,6 +26,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
   first line; eval scenarios `review-a-missing-behaviour` and `review-a-planted-defect` run it.
 - Eval scenarios `execute-a-three-task-plan-delegated` and `-inline` run one three-task payouts
   plan in each mode, on the same four criteria, recording cost, duration and `Agent` dispatches.
+- `tests/evals/results.md` records the merged full-loop review against its two-pass control, and
+  an inline plan run against a delegated one, three runs each. The review arms pass 3/3 on both
+  prompts. The merged prompt costs more per round on the planted-defect arm, so PRD section 9's
+  cost bar is not met there.
 
 ## 0.31.0 - 2026-11-23
 

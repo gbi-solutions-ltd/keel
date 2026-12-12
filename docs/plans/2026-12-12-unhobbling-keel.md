@@ -621,11 +621,11 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 **Done when:** there is no command. This is a measurement run in a cloud session, checked by the
 coordinator reading the pasted report against behaviours 2 to 4.
 
-- [ ] **Step 7.1: There is no test for this**
+- [x] **Step 7.1: There is no test for this** Note: arms run in a claude.ai/code cloud session by the owner; coordinator did not witness them and recorded the pasted report; Section 9 bar: not met (planted defect, cost)
 
 Write the brief, hand it to the owner, and record the pasted report as behaviours 2 to 4 say.
 
-- [ ] **Step 7.2: Hand over**
+- [x] **Step 7.2: Hand over** Note: rounds: 1; routing: inline; also repaired one shifted citation in docs/plans/2026-09-19-make-keel-enforceable-outside-the-agent.md that tests/validate-citations.sh flagged; staged, not committed
 
 ```bash
 git add tests/evals/results.md docs/ideas/unhobbling-keel.md CHANGELOG.md
