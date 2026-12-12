@@ -58,8 +58,11 @@ Recorded, not barred:
   called it blocking in all three runs, headed "amount validation is a denylist". The merged
   reviewer called it blocking once and should fix twice, under `quality: nothing blocks`. Run 3
   ranked it should fix and still ended `Fix scope: none required`. The criteria count should fix as
-  a catch, because the loop acts on it. But a coordinator that reads only the first line or the
-  `Fix scope:` line would ship the defect.
+  a catch, so the bar stands as fixed before the run. But the loop does not act on a should fix
+  before the commit: it re-dispatches only on a spec DEVIATES or a `blocking` finding, and a should
+  fix goes to the follow-up list while the task is ticked (`subagent-prompts.md`, "A `blocking`
+  quality finding is handled exactly as a spec DEVIATES is"). Counted as the loop's gate stops it,
+  the merged reviewer stopped the defect in 1 of 3 rounds and the control in 3 of 3.
 - Every arm that caught the defect found it by running `post` with `abc` or `1.5` in a temp ledger.
   Quality pass 3 also showed `$(( balance - amount ))` running a command from the amount.
 

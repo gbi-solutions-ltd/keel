@@ -154,8 +154,9 @@ higher on the planted-defect arm, where every control spec pass caught the defec
 Re-run on 2026-12-13 with a defect no behaviour names (`tests/evals/results.md`, "the merged review
 on a defect only the quality questions reach"): every control spec pass answered COMPLIES, both
 prompts caught the defect 3 of 3, and the merged round cost $0.3069 against $0.5454, so the bar is
-met. The merged reviewer ranked the defect lower, blocking once and should fix twice, where the
-control's quality pass called it blocking every time.
+met. But the merged reviewer ranked the defect lower, blocking once and should fix twice, where the
+control's quality pass called it blocking every time, and the loop does not stop a tick on a should
+fix: counted as gate stops, the merged reviewer stopped it in 1 of 3 rounds and the control in 3 of 3.
 
 ## Open questions
 
