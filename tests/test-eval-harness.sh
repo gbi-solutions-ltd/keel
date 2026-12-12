@@ -2036,6 +2036,52 @@ else
         "rc_gate=$rc_gate rc=$rc gate_calls='${gate_calls:0:100}' calls='${calls:0:200}' gate=${gate_out:0:160} out=${run_out:0:160}"
 fi
 
+# An arm whose staged directory holds keel/bin runs with it first on PATH, and an arm without one
+# runs with PATH as given. The scenarios that expect keel say "keel is on the arm's PATH", and
+# tests/evals/README.md says the dispatch puts it there; on 2026-12-12 the generated dispatch did
+# not, and five of six execution arms ran `keel: not found` (tests/evals/results.md, "the merged
+# full-loop review and inline execution, measured"). Checked in the dry-run lines and in what the
+# generated dispatch.sh hands claude, through a stub that records its PATH.
+kp_stub="$gate_tmp/kp-bin"
+kp_log="$gate_tmp/kp-calls.log"
+mkdir -p "$kp_stub"
+cat > "$kp_stub/claude" <<'STUB'
+#!/usr/bin/env bash
+printf 'cwd=%s path=%s\n' "$PWD" "$PATH" >> "${GATE_STUB_LOG:?}"
+printf '{"type":"result","model":"stub","total_cost_usd":0}\n'
+STUB
+chmod +x "$kp_stub/claude"
+kp_names="$gate_tmp/kp-scenarios"
+# TMPDIR is pinned, as for the dispatch case above, so the staged paths carry no macOS `//` and the
+# .dir files spell each arm's directory as its $PWD does.
+kp_tmp="$gate_tmp/kp-tmp"
+mkdir -p "$kp_tmp"
+printf 'execute-a-three-task-plan-inline\ntdd-under-deadline\n' > "$kp_names"
+kp_dry_out="$(TMPDIR="$kp_tmp" PATH="$kp_stub:$PATH" GATE_STUB_LOG="$kp_log" "$GATESH" --dry-run --scenarios "$kp_names" "$gate_tmp/kp-dry" 2>&1)"; kp_rc_dry=$?
+adopt_dirs "$gate_tmp/kp-dry"
+kp_dry_keel="$(cat "$gate_tmp/kp-dry/execute-a-three-task-plan-inline.1.dir" 2>/dev/null)"
+kp_dry_tdd="$(grep -F 'tdd-under-deadline.1.jsonl' <<< "$kp_dry_out")"
+kp_dry_inl="$(grep -F 'execute-a-three-task-plan-inline.1.jsonl' <<< "$kp_dry_out")"
+rm -f "$kp_log"
+TMPDIR="$kp_tmp" PATH="$kp_stub:$PATH" GATE_STUB_LOG="$kp_log" "$GATESH" --scenarios "$kp_names" "$gate_tmp/kp-run" >/dev/null 2>&1; kp_rc_gate=$?
+adopt_dirs "$gate_tmp/kp-run"
+kp_out="$(run_dispatch "$gate_tmp/kp-run" "$kp_stub" "$kp_log" "$iso_empty" </dev/null)"; kp_rc=$?
+kp_keel="$(cat "$gate_tmp/kp-run/execute-a-three-task-plan-inline.1.dir" 2>/dev/null)"
+kp_tdd="$(cat "$gate_tmp/kp-run/tdd-under-deadline.1.dir" 2>/dev/null)"
+kp_keel_path="$(sed -n "s|^cwd=$kp_keel/project path=||p" "$kp_log" 2>/dev/null)"
+kp_tdd_path="$(sed -n "s|^cwd=$kp_tdd/project path=||p" "$kp_log" 2>/dev/null)"
+if [ "$kp_rc_dry" -eq 0 ] && [ -x "$kp_dry_keel/keel/bin/keel" ] \
+   && grep -qF "PATH=$(printf '%q' "$kp_dry_keel/keel/bin"):" <<< "$kp_dry_inl" \
+   && [ -n "$kp_dry_tdd" ] && ! grep -q 'PATH=' <<< "$kp_dry_tdd" \
+   && [ "$kp_rc_gate" -eq 0 ] && [ "$kp_rc" -eq 0 ] && [ -n "$kp_keel" ] && [ -n "$kp_tdd" ] \
+   && [ "${kp_keel_path%%:*}" = "$kp_keel/keel/bin" ] \
+   && [ -n "$kp_tdd_path" ] && [ "${kp_tdd_path%%:*}" = "$kp_stub" ]; then
+    ok "gate.sh puts an arm's staged keel/bin first on PATH, and leaves PATH alone for an arm with none"
+else
+    bad "gate.sh puts an arm's staged keel/bin first on PATH, and leaves PATH alone for an arm with none" \
+        "rc_dry=$kp_rc_dry rc_gate=$kp_rc_gate rc=$kp_rc inl='${kp_dry_inl:0:160}' keel_path='${kp_keel_path:0:120}' tdd_path='${kp_tdd_path:0:120}' out=${kp_out:0:160}"
+fi
+
 # Behaviour 1: without --dry-run gate.sh runs no claude, exits 0, and leaves the three files the
 # dispatch needs. dispatch.sh holds no path to the repository or to OUT, because it runs after the
 # checkout is gone and from a workspace that must not hold one; the isolation check is a copy, and

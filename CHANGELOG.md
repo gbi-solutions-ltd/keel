@@ -30,6 +30,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   an inline plan run against a delegated one, three runs each. The review arms pass 3/3 on both
   prompts. The merged prompt costs more per round on the planted-defect arm, so PRD section 9's
   cost bar is not met there.
+- `tests/evals/gate.sh`'s dispatch puts an arm's staged `keel/bin` first on `PATH`, as
+  `tests/evals/README.md` already said, and its dry-run lines show it. Before, the scenarios that
+  need `keel` ran without it.
 
 ## 0.31.0 - 2026-11-23
 

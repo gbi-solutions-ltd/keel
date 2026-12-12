@@ -718,14 +718,14 @@ install of it beside `project/`"): it already says what this task makes true, so
 **Done when:** `tests/test-eval-harness.sh` passes, and the lint command passes on
 `tests/evals/gate.sh`.
 
-- [ ] **Step 7a.1: Build it test first**
+- [x] **Step 7a.1: Build it test first** Note: RED witnessed: new check failed with the arm's PATH starting at the stub; GREEN 131 passed; shellcheck clean
 
 Follow `keel:tdd`: add the checks for behaviours 1 and 2 to `tests/test-eval-harness.sh`, run it,
 and watch them fail because no dispatch line sets `PATH`; then change `gate.sh`, and watch them pass.
 Run: `tests/test-eval-harness.sh`, then the lint command from Global constraints.
 Expected before the implementation: FAIL on behaviour 1. Expected after: PASS.
 
-- [ ] **Step 7a.2: Hand over**
+- [x] **Step 7a.2: Hand over** Note: rounds: 1; routing: inline; loop: light
 
 ```bash
 git add tests/evals/gate.sh tests/test-eval-harness.sh CHANGELOG.md

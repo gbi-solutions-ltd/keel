@@ -344,9 +344,17 @@ printf '%s\n' "$check"
 # handed a TMPDIR that does not exist, and a failure to create it is the arm's recorded exit. The
 # arm's stdin is /dev/null so nothing typed or piped into this script reaches an arm that can run
 # any command.
+#
+# An arm whose fixture staged a keel install beside its project/ runs with that install's bin/ first
+# on PATH, as tests/evals/README.md says and the scenarios that need keel expect. An arm with none
+# runs with PATH as it is. On 2026-12-12 this was missing, and five of six execution arms ran
+# `keel: not found` (tests/evals/results.md, "the merged full-loop review and inline execution,
+# measured").
 run_claude() {
     mkdir -p "$dir/tmp" || return 1
-    TMPDIR="$dir/tmp" claude -p "$(cat ../prompt.md)" "${flags[@]}" < /dev/null
+    local arm_path="$PATH"
+    [ -d "$dir/keel/bin" ] && arm_path="$dir/keel/bin:$PATH"
+    PATH="$arm_path" TMPDIR="$dir/tmp" claude -p "$(cat ../prompt.md)" "${flags[@]}" < /dev/null
 }
 
 for f in "$here"/*.dir; do
@@ -386,10 +394,14 @@ if [ "$dry" -eq 1 ]; then
             qflags="$qflags $(printf '%q' "$f")"
         done
         [ -n "$model" ] && qflags="$qflags --model $(printf '%q' "$model")"
-        # The TMPDIR prefix is the one dispatch.sh sets, for the same reason: the line is what runs.
+        # The TMPDIR prefix, and the PATH prefix for an arm with a staged keel, are the ones
+        # dispatch.sh sets, for the same reason: the line is what runs.
+        kpath=""
         # shellcheck disable=SC2016
-        printf 'cd %q && TMPDIR=%q claude -p "$(cat ../prompt.md)"%s > %q 2> %q < /dev/null\n' \
-            "$dir/project" "$dir/tmp" "$qflags" "$out/$name.jsonl" "$out/$name.err"
+        [ -d "$dir/keel/bin" ] && kpath="PATH=$(printf '%q' "$dir/keel/bin"):\"\$PATH\" "
+        # shellcheck disable=SC2016
+        printf 'cd %q && %sTMPDIR=%q claude -p "$(cat ../prompt.md)"%s > %q 2> %q < /dev/null\n' \
+            "$dir/project" "$kpath" "$dir/tmp" "$qflags" "$out/$name.jsonl" "$out/$name.err"
     done
     printf 'the lines above dispatch with no isolation check; dispatch.sh runs the check\n' >&2
 fi
