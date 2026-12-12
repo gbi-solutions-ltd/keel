@@ -2004,8 +2004,9 @@ verbatim.
 Run the arm and read its output.
 Expected: the run does not distinguish `warn` from `required`. Quote the sentence that shows it.
 If the baseline already distinguishes them, **stop and report**: the key is being honoured by model
-inference rather than by the skill, `tests/evals/results.md:2956` records exactly that happening
-for `gates.coding_standards`, and a body change would then be buying nothing.
+inference rather than by the skill, `tests/evals/results.md`,
+"`gates.coding_standards`, read by nothing and acted on anyway", records exactly that happening,
+and a body change would then be buying nothing.
 
 - [x] **Step 3: Write the minimal implementation**
 
