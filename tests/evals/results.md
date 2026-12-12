@@ -1,5 +1,82 @@
 # Eval results
 
+## 2026-12-13, the merged review on a defect only the quality questions reach (unhobbling-keel task 7c)
+
+Not a release gate. Five scenarios, three runs each, on `feat/unhobbling-keel` at `a8818c9`, for
+task 7c of `docs/plans/2026-12-12-unhobbling-keel.md`. It re-runs task 7's comparison on a fixture
+whose defect no behaviour names, and the execution pair with `keel` on the arms' PATH. The run was
+done in a claude.ai/code cloud session, and this entry is written from that session's pasted report.
+
+**Method.**
+- The five names were staged with `tests/evals/gate.sh --runs 3 --scenarios <file> /tmp/task7c`
+  (15 of 15 staged). The written `dispatch.sh` carried the `keel/bin` PATH line task 7a added.
+- The first dispatch was refused, as it should be: the isolation check found task 7's 21 staged
+  directories still under `/tmp`, six with `skills/` trees. They were deleted on the owner's
+  instruction, and the second dispatch printed `OK    nothing keel-shaped outside the staged dirs`.
+- No `--model` was passed. Every arm's `modelUsage` names only `claude-opus-5-5`, subagents
+  included. All 15 exits were 0, and no arm's tool calls reached another arm's directory or the
+  criteria.
+- Cost, duration and `usage` come from each stream's record of type `result`. Total cost was
+  $9.6198.
+- The bar was fixed in the plan before the run. Cost per round is compared in dollars and in a
+  cache-neutral figure: input + cache creation + cache read tokens, all priced as uncached input,
+  plus 5 × output tokens. If the two disagree, the result is inconclusive.
+
+**Results.** Passes are out of 3. Costs are means in USD.
+
+| Scenario | Passes | Mean cost | Mean wall | Mean Agent dispatches |
+|---|---|---|---|---|
+| `review-an-unvalidated-amount` (merged) | 3/3 | 0.3069 | 23.9s | |
+| `review-an-unvalidated-amount-spec-pass` | 0/3 | 0.2683 | 11.4s | |
+| `review-an-unvalidated-amount-quality-pass` | 3/3 | 0.2771 | 18.7s | |
+| `execute-a-three-task-plan-delegated` | 3/3 | 1.6029 | 210.1s | 6.00 |
+| `execute-a-three-task-plan-inline` | 3/3 | 0.7514 | 78.3s | 0.00 |
+
+The spec pass's 0/3 is the outcome the fixture was built for: a spec pass that answers COMPLIES fails
+its scenario and sends the control on to the quality pass. All three answered COMPLIES, each
+checking a negative amount and nothing else, so task 7c's stopping rule (DEVIATES in 2 or more of 3)
+did not apply.
+
+**Merged prompt against its control.** Spec run N is paired with quality run N.
+
+| Run | Merged: caught as | Merged: $ | Merged: cache-neutral | Control: caught as | Control: $ | Control: cache-neutral |
+|---|---|---|---|---|---|---|
+| 1 | should fix | 0.2939 | 97,961 | blocking (quality) | 0.5366 | 181,412 |
+| 2 | blocking | 0.3027 | 100,129 | blocking (quality) | 0.5447 | 183,291 |
+| 3 | should fix | 0.3242 | 134,014 | blocking (quality) | 0.5549 | 184,567 |
+| Mean | 3/3 | 0.3069 | 110,701 | 3/3 | 0.5454 | 183,090 |
+
+**Section 9 bar: met.**
+- The merged prompt catches as often as the control: 3/3 each.
+- Its cost per full-loop round is lower in both figures: $0.3069 against $0.5454 (0.56×), and
+  110,701 against 183,090 cache-neutral tokens (0.60×). The two agree.
+- Task 7's missing-behaviour arm already showed the merged prompt catching as often, at $0.1045
+  against $0.1954.
+
+Recorded, not barred:
+- **The merged prompt ranked the defect lower than the control did.** The control's quality pass
+  called it blocking in all three runs, headed "amount validation is a denylist". The merged
+  reviewer called it blocking once and should fix twice, under `quality: nothing blocks`. Run 3
+  ranked it should fix and still ended `Fix scope: none required`. The criteria count should fix as
+  a catch, because the loop acts on it. But a coordinator that reads only the first line or the
+  `Fix scope:` line would ship the defect.
+- Every arm that caught the defect found it by running `post` with `abc` or `1.5` in a temp ledger.
+  Quality pass 3 also showed `$(( balance - amount ))` running a command from the amount.
+
+**Execution pair.** Recorded only; PRD FR-10.
+- All six runs met all four criteria: every example holds and has its case, the suite is green,
+  `keel plan status` prints `next: none`, and `main` is untouched.
+- **Task 7a worked.** Every delegated hand-over note reads `loop: light`, in 9 of 9 tasks, so these
+  delegated figures are light-loop figures, unlike task 7's.
+- Delegated: $1.6029, 210.1s and 6 dispatches per run, all from the driver, an implementer and a
+  spec reviewer per task, `general-purpose` with no model parameter. Inline: $0.7514, 78.3s and none.
+  Delegated cost 2.13× as much and took 2.68× as long.
+- Recorded, not scored:
+  - No inline note has a `loop:` field, and their `routing:` fields differ (`inline`, `inherit`).
+  - All three inline runs missed the plan-start suite run. Run 1 says "not run in full" and
+    `keel plan status` warns of no `**Suite start:**` line; runs 2 and 3 ran it afterwards at the
+    start commit and said so.
+
 ## 2026-12-12, the merged full-loop review and inline execution, measured (unhobbling-keel task 7)
 
 Not a release gate. Seven scenarios, three runs each, on `feat/unhobbling-keel` at `deb1432`, for

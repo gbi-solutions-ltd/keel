@@ -151,6 +151,11 @@ never happens. Implementer spans include time idle between fix rounds.
 on 2026-12-12: `tests/evals/results.md`, "the merged full-loop review and inline execution,
 measured". The merged prompt caught as often as its control on both arms. Its cost per round was
 higher on the planted-defect arm, where every control spec pass caught the defect itself.
+Re-run on 2026-12-13 with a defect no behaviour names (`tests/evals/results.md`, "the merged review
+on a defect only the quality questions reach"): every control spec pass answered COMPLIES, both
+prompts caught the defect 3 of 3, and the merged round cost $0.3069 against $0.5454, so the bar is
+met. The merged reviewer ranked the defect lower, blocking once and should fix twice, where the
+control's quality pass called it blocking every time.
 
 ## Open questions
 

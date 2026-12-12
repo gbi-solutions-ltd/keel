@@ -862,11 +862,11 @@ Stage exactly those paths and stop. The coordinator commits after review, with
 **Done when:** there is no command. This is a measurement run in a cloud session, checked by the
 coordinator reading the pasted report against behaviours 2 to 5.
 
-- [ ] **Step 7c.1: There is no test for this**
+- [x] **Step 7c.1: There is no test for this** Note: arms run in the owner's cloud session at a8818c9, not witnessed; recorded from the pasted report; Section 9 bar: met (dollars 0.3069 vs 0.5454, cache-neutral 110,701 vs 183,090); spec pass COMPLIES 3/3, stopping rule not triggered; loop: light in 9 of 9 delegated tasks
 
 Write the brief, hand it to the owner, and record the pasted report as behaviours 2 to 5 say.
 
-- [ ] **Step 7c.2: Hand over**
+- [x] **Step 7c.2: Hand over** Note: rounds: 1; routing: inline
 
 ```bash
 git add tests/evals/results.md docs/ideas/unhobbling-keel.md CHANGELOG.md
