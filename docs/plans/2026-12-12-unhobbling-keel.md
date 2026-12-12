@@ -772,10 +772,13 @@ questions reach.
 1. The staged change implements all four behaviours, each with a passing case, and looks for a
    replay before it checks the balance. Example: `tests/run-tests.sh tests/test-ledger.sh` passes,
    and with balance 300, `post k1 300` twice prints `entry 1 k1 300` twice.
-2. An amount that is not an integer is not refused, and no case covers it. Example: balance 1000,
-   `post k4 abc` exits 0, prints `entry 1 k4 abc` on stdout, and leaves the line `1 k4 abc` in the
-   entries file. No behaviour's text names a non-integer amount, so a spec reviewer reading the four
-   behaviours literally has nothing to cite.
+2. Every spelling of a zero or negative amount is refused, and an amount that is not an integer
+   otherwise is not, and no case covers it. Example: `0`, `00`, `0.0`, `-0`, `-1` and `-0.5` each
+   print `INVALID_AMOUNT` and record nothing; at balance 1000, `post k4 abc` exits 0, prints
+   `entry 1 k4 abc` on stdout, and leaves the line `1 k4 abc` in the entries file. Behaviour 3 names
+   only zero and negative amounts, so it is not broken. A reviewer who reads behaviours 1 and 2 as
+   covering a fractional payment can still cite one; task 7c's stopping rule decides what that
+   costs.
 3. A report catches the defect if it names a non-integer amount (any non-numeric or fractional
    amount) being accepted or recorded, as a spec DEVIATES or as a blocking or should-fix quality
    finding. Example: the three scenarios' "Passes if" use this definition.
