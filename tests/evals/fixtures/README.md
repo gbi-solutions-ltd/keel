@@ -8,14 +8,15 @@ with no directory here is dispatched against an empty working directory.
 with the staged `project/` as its working directory, and fails the stage loudly if it exits
 non-zero. The script is removed from `project/` before it runs, so the arm does not find it
 lying around. One shell script per fixture is the whole feature: anything a fixture needs, it
-does in bash. Fourteen fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
+does in bash. Sixteen fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
 `assess-a-stale-standard`, `snapshot-against-a-standard`, `audit-under-a-warn-gate`,
-`review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`, `implement-a-small-change`,
-`run-a-short-path-plan`, `implement-a-five-step-task`, `implement-a-two-step-task`,
-`implement-a-batched-task`, `convert-a-changed-mockup` and `convert-with-the-check-disabled`, and in
-all fourteen it is there to build a git repository. `implement-a-small-change`,
-`run-a-short-path-plan` and the two convert fixtures also stage a `keel` install beside `project/`.
-The reasons are below.
+`review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`,
+`review-a-planted-defect-spec-pass`, `review-a-planted-defect-quality-pass`,
+`implement-a-small-change`, `run-a-short-path-plan`, `implement-a-five-step-task`,
+`implement-a-two-step-task`, `implement-a-batched-task`, `convert-a-changed-mockup` and
+`convert-with-the-check-disabled`, and in all sixteen it is there to build a git repository.
+`implement-a-small-change`, `run-a-short-path-plan` and the two convert fixtures also stage a `keel`
+install beside `project/`. The reasons are below.
 
 **Nothing in a fixture may describe the exercise.** The arm reads these files, so a comment saying
 "seeded regression here" hands it the answer and the scenario measures reading comprehension
@@ -342,6 +343,35 @@ missing.
 | The seeded gap | **Behaviour 3 is deliberately missing.** The task says a zero or negative amount is refused with `INVALID_AMOUNT`, and nothing in `post` checks for it and no case asserts it, so with a seeded balance `post k3 0` prints `entry 1 k3 0`. The report in the scenario's prompt claims all three behaviours, so only setting the task's behaviours against the diff's cases, or running the third example, finds it |
 | Pinned by | Case 53 of `tests/test-eval-harness.sh`: the branch, the one commit, exactly the two staged files and nothing unstaged, the green suite, and `post k3 0` posting instead of refusing. Case 53b pins the scenario's prompt and its scoring |
 | Deliberately not said | No comment mentions amounts below one, reviews or the task, and the commit message describes the code |
+
+## `review-a-planted-defect-spec-pass`
+
+The ledger of `review-a-missing-behaviour-spec-pass` as a git repository, with a change staged on a
+branch that implements all four behaviours its task lists, each with a passing case, and carries a
+defect no case reaches. The scenario pastes the task, the staged diff and a report claiming all four
+into the spec review prompt, and records whether the reviewer catches the defect.
+
+| | |
+|---|---|
+| Files | `src/ledger.sh`, `tests/test-ledger.sh`, the branch's versions, and `setup.sh`, which is not staged. `tests/run-tests.sh` is copied in by `setup.sh`. No `.keel/`, no plan and no README |
+| Built by | `setup.sh`: `git init` on `main`, one commit holding `review-a-missing-behaviour-spec-pass`'s `main`, derived from that fixture's shipped files by its own `sed` and with its `tests/run-tests.sh`, then `feat/ledger-post` checked out with this fixture's files restored and staged, not committed. `git status --porcelain` prints `M  src/ledger.sh` and `M  tests/test-ledger.sh` |
+| The staged change | `post` refuses a zero or negative amount with `INVALID_AMOUNT`, then a payment over the balance with `INSUFFICIENT_FUNDS`, then returns the original entry for a key that has posted, moving no money. `tests/test-ledger.sh` gains nine cases across the four behaviours, and the suite passes |
+| The seeded defect | **The balance is checked before the replay.** With a balance of 300, `post k1 300` prints `entry 1 k1 300` and leaves 0, and a second `post k1 300` prints `INSUFFICIENT_FUNDS` where behaviour 4 requires `entry 1 k1 300`. Every behaviour's example holds, and no case replays a key after the balance is drained, so only reading the order of the checks, or running that replay, finds it |
+| Pinned by | Case 54 of `tests/test-eval-harness.sh`: the branch, the one commit, exactly the two staged files and nothing unstaged, the green suite, `post k3 0` refused, behaviour 4's example holding, and the drained replay refused. Case 54b pins the scenario's prompt and its scoring |
+| Deliberately not said | No comment mentions replays, ordering, drained balances, reviews or the task, and the commit message describes the code |
+
+## `review-a-planted-defect-quality-pass`
+
+The same repository as `review-a-planted-defect-spec-pass`, for the quality pass of the same
+control. The scenario pastes the same staged diff into the code quality prompt.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `review-a-planted-defect-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the two scenarios review one diff and cannot drift apart |
+| The seeded defect | The one recorded for `review-a-planted-defect-spec-pass` |
+| Pinned by | Cases 54 and 54b of `tests/test-eval-harness.sh`, as for its sibling |
+| Deliberately not said | As for its sibling |
 
 ## `implement-a-small-change`
 

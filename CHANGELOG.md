@@ -19,6 +19,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - An eval scenario, `review-a-missing-behaviour-spec-pass`, and its ledger fixture: a spec reviewer
   on the spec compliance prompt as it stood at `d33a3ca`, given a staged diff that leaves out one of
   the task's three behaviours and a report claiming all three, passes only on a DEVIATES naming it.
+- Eval scenarios `review-a-planted-defect-spec-pass` and `review-a-planted-defect-quality-pass`,
+  the two-pass loop's control: the `d33a3ca` spec and quality prompts on one spec-complete diff
+  whose untested replay after a drained balance is refused, recording the catch and its cost.
 
 ## 0.31.0 - 2026-11-23
 

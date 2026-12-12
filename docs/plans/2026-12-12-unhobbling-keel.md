@@ -351,7 +351,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 
 **Done when:** `tests/test-eval-harness.sh` passes and `tests/test-doc-claims.sh` passes.
 
-- [ ] **Step 4.1: Build it test first**
+- [x] **Step 4.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 8: write the harness check from behaviours 1, 2 and 7, run it,
 and watch it fail because neither fixture exists; then build the fixtures and scenarios, update the
@@ -363,7 +363,7 @@ Quote the failing output in your report.
 Run: the lint command from Global constraints, and `tests/validate-citations.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add tests/evals/fixtures/review-a-planted-defect-spec-pass tests/evals/fixtures/review-a-planted-defect-quality-pass \

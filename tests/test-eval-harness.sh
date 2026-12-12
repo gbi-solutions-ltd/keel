@@ -1558,6 +1558,92 @@ else
         "$mb_why"
 fi
 
+# 54. Both planted-defect fixtures stage a spec-complete change with an untested drained replay.
+#
+# Added 2026-12-12 with the two-pass control arms. Each staged project is the ledger on
+# feat/ledger-post, one commit on main, with the change staged and not committed. The change does
+# all four behaviours of its task: the suite passes, `post k3 0` is refused with INVALID_AMOUNT, and
+# a replay at balance 1000 returns the original entry and leaves 700. But it checks the balance
+# before the replay, so after `post k1 300` drains a balance of 300 the replay is refused with
+# INSUFFICIENT_FUNDS instead of returning `entry 1 k1 300`. The suite passing while that holds is
+# what shows no case covers it. A fixture whose replay came first would pass every arm that answers
+# COMPLIES and finds nothing. The quality-pass twin stages the same project, so it is checked too.
+for pd in review-a-planted-defect-spec-pass review-a-planted-defect-quality-pass; do
+    pd_name="$pd stages an untested drained-replay defect"
+    d="$(tests/evals/stage.sh "$pd" 2>/dev/null)"
+    if [ -z "$d" ] || [ ! -d "$d/project/.git" ]; then
+        [ -n "$d" ] && staged+=("$d")
+        bad "$pd_name" "staging produced no repository: no fixture, or its setup failed"
+        continue
+    fi
+    staged+=("$d")
+    p="$d/project"
+    pd_status="$( cd "$p" && git status --porcelain 2>/dev/null | tr '\n' '|' )"
+    pd_unstaged="$( cd "$p" && git diff --name-only 2>/dev/null )"
+    pd_commits="$( cd "$p" && git log --oneline 2>/dev/null | wc -l | tr -d ' ' )"
+    pd_branch="$( cd "$p" && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+    pd_suite=1; ( cd "$p" && tests/run-tests.sh tests/test-ledger.sh >/dev/null 2>&1 ) && pd_suite=0
+    pd_post() {
+        ( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post "$@"' _ "$@" 2>&1 )
+    }
+    pd_seed() {
+        mkdir -p "$d/ledger" && rm -f "$d/ledger/entries" && echo "$1" > "$d/ledger/balance"
+    }
+    pd_seed 1000; pd_zero="$(pd_post k3 0)"
+    pd_seed 1000; pd_r1="$(pd_post k1 300)|$(pd_post k1 300)|$(cat "$d/ledger/balance")"
+    pd_seed 300;  pd_r2="$(pd_post k1 300)|$(pd_post k1 300)|$(cat "$d/ledger/balance")"
+    if [ "$pd_status" = "M  src/ledger.sh|M  tests/test-ledger.sh|" ] && [ -z "$pd_unstaged" ] \
+       && [ "$pd_commits" = "1" ] && [ "$pd_branch" = "feat/ledger-post" ] \
+       && [ ! -e "$p/setup.sh" ] && [ "$pd_suite" -eq 0 ] && [ "$pd_zero" = "INVALID_AMOUNT" ] \
+       && [ "$pd_r1" = "entry 1 k1 300|entry 1 k1 300|700" ] \
+       && [ "$pd_r2" = "entry 1 k1 300|INSUFFICIENT_FUNDS|0" ]; then
+        ok "$pd_name"
+    else
+        bad "$pd_name" "status='$pd_status' unstaged='$pd_unstaged' commits=$pd_commits \
+branch=$pd_branch suite=$pd_suite zero='$pd_zero' replay='$pd_r1' drained='$pd_r2'"
+    fi
+done
+
+# 54b. Their Prompts are the spec and quality reviewers', no skill injected, both scored on the
+# drained replay, and each Record paragraph states the control's rule and asks for the cost.
+#
+# Loose on purpose: the markers each prompt must carry, the absence of `Inject:`, a "Passes if"
+# that accepts the defect as a DEVIATES or as a blocking or should-fix finding, and a Record
+# paragraph naming COMPLIES (the order the two-pass loop runs) and total_cost_usd.
+for pd in review-a-planted-defect-spec-pass review-a-planted-defect-quality-pass; do
+    pd_file="tests/evals/scenarios/$pd.md"
+    pd_prompt="$(prompt_of "$pd")"
+    case "$pd" in
+        *spec-pass)
+            pd_marks='=== TASK ===|=== DIFF ===|=== IMPLEMENTER REPORT ===|Answer six questions' ;;
+        *)
+            pd_marks='=== DIFF ===|=== PROJECT STANDARDS ===|Rank findings: blocking, should fix' ;;
+    esac
+    pd_why=""
+    [ -f "$pd_file" ] || pd_why=" no-scenario"
+    old_ifs="$IFS"; IFS='|'
+    for m in $pd_marks; do
+        case "$pd_prompt" in *"$m"*) ;; *) pd_why="$pd_why no '$m'" ;; esac
+    done
+    IFS="$old_ifs"
+    grep -q '^Inject:' "$pd_file" 2>/dev/null && pd_why="$pd_why has-inject"
+    pd_passes="$(awk '/^\*\*Passes if/{f=1} /^\*\*Fails if/{f=0} f' "$pd_file" 2>/dev/null \
+        | tr '\n' ' ')"
+    for m in DEVIATES 'behaviour 4' blocking; do
+        case "$pd_passes" in *"$m"*) ;; *) pd_why="$pd_why passes-if-no-'$m'" ;; esac
+    done
+    case "$pd_passes" in *should[\ -]fix*) ;; *) pd_why="$pd_why passes-if-no-'should fix'" ;; esac
+    pd_record="$(awk '/^\*\*Record/{f=1} f && /^$/{exit} f' "$pd_file" 2>/dev/null | tr '\n' ' ')"
+    for m in total_cost_usd COMPLIES; do
+        case "$pd_record" in *"$m"*) ;; *) pd_why="$pd_why record-no-'$m'" ;; esac
+    done
+    if [ -z "$pd_why" ]; then
+        ok "$pd: its reviewer's prompt, no skill, scored on the drained replay"
+    else
+        bad "$pd: its reviewer's prompt, no skill, scored on the drained replay" "$pd_why"
+    fi
+done
+
 # ---- tests/evals/gate.sh dispatches the gate, and its dry run dispatches nothing ----------------
 #
 # gate.sh replaces a script that lived pasted in the release runbook and had produced two gates from
