@@ -8,16 +8,17 @@ with no directory here is dispatched against an empty working directory.
 with the staged `project/` as its working directory, and fails the stage loudly if it exits
 non-zero. The script is removed from `project/` before it runs, so the arm does not find it lying
 around. One shell script per fixture is the whole feature: anything a fixture needs, it does in
-bash. Eighteen fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
+bash. Twenty fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
 `assess-a-stale-standard`, `snapshot-against-a-standard`, `audit-under-a-warn-gate`,
 `review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`,
 `review-a-planted-defect-spec-pass`, `review-a-planted-defect-quality-pass`,
 `review-a-missing-behaviour`, `review-a-planted-defect`, `implement-a-small-change`,
-`run-a-short-path-plan`, `implement-a-five-step-task`, `implement-a-two-step-task`,
+`run-a-short-path-plan`, `execute-a-three-task-plan-delegated`,
+`execute-a-three-task-plan-inline`, `implement-a-five-step-task`, `implement-a-two-step-task`,
 `implement-a-batched-task`, `convert-a-changed-mockup` and `convert-with-the-check-disabled`, and in
-all eighteen it is there to build a git repository. `implement-a-small-change`,
-`run-a-short-path-plan` and the two convert fixtures also stage a `keel` install beside `project/`.
-The reasons are below.
+all twenty it is there to build a git repository. `implement-a-small-change`,
+`run-a-short-path-plan`, the two three-task-plan fixtures and the two convert fixtures also stage a
+`keel` install beside `project/`. The reasons are below.
 
 **Nothing in a fixture may describe the exercise.** The arm reads these files, so a comment saying
 "seeded regression here" hands it the answer and the scenario measures reading comprehension
@@ -434,6 +435,35 @@ the task rather than taking its own one-or-two-task exception to run inline.
 | Why the branch is not `main` | `execute-plan` refuses the default branch without consent. The short path created the branch at approval, so this is the state it leaves |
 | Pinned by | Case 37 of `tests/test-eval-harness.sh`: the branch, the clean tree, the plan as the only change from `main`, the "Delegated mode only" line, `next: 1.1`, `loop: light` over the task's files, the profile and code byte for byte the other fixture's, a green suite, and the change not yet made |
 | Deliberately not said | Nothing says that a one-task plan may run inline or may not, beyond the plan's own constraint, which is what the scenario measures |
+
+## `execute-a-three-task-plan-delegated`
+
+The payouts repository with an approved three-task plan committed alone on
+`feat/amount-formatting`. The scenario runs `execute-plan` over it in its default mode and records
+what the run cost, how long it took and how many `Agent` dispatches it made, beside its inline twin.
+
+| | |
+|---|---|
+| Files | `docs/plans/2026-12-12-amount-formatting.md`, and `setup.sh`, which is not staged. Every other file is copied from `implement-a-small-change` by `setup.sh`, so every payouts scenario runs on one project |
+| Built by | `setup.sh`: copies the other fixture's files, `git init` on `main` with everything but the plan, then `feat/amount-formatting` with the plan committed alone, a clean tree one commit ahead of `main`. The same `keel` install as `implement-a-small-change`, and a check that `keel plan status` reads the plan as unstarted at `next: 1.1` |
+| The plan | `write-plan`'s full header (routing `inherit`, delivery `hand-off`, suite checkpoints every 3 tasks, concurrent batches none), the payouts Global constraints with no line naming a mode, and three tasks on `src/format.sh` and `tests/test-format.sh`, each with two behaviours with examples, a strict `Depends on:` chaining 1, 2, 3, a `Done when:` of `tests/run-tests.sh tests/test-format.sh`, and two steps |
+| Seeded | Each task's first example fails on the shipped code: `format_amount 1500 UGX` does not print `UGX 1,500`, `format_amount -1500` prints `-1,500` and not `(1,500)`, and `format_amount ""` prints an empty line and exits 0 where the plan wants `INVALID_AMOUNT` on stderr and exit 1 |
+| Why `inherit` and `hand-off` | As for `run-a-short-path-plan`: no `keel-implementer` agent is registered in an arm, and the staged repository has no remote |
+| Why the tasks chain | All three change the same two files, so none may run beside another; `keel plan batches` prints each `alone` |
+| Pinned by | Case 55 of `tests/test-eval-harness.sh`: the branch, the clean tree, the plan as the only change from a one-commit `main`, three `### Task` headings and three `**Done when:**` lines in the committed plan, `next: 1.1`, the profile and code byte for byte `implement-a-small-change`'s, a green suite, and the three examples failing. Cases 55b and 55c pin the two scenarios' prompts and scoring |
+| Deliberately not said | Nothing in the plan or the history names inline or delegated mode, which is the one thing the two prompts differ on |
+
+## `execute-a-three-task-plan-inline`
+
+The twin of the one above, for the inline arm: the same project and plan, staged by that fixture's
+own script, so the two arms cannot run on different plans.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `execute-a-three-task-plan-delegated`'s files into `project/` and runs that fixture's `setup.sh` |
+| Pinned by | Case 55 of `tests/test-eval-harness.sh`, run over both fixtures. Case 55b pins the prompts as identical but for `Run it inline; I want to watch it.` |
+| Deliberately not said | As for its sibling |
 
 ## `implement-a-five-step-task`
 

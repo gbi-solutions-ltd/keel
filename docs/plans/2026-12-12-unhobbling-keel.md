@@ -561,7 +561,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 
 **Done when:** `tests/test-eval-harness.sh` passes and `tests/test-doc-claims.sh` passes.
 
-- [ ] **Step 6.1: Build it test first**
+- [x] **Step 6.1: Build it test first** Note: behaviour 4: the Record names the stream-json form gate.sh dispatches with and cites tests/evals/README.md, since a harness check refuses dispatch flags in a scenario body
 
 Follow `keel:tdd` for behaviours 1 to 5: write the harness check for behaviours 1 to 3 first, run it,
 and watch it fail because neither fixture exists; then build the fixtures and scenarios, update the
@@ -574,7 +574,7 @@ Quote the failing output in your report.
 Run: the lint command from Global constraints, and `tests/validate-citations.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 6.2: Hand over**
+- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: pass at tree db891a5ec63c2f42e550f6d75eabe9a918d892fc
 
 ```bash
 git add tests/evals/fixtures/execute-a-three-task-plan-delegated tests/evals/fixtures/execute-a-three-task-plan-inline \

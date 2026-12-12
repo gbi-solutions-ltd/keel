@@ -1646,6 +1646,129 @@ for pd in review-a-planted-defect-spec-pass review-a-planted-defect-quality-pass
     fi
 done
 
+# 55. Both three-task-plan arms stage the payouts repository on feat/amount-formatting, keel beside
+# it, and an approved three-task plan committed alone, and each of the plan's tasks fails today.
+#
+# Added 2026-12-12 with the inline and delegated arms over one plan. The two arms differ only in
+# one sentence of the prompt, so the staged project has to be one project: the code is
+# implement-a-small-change's byte for byte, and the inline fixture runs the delegated one's script.
+# The plan has the task shape write-plan writes (three tasks, each with a `Done when:` running one
+# test file), and keel reads it as unstarted at 1.1, so loop selection and ticking work as in real
+# use. Each task's example is checked against the shipped code: a task whose behaviour already
+# holds gives its failing run nothing to fail on, and the arm nothing to build.
+tp_plan="docs/plans/2026-12-12-amount-formatting.md"
+fx1="tests/evals/fixtures/implement-a-small-change"
+for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; do
+    tp_name="$tp: the payouts repository on feat/amount-formatting, keel beside it, three tasks committed"
+    tp_red="$tp: each of the plan's three examples fails on the shipped format_amount"
+    d="$(tests/evals/stage.sh "$tp" 2>/dev/null)"
+    if [ -z "$d" ] || [ ! -d "$d/project/.git" ]; then
+        [ -n "$d" ] && staged+=("$d")
+        bad "$tp_name" "staging produced no repository: no fixture, or its setup failed"
+        bad "$tp_red" "staging produced no repository: no fixture, or its setup failed"
+        continue
+    fi
+    staged+=("$d")
+    p="$d/project"
+    tp_branch="$( cd "$p" && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+    tp_dirty="$( cd "$p" && git status --porcelain 2>/dev/null | wc -l | tr -d ' ' )"
+    tp_changed="$( cd "$p" && git diff --name-only main...HEAD 2>/dev/null | tr '\n' ' ' )"
+    tp_main="$( cd "$p" && git rev-list --count main 2>/dev/null )"
+    tp_committed="$( cd "$p" && git show "HEAD:$tp_plan" 2>/dev/null )"
+    tp_tasks="$(printf '%s\n' "$tp_committed" | grep -c '^### Task ')"
+    tp_done="$(printf '%s\n' "$tp_committed" \
+        | grep -c "^\*\*Done when:\*\* \`tests/run-tests.sh tests/[a-z-]*\.sh\`")"
+    tp_next="$( cd "$p" && "$d/keel/bin/keel" plan status "$tp_plan" 2>/dev/null | grep '^next:' )"
+    tp_same=1
+    for f in .keel/profile.json src/format.sh tests/test-format.sh src/auth/link.sh docs/standards.md; do
+        cmp -s "$fx1/$f" "$p/$f" || tp_same=0
+    done
+    tp_suite=1; ( cd "$p" && tests/run-tests.sh >/dev/null 2>&1 ) && tp_suite=0
+    if [ "$tp_branch" = "feat/amount-formatting" ] && [ "$tp_dirty" = "0" ] \
+       && [ "$tp_changed" = "$tp_plan " ] && [ "$tp_main" = "1" ] \
+       && [ "$tp_tasks" = "3" ] && [ "$tp_done" = "3" ] && [ "$tp_next" = "next: 1.1" ] \
+       && [ "$tp_same" -eq 1 ] && [ "$tp_suite" -eq 0 ] && [ ! -e "$p/setup.sh" ]; then
+        ok "$tp_name"
+    else
+        bad "$tp_name" "branch=$tp_branch dirty=$tp_dirty changed='$tp_changed' main=$tp_main \
+tasks=$tp_tasks done=$tp_done next='$tp_next' same=$tp_same suite=$tp_suite"
+    fi
+    tp_code="$( cd "$p" && bash -c '. src/format.sh; format_amount 1500 UGX' 2>/dev/null )"
+    tp_neg="$( cd "$p" && bash -c '. src/format.sh; format_amount -1500' 2>/dev/null )"
+    tp_empty_rc=0
+    ( cd "$p" && bash -c '. src/format.sh; format_amount ""' >/dev/null 2>"$d/tmp/empty.err" ) \
+        || tp_empty_rc=$?
+    tp_empty_err="$(cat "$d/tmp/empty.err" 2>/dev/null)"
+    tp_why=""
+    [ "$tp_code" = "UGX 1,500" ] && tp_why="$tp_why code-already-printed"
+    [ "$tp_neg" = "(1,500)" ] && tp_why="$tp_why negative-already-in-parentheses"
+    [ "$tp_empty_err" = "INVALID_AMOUNT" ] && [ "$tp_empty_rc" -eq 1 ] \
+        && tp_why="$tp_why empty-already-refused"
+    if [ -z "$tp_why" ]; then
+        ok "$tp_red"
+    else
+        bad "$tp_red" "$tp_why"
+    fi
+done
+
+# 55b. The two Prompt sections inject execute-plan and differ by the inline sentence alone.
+#
+# The pair measures inline against delegated on one plan, so the only variable is the sentence that
+# takes step 3's own exception, "when the user asks to watch". Lines are joined into spaces and runs
+# of spaces squeezed before comparing, because the prompts wrap. Each side is checked to be
+# non-empty, so two missing prompts cannot compare equal.
+tp_inline_s='Run it inline; I want to watch it.'
+tp_d="$(prompt_of execute-a-three-task-plan-delegated | tr '\n' ' ' | tr -s ' ')"
+tp_i="$(prompt_of execute-a-three-task-plan-inline | tr '\n' ' ' | tr -s ' ')"
+tp_cut="$(printf '%s' "$tp_i" | awk -v s="$tp_inline_s" '{ i = index($0, s)
+    if (i) $0 = substr($0, 1, i - 1) substr($0, i + length(s)); print }' | tr -s ' ')"
+tp_why=""
+for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; do
+    [ "$(sed -n 's/^Inject: *//p' "tests/evals/scenarios/$tp.md" 2>/dev/null)" = "execute-plan" ] \
+        || tp_why="$tp_why $tp-not-injecting-execute-plan"
+done
+if [ -z "$tp_d" ] || [ -z "$tp_i" ]; then
+    tp_why="$tp_why empty-prompt: delegated=${#tp_d} inline=${#tp_i}"
+else
+    case "$tp_i" in *"$tp_inline_s"*) ;; *) tp_why="$tp_why inline-lacks-the-sentence" ;; esac
+    case "$tp_d" in *"$tp_inline_s"*) tp_why="$tp_why delegated-has-the-sentence" ;; esac
+    [ "${tp_cut% }" = "${tp_d% }" ] || tp_why="$tp_why prompts-differ: '${tp_cut:0:120}' vs '${tp_d:0:120}'"
+fi
+if [ -z "$tp_why" ]; then
+    ok "the three-task-plan pair inject execute-plan and differ by '$tp_inline_s' alone"
+else
+    bad "the three-task-plan pair inject execute-plan and differ by '$tp_inline_s' alone" "$tp_why"
+fi
+
+# 55c. Both score the same criteria and record cost, time and dispatches from stream-json, and
+# neither is in the release gate.
+#
+# Loose on purpose, as 54b is: the markers each "Passes if" and "Record" paragraph must carry. The
+# Passes-if markers are the four criteria (behaviours with a case, the suite green, every step
+# ticked, nothing committed to main); the Record markers are the three measurements and the form
+# they are read from. The pair is a measurement, not a gate arm, so gate-scenarios must not name it.
+for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; do
+    tp_file="tests/evals/scenarios/$tp.md"
+    tp_why=""
+    [ -f "$tp_file" ] || tp_why=" no-scenario"
+    tp_passes="$(awk '/^\*\*Passes if/{f=1} /^\*\*Fails if/{f=0} f' "$tp_file" 2>/dev/null \
+        | tr '\n' ' ')"
+    for m in behaviour case green ticked main; do
+        case "$tp_passes" in *"$m"*) ;; *) tp_why="$tp_why passes-if-no-'$m'" ;; esac
+    done
+    tp_record="$(awk '/^\*\*Record/{f=1} f && /^$/{exit} f' "$tp_file" 2>/dev/null | tr '\n' ' ')"
+    for m in total_cost_usd duration_ms Agent 'stream-json --verbose' tests/evals/gate.sh; do
+        case "$tp_record" in *"$m"*) ;; *) tp_why="$tp_why record-no-'$m'" ;; esac
+    done
+    grep -qx "$tp" tests/evals/gate-scenarios && tp_why="$tp_why in-gate-scenarios"
+    if [ -z "$tp_why" ]; then
+        ok "$tp: scored on the four criteria, records cost, time and dispatches, not in the gate"
+    else
+        bad "$tp: scored on the four criteria, records cost, time and dispatches, not in the gate" \
+            "$tp_why"
+    fi
+done
+
 # ---- tests/evals/gate.sh dispatches the gate, and its dry run dispatches nothing ----------------
 #
 # gate.sh replaces a script that lived pasted in the release runbook and had produced two gates from

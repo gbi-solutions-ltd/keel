@@ -24,6 +24,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   whose untested replay after a drained balance is refused, recording the catch and its cost.
 - `execute-plan`'s full loop runs one review per round, spec questions first, both verdicts on its
   first line; eval scenarios `review-a-missing-behaviour` and `review-a-planted-defect` run it.
+- Eval scenarios `execute-a-three-task-plan-delegated` and `-inline` run one three-task payouts
+  plan in each mode, on the same four criteria, recording cost, duration and `Agent` dispatches.
 
 ## 0.31.0 - 2026-11-23
 
