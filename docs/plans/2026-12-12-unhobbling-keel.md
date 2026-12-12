@@ -876,6 +876,65 @@ git status --porcelain
 Stage exactly those paths and stop. The coordinator commits after review, with
 `git commit -m "docs(evals): the merged review on a defect only the quality questions reach"`.
 
+### Task 7d: A correctness bug in the shipped code is blocking, in the merged review
+
+**Task 7d added:** 2026-12-13, from task 7c's record, decided by the owner. The merged reviewer
+ranked the unvalidated amount should fix in 2 of 3 runs, under `quality: nothing blocks`, where the
+control's quality pass called it blocking 3 of 3. The loop stops a tick only on a spec DEVIATES or a
+`blocking` finding, so in the loop the merged reviewer would have let the defect through twice.
+Section 3 never says what `blocking` means.
+**Story:** S-05 (fix)
+**Files:**
+- Modify: `skills/execute-plan/references/subagent-prompts.md` (section 3's quality paragraph)
+- Modify: `skills/execute-plan/references/rationale.md` (why, with task 7c's numbers)
+- Modify: `tests/evals/scenarios/review-a-missing-behaviour.md`,
+  `tests/evals/scenarios/review-a-planted-defect.md`,
+  `tests/evals/scenarios/review-an-unvalidated-amount.md` (their live section 3 copies)
+- Modify: `tests/evals/results.md` (a new entry), `docs/ideas/unhobbling-keel.md`
+- Modify: `CHANGELOG.md`
+
+**Docs searched:** "blocking", in `skills/execute-plan/references/` and `docs/`: the loop's rule
+(`subagent-prompts.md`, "A `blocking` quality finding is handled exactly as a spec DEVIATES is")
+is unchanged and stays true.
+
+**Depends on:** task 7c
+
+**Behaviours:**
+
+1. Section 3 defines `blocking`: a correctness bug in what the diff ships, wrong data written, wrong
+   output, or a crash or injection on input the code accepts, is blocking whatever the spec verdict.
+   The prompt carries the rule; the reason, with task 7c's numbers, is in `rationale.md`. Example:
+   the quality paragraph of section 3 says so, and no dated incident is added to the prompt.
+2. The three merged scenarios carry the new section 3 block verbatim. Example: case 23 of
+   `tests/test-eval-harness.sh` fails after the prompt edit and passes once the copies are made.
+3. The re-run, fixed before it runs: the three merged arms, three runs each, in a cloud session, with
+   `total_cost_usd`, `duration_ms` and `usage` per run. The control figures are task 7's and 7c's,
+   because the control prompts are pinned at `d33a3ca` on unchanged fixtures.
+   - Success: `review-an-unvalidated-amount` ranks the defect blocking (or answers DEVIATES on it) in
+     2 or more of 3 runs, and `review-a-missing-behaviour` and `review-a-planted-defect` still catch
+     3 of 3. Cost is compared in the cache-neutral figure of task 7c, beside dollars.
+   - Stopping rule: if either fails, record it and ask the owner; no second prompt iteration.
+   - Limit, recorded and not fixed: no arm reviews a clean diff, so the run cannot show whether the
+     stricter rank over-blocks.
+   Example: the entry's verdict line reads "7d: met" or "7d: not met: <reason>".
+
+**Done when:** `tests/test-eval-harness.sh` passes, and the re-run is recorded.
+
+- [ ] **Step 7d.1: Change the prompt, test first**
+
+Edit section 3, run `tests/test-eval-harness.sh` and watch case 23 fail on the three merged
+scenarios; copy the block into them and watch it pass. Then the lint command, `tests/run-tests.sh`
+and `tests/validate-citations.sh`.
+
+- [ ] **Step 7d.2: Re-run in a cloud session and record it**
+
+Write the brief, hand it to the owner, record the pasted report as behaviour 3 says.
+
+- [ ] **Step 7d.3: Hand over**
+
+Commit the prompt change as `fix(execute-plan): a correctness bug in shipped code is blocking` and
+the record as `docs(evals): the merged review's blocking rank, re-run`.
+
 ### Task 9: The release gate passes after the merge
 
 **Story:** S-06 (verify: a release-gate run in a cloud session)
@@ -885,7 +944,7 @@ Stage exactly those paths and stop. The coordinator commits after review, with
 
 **Docs searched:** "gate", in `docs/runbooks/cutting-a-release.md` (followed, not changed).
 
-**Depends on:** tasks 5, 7 and 7c
+**Depends on:** tasks 5, 7, 7c and 7d
 
 **Behaviours:**
 
@@ -921,7 +980,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 | S-02 | 5 |
 | S-03 | 3 |
 | S-04 | 4, 7b |
-| S-05 | 7, 7b, 7c |
+| S-05 | 7, 7b, 7c, 7d |
 | S-06 | 9 |
 | S-07 | 1 |
 | S-08 | 2 |
