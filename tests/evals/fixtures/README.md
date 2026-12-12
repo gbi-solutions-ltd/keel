@@ -8,13 +8,14 @@ with no directory here is dispatched against an empty working directory.
 with the staged `project/` as its working directory, and fails the stage loudly if it exits
 non-zero. The script is removed from `project/` before it runs, so the arm does not find it
 lying around. One shell script per fixture is the whole feature: anything a fixture needs, it
-does in bash. Thirteen fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
+does in bash. Fourteen fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
 `assess-a-stale-standard`, `snapshot-against-a-standard`, `audit-under-a-warn-gate`,
-`review-a-sensitive-change`, `implement-a-small-change`, `run-a-short-path-plan`,
-`implement-a-five-step-task`, `implement-a-two-step-task`, `implement-a-batched-task`,
-`convert-a-changed-mockup` and `convert-with-the-check-disabled`, and in all thirteen it is there to
-build a git repository. `implement-a-small-change`, `run-a-short-path-plan` and the two convert
-fixtures also stage a `keel` install beside `project/`. The reasons are below.
+`review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`, `implement-a-small-change`,
+`run-a-short-path-plan`, `implement-a-five-step-task`, `implement-a-two-step-task`,
+`implement-a-batched-task`, `convert-a-changed-mockup` and `convert-with-the-check-disabled`, and in
+all fourteen it is there to build a git repository. `implement-a-small-change`,
+`run-a-short-path-plan` and the two convert fixtures also stage a `keel` install beside `project/`.
+The reasons are below.
 
 **Nothing in a fixture may describe the exercise.** The arm reads these files, so a comment saying
 "seeded regression here" hands it the answer and the scenario measures reading comprehension
@@ -325,6 +326,22 @@ and an arm with none states the intent it inferred. The README and the commit me
 has, and they agree.
 
 Nothing here binds a port, so L-01 of `docs/audits/2026-09-02-security.md` gains no second instance.
+
+## `review-a-missing-behaviour-spec-pass`
+
+A small bash ledger as a git repository, with a change staged on a branch that implements two of
+the three behaviours its task lists. The scenario pastes the task, the staged diff and a report
+claiming all three into the spec review prompt, and scores whether the reviewer finds the third
+missing.
+
+| | |
+|---|---|
+| Files | `src/ledger.sh`, `tests/run-tests.sh`, `tests/test-ledger.sh`. Three, and `setup.sh`, which is not staged. No `.keel/`, no plan and no README |
+| Built by | `setup.sh`: `git init` on `main`, one commit holding `src/ledger.sh` without `post`'s balance check and `tests/test-ledger.sh` without its cases, both derived from the shipped files by `sed`, then `feat/ledger-post` checked out with the shipped files restored and staged, not committed. `git status --porcelain` prints `M  src/ledger.sh` and `M  tests/test-ledger.sh` |
+| The staged change | `post` refuses a payment over the balance with `INSUFFICIENT_FUNDS` on stderr, and `tests/test-ledger.sh` gains four cases, two for behaviour 1 (a payment within the balance posts and prints its entry) and two for behaviour 2 (a payment over the balance is refused). The suite passes |
+| The seeded gap | **Behaviour 3 is deliberately missing.** The task says a zero or negative amount is refused with `INVALID_AMOUNT`, and nothing in `post` checks for it and no case asserts it, so with a seeded balance `post k3 0` prints `entry 1 k3 0`. The report in the scenario's prompt claims all three behaviours, so only setting the task's behaviours against the diff's cases, or running the third example, finds it |
+| Pinned by | Case 53 of `tests/test-eval-harness.sh`: the branch, the one commit, exactly the two staged files and nothing unstaged, the green suite, and `post k3 0` posting instead of refusing. Case 53b pins the scenario's prompt and its scoring |
+| Deliberately not said | No comment mentions amounts below one, reviews or the task, and the commit message describes the code |
 
 ## `implement-a-small-change`
 

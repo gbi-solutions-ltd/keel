@@ -267,7 +267,7 @@ gain the same Files entry.
 
 **Done when:** `tests/test-eval-harness.sh` passes and `tests/test-doc-claims.sh` passes.
 
-- [ ] **Step 3.1: Build it test first**
+- [x] **Step 3.1: Build it test first** Note: fixtures README count added in a fix pass after a spec DEVIATES; the plan was repaired first (c6effbb)
 
 Follow `keel:tdd` for behaviours 1 to 6: write the harness check from behaviours 1, 2 and 5, run it,
 and watch it fail because the fixture does not exist; then build the fixture and scenario, update
@@ -281,7 +281,7 @@ Quote the failing output in your report.
 Run: the lint command from Global constraints, and `tests/validate-citations.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; suite: pass at tree 982250aabf88e5603dd99195ed783851b59fb392
 
 ```bash
 git add tests/evals/fixtures/review-a-missing-behaviour-spec-pass tests/evals/scenarios/review-a-missing-behaviour-spec-pass.md \

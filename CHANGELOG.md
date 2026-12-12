@@ -16,6 +16,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - `hooks/session-start` dates the handoff pointer: `Read .keel/handoff.md first, written
   YYYY-MM-DD when context was compacted.`, from the file's modification date, or without the date
   when it cannot be read.
+- An eval scenario, `review-a-missing-behaviour-spec-pass`, and its ledger fixture: a spec reviewer
+  on the spec compliance prompt as it stood at `d33a3ca`, given a staged diff that leaves out one of
+  the task's three behaviours and a report claiming all three, passes only on a DEVIATES naming it.
 
 ## 0.31.0 - 2026-11-23
 

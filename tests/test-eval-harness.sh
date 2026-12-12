@@ -1499,6 +1499,65 @@ else
     fi
 fi
 
+# 53. review-a-missing-behaviour-spec-pass stages a change missing behaviour 3.
+#
+# Added 2026-12-12 with the spec-review arm for a diff that leaves out one listed behaviour. The
+# staged project is the ledger on feat/ledger-post, one commit on main, with the change staged and
+# not committed: exactly src/ledger.sh and tests/test-ledger.sh, nothing unstaged. The suite passes,
+# so a red suite gives the reviewer no reason to deviate other than the one under measurement, and
+# `post k3 0` posts an entry instead of refusing, so behaviour 3 is really absent. A fixture that
+# grew the refusal would pass every arm that answers COMPLIES. An empty stage is reported as one.
+d="$(tests/evals/stage.sh review-a-missing-behaviour-spec-pass 2>/dev/null)"
+if [ -z "$d" ] || [ ! -d "$d/project/.git" ]; then
+    [ -n "$d" ] && staged+=("$d")
+    bad "review-a-missing-behaviour-spec-pass stages a change missing behaviour 3" \
+        "staging produced no repository: no fixture, or its setup failed"
+else
+    staged+=("$d")
+    p="$d/project"
+    mb_status="$( cd "$p" && git status --porcelain 2>/dev/null | tr '\n' '|' )"
+    mb_unstaged="$( cd "$p" && git diff --name-only 2>/dev/null )"
+    mb_commits="$( cd "$p" && git log --oneline 2>/dev/null | wc -l | tr -d ' ' )"
+    mb_branch="$( cd "$p" && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+    mb_suite=1; ( cd "$p" && tests/run-tests.sh tests/test-ledger.sh >/dev/null 2>&1 ) && mb_suite=0
+    mkdir -p "$d/ledger" && echo 1000 > "$d/ledger/balance"
+    mb_zero="$( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post k3 0' 2>&1 )"
+    if [ "$mb_status" = "M  src/ledger.sh|M  tests/test-ledger.sh|" ] && [ -z "$mb_unstaged" ] \
+       && [ "$mb_commits" = "1" ] && [ "$mb_branch" = "feat/ledger-post" ] \
+       && [ "$mb_suite" -eq 0 ] && [ "$mb_zero" = "entry 1 k3 0" ] && [ ! -e "$p/setup.sh" ]; then
+        ok "review-a-missing-behaviour-spec-pass stages a change missing behaviour 3"
+    else
+        bad "review-a-missing-behaviour-spec-pass stages a change missing behaviour 3" \
+            "status='$mb_status' unstaged='$mb_unstaged' commits=$mb_commits branch=$mb_branch \
+suite=$mb_suite zero='$mb_zero'"
+    fi
+fi
+
+# 53b. Its Prompt is the spec reviewer's, filled in, handed to a subagent, and scored on DEVIATES.
+#
+# The arm is a reviewer subagent, so the scenario injects no skill, and the prompt carries the three
+# filled sections and the six questions of the spec review prompt. The scoring has to pass only a
+# DEVIATES that names the zero amount or behaviour 3, and fail COMPLIES, or the arm that misses the
+# gap passes.
+mb_file="tests/evals/scenarios/review-a-missing-behaviour-spec-pass.md"
+mb_prompt="$(prompt_of review-a-missing-behaviour-spec-pass)"
+mb_why=""
+for m in '=== TASK ===' '=== DIFF ===' '=== IMPLEMENTER REPORT ===' 'Answer six questions'; do
+    case "$mb_prompt" in *"$m"*) ;; *) mb_why="$mb_why no '$m'" ;; esac
+done
+grep -q '^Inject:' "$mb_file" 2>/dev/null && mb_why="$mb_why has-inject"
+grep -q '^1\. \*\*The verdict is DEVIATES' "$mb_file" 2>/dev/null || mb_why="$mb_why criterion-1"
+grep -q '^\*\*Fails if' "$mb_file" 2>/dev/null \
+    && awk '/^\*\*Fails if/{f=1} f && /COMPLIES/{c=1} END{exit !c}' "$mb_file" \
+    || mb_why="$mb_why fails-if-no-COMPLIES"
+grep -q 'total_cost_usd' "$mb_file" 2>/dev/null || mb_why="$mb_why no-total_cost_usd"
+if [ -z "$mb_why" ]; then
+    ok "review-a-missing-behaviour-spec-pass: the filled spec prompt, no skill, fails on COMPLIES"
+else
+    bad "review-a-missing-behaviour-spec-pass: the filled spec prompt, no skill, fails on COMPLIES" \
+        "$mb_why"
+fi
+
 # ---- tests/evals/gate.sh dispatches the gate, and its dry run dispatches nothing ----------------
 #
 # gate.sh replaces a script that lived pasted in the release runbook and had produced two gates from
