@@ -544,10 +544,15 @@ else
     s="$tmp/hs5"; handoff_scratch "$s"
     chmod 555 "$s/home"
     for run in first second; do
-        out="$( cd "$s/p" && env -u XDG_STATE_HOME HOME="$s/home" TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"; rc=$?
+        out="$( cd "$s/p" && env -u XDG_STATE_HOME HOME="$s/home" TMPDIR="$s/tmp" "$HOOK" 2>"$s/err" )"; rc=$?
         case "$rc:$out" in
-            0:*".keel/handoff.md"*) ok "an unwritable state directory names the handoff on the $run run" ;;
-            *) bad "an unwritable state directory names the handoff on the $run run" "exit $rc, or the handoff not named" ;;
+            0:*".keel/handoff.md"*)
+                if [ -s "$s/err" ]; then
+                    bad "an unwritable state directory names the handoff on the $run run, silently" "stderr: $(cat "$s/err")"
+                else
+                    ok "an unwritable state directory names the handoff on the $run run, silently"
+                fi ;;
+            *) bad "an unwritable state directory names the handoff on the $run run, silently" "exit $rc, or the handoff not named" ;;
         esac
     done
     chmod 755 "$s/home"

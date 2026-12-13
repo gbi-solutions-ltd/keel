@@ -217,8 +217,7 @@ case "${XDG_STATE_HOME:-}" in
     /*) state="$XDG_STATE_HOME" ;;
     *)  case "${HOME:-}" in /*) state="$HOME/.local/state" ;; esac ;;
 esac
-seen=""
-[ -n "$state" ] && seen="$state/keel/handoff-seen/${PWD//\//_}"
+seen="${state:+$state/keel/handoff-seen/${PWD//\//_}}"
 if [ -s .keel/handoff.md ] && { [ -z "$seen" ] || [ .keel/handoff.md -nt "$seen" ]; }; then
     # The date says whether the summary is of the conversation just lost or of one weeks old.
     # `date -r <file> +%F` works in GNU and BSD date alike; a failure drops the date, not the hook.

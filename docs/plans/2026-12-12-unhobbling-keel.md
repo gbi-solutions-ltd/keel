@@ -1013,6 +1013,120 @@ pass. Then remove `|| true` and watch case 6 fail on the exit code, and restore 
 Commit as `fix(session-start): an unwritable marker never fails the hook or prints`, after the
 `hard_block_paths` approval the owner gives for `hooks`.
 
+### Tasks 11 to 16: the PR #23 follow-ups
+
+**Tasks 11 to 16 added:** 2026-12-13, by the owner: resolve every follow-up listed on PR #23 on
+this branch. Tasks 13 to 15 fix bugs on `main` that a `code-review` pass found outside this diff.
+Each task's commit carries its own CHANGELOG line. Tasks 11, 13 and 14 touch `hooks`, a
+`hard_block_paths` entry, so their commits ask.
+
+### Task 11: `session-start`'s state guard is folded into the assignment, and case 5 checks stderr
+
+**Story:** S-07 (fix). **Depends on:** task 10.
+**Files:** `hooks/session-start`, `tests/test-session-start.sh`, `CHANGELOG.md` (none: no behaviour
+changes).
+
+**Behaviours:**
+
+1. `seen` is set by `${state:+...}`, so no separate decision line is left to mutate: the review's
+   surviving mutant on `[ -n "$state" ] &&` no longer has a line. Example: cases 1 to 6 pass
+   unchanged.
+2. Case 5 asserts an empty stderr, as case 6 does. Example: case 5 with a mutant that drops
+   `2>/dev/null` from `mkdir -p` fails.
+
+**Done when:** `tests/test-session-start.sh` passes.
+
+- [x] **Step 11.1: Case 5 first, then the fold** Note: case 5's stderr check passed as written; dropping mkdir's 2>/dev/null made it fail (60/2), restored; the fold leaves 62 passed; routing: inline
+
+### Task 12: Prose, records and the runbook
+
+**Story:** S-05, S-06. **Depends on:** task 11.
+**Files:** `hooks/session-start` (two comment lines), `docs/05-token-and-memory-design.md`,
+`skills/execute-plan/references/rationale.md`, `docs/decisions/ADR-0002-delegated-execution-default.md`,
+`docs/decisions/ADR-0010-a-reviewers-git-is-held-by-a-hook.md`,
+`docs/runbooks/cutting-a-release.md`, `CHANGELOG.md`.
+
+**Behaviours:**
+
+1. The three past-tense passages the review named state the current rule and its reason. The
+   rationale's guess about what the reviewer thought becomes what was measured.
+2. ADR-0002 and ADR-0010 each carry a dated note that the full loop now dispatches one review per
+   round. Their decisions are unchanged.
+3. The runbook says to fetch the scenario files only after every arm has exited, because the
+   isolation check matches names and not contents (task 9's `/tmp/criteria9`).
+
+**Done when:** `tests/validate-citations.sh` and `tests/test-doc-claims.sh` pass.
+
+- [ ] **Step 12.1: Write them, then the checks**
+
+### Task 13: `sensitive-guard` reads git called by its path
+
+**Story:** none: a bug on `main`. **Depends on:** task 12.
+**Files:** `hooks/sensitive-guard`, `tests/test-sensitive-guard.sh`, `CHANGELOG.md`.
+
+**Behaviours:**
+
+1. A token whose last path component is `git` starts the walk. Example: `/usr/bin/git commit -am x`
+   with an unstaged change under a declared path asks, where it was silent.
+
+**Done when:** `tests/test-sensitive-guard.sh` passes.
+
+- [ ] **Step 13.1: Red, then the fix**
+
+### Task 14: `done-guard` counts `verify.test` only where it begins a command
+
+**Story:** none: a bug on `main`. **Depends on:** task 13.
+**Files:** `hooks/done-guard`, `tests/test-done-guard.sh`, `docs/profile-keys.md` if it states the
+substring rule, `CHANGELOG.md`.
+
+**Behaviours:**
+
+1. A command that only mentions `verify.test` is no run. Example: `git commit -m "tests/run-tests.sh
+   passes"` and `cat tests/run-tests.sh` after an edit still block.
+2. `verify.test` beginning a simple command, after the wrappers `leading()` drops, is a run, as whole
+   words. Example: `bash tests/run-tests.sh`, `cd x && tests/run-tests.sh` and
+   `tests/run-tests.sh tests/test-x.sh` count; with `make test`, `make test-unit` does not.
+3. A `verify.test` with no words after the wrappers (a bare `bash`) keeps the substring match, so it
+   never counts nothing. A command shlex cannot split falls back to the anchored expression, as the
+   scoped prefixes do.
+
+**Done when:** `tests/test-done-guard.sh` passes.
+
+- [ ] **Step 14.1: Red, then the fix**
+
+### Task 15: `merge-claude-md.sh` refuses reversed markers and writes in place
+
+**Story:** none: a bug on `main`. **Depends on:** task 14.
+**Files:** `lib/merge-claude-md.sh`, `bin/keel` if a new return code needs a message, the test file
+that covers `keel init`'s merge, `CHANGELOG.md`.
+
+**Behaviours:**
+
+1. An end marker before the start marker is reported as unbalanced (3), and the file is not
+   changed. Example: a CLAUDE.md with `keel:end` above `keel:start v1` keeps every line after
+   `keel init`.
+2. A merge writes the file's content in place, so its mode and a symlink survive. Example: a 0644
+   CLAUDE.md stays 0644; a CLAUDE.md that links to AGENTS.md is still a link and AGENTS.md holds
+   the block.
+
+**Done when:** the covering test file passes.
+
+- [ ] **Step 15.1: Red, then the fix**
+
+### Task 16: `date -r` is seen on Linux
+
+**Story:** S-08 (task 2 behaviour 2's evidence). **Depends on:** task 15.
+**Files:** none.
+
+**Behaviours:**
+
+1. The PR's ubuntu job (`Validate skills and templates`) runs `tests/test-session-start.sh` and
+   passes. Example: its run URL in the tick note.
+
+**Done when:** that job is green on the branch head.
+
+- [ ] **Step 16.1: Read the CI result**
+
 ## Story coverage
 
 | Story | Tasks |
