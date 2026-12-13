@@ -277,7 +277,7 @@ after: PASS. Quote the failing output in your report.
 Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
 reds this task did not cause, each named and matched against the start record.
 
-- [x] **Step 3.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; suite: red at tree 8e10d49f65970ab4ee2df07a3fd340f6a124d5fc tests/validate-citations.sh tests/test-harness-claims.sh (docs/prd/context-window-at-init.md cites lib/context_watch.py:210-213, shifted by task 1; repaired by task 3a) and tests/test-mockup-engine.sh (one 60s timeout under suite load; 511 of 511 pass alone, no task touches the engine)
+- [x] **Step 3.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; suite: red at tree 8e10d49f65970ab4ee2df07a3fd340f6a124d5fc tests/validate-citations.sh tests/test-harness-claims.sh (docs/prd/context-window-at-init.md cites lines 210 to 213 of lib/context_watch.py, shifted by task 1; repaired by task 3a) and tests/test-mockup-engine.sh (one 60s timeout under suite load; 511 of 511 pass alone, no task touches the engine)
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh
@@ -295,7 +295,7 @@ Paste the `git status --porcelain` output into your report.
 citation into `lib/context_watch.py` now lands on a blank line and `tests/validate-citations.sh`
 fails, which is the checkpoint red.
 **Files:**
-- Modify: `docs/prd/context-window-at-init.md` (the citation `lib/context_watch.py:210-213`, in the
+- Modify: `docs/prd/context-window-at-init.md` (the citation lines 210 to 213 of `lib/context_watch.py`, in the
   paragraph "Why the obvious fix is dangerous")
 - Modify: any other file `tests/validate-citations.sh` flags at the start of this task, and only those
 
@@ -308,7 +308,7 @@ fails, which is the checkpoint red.
 **Behaviours:**
 
 1. A flagged citation names its target by a phrase, not a line, so later tasks cannot move it
-   again. Example: `lib/context_watch.py:210-213` becomes `lib/context_watch.py#hard-stops the
+   again. Example: lines 210 to 213 of `lib/context_watch.py` becomes `lib/context_watch.py#hard-stops the
    session immediately`, a phrase `window_for`'s docstring holds today, and the sentence around it
    is otherwise unchanged.
 2. Records the validator does not flag are left alone (global constraints).
@@ -320,7 +320,7 @@ fails, which is the checkpoint red.
 There is no new test: the validator is the check, and it is red now.
 Run: `tests/validate-citations.sh`
 Expected before the repair: FAIL, `docs/prd/context-window-at-init.md:53` cites
-`lib/context_watch.py:210-213` and line 210 is blank. After: `OK`. Quote both.
+lines 210 to 213 of `lib/context_watch.py` and line 210 is blank. After: `OK`. Quote both.
 
 Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints).
 
