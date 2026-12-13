@@ -50,7 +50,7 @@ correction at `:149-150`. Today an unset project self-corrects: occupancy above 
 window is larger, because the API would have refused the request otherwise. Writing 200,000 into
 every profile would remove that. A 1M session in such a project would hard-stop at 170,000 tokens
 and never lift, with the user's only escape being to edit the file keel had just written. That is
-the precise failure `lib/context_watch.py:210-213` records the function as having been rewritten to
+the precise failure `lib/context_watch.py#hard-stops the session immediately` records the function as having been rewritten to
 prevent, found against a real 2.4MB transcript holding 401,247 tokens.
 
 ## 3. Goals and non-goals

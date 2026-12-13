@@ -315,7 +315,7 @@ fails, which is the checkpoint red.
 
 **Done when:** `tests/validate-citations.sh` prints `OK`.
 
-- [ ] **Step 3a.1: Build it test first**
+- [x] **Step 3a.1: Build it test first**
 
 There is no new test: the validator is the check, and it is red now.
 Run: `tests/validate-citations.sh`
@@ -324,7 +324,7 @@ lines 210 to 213 of `lib/context_watch.py` and line 210 is blank. After: `OK`. Q
 
 Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints).
 
-- [ ] **Step 3a.2: Hand over**
+- [x] **Step 3a.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add docs/prd/context-window-at-init.md
