@@ -14,7 +14,7 @@
 **Architecture:** no new component. `lib/context_watch.py` gains `compact_window()`, which finds the auto-compact window from the environment, Claude Code's settings files and the transcript's compaction records, and `_cached_measure` stores the smaller of that and the full window as the cached `win`. The full window comes from the event's `context_window.context_window_size` where present, remembered per session, and otherwise from `window_for` as today. `keel doctor` reports the auto-compact window through a new `compact-window` command on the library.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
-**Commits that ask:** tasks 1, 2, 3, 4, 5 and 6 (`lib/context_watch.py`, a `hard_block_paths` entry).
+**Commits that ask:** tasks 1, 2, 3, 4, 5 and 6 (`lib/context_watch.py`, a `hard_block_paths` entry). Task 3a stages no sensitive path.
 **Delivery:** pull-request
 **Suite start:** pass at 8cad167
 **Concurrent batches:** none. `keel plan batches` runs every task alone: every task modifies `lib/context_watch.py`, each depends on the one before, and no Files block is in the strict form.
@@ -288,6 +288,53 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 `git commit -s -m "feat(context-watch): learn the auto-compact window from automatic compactions"`.
 Paste the `git status --porcelain` output into your report.
 
+### Task 3a: Repair the citation task 1 moved
+
+**Task 3a added:** 2026-12-13, from the task-3 checkpoint red, decided by the coordinator.
+**Story:** none. This is a repair: task 1 added lines above `window_for`, so a record's line
+citation into `lib/context_watch.py` now lands on a blank line and `tests/validate-citations.sh`
+fails, which is the checkpoint red.
+**Files:**
+- Modify: `docs/prd/context-window-at-init.md` (the citation `lib/context_watch.py:210-213`, in the
+  paragraph "Why the obvious fix is dangerous")
+- Modify: any other file `tests/validate-citations.sh` flags at the start of this task, and only those
+
+**Docs searched:** none: the validator's output is the list.
+
+**Interfaces:** none.
+
+**Depends on:** task 3
+
+**Behaviours:**
+
+1. A flagged citation names its target by a phrase, not a line, so later tasks cannot move it
+   again. Example: `lib/context_watch.py:210-213` becomes `lib/context_watch.py#hard-stops the
+   session immediately`, a phrase `window_for`'s docstring holds today, and the sentence around it
+   is otherwise unchanged.
+2. Records the validator does not flag are left alone (global constraints).
+
+**Done when:** `tests/validate-citations.sh` prints `OK`.
+
+- [ ] **Step 3a.1: Build it test first**
+
+There is no new test: the validator is the check, and it is red now.
+Run: `tests/validate-citations.sh`
+Expected before the repair: FAIL, `docs/prd/context-window-at-init.md:53` cites
+`lib/context_watch.py:210-213` and line 210 is blank. After: `OK`. Quote both.
+
+Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints).
+
+- [ ] **Step 3a.2: Hand over**
+
+```bash
+git add docs/prd/context-window-at-init.md
+git status --porcelain
+```
+
+Stage exactly the files you repaired and stop. **Do not commit.** The coordinator commits after
+review, with `git commit -s -m "docs(prd): name a context-watch citation by phrase, not line"`.
+Paste the `git status --porcelain` output into your report.
+
 ### Task 4: Use the full window the event reports, and remember it
 
 **Story:** S-04
@@ -308,7 +355,7 @@ restated in task 6.
   measured afresh, bypassing the cache, so a cached 200000 window never denies a call that reports
   1000000. PreCompact leaves the `window` file in place: compaction does not change the window.
 
-**Depends on:** task 3
+**Depends on:** task 3a
 
 **Behaviours:**
 
@@ -338,8 +385,10 @@ Expected before the implementation: FAIL, behaviour 1's cached window reads 2000
 behaviour 2 warns at 75%.
 Expected after: PASS. Quote the failing output in your report.
 
-Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
-reds this task did not cause, each named and matched against the start record.
+Run the profile's lint command and `tests/validate-citations.sh`, repairing any citation it flags
+by a phrase rather than a line and staging that file too. Run no `tests/run-tests.sh` (suite
+checkpoints). Expected: PASS, or reds this task did not cause, each named and matched against the
+start record.
 
 - [ ] **Step 4.2: Hand over**
 
@@ -402,8 +451,10 @@ Run: `tests/test-keel-3.sh`, then `tests/test-keel.sh` and `tests/test-keel-5.sh
 Expected before the implementation: FAIL, no doctor line names an auto-compact window. Expected
 after: PASS. Quote the failing output in your report.
 
-Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
-reds this task did not cause, each named and matched against the start record.
+Run the profile's lint command and `tests/validate-citations.sh`, repairing any citation it flags
+by a phrase rather than a line and staging that file too. Run no `tests/run-tests.sh` (suite
+checkpoints). Expected: PASS, or reds this task did not cause, each named and matched against the
+start record.
 
 - [ ] **Step 5.2: Hand over**
 
