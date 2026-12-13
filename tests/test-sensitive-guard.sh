@@ -214,6 +214,16 @@ printf 'changed\n' >> "$r/src/auth/token.go"
 check "git called by its path is read as git: /usr/bin/git commit -am x" ask "$r" "/usr/bin/git commit -am x"
 rm -rf "$r"
 
+# A shell operator against git leaves one token to shlex, `a;git` or `(git`, which the walk read as
+# no git, the same silence as above.
+for cmd in 'true;git commit -am x' 'true&&git commit -am x' '(git commit -am x)'; do
+    r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth/**"'
+    : > "$r/src/auth/token.go"; git -C "$r" add -A; git -C "$r" commit -qm init
+    printf 'changed\n' >> "$r/src/auth/token.go"
+    check "a shell operator against git does not hide it: $cmd" ask "$r" "$cmd"
+    rm -rf "$r"
+done
+
 # And -a must not widen it to untracked files, which a commit would not include either.
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth/**"'
 : > "$r/src/ui/button.tsx"; git -C "$r" add -A; git -C "$r" commit -qm init

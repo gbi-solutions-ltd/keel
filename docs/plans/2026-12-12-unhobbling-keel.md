@@ -1068,6 +1068,9 @@ changes).
 
 1. A token whose last path component is `git` starts the walk. Example: `/usr/bin/git commit -am x`
    with an unstaged change under a declared path asks, where it was silent.
+2. git after a shell operator that shlex keeps in the same token is git. Example: `true;git commit
+   -am x`, `true&&git commit -am x` and `(git commit -am x)` ask. Added 2026-12-13 from the
+   security-guidance review of the task 13 commit.
 
 **Done when:** `tests/test-sensitive-guard.sh` passes.
 

@@ -49,8 +49,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   be written; before, it printed `Permission denied` on stderr.
 - `docs/runbooks/cutting-a-release.md` says to fetch the scenario files only after every arm has
   exited, since the isolation check matches names and not contents.
-- `hooks/sensitive-guard` reads git called by its path (`/usr/bin/git commit -am x`) as git; before,
-  such a commit of a `hard_block_paths` change went through without the ask.
+- `hooks/sensitive-guard` reads git called by its path (`/usr/bin/git commit -am x`) or written
+  against a shell operator (`true;git commit -am x`, `(git commit -am x)`) as git; before, such a
+  commit of a `hard_block_paths` change went through without the ask.
 
 ## 0.31.0 - 2026-11-23
 
