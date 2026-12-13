@@ -554,6 +554,7 @@ the coordinator.
 **Files:**
 - Modify: `lib/context_watch.py` (`compact_window`'s docstring only, unless a behaviour below fails)
 - Test: `tests/test-context-watch.sh`
+- Test: `tests/test-keel-3.sh` (behaviour 8, beside task 5's doctor cases)
 
 **Docs searched:** none: no behaviour changes, so no live document is made wrong.
 
@@ -582,12 +583,16 @@ the coordinator.
 7. `compact_window`'s docstring keeps the file's indentation and wraps at 100 columns, as
    `docs/standards.md` requires. Example: no line of that docstring is longer than 100 characters or
    starts at column 0.
+8. `keel doctor` names the two user-level sources. Example: with `autoCompactWindow` 700000 in the
+   user settings file under a scoped `HOME`, the doctor line contains "700000" and names the user
+   settings file; with `CLAUDE_CONFIG_DIR=<dir>` set on that command alone and 800000 in
+   `<dir>/settings.json`, it contains "800000" and "CLAUDE_CONFIG_DIR".
 
-**Done when:** `tests/test-context-watch.sh` passes.
+**Done when:** `tests/test-context-watch.sh` and `tests/test-keel-3.sh` pass.
 
 - [ ] **Step 7.1: Build it test first**
 
-Follow `keel:tdd` for behaviours 1 to 6: each guard already exists, so each case is expected to pass
+Follow `keel:tdd` for behaviours 1 to 6 and 8: each guard already exists, so each case is expected to pass
 on arrival; prove each can fail by breaking its guard once, watching the case go red, and restoring
 the file, and quote those runs. Then rewrap the docstring for behaviour 7.
 Run: `tests/test-context-watch.sh`
@@ -601,7 +606,7 @@ checkpoints). Expected: PASS.
 - [ ] **Step 7.2: Hand over**
 
 ```bash
-git add lib/context_watch.py tests/test-context-watch.sh
+git add lib/context_watch.py tests/test-context-watch.sh tests/test-keel-3.sh
 git status --porcelain
 ```
 
