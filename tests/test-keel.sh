@@ -1536,7 +1536,7 @@ fi
 rm -rf "$d"
 
 # Writing in place follows the link, so a CLAUDE.md linking outside the repository would have keel
-# write into a file it does not own, such as a cloned repository's link to ~/.bashrc. Refused.
+# write into a file it does not own, such as a cloned repository's link into $HOME. Refused.
 d="$(fixture node-ts)"
 o="$(mktemp -d)"; [ -d "$o" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 printf 'not keel\n' > "$o/outside.md" && ln -s "$o/outside.md" "$d/CLAUDE.md"
