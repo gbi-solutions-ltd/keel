@@ -958,11 +958,11 @@ the record as `docs(evals): the merged review's blocking rank, re-run`.
 
 **Done when:** there is no command. This is a release-gate run, checked against behaviours 2 and 3.
 
-- [ ] **Step 9.1: There is no test for this**
+- [x] **Step 9.1: There is no test for this** Note: gate run in the owner's cloud session at cd8edf5, not witnessed; recorded from the pasted report: 7 of 7 pass, $1.1129 against $2.9318 at 0.31.0; /tmp/criteria9 not matched by the isolation check, recorded
 
 Write the gate brief per the runbook, hand it to the owner, and record the pasted report.
 
-- [ ] **Step 9.2: Hand over**
+- [x] **Step 9.2: Hand over** Note: rounds: 1; routing: inline; also repaired one shifted citation in docs/ideas/unhobbling-keel.md that tests/validate-citations.sh flagged; staged, not committed; suite: pass at tree 0243860c714d7c987f3d82aebe4e6458776b8661
 
 ```bash
 git add tests/evals/results.md CHANGELOG.md
