@@ -972,6 +972,47 @@ git status --porcelain
 Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
 `git commit -m "docs(evals): release gate after the merged review"`.
 
+### Task 10: A marker that cannot be written never fails the hook, and the ship review's citation
+
+**Task 10 added:** 2026-12-13, from the ship gate's `review-code` rubric pass on `95d571a`,
+decided by the owner. Removing the `|| true` that ends the marker write in `hooks/session-start`
+left every case passing; with the marker directory present but read-only, that hook exits 1 and
+prints nothing. In the same state the shipped hook prints `Permission denied` on stderr, because
+`2>/dev/null` follows the redirection it is meant to cover.
+**Story:** S-07 (fix), S-05 (citation)
+**Files:**
+- Modify: `hooks/session-start` (the marker write)
+- Modify: `tests/test-session-start.sh` (case 6)
+- Modify: `skills/execute-plan/references/subagent-prompts.md` (one citation)
+- Modify: `CHANGELOG.md`
+
+**Docs searched:** "ADR-0007", in `skills/` and `docs/`: ADR-0007 is the rejected decision about
+tiering the TDD cycle and never mentions review. No ADR decides the per-task quality review
+(ADR-0002 mentions both passes in passing), and the sentence already gives its reason, the
+2026-12-12 measurement, so the citation is dropped rather than replaced.
+
+**Depends on:** task 9
+
+**Behaviours:**
+
+1. A marker directory that exists but cannot be written leaves the hook at exit 0, naming the
+   handoff, with nothing on stderr. Example: `$XDG_STATE_HOME/keel/handoff-seen` at mode 555, two
+   runs, each exit 0 with `.keel/handoff.md` in the context and an empty stderr. Skipped as root.
+2. `subagent-prompts.md` no longer cites ADR-0007 for the quality questions in the full loop.
+
+**Done when:** `tests/test-session-start.sh` passes, and so do the lint command and
+`tests/run-tests.sh`.
+
+- [x] **Step 10.1: Case 6, red, then the fix** Note: RED witnessed: case 6 failed on stderr (Permission denied) before the fix; GREEN 62 passed; removing || true made case 6 fail on exit 1, restored
+
+Add case 6 and watch it fail on stderr; move `2>/dev/null` in front of the redirection; watch it
+pass. Then remove `|| true` and watch case 6 fail on the exit code, and restore it.
+
+- [x] **Step 10.2: The citation, then hand over** Note: rounds: 1; routing: inline; ADR-0007 citation dropped, not replaced, since no ADR decides it; review: the ship gate's rubric re-review; suite: pass at tree 09ea3928e42a64be7b56f7cda67c0a8b36bdffc8
+
+Commit as `fix(session-start): an unwritable marker never fails the hook or prints`, after the
+`hard_block_paths` approval the owner gives for `hooks`.
+
 ## Story coverage
 
 | Story | Tasks |
