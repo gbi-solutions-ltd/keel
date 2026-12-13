@@ -1513,6 +1513,25 @@ cmp -s "$d.before" "$d/CLAUDE.md" && ok "markers on one line are reported, and C
   || bad "markers on one line are reported, and CLAUDE.md is unchanged" "init changed it"
 rm -rf "$d" "$d.before"
 
+# A write into CLAUDE.md that fails keeps the merged copy and names it on stderr. Skipped as root,
+# which can write a read-only file.
+if [ "$(id -u)" -ne 0 ]; then
+  d="$(fixture node-ts)"
+  ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+  cp "$d/CLAUDE.md" "$d.before" && chmod 444 "$d/CLAUDE.md"
+  err="$( cd "$d" && "$KEEL" init -y 2>&1 >/dev/null )"
+  kept="$(printf '%s\n' "$err" | sed -n 's/.*the merged copy is kept at //p' | head -1)"
+  if [ -n "$kept" ] && [ -f "$kept" ] && grep -qF '<!-- keel:start' "$kept" && cmp -s "$d.before" "$d/CLAUDE.md"; then
+    ok "a failed write into CLAUDE.md keeps the merged copy and names it"
+  else
+    bad "a failed write into CLAUDE.md keeps the merged copy and names it" "stderr: ${err:0:160}"
+  fi
+  chmod 644 "$d/CLAUDE.md"; [ -n "$kept" ] && rm -f "$kept"
+  rm -rf "$d" "$d.before"
+else
+  printf '  SKIP  a failed write into CLAUDE.md keeps the merged copy (running as root)\n'
+fi
+
 # The merge writes the file's content in place, so its mode and a symlink survive. Through a
 # temporary file and mv, CLAUDE.md came back 0600 and a link became a separate regular file.
 mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }   # GNU first: its -f exits 0

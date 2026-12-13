@@ -216,6 +216,7 @@ rm -rf "$r"
 
 # A shell operator against git leaves one token to shlex, `a;git` or `(git`, which the walk read as
 # no git, the same silence as above.
+# shellcheck disable=SC2016  # the backtick and $( ) are the commands under test, kept literal
 for cmd in 'true;git commit -am x' 'true&&git commit -am x' '(git commit -am x)' \
            '`git commit -am x`' 'echo $(git commit -am x)'; do
     r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth/**"'

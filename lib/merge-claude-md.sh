@@ -48,17 +48,20 @@ check_markers() {
 }
 
 # The write truncates the file before filling it, so a failure part way (a full disk) leaves it
-# short. The merged copy is then kept and named, not deleted with the original's content.
-keep_or_drop() {   # keep_or_drop <tmp> <file> <rc>
-    if [ "$3" -eq 0 ]; then rm -f "$1"
-    else printf 'keel: writing %s failed; the merged copy is kept at %s\n' "$2" "$1" >&2; fi
+# short. The merged copy is then kept and named, not deleted with the original's content. Called
+# only once the copy is complete: a failure building it leaves the file untouched and the copy
+# partial, so that copy is simply removed.
+write_merged() {   # write_merged <tmp> <file>
+    if cat "$1" > "$2"; then rm -f "$1"; return 0; fi
+    printf 'keel: writing %s failed; the merged copy is kept at %s\n' "$2" "$1" >&2
+    return 1
 }
 
 # merge_block <file> <block-file>
 # The result is written into the file, not moved over it, so its mode and a symlink survive: mv of a
 # mktemp file left CLAUDE.md 0600, and replaced a link with a separate regular file.
 merge_block() {
-    local f="$1" block="$2" tmp rc
+    local f="$1" block="$2" tmp
     if links_outside "$f"; then
         printf 'keel: %s links outside this repository; not writing through it\n' "$f" >&2
         return 4
@@ -69,14 +72,14 @@ merge_block() {
     tmp="$(mktemp)"
     if ! grep -qF "$MARK_START" "$f"; then
         # Append, separated by a blank line, leaving the project's content first.
-        { cat "$f"; printf '\n'; cat "$block"; } > "$tmp" && cat "$tmp" > "$f"
-        rc=$?; keep_or_drop "$tmp" "$f" "$rc"; return $rc
+        { cat "$f"; printf '\n'; cat "$block"; } > "$tmp" || { rm -f "$tmp"; return 1; }
+        write_merged "$tmp" "$f"; return
     fi
     # Replace between the markers, keeping everything either side.
     awk -v start="$MARK_START" -v end="$MARK_END" -v blockfile="$block" '
         index($0, start) { while ((getline line < blockfile) > 0) print line; skip=1; next }
         index($0, end)   { skip=0; next }
         !skip            { print }
-    ' "$f" > "$tmp" && cat "$tmp" > "$f"
-    rc=$?; keep_or_drop "$tmp" "$f" "$rc"; return $rc
+    ' "$f" > "$tmp" || { rm -f "$tmp"; return 1; }
+    write_merged "$tmp" "$f"
 }
