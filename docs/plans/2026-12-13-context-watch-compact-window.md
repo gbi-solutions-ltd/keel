@@ -1,0 +1,490 @@
+# Context-watch measures against the auto-compact window, Implementation Plan
+
+> **For agentic workers:** use `keel:execute-plan` to implement this task by task.
+> Steps are checkboxes with ids, `**Step <task>.<step>: ...**`. Find your place with
+> `keel plan status <this file>` and tick with `keel plan tick <this file> <id>`, on output you
+> read; where `keel` cannot run, tick by hand.
+> A box for a step you did not perform yourself is ticked only with a note naming what you did
+> and did not witness (`--note <text>`), or left unticked and reported.
+> **REQUIRED SUB-SKILL:** `keel:tdd` for every task.
+
+**Goal:** context-watch takes its warn and stop thresholds of the smaller of the full window and Claude Code's auto-compact window, so a 1M session is warned and stopped before it is compacted.
+**Stories:** S-01 to S-06 (`docs/stories/context-watch-compact-window.md`). Plan approved by Bernard, 2026-12-13.
+**ADRs:** ADR-0017 (suite checkpoints)
+**Architecture:** no new component. `lib/context_watch.py` gains `compact_window()`, which finds the auto-compact window from the environment, Claude Code's settings files and the transcript's compaction records, and `_cached_measure` stores the smaller of that and the full window as the cached `win`. The full window comes from the event's `context_window.context_window_size` where present, remembered per session, and otherwise from `window_for` as today. `keel doctor` reports the auto-compact window through a new `compact-window` command on the library.
+**Implementer routing:** inherit
+**Suite checkpoints:** every 3 tasks
+**Commits that ask:** tasks 1, 2, 3, 4, 5 and 6 (`lib/context_watch.py`, a `hard_block_paths` entry).
+**Delivery:** pull-request
+**Concurrent batches:** none. `keel plan batches` runs every task alone: every task modifies `lib/context_watch.py`, each depends on the one before, and no Files block is in the strict form.
+
+## Global constraints
+
+- Verify commands, from `.keel/profile.json`: test `tests/run-tests.sh`, one test `tests/{name}`
+  (for example `tests/test-context-watch.sh`), lint `shellcheck -x bin/keel bin/keel-fleet lib/*.sh
+  lib/harness/*.sh tests/*.sh tests/evals/run.sh tests/evals/stage.sh tests/evals/gate.sh
+  tests/evals/isolation-check.sh hooks/session-start hooks/context-watch hooks/sensitive-guard
+  hooks/done-guard hooks/review-guard`. No typecheck, format or build command exists.
+- Never start on `main`. Work on `fix/context-watch-compact-window`.
+- `hard_block_paths`: `hooks`, `lib/harness`, `settings.json`, `.github/workflows`,
+  `templates/ci-review.yml`, `lib/context_watch.py`. Every task here stages `lib/context_watch.py`,
+  so `hooks/sensitive-guard` asks the person at each commit.
+- The watchdog is advisory and fails silently: no new code path may write to stderr or exit non-zero
+  on a missing, unreadable or malformed file or value (PRD NFR-03; `hooks/context-watch` header).
+- An ordinary turn served from the measurement cache must read nothing new: settings files and the
+  transcript's compaction records are read only where `_cached_measure` misses its cache (NFR-01).
+  The cache line stays `ts tok win`, three integers (NFR-02), so `hooks/context-watch` is not
+  changed.
+- Tests never read the real user's settings or environment (NFR-04), and scope every override to
+  one command, as `tests/run-tests.sh`'s header requires: task 1 changes the `fire` helper in
+  `tests/test-context-watch.sh` to run the hook under `env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u
+  CLAUDE_CONFIG_DIR HOME="$work/home"`, and every new direct `python3 "$LIB"` call is scoped the same
+  way. A case that needs the variable, `CLAUDE_CONFIG_DIR` or `KEEL_CONTEXT_WINDOW` sets it on that
+  command alone.
+- Test state stays out of the live state directory: every new case that writes a `.measure`,
+  `.stop` or `.window` file runs with a nested `TMPDIR` under `$work`, as the existing nosession
+  cases do, and uses a session id ending in `-$$`, so a rerun or a real session cannot satisfy it.
+  `statedir` is assigned partway through the test file; a new case placed before that line derives
+  its own state path rather than reading `statedir`.
+- The call in `hook()` keeps the literal text `configured=(profile.get("gates") or {}).get("context_window")`,
+  which `templates/profile.schema.json` and `docs/profile-keys.md` cite as the key's reader; a task
+  that must change it updates both citations in the same task.
+- An existing assertion whose result changes under this plan is changed in the same task, with a
+  comment giving the reason; none is deleted to make the suite pass (NFR-05).
+- `KEEL_CONTEXT_WINDOW`, where set, is the measurement window exactly as today, bounded only by
+  `LONG_WINDOW`, and overrides everything this plan adds (FR-06).
+- `gates.context_window` keeps its meaning, a floor on the full window. No profile is edited and
+  `SCHEMA_VERSION` does not move (FR-07).
+- Every `mktemp -d` result in a test is checked:
+  `[ -d "$x" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }`.
+- Never write the em dash or en dash, anywhere: code, comments, docs, commit messages.
+- A change lands with every live document it makes wrong (project `CLAUDE.md`). Task 6 restates
+  them and adds the one `CHANGELOG.md` line, under `## Unreleased`.
+- `tests/validate-citations.sh` checks citations. Repair the citations it flags in live documents.
+  Do not look for shifted citations in records (`docs/plans`, `docs/prd`, `docs/stories`,
+  `docs/architecture`, `docs/decisions`, `docs/audits`, `docs/ideas`, `docs/07-open-decisions.md`,
+  `docs/harness-support.md`, the eval fixtures, released `CHANGELOG.md` entries).
+- Commit messages: conventional style, title and body only, signed off with `git commit -s` (DCO,
+  `CONTRIBUTING.md`); no other trailer.
+
+---
+
+### Task 1: Take the thresholds of the auto-compact window, with the 400K default
+
+**Story:** S-01 (fix)
+**Files:**
+- Modify: `lib/context_watch.py` (new `compact_window` and `DEFAULT_COMPACT_WINDOW`; `_cached_measure`; `hook`)
+- Test: `tests/test-context-watch.sh` (the `fire` helper, new cases, and the existing cases named in
+  behaviour 7)
+
+**Docs searched:** "context_window", "window_for", "of the window", "auto-compact". All hits are
+restated in task 6, after every source exists.
+
+**Interfaces:**
+- Produces: `DEFAULT_COMPACT_WINDOW = 400_000`, beside `LONG_WINDOW`.
+- Produces: `compact_window(full, transcript=None, cwd=None)` returning `(window, source)`, a
+  positive int and a str. In this task its sources are `"default"` (400000, when `full` is at least
+  `LONG_WINDOW`) and `"full window"` (otherwise `full`). Tasks 2 and 3 add sources ahead of them.
+  The returned window is never above `full`. With `cwd=None` it reads no project settings, and with
+  `transcript=None` no compaction records: it never falls back to `os.getcwd()`.
+- Produces: `_cached_measure(path, session_id, configured=None, cwd=None)`. On a cache miss it takes
+  the full window from `window_for` as today; where `KEEL_CONTEXT_WINDOW` is set it uses that result
+  as the window and does not call `compact_window`; otherwise the window is
+  `compact_window(full, path, cwd)[0]`. `hook()` passes the event's `cwd`.
+
+**Depends on:** none
+
+**Behaviours:**
+
+1. A 1M session past 70% of 400000 is warned. Example: a `claude-opus-5-5` transcript at 300000
+   tokens, no `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `HOME` empty; a `UserPromptSubmit` prints the warn
+   text "Context is at 75%".
+2. A 1M session past 85% of 400000 is stopped. Example: the same at 345000 tokens; a `PreToolUse`
+   for `Bash` is denied with the stop instruction.
+3. A session whose full window is under 1,000,000 measures against the full window. Example: a
+   `claude-opus-5-5` transcript at 150000 tokens, below the 200000 tier, so the full window is
+   200000; a `UserPromptSubmit` prints "Context is at 75%".
+4. `KEEL_CONTEXT_WINDOW` overrides it. Example: `KEEL_CONTEXT_WINDOW=1000000` with the 345000 token
+   transcript; a `PreToolUse` for `Bash` prints nothing and is allowed.
+5. The cache keeps its shape. Example: after behaviour 1's event the session's `.measure` file
+   holds three integers whose third is `400000`.
+6. The `measure` and `handoff` commands on the library still report the full window (they are
+   diagnostics and take no event). Example: `python3 lib/context_watch.py measure <300000 token
+   opus-5-5 transcript>` prints `300001 1000000 30 claude-opus-5-5`.
+7. Two existing cases change, each with a comment giving the reason, neither deleted. "a 400k session
+   in a project written with 200000 is silent" now measures 400001 against 400000, so it asserts
+   the stop text instead; "gates.context_window is honoured, so 50 percent of 200k is 10 percent of
+   1m" keeps its assertion and its message is reworded to what it now shows. Any other case whose
+   result changes is listed in the report with its reason.
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 1.1: Build it test first**
+
+First scope the `fire` helper as the global constraints say, and run the file to confirm it is
+still 131 passing. Then follow `keel:tdd` for behaviours 1 to 7.
+Run: `tests/test-context-watch.sh`
+Expected before the implementation: FAIL, behaviours 1 and 2 fail because the window reads 1000000
+and the hook is silent. Expected after: PASS. Quote the failing output in your report.
+
+Run the profile's lint command. Run no `tests/run-tests.sh`: the plan header names suite
+checkpoints, so the coordinator runs the suite at checkpoints and hands you the last one's record as
+your start record. Expected: PASS, or reds this task did not cause, each named and matched against
+the start record.
+
+- [ ] **Step 1.2: Hand over**
+
+```bash
+git add lib/context_watch.py tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "fix(context-watch): take the thresholds of the auto-compact window"`. Paste the
+`git status --porcelain` output into your report; if it lists anything this task did not touch, say
+so and leave it unstaged.
+
+### Task 2: Read the auto-compact window from the variable and the settings files
+
+**Story:** S-02
+**Files:**
+- Modify: `lib/context_watch.py` (`compact_window`; new `parse_window`)
+- Test: `tests/test-context-watch.sh`
+
+**Docs searched:** "CLAUDE_CODE_AUTO_COMPACT_WINDOW", "autoCompactWindow". No hit in a live
+document; task 6 adds them.
+
+**Interfaces:**
+- Consumes: `compact_window(full, transcript=None, cwd=None)` and `DEFAULT_COMPACT_WINDOW`, from task 1.
+- Produces: `parse_window(value)` returning a positive int or `None`.
+- Produces: `compact_window` sources `"CLAUDE_CODE_AUTO_COMPACT_WINDOW"`,
+  `".claude/settings.local.json"`, `".claude/settings.json"` (both under `cwd`, skipped when `cwd` is
+  `None`) and the user settings file, tried in that order before task 1's two. The user settings
+  file is `$CLAUDE_CONFIG_DIR/settings.json` where that variable is set, with the source
+  `"$CLAUDE_CONFIG_DIR/settings.json"`, and otherwise `$HOME/.claude/settings.json`, with the source
+  `"~/.claude/settings.json"`, as `lib/harness/claude.sh` locates them. Where the value found is
+  capped by the full window, the source stays the one the value came from.
+
+**Depends on:** task 1
+
+**Behaviours:**
+
+1. `parse_window` reads what Claude Code reads. Examples: `"400k"` gives 400000; `"400K"` gives
+   400000; `"1M"` and `"1m"` give 1000000; `"250000"` gives 250000; the int `450000` gives 450000;
+   `"lots"`, `"0"`, `"-5"`, `""`, `None`, `True` and `"1.5M"` give `None`.
+2. The variable is used first. Example: `CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k`, a `claude-opus-5-5`
+   session at 500000 tokens (full window 1000000): a `PreToolUse` for `Bash` is allowed (83%,
+   where task 1's default reads 125% and denies), and at 515000 tokens it is denied (85%).
+3. The settings files are read in order. Example: `autoCompactWindow` 300000 in
+   `<cwd>/.claude/settings.local.json`, 500000 in `<cwd>/.claude/settings.json` and 700000 in
+   `$HOME/.claude/settings.json`: `compact_window(1000000, None, cwd)` gives `(300000,
+   ".claude/settings.local.json")`; with the local file removed, `(500000, ".claude/settings.json")`;
+   with that removed too, `(700000, "~/.claude/settings.json")`; with `CLAUDE_CONFIG_DIR=<dir>` and
+   800000 in `<dir>/settings.json`, `(800000, "$CLAUDE_CONFIG_DIR/settings.json")`.
+4. The variable beats the settings. Example: `CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000` and 500000 in
+   `.claude/settings.json` give `(250000, "CLAUDE_CODE_AUTO_COMPACT_WINDOW")`.
+5. An unusable value is skipped. Example: `CLAUDE_CODE_AUTO_COMPACT_WINDOW=lots` and `"1M"` in
+   `.claude/settings.json` give `(1000000, ".claude/settings.json")` against a full window of
+   1000000.
+6. A capped value keeps its source. Example: 600000 in `.claude/settings.json` against a full
+   window of 200000 gives `(200000, ".claude/settings.json")`. The window half already holds after
+   task 1; the source half is what fails first.
+7. A malformed settings file is passed over silently. Example: `.claude/settings.json` holding
+   `{not json` and nothing else set: `python3 "$LIB" hook` run directly (not through `fire`, whose
+   wrapper discards stderr) exits 0 with empty stderr, and `compact_window(1000000, None, cwd)` gives
+   `(400000, "default")`.
+8. A cached turn reads no settings. Example: a `claude-opus-5-5` session at 350000 tokens with
+   500000 in `.claude/settings.json`: a `UserPromptSubmit` prints "Context is at 70%"; the file is
+   changed to 900000; a second `UserPromptSubmit` in the same session within 20 seconds still prints
+   "Context is at 70%" (uncached it would read 38% and print nothing).
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 2.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 8: write each case from its example, run it, and watch it fail
+for the reason named, then write the minimal implementation and watch it pass.
+Run: `tests/test-context-watch.sh`
+Expected before the implementation: FAIL, `parse_window` is undefined and behaviours 2 to 6 read
+the default. Expected after: PASS. Quote the failing output in your report.
+
+Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
+reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 2.2: Hand over**
+
+```bash
+git add lib/context_watch.py tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "feat(context-watch): read the auto-compact window from the variable and settings"`.
+Paste the `git status --porcelain` output into your report.
+
+### Task 3: Learn the window from the session's automatic compactions
+
+**Story:** S-03
+**Files:**
+- Modify: `lib/context_watch.py` (`compact_window`; a reader for compaction records)
+- Test: `tests/test-context-watch.sh`
+
+**Docs searched:** "compact_boundary", "preTokens". Hits not listed: `docs/05` "A compaction reads
+as 0" (unchanged behaviour); task 6 adds the new source.
+
+**Interfaces:**
+- Consumes: `compact_window` with task 2's sources.
+- Produces: `compact_window` source `"transcript"`, tried after the settings files and before
+  `"default"`. A compaction record is a main-thread line with `"type": "system"`,
+  `"subtype": "compact_boundary"` and `"compactMetadata": {"trigger": "auto", "preTokens": <int>}`,
+  the shape `_compact_boundary` already recognises.
+
+**Depends on:** task 2
+
+**Behaviours:**
+
+1. An automatic compaction sets the window. Example: a `claude-opus-5[1m]` transcript (full
+   window 1000000 from the model string) holding an automatic compaction with `preTokens` 250000,
+   then a turn at 180000 tokens; a `UserPromptSubmit` prints "Context is at 72%". On a model string
+   with no `1m` marker the full window below 200000 is 200000 until task 4 supplies the event's
+   window, which is why this example names the marker.
+2. The largest automatic compaction wins (PRD Q3). Example: automatic compactions at 367000 and
+   then 232000 give `(367000, "transcript")`.
+3. A manual compaction is ignored. Example: only a `"trigger": "manual"` compaction at 120000 gives
+   `(400000, "default")`.
+4. A sidechain compaction is ignored. Example: an automatic compaction at 150000 with
+   `"isSidechain": true` gives `(400000, "default")`.
+5. An unusable `preTokens` is ignored. Example: `"preTokens": "big"` or `0` gives `(400000,
+   "default")`.
+6. The settings beat the transcript. Example: 500000 in `.claude/settings.json` and an automatic
+   compaction at 367000 give `(500000, ".claude/settings.json")`.
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 3.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 6. Lines are tested for the substring `compact_boundary`
+before being parsed as JSON, so a long transcript costs one pass of string checks, and only on a
+cache miss (NFR-01).
+Run: `tests/test-context-watch.sh`
+Expected before the implementation: FAIL, behaviours 1 and 2 read the 400000 default. Expected
+after: PASS. Quote the failing output in your report.
+
+Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
+reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 3.2: Hand over**
+
+```bash
+git add lib/context_watch.py tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "feat(context-watch): learn the auto-compact window from automatic compactions"`.
+Paste the `git status --porcelain` output into your report.
+
+### Task 4: Use the full window the event reports, and remember it
+
+**Story:** S-04
+**Files:**
+- Modify: `lib/context_watch.py` (`hook`, `_cached_measure`; a per-session `window` state file
+  through `_state_path`)
+- Test: `tests/test-context-watch.sh`
+
+**Docs searched:** "context_window_size", "model string". Hit not listed: `window_for`'s docstring,
+restated in task 6.
+
+**Interfaces:**
+- Consumes: `compact_window` with task 3's sources; `_state_path(session, suffix)`.
+- Produces: `_cached_measure(path, session_id, configured=None, cwd=None, event_window=None)`. A
+  positive int `event_window` is the full window and is written to `_state_path(session, "window")`
+  as one integer; with none, a remembered value is read from there; with neither, `window_for` gives
+  the full window as today. An event whose window differs from the remembered one is written and
+  measured afresh, bypassing the cache, so a cached 200000 window never denies a call that reports
+  1000000. PreCompact leaves the `window` file in place: compaction does not change the window.
+
+**Depends on:** task 3
+
+**Behaviours:**
+
+1. The event's window is used. Example: a `PreToolUse` for `Bash` carrying
+   `"context_window": {"context_window_size": 1000000}`, a `claude-opus-5-5` transcript at 150000
+   tokens: the cached window is 400000 and the hook prints nothing.
+2. A prompt uses the remembered window. Example: after behaviour 1's event in session `s1`, with the
+   measurement cache removed, a `UserPromptSubmit` with no `context_window` field at 150000 tokens:
+   the cached window is 400000 and nothing is printed (without the memory it reads 200000 and warns
+   at 75%).
+3. With neither, `window_for` decides. Example: a fresh session's `UserPromptSubmit` at 150000
+   tokens on `claude-opus-5-5` prints "Context is at 75%" (full window 200000).
+4. An unusable field is ignored. Example: `"context_window_size": "big"`, `0` or `-1`, or
+   `"context_window": 5`: the same result as behaviour 3, and no `window` state file is written.
+5. A session id naming a path is held to the state directory. Example: session `../x` writes no file
+   outside the state directory (the existing `_state_path` rule).
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 4.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 5. The suite's `fire` helper sends no `context_window` field;
+add an optional argument or a second helper rather than changing what existing cases send.
+Run: `tests/test-context-watch.sh`
+Expected before the implementation: FAIL, behaviour 1's cached window reads 200000 rather than
+400000 (its "prints nothing" half already passes, since a `PreToolUse` below 85% is silent), and
+behaviour 2 warns at 75%.
+Expected after: PASS. Quote the failing output in your report.
+
+Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
+reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 4.2: Hand over**
+
+```bash
+git add lib/context_watch.py tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "feat(context-watch): use and remember the full window the event reports"`.
+Paste the `git status --porcelain` output into your report.
+
+### Task 5: `keel doctor` names the auto-compact window and its source
+
+**Story:** S-05
+**Files:**
+- Modify: `lib/context_watch.py` (`main`: a `compact-window` command)
+- Modify: `bin/keel` (`doctor`, the context watchdog block after "context watchdog available")
+- Test: `tests/test-keel-3.sh` (beside the existing doctor window case)
+
+**Docs searched:** "context watchdog available", "doctor". Hits not listed: the doctor's existing
+window lines (kept; they report the full window, which is still true).
+
+**Interfaces:**
+- Consumes: `compact_window(full, transcript=None, cwd=None)`.
+- Produces: `python3 lib/context_watch.py compact-window <project>` prints `<window> <source>` for a
+  full window of `LONG_WINDOW` and no transcript, and exits 0. Example: `400000 default`. `main`
+  handles it before it calls `_measure_parts`, which would otherwise read the project directory as
+  a transcript.
+
+**Depends on:** task 4
+
+**Behaviours:**
+
+1. The default. Example: no variable and no `autoCompactWindow` in any settings file; `keel doctor`
+   prints a line containing "auto-compact window 400000" and "Claude Code's default", and saying a
+   session's own automatic compaction can lower it.
+2. A settings file. Example: `autoCompactWindow` 300000 in `.claude/settings.json`; the line
+   contains "300000" and ".claude/settings.json".
+3. The variable. Example: `CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k` in the shell; the line contains
+   "600000" and "CLAUDE_CODE_AUTO_COMPACT_WINDOW".
+4. No auto-compact line when the watchdog is off. Example: with `gates.context_watch` false the
+   doctor prints no auto-compact line (it already reports the watchdog disabled).
+5. `KEEL_CONTEXT_WINDOW` is named where it overrides. Example: with `KEEL_CONTEXT_WINDOW=500000` in
+   the shell, the auto-compact line also says `KEEL_CONTEXT_WINDOW` overrides it in this shell.
+6. The existing window lines, including their warning branches, are unchanged: they report the full
+   window, which is still what `gates.context_window` sets. Example: the existing assertion in
+   `tests/test-keel-3.sh` on the doctor window line passes untouched.
+7. The doctor stays within its python3 budget. Example: the existing cap of 10 starts in
+   `tests/test-keel.sh` and `tests/test-keel-5.sh` passes (one start is added, 8 to 9).
+
+**Done when:** `tests/test-keel-3.sh`, `tests/test-keel.sh` and `tests/test-keel-5.sh` pass.
+
+- [ ] **Step 5.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 7. Each case runs `keel doctor` under `env -u
+CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u CLAUDE_CONFIG_DIR HOME=<dir under the
+test's work directory>`, adding back only the variable it tests.
+Run: `tests/test-keel-3.sh`, then `tests/test-keel.sh` and `tests/test-keel-5.sh` for behaviour 7
+Expected before the implementation: FAIL, no doctor line names an auto-compact window. Expected
+after: PASS. Quote the failing output in your report.
+
+Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
+reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 5.2: Hand over**
+
+```bash
+git add lib/context_watch.py bin/keel tests/test-keel-3.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "feat(doctor): name the auto-compact window context-watch measures against"`.
+Paste the `git status --porcelain` output into your report.
+
+### Task 6: The documents say which window the thresholds are taken of
+
+**Story:** S-06
+**Files:**
+- Modify: `lib/context_watch.py` (`window_for`'s docstring: it describes the full window, and the
+  thresholds are now taken of the smaller of that and the auto-compact window; the module header's
+  sentence that all I/O is confined to the transcript and the handoff, which now also reads Claude
+  Code's settings files and writes a `.window` state file)
+- Modify: `bin/keel` (the `keel init` comment beside the written `context_window` and the doctor
+  comment opening "The window cannot be read from a session": since task 4 the full window is read
+  from tool events where Claude Code sends it)
+- Modify: `templates/profile.schema.json` (`gates.context_window`, `context_warn_pct` and
+  `context_stop_pct` descriptions)
+- Modify: `docs/profile-keys.md` (regenerated: `tests/generate-profile-keys.sh > docs/profile-keys.md`)
+- Modify: `docs/05-token-and-memory-design.md` (the context-watch section: the event table, the
+  "Escape hatches" paragraph, and the paragraph naming the `.stop` and `.measure` state files, which
+  gains `.window`)
+- Modify: `docs/prompting.md` and `templates/prompting-cheatsheet.md` (the "If it fires far too
+  early" bullet, in both)
+- Modify: `CHANGELOG.md` (one line under `## Unreleased`)
+
+**Docs searched:** "context_window", "KEEL_CONTEXT_WINDOW", "of the window", "auto-compact",
+"fires far too early", "cannot be read", "state files", "confined to", "CLAUDE_CONFIG_DIR". Hits not
+listed: the doctor's existing window messages (unchanged by task 5, behaviour 6: they report the full
+window); `docs/harness-support.md` (a record).
+
+**Interfaces:** none.
+
+**Depends on:** task 5
+
+**Behaviours:**
+
+1. The thresholds are described as taken of the smaller of the full window and the auto-compact
+   window, with the auto-compact window's sources in order. Example: the `context_warn_pct`
+   description reads "Percentage of the measurement window (the smaller of the full context window
+   and Claude Code's auto-compact window) at which the watchdog starts warning. Default 70."
+2. `gates.context_window` is described as a floor on the full window, not on what the thresholds
+   are taken of. Example: its description names `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and
+   `autoCompactWindow` as what moves the thresholds.
+3. The prompting bullet sends an early warning to the right setting. Example: "If it fires far too
+   early, check the auto-compact window `keel doctor` reports; set `KEEL_CONTEXT_WINDOW` to the real
+   size rather than turning the watchdog off." in both files.
+4. `docs/profile-keys.md` is the generator's output. Example: `tests/validate-skills.sh` passes,
+   whose drift check compares it with `tests/generate-profile-keys.sh`.
+5. One `CHANGELOG.md` line under `## Unreleased` names the change and the measured cause: 21 of 22
+   automatic compactions since 2026-12-03 came with no warning.
+6. `window_for`'s docstring names no file or network call, since a test scans its source, docstring
+   included, for strings such as `open(` and `json.load`. Example: "window_for reads nothing from
+   the filesystem or the network" still passes in `tests/test-context-watch.sh`.
+
+**Done when:** `tests/validate-skills.sh`, `tests/validate-citations.sh` and `tests/test-context-watch.sh` pass.
+
+- [ ] **Step 6.1: Build it test first**
+
+There is no new behaviour to test first here: the checks are the generated-file test and the
+citation validator. Edit the schema descriptions, regenerate `docs/profile-keys.md`, then edit the
+rest.
+Run: `tests/validate-skills.sh` after editing the schema and before regenerating
+Expected: FAIL, `docs/profile-keys.md` differs from the generator. After regenerating: PASS.
+Run: `tests/validate-citations.sh` and `tests/test-context-watch.sh`. Expected: OK and PASS.
+
+Run the profile's lint command. Run no `tests/run-tests.sh` (the coordinator runs the plan-end
+checkpoint after this task). Expected: PASS.
+
+- [ ] **Step 6.2: Hand over**
+
+```bash
+git add lib/context_watch.py bin/keel templates/profile.schema.json docs/profile-keys.md \
+        docs/05-token-and-memory-design.md docs/prompting.md templates/prompting-cheatsheet.md \
+        CHANGELOG.md
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "docs(context-watch): the thresholds are taken of the auto-compact window"`.
+Paste the `git status --porcelain` output into your report.
