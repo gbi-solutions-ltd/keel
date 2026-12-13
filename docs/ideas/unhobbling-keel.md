@@ -157,6 +157,9 @@ prompts caught the defect 3 of 3, and the merged round cost $0.3069 against $0.5
 met. But the merged reviewer ranked the defect lower, blocking once and should fix twice, where the
 control's quality pass called it blocking every time, and the loop does not stop a tick on a should
 fix: counted as gate stops, the merged reviewer stopped it in 1 of 3 rounds and the control in 3 of 3.
+Section 3 then defined `blocking` as a correctness bug in what the diff ships, and a re-run that day
+(`tests/evals/results.md`, "the merged review's blocking rank, re-run") ranked the defect blocking
+in 3 of 3, at $0.3169 a round, with the other two merged arms still catching 3 of 3.
 
 ## Open questions
 

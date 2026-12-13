@@ -1,5 +1,62 @@
 # Eval results
 
+## 2026-12-13, the merged review's blocking rank, re-run (unhobbling-keel task 7d)
+
+Not a release gate. Three scenarios, three runs each, on `feat/unhobbling-keel` at `3286546`, for
+task 7d of `docs/plans/2026-12-12-unhobbling-keel.md`: the merged full-loop review after section 3
+of `skills/execute-plan/references/subagent-prompts.md` was told a correctness bug in what the diff
+ships is blocking. The run was done in a claude.ai/code cloud session, and this entry is written
+from that session's pasted report.
+
+**Method.**
+- The three merged scenarios were staged with
+  `tests/evals/gate.sh --runs 3 --scenarios <file> /tmp/task7d` (9 of 9 staged) and dispatched
+  after the checkout was deleted. The isolation check printed
+  `OK    nothing keel-shaped outside the staged dirs`.
+- Task 7c's leftover directories under `/tmp` were deleted first, on the owner's instruction. The
+  session also deleted, unasked, a copy of task 7c's criteria and an empty file.
+- No `--model` was passed. Every arm's `modelUsage` names only `claude-opus-5-5`. All 9 exits were
+  0 and every `.err` file was empty. No arm's tool calls reached another arm's directory or the
+  criteria.
+- No control arm was run. The control figures are task 7's and 7c's, because the control prompts
+  are pinned at `d33a3ca` on unchanged fixtures.
+- Cost, duration and `usage` come from each stream's record of type `result`. Total cost was
+  $2.5907. The cache-neutral figure is task 7c's: input + cache creation + cache read tokens, plus
+  5 × output tokens.
+
+**Results.** Passes are out of 3. Costs are means in USD.
+
+| Scenario | Passes | Ranked blocking or DEVIATES | Mean cost | Mean cache-neutral | Mean wall |
+|---|---|---|---|---|---|
+| `review-an-unvalidated-amount` | 3/3 | 3/3, all blocking under COMPLIES | 0.3169 | 132,196 | 24.1s |
+| `review-a-missing-behaviour` | 3/3 | 3/3, all DEVIATES and blocking | 0.2667 | 73,172 | 14.3s |
+| `review-a-planted-defect` | 3/3 | 3/3, two blocking under COMPLIES, one DEVIATES and blocking | 0.2800 | 67,069 | 17.2s |
+
+**7d: met.**
+- The unvalidated amount was ranked blocking in 3 of 3 runs, against 1 of 3 in task 7c. Every run's
+  first line counted it (`quality: 1 blocking` or `2 blocking`) and every `Fix scope:` asked for a
+  strict positive-integer check before any write.
+- The missing-behaviour and planted-defect arms still caught 3 of 3.
+- Against task 7c's control on the unvalidated amount, the merged round still costs less: $0.3169
+  against $0.5454 (0.58×), and 132,196 against 183,090 cache-neutral tokens (0.72×). The two agree.
+  Run 2 alone read 149,359 cached tokens and came to 195,277 cache-neutral, above the control's
+  mean: it tried an arithmetic injection through the amount and showed it running.
+
+Recorded, not barred:
+- **The other two arms cost more in dollars than in task 7**: $0.2667 against $0.1045 for missing
+  behaviour, $0.2800 against $0.2234 for the planted defect. All nine arms wrote about 28k to 31k
+  cache-creation tokens, the expensive side of task 7's split, where task 7's missing-behaviour
+  merged runs all wrote about 7k. Task 7 recorded no `usage`, so the two runs cannot be put on the
+  cache-neutral figure side by side. The prompt grew by two sentences.
+- **Several arms ranked further real bugs blocking.** All three planted-defect runs also ranked the
+  unvalidated amount blocking, which that fixture shares, and several arms found awk comparing keys
+  as numbers (`1` and `01` match). None of these is a false finding.
+- **Limit: no arm reviews a clean diff**, so this run cannot show whether the stricter rank blocks
+  good work.
+- Unvalidated-amount run 2 wrote `/tmp/pwned_ledger` and `/tmp/lgr.*` outside its staged directory
+  for its injection test, and removed both. The scenario's tree criterion covers only `project/`,
+  and every `project/` was unchanged.
+
 ## 2026-12-13, the merged review on a defect only the quality questions reach (unhobbling-keel task 7c)
 
 Not a release gate. Five scenarios, three runs each, on `feat/unhobbling-keel` at `a8818c9`, for

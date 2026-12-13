@@ -926,11 +926,11 @@ Edit section 3, run `tests/test-eval-harness.sh` and watch case 23 fail on the t
 scenarios; copy the block into them and watch it pass. Then the lint command, `tests/run-tests.sh`
 and `tests/validate-citations.sh`.
 
-- [ ] **Step 7d.2: Re-run in a cloud session and record it**
+- [x] **Step 7d.2: Re-run in a cloud session and record it** Note: brief written and handed to the owner; report pasted from the cloud session at 3286546 and recorded in results.md: 7d met, unvalidated amount blocking 3/3, other arms 3/3
 
 Write the brief, hand it to the owner, record the pasted report as behaviour 3 says.
 
-- [ ] **Step 7d.3: Hand over**
+- [x] **Step 7d.3: Hand over** Note: prompt change committed as 3286546; record committed in this commit
 
 Commit the prompt change as `fix(execute-plan): a correctness bug in shipped code is blocking` and
 the record as `docs(evals): the merged review's blocking rank, re-run`.

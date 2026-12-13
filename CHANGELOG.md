@@ -40,6 +40,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   reach: it caught as often as the two-pass control, 3 of 3, at $0.3069 a round against $0.5454.
 - The full-loop reviewer (`execute-plan`'s section 3 prompt) ranks a correctness bug in the shipped
   code blocking, whatever the spec verdict, and is told a should fix does not stop the commit.
+- `tests/evals/results.md` records the merged review re-run with that rule: it ranked the
+  unvalidated amount blocking in 3 of 3 runs, against 1 of 3 before, at $0.3169 a round against the
+  control's $0.5454.
 
 ## 0.31.0 - 2026-11-23
 
