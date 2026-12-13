@@ -15,7 +15,7 @@ ranking, so both are answered.
 The order needs one dispatch, not two. In the 2026-12-12 measurement recorded in
 `docs/ideas/unhobbling-keel.md`, 14 spec passes answered COMPLIES and changed nothing, while the
 quality passes and their re-reviews found the defects that mattered. So the quality questions stay
-in every full-loop round (ADR-0007), and the second dispatch goes. The light loop keeps its one spec
+in every full-loop round, and the second dispatch goes. The light loop keeps its one spec
 pass, section 2, and no per-task quality review.
 
 ## 1. The implementer prompt

@@ -226,9 +226,11 @@ if [ -s .keel/handoff.md ] && { [ -z "$seen" ] || [ .keel/handoff.md -nt "$seen"
     CONTEXT="$CONTEXT
 Read .keel/handoff.md first, written ${when:+$when }when context was compacted."
     # Best-effort marker write: mkdir and the touch can each fail (e.g. a read-only state dir), and
-    # `|| true` covering either is the point, never fail the hook over this marker.
+    # `|| true` covering either is the point, never fail the hook over this marker. `2>/dev/null`
+    # comes first because redirections apply in order: after `> "$seen"` it would be too late to
+    # hide that redirection's own error.
     # shellcheck disable=SC2015
-    [ -n "$seen" ] && mkdir -p "$(dirname "$seen")" 2>/dev/null && : > "$seen" 2>/dev/null || true
+    [ -n "$seen" ] && mkdir -p "$(dirname "$seen")" 2>/dev/null && : 2>/dev/null > "$seen" || true
 fi
 
 ver=""

@@ -45,6 +45,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   control's $0.5454.
 - `tests/evals/results.md` records the release gate after the merged review: the seven arms pass,
   at $1.1129 against $2.9318 at 0.31.0.
+- `hooks/session-start` stays silent and exits 0 when its handoff marker directory exists but cannot
+  be written; before, it printed `Permission denied` on stderr.
 
 ## 0.31.0 - 2026-11-23
 

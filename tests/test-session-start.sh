@@ -553,6 +553,29 @@ else
     chmod 755 "$s/home"
 fi
 
+# 6. A marker directory that exists but cannot be written: mkdir -p succeeds, so only the marker
+# write itself fails, and it must neither fail the hook nor print. Case 5 never reaches that write.
+# Skipped as root, for case 5's reason.
+if [ "$(id -u)" -eq 0 ]; then
+    printf '  SKIP  an unwritable marker directory names the handoff every time (running as root)\n'
+else
+    s="$tmp/hs6"; handoff_scratch "$s"
+    mkdir -p "$s/state/keel/handoff-seen" && chmod 555 "$s/state/keel/handoff-seen"
+    for run in first second; do
+        out="$( cd "$s/p" && HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" 2>"$s/err" )"; rc=$?
+        case "$rc:$out" in
+            0:*".keel/handoff.md"*)
+                if [ -s "$s/err" ]; then
+                    bad "an unwritable marker directory names the handoff on the $run run, silently" "stderr: $(cat "$s/err")"
+                else
+                    ok "an unwritable marker directory names the handoff on the $run run, silently"
+                fi ;;
+            *) bad "an unwritable marker directory names the handoff on the $run run, silently" "exit $rc, or the handoff not named" ;;
+        esac
+    done
+    chmod 755 "$s/state/keel/handoff-seen"
+fi
+
 # ---- when the handoff was written ----------------------------------------------------------------
 #
 # The pointer carries the handoff's modification date, so a session can tell a summary of the
