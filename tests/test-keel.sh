@@ -1491,6 +1491,41 @@ if ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 ); then
 else ok "duplicate markers are reported, not silently fixed"; fi
 rm -rf "$d"
 
+# An end marker above the start marker counts as balanced, one of each, and the merge then printed
+# the block at the start marker and skipped every line after it, looking for an end it had passed.
+d="$(fixture node-ts)"
+printf '%s\n' '# My project' '<!-- keel:end -->' 'Between.' '<!-- keel:start v1 -->' 'old block' \
+  'My notes below the block.' > "$d/CLAUDE.md"
+cp "$d/CLAUDE.md" "$d.before"
+if ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 ); then
+  bad "reversed markers are reported" "init succeeded on an end marker above the start marker"
+else ok "reversed markers are reported, not merged"; fi
+cmp -s "$d.before" "$d/CLAUDE.md" && ok "reversed markers leave CLAUDE.md unchanged" \
+  || bad "reversed markers leave CLAUDE.md unchanged" "init changed it"
+rm -rf "$d" "$d.before"
+
+# The merge writes the file's content in place, so its mode and a symlink survive. Through a
+# temporary file and mv, CLAUDE.md came back 0600 and a link became a separate regular file.
+mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }   # GNU first: its -f exits 0
+d="$(fixture node-ts)"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+chmod 644 "$d/CLAUDE.md"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+[ "$(mode_of "$d/CLAUDE.md")" = 644 ] && ok "a 0644 CLAUDE.md stays 0644 after the block is replaced" \
+  || bad "a 0644 CLAUDE.md stays 0644 after the block is replaced" "mode $(mode_of "$d/CLAUDE.md")"
+rm -rf "$d"
+d="$(fixture node-ts)"
+printf '# Shared notes\n' > "$d/AGENTS.md" && chmod 644 "$d/AGENTS.md" && ln -s AGENTS.md "$d/CLAUDE.md"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+if [ -L "$d/CLAUDE.md" ] && grep -qF '<!-- keel:start' "$d/AGENTS.md" && grep -q 'Shared notes' "$d/AGENTS.md" \
+   && [ "$(mode_of "$d/AGENTS.md")" = 644 ]; then
+  ok "a CLAUDE.md symlink stays a link, and its target takes the block and keeps its mode"
+else
+  bad "a CLAUDE.md symlink stays a link, and its target takes the block and keeps its mode" \
+    "link $( [ -L "$d/CLAUDE.md" ] && echo kept || echo replaced ), target mode $(mode_of "$d/AGENTS.md")"
+fi
+rm -rf "$d"
+
 # ---- the gitignored docs root --------------------------------------------
 
 d="$(fixture node-ts)"

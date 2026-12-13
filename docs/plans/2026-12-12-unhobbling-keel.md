@@ -1100,8 +1100,8 @@ substring rule, `CHANGELOG.md`.
 ### Task 15: `merge-claude-md.sh` refuses reversed markers and writes in place
 
 **Story:** none: a bug on `main`. **Depends on:** task 14.
-**Files:** `lib/merge-claude-md.sh`, `bin/keel` if a new return code needs a message, the test file
-that covers `keel init`'s merge, `CHANGELOG.md`.
+**Files:** `lib/merge-claude-md.sh`, `tests/test-keel.sh` (it covers `keel init`'s merge),
+`CHANGELOG.md`. `bin/keel` needs no change: return code 3 already names an unbalanced marker.
 
 **Behaviours:**
 
@@ -1114,7 +1114,7 @@ that covers `keel init`'s merge, `CHANGELOG.md`.
 
 **Done when:** the covering test file passes.
 
-- [ ] **Step 15.1: Red, then the fix**
+- [x] **Step 15.1: Red, then the fix** Note: RED witnessed: all four new cases failed (0/4) on a sourced extract; GREEN 4/4, then tests/test-keel.sh 315 passed; merge_block keeps returning the write's status; routing: inline
 
 ### Task 16: `date -r` is seen on Linux
 

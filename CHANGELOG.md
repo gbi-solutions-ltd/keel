@@ -54,6 +54,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   commit of a `hard_block_paths` change went through without the ask.
 - `hooks/done-guard` counts `verify.test` only where it begins a command, as whole words; before, a
   command that merely mentioned it, such as `cat tests/run-tests.sh`, counted as a test run.
+- `keel init` refuses a CLAUDE.md whose end marker sits above its start marker, which it used to
+  merge by dropping every line after the start marker, and writes CLAUDE.md in place, so its mode
+  and a symlink survive.
 
 ## 0.31.0 - 2026-11-23
 
