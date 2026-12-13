@@ -1536,6 +1536,15 @@ else ok "a CLAUDE.md linking outside the repository is refused"; fi
 [ "$(cat "$o/outside.md")" = "not keel" ] && ok "the link's target outside the repository is unchanged" \
   || bad "the link's target outside the repository is unchanged" "init wrote into $o/outside.md"
 rm -rf "$d" "$o"
+# `..` after a linked directory is resolved on disk, not as text: sub/.. reads as the repository and
+# is the outside directory's parent.
+d="$(fixture node-ts)"; o="$(mktemp -d)"
+mkdir -p "$o/a/b" && printf 'not keel\n' > "$o/a/outside.md"
+ln -s "$o/a/b" "$d/sub" && ln -s sub/../outside.md "$d/CLAUDE.md"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+[ "$(cat "$o/a/outside.md")" = "not keel" ] && ok "a link out through a linked directory and .. is refused" \
+  || bad "a link out through a linked directory and .. is refused" "init wrote into $o/a/outside.md"
+rm -rf "$d" "$o"
 d="$(fixture node-ts)"; o="$(mktemp -d)"
 ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
 cp "$d/CLAUDE.md" "$o/outside.md" && rm "$d/CLAUDE.md" && ln -s "$o/outside.md" "$d/CLAUDE.md"

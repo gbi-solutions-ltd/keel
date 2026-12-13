@@ -14,7 +14,8 @@ MARK_END='<!-- keel:end -->'
 # True when $1 is a symlink whose final target lies outside the current directory, the repository
 # root keel runs from. The merge writes through a link, so a cloned repository's CLAUDE.md linking
 # to ~/.bashrc would otherwise have keel write there. A loop, or a target directory that does not
-# resolve, counts as outside.
+# resolve, counts as outside. `cd -P` resolves `..` on disk: as text, `sub/..` reads as here even
+# when sub links elsewhere.
 links_outside() {
     local p="$1" t n=0 root dir
     [ -L "$p" ] || return 1
@@ -25,7 +26,7 @@ links_outside() {
     done
     [ -L "$p" ] && return 0
     root="$(pwd -P)"
-    dir="$(cd "$(dirname "$p")" 2>/dev/null && pwd -P)" || return 0
+    dir="$(cd -P -- "$(dirname -- "$p")" 2>/dev/null && pwd -P)" || return 0
     case "$dir/" in "$root"/*) return 1 ;; *) return 0 ;; esac
 }
 
