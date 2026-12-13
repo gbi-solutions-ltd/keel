@@ -448,6 +448,18 @@ expect "verify.test matches whole words: make test-unit is not make test" block 
 { row_user "go"; row_edit "$mk/lib/foo.sh" ""; row_bash "make test" ""; } > "$mk/t.jsonl"
 expect "make test is a run of verify.test make test" quiet \
     "$(send "$mk" "$mk/t.jsonl" Stop)"
+{ row_user "go"; row_edit "$mk/lib/foo.sh" ""; row_bash "make test-unit 'x" ""; } > "$mk/uq.jsonl"
+expect "an unsplittable make test-unit is not make test either" block \
+    "$(send "$mk" "$mk/uq.jsonl" Stop)"
+# A verify.test of several commands, or with a redirect, is matched as written: split into simple
+# commands it could never begin one, and the turn could never end.
+for tc in 'cd app && npm test' 'npm run build && npm test' 'npm test 2>&1'; do
+    cpd="$tmp/compound-${#tc}"
+    fixture "$cpd" '"done_verified": "required"' "\"$tc\""
+    { row_user "go"; row_edit "$cpd/lib/foo.sh" ""; row_bash "$tc" ""; } > "$cpd/c.jsonl"
+    expect "a compound verify.test run as written is a test run: $tc" quiet \
+        "$(send "$cpd" "$cpd/c.jsonl" Stop)"
+done
 # A command shlex cannot split falls back to the anchored expression: verify.test at the start
 # counts, verify.test inside it does not.
 { row_user "go"; row_edit "$whole/lib/foo.sh" ""; row_bash "tests/run-tests.sh 'unbalanced" ""; } > "$whole/u1.jsonl"

@@ -53,7 +53,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   against a shell operator or backtick (`true;git commit -am x`, `` `git commit -am x` ``) as git; before, such a
   commit of a `hard_block_paths` change went through without the ask.
 - `hooks/done-guard` counts `verify.test` only where it begins a command, as whole words; before, a
-  command that merely mentioned it, such as `cat tests/run-tests.sh`, counted as a test run.
+  command that merely mentioned it, such as `cat tests/run-tests.sh`, counted as a test run. A
+  `verify.test` of several commands or with a redirect is still matched as written.
 - `keel init` refuses a CLAUDE.md whose end marker sits above its start marker, which it used to
   merge by dropping every line after the start marker, and writes CLAUDE.md in place, so its mode
   and a symlink survive. A CLAUDE.md that links outside the repository is refused, and `doctor`
