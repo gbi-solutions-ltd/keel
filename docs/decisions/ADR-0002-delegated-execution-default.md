@@ -118,3 +118,10 @@ on the argument that produced it.
 The re-run found seven loopholes in the amended text, all closed in the same change. Three findings
 outside this ADR's scope were recorded in the audit and left alone, the first being that the
 precondition on verify commands tests their presence in the profile rather than whether they run.
+
+## Note, 2026-12-13
+
+The full loop now dispatches one review per round, spec questions first and both verdicts on its
+first line, in place of a spec pass then a quality pass (`skills/execute-plan/references/subagent-prompts.md`,
+section 3). Where this record says "both review passes" or "spec and quality reviews", read the one
+merged review for the full loop; the light loop still runs its one spec pass. The decision stands.

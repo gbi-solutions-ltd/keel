@@ -47,6 +47,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   at $1.1129 against $2.9318 at 0.31.0.
 - `hooks/session-start` stays silent and exits 0 when its handoff marker directory exists but cannot
   be written; before, it printed `Permission denied` on stderr.
+- `docs/runbooks/cutting-a-release.md` says to fetch the scenario files only after every arm has
+  exited, since the isolation check matches names and not contents.
 
 ## 0.31.0 - 2026-11-23
 

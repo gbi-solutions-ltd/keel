@@ -40,8 +40,8 @@
 # was nineteen characters and six are left. The fail threshold in tests/validate-skills.sh is 1,286
 # and not 1,285, because 1285*10/36 truncates to 356 and 356 is not over 356.
 #
-# Nothing further goes in this output without taking words out first. The handoff pointer's date
-# kept that rule: the dated sentence has fewer words than the one it replaced.
+# Nothing further goes in this output without taking words out first. The dated handoff sentence
+# holds to it: it has fewer words than the undated sentence 0.31.0 printed.
 #
 # NO python3 HERE. This runs before every session, so it must not depend on an interpreter being
 # present or pay its startup. The profile is matched with a builtin `case`, which also means the

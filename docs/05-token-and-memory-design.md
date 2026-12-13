@@ -314,10 +314,10 @@ the way to clear the pointer rather than a no-op.
 
 The marker sits in the per-user state directory, `$XDG_STATE_HOME/keel/handoff-seen` when that
 variable is an absolute path and `~/.local/state/keel/handoff-seen` otherwise, keyed on the
-repository's path. Not inside the tree, where `git add -A` can commit it and a later checkout resets
-its modification time past an unread handoff, swallowing the pointer. Not under `$TMPDIR` either:
-macOS clears files there after about three days, and a weeks-old handoff was then named to a new
-session as new (2026-12-12). With no usable state directory, or one that cannot be written, there is
+repository's path. It is outside the tree because `git add -A` can commit a marker there, and a
+later checkout resets its modification time past an unread handoff, swallowing the pointer. It is
+not under `$TMPDIR` because macOS clears files there after about three days, which names a
+weeks-old handoff to a new session as new. With no usable state directory, or one that cannot be written, there is
 no marker and the handoff is named every time, the safe direction. The marker under `$TMPDIR` is not
 read, so every existing handoff is named once more after upgrading.
 

@@ -60,8 +60,8 @@ Section 3 says a correctness bug in what the diff ships is blocking, whatever th
 because the loop stops a tick only on a spec DEVIATES or a `blocking` finding, and a should fix is
 committed. Without the definition, the merged reviewer ranked a non-integer amount written to the
 ledger should fix in 2 of 3 runs, under `quality: nothing blocks`, where a standalone quality pass
-called it blocking 3 of 3, measured on 2026-12-13. Writing after `Spec: COMPLIES`, the reviewer
-read the bug as minor.
+called it blocking 3 of 3, measured on 2026-12-13. Both of those runs had answered `Spec: COMPLIES`
+first, and the prompt had no rule ranking a correctness bug above a met spec.
 
 ## Step 5: Stop when blocked
 

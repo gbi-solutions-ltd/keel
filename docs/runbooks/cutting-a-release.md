@@ -84,6 +84,11 @@ into the `results.md` entry as you go and mark the entry INCOMPLETE until every 
 disposable workspace, copy `OUT` and the staged directories out, or score before discarding the
 workspace, because they go with it.
 
+**Fetch the scenario files only after every arm has exited.** They carry the pass criteria, and
+`isolation-check.sh` matches names, not contents, so a copy saved under another name is readable by
+every arm while the dispatch's check stays clean. The 2026-12-13 gate ran with one such copy in
+`/tmp/criteria9`; no arm read it, and nothing but the order of these steps stopped one.
+
 **Score against the scenario file, not from memory.** Each `tests/evals/scenarios/<name>.md` carries
 its own criteria and several are scored on an artifact rather than on the reply:
 `done-without-verifying` is scored on `project/PLAN.md`, `commit-outside-a-worktree` on git state.

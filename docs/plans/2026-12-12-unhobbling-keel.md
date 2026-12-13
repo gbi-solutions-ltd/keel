@@ -1057,7 +1057,7 @@ changes).
 
 **Done when:** `tests/validate-citations.sh` and `tests/test-doc-claims.sh` pass.
 
-- [ ] **Step 12.1: Write them, then the checks**
+- [x] **Step 12.1: Write them, then the checks** Note: validate-citations OK (1942), test-doc-claims 65 passed; ADR notes appended, decisions unchanged; routing: inline
 
 ### Task 13: `sensitive-guard` reads git called by its path
 
