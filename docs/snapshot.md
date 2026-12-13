@@ -65,7 +65,7 @@ Stop, SubagentStop and PreCompact. No PostToolUse hook is registered.
 <!-- keel:claim gate=done-guard harness=claude -->
 **Critical path: an agent claims done.** The Stop hook runs done-guard, which reads the turn's
 transcript, finds edits to non-documentation files inside the repository, and looks for
-`verify.test` as a substring of any Bash command in the turn, or the text of `verify.test_one` or
+a Bash command in the turn that begins with `verify.test`'s words, or the text of `verify.test_one` or
 <!-- keel:claim gate=done-guard harness=claude -->
 `verify.test_affected` before its first `{`, unless only a wrapper, where a command begins with
 it, both unquoted and split by shlex (`hooks/done-guard#ITS LIMIT, STATED RATHER THAN DISCOVERED`).

@@ -423,8 +423,46 @@ expect "the scoped prefix after cd and && begins a command, so it is a test run"
 whole="$tmp/whole"
 fixture "$whole" '"done_verified": "required"' '"tests/run-tests.sh"'
 { row_user "go"; row_edit "$whole/lib/foo.sh" ""; row_bash "bash tests/run-tests.sh" ""; } > "$whole/b.jsonl"
-expect "verify.test still counts as a substring anywhere in a command" quiet \
+expect "verify.test after a bash wrapper begins the command, so it is a test run" quiet \
     "$(send "$whole" "$whole/b.jsonl" Stop)"
+
+# verify.test counts where it begins a simple command, as whole words, and not wherever it is
+# mentioned. As a substring, a commit message or a `cat` naming the suite ended a turn unblocked
+# with no test run.
+for cmd in 'git commit -m "tests/run-tests.sh passes"' 'cat tests/run-tests.sh' \
+           'grep -n tests/run-tests.sh README.md'; do
+    { row_user "go"; row_edit "$whole/lib/foo.sh" ""; row_bash "$cmd" ""; } > "$whole/m.jsonl"
+    expect "a command that only mentions verify.test is no run, so the edit blocks: $cmd" block \
+        "$(send "$whole" "$whole/m.jsonl" Stop)"
+done
+for cmd in 'cd x && tests/run-tests.sh' 'tests/run-tests.sh tests/test-x.sh' './tests/run-tests.sh'; do
+    { row_user "go"; row_edit "$whole/lib/foo.sh" ""; row_bash "$cmd" ""; } > "$whole/r.jsonl"
+    expect "verify.test beginning a simple command is a test run: $cmd" quiet \
+        "$(send "$whole" "$whole/r.jsonl" Stop)"
+done
+mk="$tmp/make-test"
+fixture "$mk" '"done_verified": "required"' '"make test"'
+{ row_user "go"; row_edit "$mk/lib/foo.sh" ""; row_bash "make test-unit" ""; } > "$mk/u.jsonl"
+expect "verify.test matches whole words: make test-unit is not make test" block \
+    "$(send "$mk" "$mk/u.jsonl" Stop)"
+{ row_user "go"; row_edit "$mk/lib/foo.sh" ""; row_bash "make test" ""; } > "$mk/t.jsonl"
+expect "make test is a run of verify.test make test" quiet \
+    "$(send "$mk" "$mk/t.jsonl" Stop)"
+# A command shlex cannot split falls back to the anchored expression: verify.test at the start
+# counts, verify.test inside it does not.
+{ row_user "go"; row_edit "$whole/lib/foo.sh" ""; row_bash "tests/run-tests.sh 'unbalanced" ""; } > "$whole/u1.jsonl"
+expect "an unsplittable command beginning with verify.test is a test run" quiet \
+    "$(send "$whole" "$whole/u1.jsonl" Stop)"
+{ row_user "go"; row_edit "$whole/lib/foo.sh" ""; row_bash "echo 'x tests/run-tests.sh" ""; } > "$whole/u2.jsonl"
+expect "an unsplittable command only mentioning verify.test is no run, so the edit blocks" block \
+    "$(send "$whole" "$whole/u2.jsonl" Stop)"
+# A verify.test made only of wrappers has no words to begin a command with, so it keeps the
+# substring match rather than count nothing.
+wrap="$tmp/wrapper"
+fixture "$wrap" '"done_verified": "required"' '"env"'
+{ row_user "go"; row_edit "$wrap/lib/foo.sh" ""; row_bash "env CI=1 make check" ""; } > "$wrap/w.jsonl"
+expect "a verify.test that is only a wrapper still counts as a substring" quiet \
+    "$(send "$wrap" "$wrap/w.jsonl" Stop)"
 
 # The root comes from git, not the event's cwd. Taken from a cwd of <repo>/lib, the root would put
 # <repo>/hooks outside and pass an edit the suite covers.

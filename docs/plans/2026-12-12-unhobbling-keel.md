@@ -1089,13 +1089,13 @@ substring rule, `CHANGELOG.md`.
 2. `verify.test` beginning a simple command, after the wrappers `leading()` drops, is a run, as whole
    words. Example: `bash tests/run-tests.sh`, `cd x && tests/run-tests.sh` and
    `tests/run-tests.sh tests/test-x.sh` count; with `make test`, `make test-unit` does not.
-3. A `verify.test` with no words after the wrappers (a bare `bash`) keeps the substring match, so it
+3. A `verify.test` with no words after the wrappers (a bare `env`) keeps the substring match, so it
    never counts nothing. A command shlex cannot split falls back to the anchored expression, as the
    scoped prefixes do.
 
 **Done when:** `tests/test-done-guard.sh` passes.
 
-- [ ] **Step 14.1: Red, then the fix**
+- [x] **Step 14.1: Red, then the fix** Note: RED witnessed: cat, grep and make test-unit counted as runs (109/3); GREEN 115 passed; mutants on the new fallback and the wrappers-only substring branch each killed; header kept at four lines so record citations hold; routing: inline
 
 ### Task 15: `merge-claude-md.sh` refuses reversed markers and writes in place
 
