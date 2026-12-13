@@ -1128,7 +1128,7 @@ substring rule, `CHANGELOG.md`.
 
 **Done when:** that job is green on the branch head.
 
-- [ ] **Step 16.1: Read the CI result**
+- [x] **Step 16.1: Read the CI result** Note: Validate skills and templates (ubuntu-26.04) at de62bee: PASS the handoff pointer carries the handoff's modification date, PASS an unreadable date gives the dateless pointer and exit 0, run 49090729019; the date code is unchanged since; routing: inline
 
 ## Story coverage
 
