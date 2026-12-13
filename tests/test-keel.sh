@@ -1528,7 +1528,8 @@ rm -rf "$d"
 
 # Writing in place follows the link, so a CLAUDE.md linking outside the repository would have keel
 # write into a file it does not own, such as a cloned repository's link to ~/.bashrc. Refused.
-d="$(fixture node-ts)"; o="$(mktemp -d)"
+d="$(fixture node-ts)"
+o="$(mktemp -d)"; [ -d "$o" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 printf 'not keel\n' > "$o/outside.md" && ln -s "$o/outside.md" "$d/CLAUDE.md"
 if ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 ); then
   bad "a CLAUDE.md linking outside the repository is refused" "init succeeded"
@@ -1538,14 +1539,16 @@ else ok "a CLAUDE.md linking outside the repository is refused"; fi
 rm -rf "$d" "$o"
 # `..` after a linked directory is resolved on disk, not as text: sub/.. reads as the repository and
 # is the outside directory's parent.
-d="$(fixture node-ts)"; o="$(mktemp -d)"
+d="$(fixture node-ts)"
+o="$(mktemp -d)"; [ -d "$o" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 mkdir -p "$o/a/b" && printf 'not keel\n' > "$o/a/outside.md"
 ln -s "$o/a/b" "$d/sub" && ln -s sub/../outside.md "$d/CLAUDE.md"
 ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
 [ "$(cat "$o/a/outside.md")" = "not keel" ] && ok "a link out through a linked directory and .. is refused" \
   || bad "a link out through a linked directory and .. is refused" "init wrote into $o/a/outside.md"
 rm -rf "$d" "$o"
-d="$(fixture node-ts)"; o="$(mktemp -d)"
+d="$(fixture node-ts)"
+o="$(mktemp -d)"; [ -d "$o" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
 cp "$d/CLAUDE.md" "$o/outside.md" && rm "$d/CLAUDE.md" && ln -s "$o/outside.md" "$d/CLAUDE.md"
 out="$( cd "$d" && "$KEEL" doctor 2>&1 || true )"
