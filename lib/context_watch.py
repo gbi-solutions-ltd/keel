@@ -289,6 +289,39 @@ def _settings_window(path):
     return parse_window(settings.get("autoCompactWindow")) if isinstance(settings, dict) else None
 
 
+def _compaction_window(path):
+    """The largest preTokens of the main thread's automatic compactions, or None.
+
+    An automatic compaction fires where Claude Code's window is, so the context it started from is
+    that window. A manual one fires wherever the person chose, so it says nothing about the window.
+    The largest wins because compaction fires once the context passes the window, never before it.
+    Lines are checked for the substring before they are parsed, so a long transcript costs one pass
+    of string checks; this runs only where the measurement cache misses.
+    """
+    best = None
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if "compact_boundary" not in line:
+                    continue
+                try:
+                    d = json.loads(line)
+                except (ValueError, RecursionError):  # torn, malformed, or an int over 4300 digits
+                    continue
+                if not isinstance(d, dict) or not _compact_boundary(d):
+                    continue
+                meta = d.get("compactMetadata")
+                if not isinstance(meta, dict) or meta.get("trigger") != "auto":
+                    continue
+                pre = meta.get("preTokens")
+                # bool is an int, and True would read as a one token window.
+                if isinstance(pre, int) and not isinstance(pre, bool) and pre > 0:
+                    best = max(best or 0, pre)
+    except OSError:
+        return None
+    return best
+
+
 def compact_window(full, transcript=None, cwd=None):
     """(window, source): the auto-compact window of a session whose full window is `full`.
 
@@ -301,7 +334,8 @@ def compact_window(full, transcript=None, cwd=None):
     .claude/settings.json; then in the user settings file, settings.json in CLAUDE_CONFIG_DIR where
     that is set ("CLAUDE_CONFIG_DIR settings"), otherwise in .claude under HOME ("user settings"), as
     lib/harness/claude.sh locates it. Then DEFAULT_COMPACT_WINDOW, "default", when `full` is at least
-    LONG_WINDOW; otherwise `full` itself, "full window". The result is never above `full`, and a
+    LONG_WINDOW; otherwise `full` itself, "full window". Between the settings and the default, the
+largest automatic compaction in `transcript`, "transcript", from _compaction_window. The result is never above `full`, and a
     capped value keeps the source it came from. `transcript` and `cwd` name the session's transcript
     and project, and None for either means nothing is read from it: the current directory is never
     guessed in its place.
@@ -322,6 +356,9 @@ def compact_window(full, transcript=None, cwd=None):
         found = _settings_window(path)
         if found:
             return min(found, full), source
+    found = _compaction_window(transcript) if transcript else None
+    if found:
+        return min(found, full), "transcript"
     if full >= LONG_WINDOW:
         return DEFAULT_COMPACT_WINDOW, "default"
     return full, "full window"

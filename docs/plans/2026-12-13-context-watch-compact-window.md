@@ -265,7 +265,7 @@ as 0" (unchanged behaviour); task 6 adds the new source.
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 3.1: Build it test first**
+- [x] **Step 3.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 6. Lines are tested for the substring `compact_boundary`
 before being parsed as JSON, so a long transcript costs one pass of string checks, and only on a
@@ -277,7 +277,7 @@ after: PASS. Quote the failing output in your report.
 Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
 reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; suite: red at tree 8e10d49f65970ab4ee2df07a3fd340f6a124d5fc tests/validate-citations.sh tests/test-harness-claims.sh (docs/prd/context-window-at-init.md cites lib/context_watch.py:210-213, shifted by task 1; repaired by task 3a) and tests/test-mockup-engine.sh (one 60s timeout under suite load; 511 of 511 pass alone, no task touches the engine)
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh

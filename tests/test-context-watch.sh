@@ -453,6 +453,111 @@ printf '[]\n' > "$cwp/.claude/settings.json"
 got="$(compact 1000000 "$cwp")"
 [ "$got" = "700000 user settings" ] && ok "a settings file that is not an object is passed over" \
   || bad "configured window" "settings []: $(printf '%s' "$got" | tail -n 1)"
+
+# ---- the window learned from automatic compactions -------------------------
+#
+# With nothing configured, the context an automatic compaction started from is the window Claude
+# Code compacts at in this session, so the watchdog takes its thresholds of that rather than of a
+# guessed default. The settings files and the user settings file are removed first, so these cases
+# see the transcript and the default alone.
+rm -f "$cwp/.claude/settings.json" "$cwp/.claude/settings.local.json" "$cwhome/.claude/settings.json"
+
+# compact_t <full> <transcript>: compact_window's answer for a transcript, with no project.
+compact_t() {
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" \
+      python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(int(sys.argv[2]), sys.argv[3] or None, None); print(w, s)' \
+      "$ROOT/lib" "$1" "$2" 2>&1
+}
+
+# compaction <file> <trigger> <preTokens JSON> [isSidechain]: append one compaction record.
+compaction() {
+    printf '{"type":"system","subtype":"compact_boundary","isSidechain":%s,"compactMetadata":{"trigger":"%s","preTokens":%s}}\n' \
+      "${4:-false}" "$2" "$3" >> "$1"
+}
+
+# Behaviour 1: an automatic compaction at 250k makes a 180k turn 72 percent of a 1m session.
+ta="$work/ta-auto.jsonl"
+: > "$ta"
+compaction "$ta" auto 250000
+transcript "$work/ta-turn.jsonl" 179999 'claude-opus-5[1m]'
+cat "$work/ta-turn.jsonl" >> "$ta"
+out="$(TMPDIR="$tcs" fire UserPromptSubmit "$ta" "$work" Bash "ta-auto-$$")"
+case "$out" in *"Context is at 72%"*)
+    ok "an automatic compaction sets the window: 180k after one at 250k is 72 percent" ;;
+  *) bad "transcript window" "180k after an automatic compaction at 250k: $out" ;; esac
+
+# Behaviour 2: the largest automatic compaction wins, not the latest.
+tl="$work/ta-largest.jsonl"
+: > "$tl"
+compaction "$tl" auto 367000
+compaction "$tl" auto 232000
+got="$(compact_t 1000000 "$tl")"
+[ "$got" = "367000 transcript" ] && ok "the largest automatic compaction wins" \
+  || bad "transcript window" "compactions at 367000 then 232000: $got"
+
+# Behaviour 3: a manual compaction says where the person chose to compact, not where Claude Code does.
+tm="$work/ta-manual.jsonl"
+: > "$tm"
+compaction "$tm" manual 120000
+got="$(compact_t 1000000 "$tm")"
+[ "$got" = "400000 default" ] && ok "a manual compaction is ignored" \
+  || bad "transcript window" "manual compaction at 120000: $got"
+
+# Behaviour 4: a subagent's compaction is of its own context, not the main thread's.
+ts="$work/ta-side.jsonl"
+: > "$ts"
+compaction "$ts" auto 150000 true
+got="$(compact_t 1000000 "$ts")"
+[ "$got" = "400000 default" ] && ok "a sidechain compaction is ignored" \
+  || bad "transcript window" "sidechain compaction at 150000: $got"
+
+# Behaviour 5: an unusable preTokens is passed over, whatever its type, along with lines that are not
+# JSON or not objects, and a 5000 digit literal that json refuses to convert.
+for v in '"big"' 0 -5 true 250000.5 '[250000]' null "$long"; do
+    tu="$work/ta-unusable.jsonl"
+    : > "$tu"
+    compaction "$tu" auto "$v"
+    got="$(compact_t 1000000 "$tu")"
+    [ "$got" = "400000 default" ] && ok "an unusable preTokens ($(printf '%.12s' "$v")) is ignored" \
+      || bad "transcript window" "preTokens $(printf '%.12s' "$v"): $(printf '%s' "$got" | tail -n 1)"
+done
+tb="$work/ta-bad.jsonl"
+{
+  printf '{"type":"system","subtype":"compact_boundary",\n'
+  printf '["compact_boundary"]\n'
+  printf '"compact_boundary"\n'
+  printf '{"type":"system","subtype":"compact_boundary","compactMetadata":"auto"}\n'
+  printf '{"type":"system","subtype":"compact_boundary","compactMetadata":{"trigger":"auto"}}\n'
+} > "$tb"
+got="$(compact_t 1000000 "$tb")"
+[ "$got" = "400000 default" ] && ok "malformed compaction lines are passed over" \
+  || bad "transcript window" "malformed lines: $(printf '%s' "$got" | tail -n 1)"
+got="$(compact_t 1000000 "$work/ta-absent.jsonl")"
+[ "$got" = "400000 default" ] && ok "an unreadable transcript is passed over" \
+  || bad "transcript window" "absent transcript: $(printf '%s' "$got" | tail -n 1)"
+got="$(compact_t 1000000 "")"
+[ "$got" = "400000 default" ] && ok "no transcript reads nothing and leaves the default" \
+  || bad "transcript window" "transcript None: $(printf '%s' "$got" | tail -n 1)"
+# Object lines only: a line that is a JSON list or string already raises in the measurement this
+# hook runs first, which is outside what this case asserts.
+grep '^{' "$tb" | cat - "$ta" > "$work/ta-hook.jsonl"
+compaction "$work/ta-hook.jsonl" auto "$long"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/ta-hook.jsonl" "$work" "ta-bad-$$" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tcs" \
+    python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "malformed compaction records are passed over silently by the hook" \
+  || bad "transcript window" "exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+
+# Behaviour 6: the settings beat the transcript.
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(1000000, sys.argv[2], sys.argv[3]); print(w, s)' "$ROOT/lib" "$tl" "$cwp" 2>&1)"
+[ "$got" = "500000 .claude/settings.json" ] && ok "the settings beat an automatic compaction" \
+  || bad "transcript window" "settings 500000, compaction 367000: $got"
 rm -rf "$cwstate" "$cwp" "$cwhome" "$cwconf"
 
 # Run by a relative path with CDPATH set and no CLAUDE_PLUGIN_ROOT, a ROOT captured from a cd that
