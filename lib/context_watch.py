@@ -27,6 +27,8 @@ import time
 
 DEFAULT_WINDOW = 200_000
 LONG_WINDOW = 1_000_000
+# Claude Code's auto-compact window for a 1M session with nothing configured, near 400K since 2.1.334.
+DEFAULT_COMPACT_WINDOW = 400_000
 
 
 def _entries(path):
@@ -251,6 +253,23 @@ def window_for(model, observed=0, configured=None):
     return min(window, LONG_WINDOW)
 
 
+def compact_window(full, transcript=None, cwd=None):
+    """(window, source): the auto-compact window of a session whose full window is `full`.
+
+    The thresholds are taken of this, not of `full`. Claude Code compacts a 1M session near 400K, so
+    70% and 85% of 1M fire at 700K and 850K, long after compaction has already rewritten the context
+    the watchdog exists to protect.
+
+    Sources, in order: DEFAULT_COMPACT_WINDOW, "default", when `full` is at least LONG_WINDOW;
+    otherwise `full` itself, "full window". The result is never above `full`. `transcript` and `cwd`
+    name the session's transcript and project, and None for either means nothing is read from it:
+    the current directory is never guessed in its place.
+    """
+    if full >= LONG_WINDOW:
+        return DEFAULT_COMPACT_WINDOW, "default"
+    return full, "full window"
+
+
 def _text_of(content):
     if isinstance(content, str):
         return content
@@ -422,8 +441,12 @@ def _thresholds(profile):
         pick("KEEL_CONTEXT_STOP", "context_stop_pct", STOP_PCT)
 
 
-def _cached_measure(path, session_id, configured=None):
-    """(tokens, window, pct), from a recent cache where one exists."""
+def _cached_measure(path, session_id, configured=None, cwd=None):
+    """(tokens, window, pct), from a recent cache where one exists.
+
+    The window is the auto-compact window, from compact_window, worked out only on a cache miss so
+    an ordinary turn reads nothing new. KEEL_CONTEXT_WINDOW, where set, is the window as it stands.
+    """
     # _state_path keeps a session id from naming a file outside the state directory.
     cache = _state_path(session_id, "measure")
     now = int(time.time())
@@ -437,6 +460,8 @@ def _cached_measure(path, session_id, configured=None):
             pass
     tokens, model = _measure_parts(path)
     window = window_for(model, observed=tokens, configured=configured)
+    if _positive_int(os.environ.get("KEEL_CONTEXT_WINDOW", "").strip()) is None:
+        window = compact_window(window, path, cwd)[0]
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
@@ -513,7 +538,8 @@ def hook():
         return 0
 
     tokens, window, pct = _cached_measure(
-        transcript, session, configured=(profile.get("gates") or {}).get("context_window"))
+        transcript, session, configured=(profile.get("gates") or {}).get("context_window"),
+        cwd=ev.get("cwd") or None)
     if not tokens:
         return 0
 

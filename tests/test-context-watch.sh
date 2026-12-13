@@ -38,14 +38,20 @@ transcript() {   # transcript <file> <cache_read_tokens> [model]
 }
 
 # Fire the hook with one event. Prints whatever the hook printed.
+#
+# Tests never read the real user's settings or environment, and tests/run-tests.sh's header has
+# every override scoped to one command, so the hook runs without the person's own auto-compact
+# variable, config directory or home: a case that needs one sets it on that command alone. HOME
+# points at an empty directory under $work.
 fire() {   # fire <event> <transcript> <cwd> [tool_name] [session]
     local event="$1" tr="$2" cwd="$3" tool="${4:-Bash}" sess="${5:-s-$RANDOM}"
     printf '{"hook_event_name":"%s","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"%s"}' \
-      "$event" "$tr" "$cwd" "$sess" "$tool" | "$HOOK" 2>/dev/null
+      "$event" "$tr" "$cwd" "$sess" "$tool" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" "$HOOK" 2>/dev/null
 }
 
 work="$(mktemp -d)"; [ -d "$work" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
-mkdir -p "$work/.keel"
+mkdir -p "$work/.keel" "$work/home"
 printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
 # The watchdog falls back to a state directory under XDG_CACHE_HOME when its TMPDIR one fails the
 # ownership check. Pointing that at a nested directory here means no case can reach the real cache
@@ -92,10 +98,14 @@ read -r _ cwin cpct _ < <(KEEL_CONTEXT_WINDOW=500000 python3 "$LIB" measure "$wo
   || bad "measure" "window $cwin pct $cpct"
 
 # And per project, since the setting belongs with the project rather than with a shell.
+#
+# Reworded when the thresholds moved to the auto-compact window: the floor still makes the full
+# window 1m, and a 1m session is now measured against its 400k auto-compact window, so the 100k
+# fixture is 25 percent rather than 10. Still silent, which is what the floor is asserted by.
 printf '{"docs_root":"docs/keel","gates":{"context_window":1000000}}\n' > "$work/.keel/profile.json"
 out="$(fire UserPromptSubmit "$work/t50.jsonl" "$work")"
-[ -z "$out" ] && ok "gates.context_window is honoured, so 50 percent of 200k is 10 percent of 1m" \
-  || bad "measure" "expected silence at 10 percent, got: $out"
+[ -z "$out" ] && ok "gates.context_window is honoured, so 100k in a 1m session is 25 percent of its 400k auto-compact window" \
+  || bad "measure" "expected silence at 25 percent, got: $out"
 printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
 
 # ---- the floor -------------------------------------------------------------
@@ -223,14 +233,19 @@ sys.exit(1 if hits else 0)
 
 # ---- end to end ------------------------------------------------------------
 #
-# The whole plan in one assertion. A profile written by keel init says 200000. The session has used
-# 400000 tokens, which is 200% of the written window and 40% of the real one. Before the floor, the
-# hook stopped this session on its first tool call and never lifted. It must now be silent.
+# A profile written by keel init says 200000. The session has used 400001 tokens, which is 200% of
+# the written window. Before the floor, the hook measured it against 200000. The floor raises the
+# full window to 1m, so it is no longer measured against the written value.
+#
+# This asserted silence, at 40 percent of 1m, until the thresholds moved to the auto-compact window.
+# A 1m session compacts near 400k, so 400001 tokens is past that window and the stop is right: the
+# stop text names 400,000, not 200,000, which is what shows the floor still applies.
 transcript "$work/e2e.jsonl" 400000 'claude-opus-5'
 printf '{"docs_root":"docs/keel","gates":{"context_window":200000}}\n' > "$work/.keel/profile.json"
 out="$(fire UserPromptSubmit "$work/e2e.jsonl" "$work")"
-[ -z "$out" ] && ok "a 400k session in a project written with 200000 is silent" \
-  || bad "e2e" "expected silence at 40 percent of a raised window, got: $out"
+case "$out" in *PAUSE*'of 400,000 tokens'*)
+    ok "a 400k session in a project written with 200000 is stopped against the 400k auto-compact window" ;;
+  *) bad "e2e" "expected the stop text against a 400,000 window, got: $out" ;; esac
 
 # And the warning still fires for a session that really is filling a 200000 window.
 transcript "$work/warn.jsonl" 150000 'claude-opus-5'
@@ -238,6 +253,49 @@ out="$(fire UserPromptSubmit "$work/warn.jsonl" "$work")"
 case "$out" in *"75%"*) ok "the warn still fires at 75 percent of a genuine 200000 window" ;;
   *) bad "e2e" "the floor silenced a warning that should have fired: $out" ;; esac
 printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
+
+# ---- the auto-compact window -----------------------------------------------
+#
+# Claude Code compacts a 1m session near 400k, not at 1m, so thresholds taken of the full window
+# warn at 700k and stop at 850k, long after the session has compacted. The thresholds are taken of
+# the auto-compact window instead. Under a nested TMPDIR, with session ids ending in this shell's
+# pid, so neither a live session's state nor a rerun's can satisfy these cases.
+tcw="$work/tcw"
+mkdir -p "$tcw"
+cwstate="$tcw/keel-context-watch-$EUID"
+transcript "$work/cw300.jsonl" 300000 'claude-opus-5-5'
+transcript "$work/cw345.jsonl" 345000 'claude-opus-5-5'
+transcript "$work/cw150.jsonl" 150000 'claude-opus-5-5'
+
+sess="cw-warn-$$"
+out="$(TMPDIR="$tcw" fire UserPromptSubmit "$work/cw300.jsonl" "$work" Bash "$sess")"
+case "$out" in *"Context is at 75%"*) ok "a 1m session past 70 percent of 400000 is warned" ;;
+  *) bad "auto-compact window" "no warning at 300k of a 1m session: $out" ;; esac
+
+read -r _ _ cwin _ < "$cwstate/$sess.measure" 2>/dev/null
+[ "$(wc -w < "$cwstate/$sess.measure" 2>/dev/null | tr -d ' ')" = 3 ] && [ "${cwin:-}" = 400000 ] \
+  && ok "the measurement cache keeps three integers, the third the 400000 auto-compact window" \
+  || bad "auto-compact window" "cache holds: $(cat "$cwstate/$sess.measure" 2>/dev/null)"
+
+out="$(TMPDIR="$tcw" fire PreToolUse "$work/cw345.jsonl" "$work" Bash "cw-stop-$$")"
+case "$out" in *'"permissionDecision": "deny"'*PAUSE*) ok "a 1m session past 85 percent of 400000 is stopped" ;;
+  *) bad "auto-compact window" "a Bash call at 345k of a 1m session was not denied: $out" ;; esac
+
+out="$(TMPDIR="$tcw" fire UserPromptSubmit "$work/cw150.jsonl" "$work" Bash "cw-full-$$")"
+case "$out" in *"Context is at 75%"*) ok "a session under a 1m full window measures against the full window" ;;
+  *) bad "auto-compact window" "150k of a 200000 window was not warned at 75 percent: $out" ;; esac
+
+out="$(TMPDIR="$tcw" KEEL_CONTEXT_WINDOW=1000000 fire PreToolUse "$work/cw345.jsonl" "$work" Bash "cw-env-$$")"
+[ -z "$out" ] && ok "KEEL_CONTEXT_WINDOW overrides the auto-compact window" \
+  || bad "auto-compact window" "KEEL_CONTEXT_WINDOW=1000000 still stopped 345k: $out"
+rm -rf "$cwstate"
+
+# measure is a diagnostic handed a transcript and no event, so it reports the full window.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$work/home" \
+  python3 "$LIB" measure "$work/cw300.jsonl")"
+[ "$got" = "300001 1000000 30 claude-opus-5-5" ] \
+  && ok "the measure command still reports the full window" \
+  || bad "auto-compact window" "measure gave: $got"
 
 # Run by a relative path with CDPATH set and no CLAUDE_PLUGIN_ROOT, a ROOT captured from a cd that
 # went through CDPATH held two lines, the library was not found, and the hook went silent. kp is a

@@ -123,7 +123,7 @@ restated in task 6, after every source exists.
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first**
 
 First scope the `fire` helper as the global constraints say, and run the file to confirm it is
 still 131 passing. Then follow `keel:tdd` for behaviours 1 to 7.
@@ -136,7 +136,7 @@ checkpoints, so the coordinator runs the suite at checkpoints and hands you the 
 your start record. Expected: PASS, or reds this task did not cause, each named and matched against
 the start record.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh
