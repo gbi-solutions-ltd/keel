@@ -204,7 +204,7 @@ document; task 6 adds them.
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 2.1: Build it test first**
+- [x] **Step 2.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 8: write each case from its example, run it, and watch it fail
 for the reason named, then write the minimal implementation and watch it pass.
@@ -215,7 +215,7 @@ the default. Expected after: PASS. Quote the failing output in your report.
 Run the profile's lint command. Run no `tests/run-tests.sh` (suite checkpoints). Expected: PASS, or
 reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 2; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh

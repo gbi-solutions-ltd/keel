@@ -297,6 +297,164 @@ got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTE
   && ok "the measure command still reports the full window" \
   || bad "auto-compact window" "measure gave: $got"
 
+# ---- the configured auto-compact window ------------------------------------
+#
+# Claude Code takes its auto-compact window from CLAUDE_CODE_AUTO_COMPACT_WINDOW, then from
+# autoCompactWindow in the project's local and shared settings, then in the user settings file. A
+# watchdog that ignored them would warn too early, or too late, in a session that set one. The
+# project and the homes here are their own directories, because every other case fires with cwd
+# $work and HOME $work/home, and a settings file in either would move their windows.
+cwp="$work/cw-proj"
+cwhome="$work/cw-home"
+cwconf="$work/cw-conf"
+tcs="$work/tcs"
+mkdir -p "$cwp/.claude" "$cwhome/.claude" "$cwconf" "$tcs"
+cwstate="$tcs/keel-context-watch-$EUID"
+
+# compact <full> <cwd> [NAME=value ...]: compact_window's answer as "<window> <source>", with the
+# person's own variable, config directory and home kept out and any override on this command alone.
+compact() {
+    local full="$1" dir="$2"; shift 2
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" "$@" \
+      python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(int(sys.argv[2]), None, sys.argv[3] or None); print(w, s)' \
+      "$ROOT/lib" "$full" "$dir" 2>&1
+}
+
+# parse_window reads the values Claude Code reads, suffixes included, and nothing else.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+cases = [("400k", 400000), ("400K", 400000), ("1M", 1000000), ("1m", 1000000), ("250000", 250000),
+         (450000, 450000), ("lots", None), ("0", None), ("-5", None), ("", None), (None, None),
+         (True, None), ("1.5M", None)]
+print(" ".join("%r->%r" % (v, c.parse_window(v)) for v, want in cases if c.parse_window(v) != want))' \
+  "$ROOT/lib" 2>&1)"
+[ -z "$got" ] && ok "parse_window reads k and M suffixes and plain counts, and rejects the rest" \
+  || bad "configured window" "parse_window: $got"
+
+# The variable is used first: 600k makes 500k of a 1m session 83 percent, where the 400k default
+# makes it 125 percent and denies.
+transcript "$work/cs500.jsonl" 500000 'claude-opus-5-5'
+transcript "$work/cs515.jsonl" 515000 'claude-opus-5-5'
+out="$(printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cs500.jsonl" "$work" "cs-var-allow-$$" \
+  | env -u CLAUDE_CONFIG_DIR HOME="$work/home" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k TMPDIR="$tcs" "$HOOK" 2>/dev/null)"
+[ -z "$out" ] && ok "CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k lets a Bash call at 500k through, at 83 percent" \
+  || bad "configured window" "500k against a 600k window was not allowed: $out"
+out="$(printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cs515.jsonl" "$work" "cs-var-deny-$$" \
+  | env -u CLAUDE_CONFIG_DIR HOME="$work/home" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k TMPDIR="$tcs" "$HOOK" 2>/dev/null)"
+case "$out" in *'"permissionDecision": "deny"'*'of 600,000 tokens'*)
+    ok "CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k denies a Bash call at 515k, at 85 percent" ;;
+  *) bad "configured window" "515k against a 600k window was not denied: $out" ;; esac
+
+# The settings files are read in Claude Code's order: project local, project shared, then the user
+# settings file, which CLAUDE_CONFIG_DIR relocates.
+printf '{"autoCompactWindow":300000}\n' > "$cwp/.claude/settings.local.json"
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+printf '{"autoCompactWindow":700000}\n' > "$cwhome/.claude/settings.json"
+printf '{"autoCompactWindow":800000}\n' > "$cwconf/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "300000 .claude/settings.local.json" ] && ok "the project's local settings come first" \
+  || bad "configured window" "with all three files: $got"
+rm -f "$cwp/.claude/settings.local.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "500000 .claude/settings.json" ] && ok "the project's shared settings come next" \
+  || bad "configured window" "without the local file: $got"
+rm -f "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] && ok "the user settings file under HOME comes last" \
+  || bad "configured window" "with only the user settings file: $got"
+got="$(compact 1000000 "$cwp" CLAUDE_CONFIG_DIR="$cwconf")"
+[ "$got" = "800000 CLAUDE_CONFIG_DIR settings" ] \
+  && ok "CLAUDE_CONFIG_DIR names the directory of the user settings file" \
+  || bad "configured window" "with CLAUDE_CONFIG_DIR set: $got"
+rm -f "$cwhome/.claude/settings.json" "$cwconf/settings.json"
+
+# The variable beats the settings.
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000)"
+[ "$got" = "250000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] && ok "the variable beats the settings files" \
+  || bad "configured window" "variable and settings: $got"
+
+# An unusable value is skipped, not read as nothing configured.
+printf '{"autoCompactWindow":"1M"}\n' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=lots)"
+[ "$got" = "1000000 .claude/settings.json" ] && ok "an unusable variable is passed over for the settings" \
+  || bad "configured window" "variable lots, settings 1M: $got"
+
+# A value above the full window is capped by it, and still names where it came from.
+printf '{"autoCompactWindow":600000}\n' > "$cwp/.claude/settings.json"
+got="$(compact 200000 "$cwp")"
+[ "$got" = "200000 .claude/settings.json" ] && ok "a capped value keeps its source" \
+  || bad "configured window" "600000 against a 200000 full window: $got"
+
+# The watchdog is advisory: a settings file that does not parse is passed over without a word, run
+# directly rather than through fire, whose wrapper discards stderr.
+printf '{not json' > "$cwp/.claude/settings.json"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cw300.jsonl" "$cwp" "cs-malformed-$$" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tcs" \
+    python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "a malformed settings file is passed over silently by the hook" \
+  || bad "configured window" "exit $rc, stderr: $err"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "a malformed settings file leaves the default" \
+  || bad "configured window" "with a malformed settings file: $got"
+
+# A cached turn reads no settings: changing the file inside the cache's 20 seconds changes nothing.
+transcript "$work/cs350.jsonl" 350000 'claude-opus-5-5'
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+sess="cs-cache-$$"
+out="$(TMPDIR="$tcs" fire UserPromptSubmit "$work/cs350.jsonl" "$cwp" Bash "$sess")"
+printf '{"autoCompactWindow":900000}\n' > "$cwp/.claude/settings.json"
+out2="$(TMPDIR="$tcs" fire UserPromptSubmit "$work/cs350.jsonl" "$cwp" Bash "$sess")"
+case "$out|$out2" in *"Context is at 70%"*"|"*"Context is at 70%"*)
+    ok "a cached turn keeps the window it measured and reads no settings" ;;
+  *) bad "configured window" "first: $out second: $out2" ;; esac
+
+# The variable above the full window is capped by it, and keeps its source.
+rm -f "$cwp/.claude/settings.json"
+got="$(compact 200000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600000)"
+[ "$got" = "200000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] && ok "a capped variable keeps its source" \
+  || bad "configured window" "variable 600000 against a 200000 full window: $got"
+
+# Values that Python refuses or cannot nest are passed over without a word: int() refuses more than
+# 4300 digits, and json.load overflows the stack on a deep enough nesting. The next source is used.
+long="$(python3 -c 'print("9" * 5000)')"
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW="$long")"
+[ "$got" = "400000 default" ] && ok "a 5000 digit variable is passed over" \
+  || bad "configured window" "5000 digit variable: $got"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cs500.jsonl" "$cwp" "cs-longvar-$$" \
+  | env -u CLAUDE_CONFIG_DIR HOME="$work/home" CLAUDE_CODE_AUTO_COMPACT_WINDOW="$long" TMPDIR="$tcs" \
+    python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "a 5000 digit variable is passed over silently by the hook" \
+  || bad "configured window" "5000 digit variable, exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+printf '{"autoCompactWindow":700000}\n' > "$cwhome/.claude/settings.json"
+printf '{"autoCompactWindow":"%s"}\n' "$long" > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] && ok "a 5000 digit autoCompactWindow is passed over" \
+  || bad "configured window" "5000 digit settings value: $(printf '%s' "$got" | tail -n 1)"
+python3 -c 'print("[" * 200000)' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] && ok "a deeply nested settings file is passed over" \
+  || bad "configured window" "deeply nested settings: $(printf '%s' "$got" | tail -n 1)"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cs500.jsonl" "$cwp" "cs-deep-$$" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tcs" \
+    python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "a deeply nested settings file is passed over silently by the hook" \
+  || bad "configured window" "deeply nested settings, exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+printf '[]\n' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] && ok "a settings file that is not an object is passed over" \
+  || bad "configured window" "settings []: $(printf '%s' "$got" | tail -n 1)"
+rm -rf "$cwstate" "$cwp" "$cwhome" "$cwconf"
+
 # Run by a relative path with CDPATH set and no CLAUDE_PLUGIN_ROOT, a ROOT captured from a cd that
 # went through CDPATH held two lines, the library was not found, and the hook went silent. kp is a
 # link to this repository, because CDPATH is never consulted for a path starting with a dot.

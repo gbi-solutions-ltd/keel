@@ -253,6 +253,42 @@ def window_for(model, observed=0, configured=None):
     return min(window, LONG_WINDOW)
 
 
+def parse_window(value):
+    """The value as a positive token count, or None: an int, or digits with an optional k or M.
+
+    These are the forms Claude Code reads for its auto-compact window, so a value it would use is
+    used here too, and one it would ignore is ignored. `bool` is excluded because it is an `int`.
+    ASCII digits only: `str.isdigit` passes "²", which `int` then refuses with a traceback, and the
+    watchdog must stay silent on a bad value.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    if not isinstance(value, str):
+        return None
+    s = value.strip()
+    scale = {"k": 1_000, "m": 1_000_000}.get(s[-1:].lower(), 1)
+    if scale > 1:
+        s = s[:-1]
+    if not (s.isascii() and s.isdigit()):
+        return None
+    try:
+        return int(s) * scale or None
+    except ValueError:  # more digits than int() will convert
+        return None
+
+
+def _settings_window(path):
+    """autoCompactWindow from one settings file, or None for a file absent, unreadable or malformed."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            settings = json.load(fh)
+    except (OSError, ValueError, RecursionError):
+        return None
+    return parse_window(settings.get("autoCompactWindow")) if isinstance(settings, dict) else None
+
+
 def compact_window(full, transcript=None, cwd=None):
     """(window, source): the auto-compact window of a session whose full window is `full`.
 
@@ -260,11 +296,32 @@ def compact_window(full, transcript=None, cwd=None):
     70% and 85% of 1M fire at 700K and 850K, long after compaction has already rewritten the context
     the watchdog exists to protect.
 
-    Sources, in order: DEFAULT_COMPACT_WINDOW, "default", when `full` is at least LONG_WINDOW;
-    otherwise `full` itself, "full window". The result is never above `full`. `transcript` and `cwd`
-    name the session's transcript and project, and None for either means nothing is read from it:
-    the current directory is never guessed in its place.
+    Sources, in the order Claude Code reads them, the first usable value winning:
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW; autoCompactWindow in `cwd`'s .claude/settings.local.json, then
+    .claude/settings.json; then in the user settings file, settings.json in CLAUDE_CONFIG_DIR where
+    that is set ("CLAUDE_CONFIG_DIR settings"), otherwise in .claude under HOME ("user settings"), as
+    lib/harness/claude.sh locates it. Then DEFAULT_COMPACT_WINDOW, "default", when `full` is at least
+    LONG_WINDOW; otherwise `full` itself, "full window". The result is never above `full`, and a
+    capped value keeps the source it came from. `transcript` and `cwd` name the session's transcript
+    and project, and None for either means nothing is read from it: the current directory is never
+    guessed in its place.
     """
+    found = parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"))
+    if found:
+        return min(found, full), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+    files = []
+    if cwd:
+        files += [(os.path.join(cwd, ".claude", "settings.local.json"), ".claude/settings.local.json"),
+                  (os.path.join(cwd, ".claude", "settings.json"), ".claude/settings.json")]
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    if config:
+        files.append((os.path.join(config, "settings.json"), "CLAUDE_CONFIG_DIR settings"))
+    else:
+        files.append((os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), "user settings"))
+    for path, source in files:
+        found = _settings_window(path)
+        if found:
+            return min(found, full), source
     if full >= LONG_WINDOW:
         return DEFAULT_COMPACT_WINDOW, "default"
     return full, "full window"
