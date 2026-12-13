@@ -1140,7 +1140,7 @@ substring rule, `CHANGELOG.md`.
 
 **Done when:** that job is green on the branch head.
 
-- [x] **Step 16.1: Read the CI result** Note: Validate skills and templates (ubuntu-26.04) at de62bee: PASS the handoff pointer carries the handoff's modification date, PASS an unreadable date gives the dateless pointer and exit 0, run 49090729019; the date code is unchanged since; routing: inline
+- [x] **Step 16.1: Read the CI result** Note: Validate skills and templates (ubuntu-26.04) at de62bee: PASS the handoff pointer carries the handoff's modification date, PASS an unreadable date gives the dateless pointer and exit 0, run 49090729019; the date code is unchanged since; routing: inline; suite: pass at tree 0a7b2e11b651ecf1a1c4fdb5883eb6539b67445e
 
 ## Story coverage
 
