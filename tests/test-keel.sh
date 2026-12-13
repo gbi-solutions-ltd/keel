@@ -1504,6 +1504,15 @@ cmp -s "$d.before" "$d/CLAUDE.md" && ok "reversed markers leave CLAUDE.md unchan
   || bad "reversed markers leave CLAUDE.md unchanged" "init changed it"
 rm -rf "$d" "$d.before"
 
+# Both markers on one line are unbalanced too: the merge would skip from that line to the end.
+d="$(fixture node-ts)"
+printf '%s\n' '# My project' '<!-- keel:start v1 --><!-- keel:end -->' 'My notes below.' > "$d/CLAUDE.md"
+cp "$d/CLAUDE.md" "$d.before"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+cmp -s "$d.before" "$d/CLAUDE.md" && ok "markers on one line are reported, and CLAUDE.md is unchanged" \
+  || bad "markers on one line are reported, and CLAUDE.md is unchanged" "init changed it"
+rm -rf "$d" "$d.before"
+
 # The merge writes the file's content in place, so its mode and a symlink survive. Through a
 # temporary file and mv, CLAUDE.md came back 0600 and a link became a separate regular file.
 mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }   # GNU first: its -f exits 0

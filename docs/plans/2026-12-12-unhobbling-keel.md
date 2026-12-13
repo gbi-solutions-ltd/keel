@@ -1033,6 +1033,8 @@ changes).
    unchanged.
 2. Case 5 asserts an empty stderr, as case 6 does. Example: case 5 with a mutant that drops
    `2>/dev/null` from `mkdir -p` fails.
+3. With no usable state directory no marker directory is made (case 7, a recording `mkdir`). Added
+   from the follow-ups' rubric pass, whose `${state+}` and guard-removal mutants survived.
 
 **Done when:** `tests/test-session-start.sh` passes.
 
@@ -1089,7 +1091,9 @@ substring rule, `CHANGELOG.md`.
 2. `verify.test` beginning a simple command, after the wrappers `leading()` drops, is a run, as whole
    words. Example: `bash tests/run-tests.sh`, `cd x && tests/run-tests.sh` and
    `tests/run-tests.sh tests/test-x.sh` count; with `make test`, `make test-unit` does not.
-3. A `verify.test` with no words after the wrappers (a bare `env`) keeps the substring match, so it
+3. A `verify.test` with no words after the wrappers (a bare `env`), or of several commands or with a
+   redirect (`cd app && npm test`, `npm test 2>&1`, added from the follow-ups' rubric pass), keeps
+   the substring match, so it
    never counts nothing. A command shlex cannot split falls back to the anchored expression, as the
    scoped prefixes do.
 
@@ -1115,7 +1119,10 @@ substring rule, `CHANGELOG.md`.
    link: `init` stops with return code 4's message and writes nothing, `doctor` names it, and
    `merge_block` refuses it for `keel new`. Example: CLAUDE.md linking to a file in another
    directory leaves that file unchanged. Added 2026-12-13 from the security-guidance review of the
-   task 15 commit.
+   task 15 commit; `..` after a linked directory resolves on disk (`cd -P`), from its second review.
+4. Both markers on one line are unbalanced too, and a failed write keeps the merged copy and names
+   it. Example: `<!-- keel:start v1 --><!-- keel:end -->` on one line leaves CLAUDE.md unchanged.
+   Added 2026-12-13 from the follow-ups' rubric pass.
 
 **Done when:** the covering test file passes.
 

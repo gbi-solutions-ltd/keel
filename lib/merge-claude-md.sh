@@ -31,8 +31,8 @@ links_outside() {
 }
 
 # 0 clean, 2 duplicate, 3 unbalanced, 4 a link outside the repository. An end marker above the start
-# marker is unbalanced too: the merge below would print the block at the start and drop every line
-# after it, seeking an end.
+# marker, or on its line, is unbalanced too: the merge below would print the block at the start and
+# drop every line after it, seeking an end.
 check_markers() {
     local f="$1" s e sl el
     links_outside "$f" && return 4
@@ -42,9 +42,16 @@ check_markers() {
     [ "$s" -ne "$e" ] && return 3
     if [ "$s" -eq 1 ]; then
         sl=$(grep -nF "$MARK_START" "$f" | cut -d: -f1); el=$(grep -nF "$MARK_END" "$f" | cut -d: -f1)
-        [ "$el" -lt "$sl" ] && return 3
+        [ "$el" -le "$sl" ] && return 3
     fi
     return 0
+}
+
+# The write truncates the file before filling it, so a failure part way (a full disk) leaves it
+# short. The merged copy is then kept and named, not deleted with the original's content.
+keep_or_drop() {   # keep_or_drop <tmp> <file> <rc>
+    if [ "$3" -eq 0 ]; then rm -f "$1"
+    else printf 'keel: writing %s failed; the merged copy is kept at %s\n' "$2" "$1" >&2; fi
 }
 
 # merge_block <file> <block-file>
@@ -56,15 +63,14 @@ merge_block() {
         printf 'keel: %s links outside this repository; not writing through it\n' "$f" >&2
         return 4
     fi
-    tmp="$(mktemp)"
-
     if [ ! -f "$f" ]; then
         cat "$block" > "$f"; return 0
     fi
+    tmp="$(mktemp)"
     if ! grep -qF "$MARK_START" "$f"; then
         # Append, separated by a blank line, leaving the project's content first.
         { cat "$f"; printf '\n'; cat "$block"; } > "$tmp" && cat "$tmp" > "$f"
-        rc=$?; rm -f "$tmp"; return $rc
+        rc=$?; keep_or_drop "$tmp" "$f" "$rc"; return $rc
     fi
     # Replace between the markers, keeping everything either side.
     awk -v start="$MARK_START" -v end="$MARK_END" -v blockfile="$block" '
@@ -72,5 +78,5 @@ merge_block() {
         index($0, end)   { skip=0; next }
         !skip            { print }
     ' "$f" > "$tmp" && cat "$tmp" > "$f"
-    rc=$?; rm -f "$tmp"; return $rc
+    rc=$?; keep_or_drop "$tmp" "$f" "$rc"; return $rc
 }
