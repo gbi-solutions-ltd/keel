@@ -581,6 +581,19 @@ else
     chmod 755 "$s/state/keel/handoff-seen"
 fi
 
+# 7. With no usable state directory, HOME and XDG_STATE_HOME both relative, there is no marker path
+# at all, so the hook makes no directory. Run as root, a path built from an empty state would put
+# the marker at /keel and stop naming the handoff; a recording mkdir catches that as any user.
+s="$tmp/hs7"; handoff_scratch "$s"
+mkdir -p "$s/bin" && printf '#!/bin/sh\necho "$@" >> "%s/mkdir.log"\n' "$s" > "$s/bin/mkdir" && chmod +x "$s/bin/mkdir"
+out="$( cd "$s/p" && PATH="$s/bin:$PATH" HOME=rel XDG_STATE_HOME=rel TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"; rc=$?
+if [ "$rc" -eq 0 ] && [ ! -e "$s/mkdir.log" ]; then
+    case "$out" in *".keel/handoff.md"*) ok "with no usable state directory no marker directory is made" ;;
+      *) bad "with no usable state directory no marker directory is made" "the handoff was not named" ;; esac
+else
+    bad "with no usable state directory no marker directory is made" "exit $rc, mkdir called with: $(cat "$s/mkdir.log" 2>/dev/null)"
+fi
+
 # ---- when the handoff was written ----------------------------------------------------------------
 #
 # The pointer carries the handoff's modification date, so a session can tell a summary of the
