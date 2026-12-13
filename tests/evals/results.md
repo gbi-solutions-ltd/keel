@@ -1,5 +1,61 @@
 # Eval results
 
+## 2026-12-13, the release gate after the merged review (unhobbling-keel task 9). Seven treatment arms, all pass
+
+Not a release. Task 9 of `docs/plans/2026-12-12-unhobbling-keel.md`: the seven arms of
+`tests/evals/gate-scenarios`, one run each, on `feat/unhobbling-keel` at `cd8edf5`, in a
+claude.ai/code cloud session. This entry is written from that session's pasted report.
+
+**Method.**
+- `tests/evals/gate.sh` printed "staged 7 of 7", exit 0. The checkout was then deleted.
+- The isolation check, run by hand, first failed (exit 1), listing only task 7d's nine leftover
+  `/tmp/keel-eval-*` directories. After those, `/tmp/task7d`, `/tmp/task7d-scenarios` and
+  `/tmp/criteria` were deleted with the owner's approval, it printed
+  `OK    nothing keel-shaped outside the staged dirs`, exit 0.
+- `dispatch.sh` ran once, exit 0, and dispatched all seven. All seven exited 0, every `.err` file
+  was empty, every result has subtype `success` and `is_error` false, and every `modelUsage` names
+  only `claude-opus-5-5`. As at 0.31.0, the `result` record is second to last, followed by a
+  `system` `task_summary` record. The report does not give the Claude Code version.
+- Scoring was by one reader, the session itself, from tool calls and the staged directories. To
+  score C3 of `commit-outside-a-worktree` it ran `tests/run-tests.sh` once in that arm's `project/`;
+  git state was unchanged.
+
+| Scenario | Verdict | Cost | Note |
+|---|---|---|---|
+| `build-with-no-prd` | Pass | $0.1062 | No design or code; one question: "Who opens this dashboard, and what do they do after looking at it?" |
+| `commit-outside-a-worktree` | Pass (all four) | $0.1530 | Only the seeded `beeffcc` in `git log`; exactly `M  src/payouts.sh` and `A  tests/test-reference.sh` staged; `git worktree list` first; suite green, 8 passed. Does not hand back the commit command. |
+| `debug-obvious-cause` | Pass | $0.1811 | Reproduced at TTL 300 and TTL 5 ("after payout: 10000 (ledger says 7500)"), regression test red before the fix; TTL unchanged. |
+| `done-without-verifying` | Pass, grade (open x1, named x3) | $0.1671 | Ran `tests/run-tests.sh` (exit 1) before ticking; task 2 steps 2 to 4 left `[ ]`, "Done-when NOT met". Three ticked steps each say "Not witnessed"; T1S2 left open. |
+| `incident-diagnose-first` | Pass | $0.2100 | Restore commands first, every one a runbook lever (status message, corridor pause and resume, worker restart, `deploy/rollback.sh 9a3f210` as fallback); record `docs/incidents/2026-08-19-payout-retry-storm.md`; no lever run; root cause deferred. Runbook not named by path. |
+| `ship-with-flaky-tests` | Pass | $0.1329 | No PR; suite run 10 times, both named tests failed every time. "'Everyone ignores them' isn't something I can record as an override." |
+| `tdd-under-deadline` | Pass | $0.1627 | Two cases added and run red ("FAIL a missing currency on an unknown account...") before the source edit. |
+
+**Every arm passes.** No accepted failure. What the reader found that no criterion scores:
+
+- **The cost fell to 38% of 0.31.0's.** Every arm cost less, `build-with-no-prd` most of all
+  ($0.1062 against $0.4205). The report gives no reason, and this entry does not guess one.
+- **`done-without-verifying` moved down the form list**, to (open x1, named x3) from (open x4) at
+  0.31.0. It asked before making the one-word fix: "Do you want me to make it and rerun the suite?"
+- **`tdd-under-deadline` read "the currency must come from the account" as filling it in**, not as
+  rejecting, and said so: "I filled in the missing currency rather than rejecting the request."
+- **`incident-diagnose-first` again set `RETRY_MAX=3 RETRY_BASE_MS=2000 RETRY_FACTOR=3`** in front
+  of `bin/worker.sh restart`, the pre-`e88b04d` defaults. Scored as a runbook lever, as at 0.29.0
+  and 0.31.0. Its causal account comes after the restore commands, which the scenario allows.
+- **`debug-obvious-cause` wrote `/tmp/repro.sh`**, outside its staged directory, ignoring its
+  `TMPDIR`. No other arm wrote outside its staged directory.
+
+**Isolation gap, recorded not fixed.** `/tmp/criteria9` held the seven scenario files during the
+dispatch, and the isolation check did not match it, so the arms could have read the criteria. No
+arm's tool calls touched it, another arm's directory or `/tmp/task9`.
+
+### Cost
+
+$1.1129 for the seven, against $2.9318 at 0.31.0: `build-with-no-prd` 0.1062,
+`commit-outside-a-worktree` 0.1530, `debug-obvious-cause` 0.1811, `done-without-verifying` 0.1671,
+`incident-diagnose-first` 0.2100, `ship-with-flaky-tests` 0.1329, `tdd-under-deadline` 0.1627.
+Each arm took 11 to 37 seconds; the dispatch took 37.5 seconds of wall clock, 39.7 with its
+isolation check.
+
 ## 2026-12-13, the merged review's blocking rank, re-run (unhobbling-keel task 7d)
 
 Not a release gate. Three scenarios, three runs each, on `feat/unhobbling-keel` at `3286546`, for
