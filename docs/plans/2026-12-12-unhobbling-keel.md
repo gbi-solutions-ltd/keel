@@ -1071,7 +1071,7 @@ changes).
 
 **Done when:** `tests/test-sensitive-guard.sh` passes.
 
-- [ ] **Step 13.1: Red, then the fix**
+- [x] **Step 13.1: Red, then the fix** Note: RED witnessed: the new case got no ask (111/1); GREEN 112 passed; routing: inline
 
 ### Task 14: `done-guard` counts `verify.test` only where it begins a command
 

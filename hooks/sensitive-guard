@@ -280,9 +280,10 @@ GLOBAL_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--c
 
 # The walk reads every `git` in the command, so it also sees an `add`, `stage`, `rm` or `mv` in any
 # position: each stages changes when the command runs, after the hook has read the staged set.
+# git called by its path, `/usr/bin/git`, is git too, as the prefilter already reads it.
 start, stages, adds = None, False, False
 for i, t in enumerate(tokens):
-    if t != "git":
+    if t != "git" and not t.endswith("/git"):
         continue
     j = i + 1
     while j < len(tokens):

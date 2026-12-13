@@ -205,6 +205,15 @@ printf 'changed\n' >> "$r/src/auth/token.go"     # tracked, modified, deliberate
 check "a -a commit catches an unstaged modification" ask "$r" "git commit -am x"
 rm -rf "$r"
 
+# git called by its path is git. The prefilter matched `/usr/bin/git commit`, but the token walk
+# took only a token equal to `git`, found no commit, and judged the staged set alone, which `-a`
+# leaves empty: the sensitive change went through in silence.
+r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth/**"'
+: > "$r/src/auth/token.go"; git -C "$r" add -A; git -C "$r" commit -qm init
+printf 'changed\n' >> "$r/src/auth/token.go"
+check "git called by its path is read as git: /usr/bin/git commit -am x" ask "$r" "/usr/bin/git commit -am x"
+rm -rf "$r"
+
 # And -a must not widen it to untracked files, which a commit would not include either.
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth/**"'
 : > "$r/src/ui/button.tsx"; git -C "$r" add -A; git -C "$r" commit -qm init
