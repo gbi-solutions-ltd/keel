@@ -375,7 +375,7 @@ restated in task 6.
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 4.1: Build it test first**
+- [x] **Step 4.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5. The suite's `fire` helper sends no `context_window` field;
 add an optional argument or a second helper rather than changing what existing cases send.
@@ -390,7 +390,7 @@ by a phrase rather than a line and staging that file too. Run no `tests/run-test
 checkpoints). Expected: PASS, or reds this task did not cause, each named and matched against the
 start record.
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh

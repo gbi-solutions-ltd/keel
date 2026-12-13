@@ -535,16 +535,43 @@ def _thresholds(profile):
         pick("KEEL_CONTEXT_STOP", "context_stop_pct", STOP_PCT)
 
 
-def _cached_measure(path, session_id, configured=None, cwd=None):
+def _read_window(path):
+    """The full window remembered in `path`, or None when it holds no positive integer."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            found = _positive_int(fh.read().strip())
+    except (OSError, ValueError):
+        return None
+    return min(found, LONG_WINDOW) if found else None
+
+
+def _cached_measure(path, session_id, configured=None, cwd=None, event_window=None):
     """(tokens, window, pct), from a recent cache where one exists.
 
     The window is the auto-compact window, from compact_window, worked out only on a cache miss so
     an ordinary turn reads nothing new. KEEL_CONTEXT_WINDOW, where set, is the window as it stands.
+
+    The full window is `event_window`, the event's context_window_size, where that is a positive
+    int, bounded by LONG_WINDOW. It is remembered in the session's `window` state file, so an event
+    carrying none uses the last one reported; with neither, window_for gives it. An event window
+    that differs from the remembered one is measured afresh, so a cached window from before it is
+    not used.
     """
     # _state_path keeps a session id from naming a file outside the state directory.
     cache = _state_path(session_id, "measure")
+    remember = _state_path(session_id, "window")
+    full = None
+    if isinstance(event_window, int) and not isinstance(event_window, bool) and event_window > 0:
+        full = min(event_window, LONG_WINDOW)
+    fresh = bool(full and remember and full != _read_window(remember))
+    if fresh:
+        try:
+            with open(remember, "w", encoding="utf-8") as fh:
+                fh.write("%d" % full)
+        except OSError:
+            pass
     now = int(time.time())
-    if cache and os.path.exists(cache):
+    if cache and not fresh and os.path.exists(cache):
         try:
             with open(cache, encoding="utf-8") as fh:
                 ts, tok, win = (int(x) for x in fh.read().split())
@@ -553,9 +580,11 @@ def _cached_measure(path, session_id, configured=None, cwd=None):
         except (OSError, ValueError):
             pass
     tokens, model = _measure_parts(path)
+    if full is None and remember:
+        full = _read_window(remember)
     window = window_for(model, observed=tokens, configured=configured)
     if _positive_int(os.environ.get("KEEL_CONTEXT_WINDOW", "").strip()) is None:
-        window = compact_window(window, path, cwd)[0]
+        window = compact_window(full or window, path, cwd)[0]
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
@@ -631,9 +660,11 @@ def hook():
             "keel context-watch: transcript format not recognised, watchdog inactive\n")
         return 0
 
+    cw = ev.get("context_window")
     tokens, window, pct = _cached_measure(
         transcript, session, configured=(profile.get("gates") or {}).get("context_window"),
-        cwd=ev.get("cwd") or None)
+        cwd=ev.get("cwd") or None,
+        event_window=cw.get("context_window_size") if isinstance(cw, dict) else None)
     if not tokens:
         return 0
 

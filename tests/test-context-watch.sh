@@ -290,6 +290,113 @@ out="$(TMPDIR="$tcw" KEEL_CONTEXT_WINDOW=1000000 fire PreToolUse "$work/cw345.js
   || bad "auto-compact window" "KEEL_CONTEXT_WINDOW=1000000 still stopped 345k: $out"
 rm -rf "$cwstate"
 
+# ---- the full window the event reports -------------------------------------
+#
+# Claude Code's events carry context_window.context_window_size, the full window. It is used where
+# present and remembered per session in a `window` state file, so a prompt, whose event may carry
+# no such field, measures against the same window. fire() sends no context_window, so these cases
+# use fire_cw, which runs the library directly to see its exit status and stderr: the watchdog
+# fails silently on any malformed field or state file.
+tev="$work/tev/a/b"
+mkdir -p "$tev"
+evstate="$tev/keel-context-watch-$EUID"
+transcript "$work/ev175.jsonl" 175000 'claude-opus-5-5'
+fire_cw() {   # fire_cw <event> <transcript> <session> [context_window json]
+    local fields=""
+    [ -n "${4:-}" ] && fields=",\"context_window\":$4"
+    printf '{"hook_event_name":"%s","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"%s}' \
+      "$1" "$2" "$work" "$3" "$fields" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tev" \
+          python3 "$LIB" hook 2>"$work/ev.err"
+}
+evwin() { read -r _ _ w < "$evstate/$1.measure" 2>/dev/null; printf '%s' "${w:-}"; }
+
+sess="ev-s1-$$"
+out="$(fire_cw PreToolUse "$work/cw150.jsonl" "$sess" '{"context_window_size": 1000000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$out" ] && [ "$(evwin "$sess")" = 400000 ] \
+  && ok "the event's full window of 1000000 gives the 400000 auto-compact window" \
+  || bad "event window" "exit $rc, cached window $(evwin "$sess"), printed: $out"
+[ "$(cat "$evstate/$sess.window" 2>/dev/null)" = 1000000 ] \
+  && ok "the event's full window is remembered as one integer" \
+  || bad "event window" "window file holds: $(cat "$evstate/$sess.window" 2>/dev/null)"
+
+rm -f "$evstate/$sess.measure"
+out="$(fire_cw UserPromptSubmit "$work/cw150.jsonl" "$sess")"
+[ -z "$out" ] && [ "$(evwin "$sess")" = 400000 ] \
+  && ok "a prompt with no context_window uses the remembered full window" \
+  || bad "event window" "cached window $(evwin "$sess"), printed: $out"
+
+fire_cw PreCompact "$work/cw150.jsonl" "$sess" >/dev/null
+[ "$(cat "$evstate/$sess.window" 2>/dev/null)" = 1000000 ] \
+  && ok "PreCompact leaves the remembered full window in place" \
+  || bad "event window" "window file after PreCompact holds: $(cat "$evstate/$sess.window" 2>/dev/null)"
+rm -f "$work/.keel/handoff.md"
+
+sess="ev-fresh-$$"
+out="$(fire_cw UserPromptSubmit "$work/cw150.jsonl" "$sess")"
+case "$out" in *"Context is at 75%"*) ok "with no event window and none remembered, window_for gives the full window" ;;
+  *) bad "event window" "150k on a fresh claude-opus-5-5 session was not warned at 75 percent: $out" ;; esac
+
+for cw in '{"context_window_size": "big"}' '{"context_window_size": 0}' '{"context_window_size": -1}' '5' \
+          '[1000000]' '"1000000"' 'true' '{"context_window_size": true}' '{"context_window_size": 1000000.0}' \
+          'null' '{"context_window_size": null}'; do
+  sess="ev-bad-$RANDOM-$$"
+  out="$(fire_cw UserPromptSubmit "$work/cw150.jsonl" "$sess" "$cw")"; rc=$?
+  case "$out" in *"Context is at 75%"*) good=1 ;; *) good=0 ;; esac
+  [ "$good" = 1 ] && [ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ ! -e "$evstate/$sess.window" ] \
+    && ok "an unusable context_window $cw is ignored, silently, and nothing is remembered" \
+    || bad "event window" "$cw: exit $rc, stderr $(cat "$work/ev.err"), printed: $out"
+done
+
+sess="ev-huge-$$"
+out="$(fire_cw PreToolUse "$work/cw150.jsonl" "$sess" '{"context_window_size": 1000000000000000000000000000000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ -z "$out" ] \
+  && ok "a huge context_window_size is survived silently" \
+  || bad "event window" "exit $rc, stderr $(cat "$work/ev.err"), printed: $out"
+
+# A cached 200000 window must not deny a call whose event reports 1000000: 175k is 87% of the one
+# and 43% of the other's auto-compact window.
+sess="ev-change-$$"
+out="$(fire_cw UserPromptSubmit "$work/ev175.jsonl" "$sess")"
+case "$out" in *PAUSE*) ;; *) bad "event window" "the fixture did not stop 175k of 200000: $out" ;; esac
+out="$(fire_cw PreToolUse "$work/ev175.jsonl" "$sess" '{"context_window_size": 1000000}')"
+[ -z "$out" ] && [ "$(evwin "$sess")" = 400000 ] \
+  && ok "an event window that differs from the remembered one is measured afresh, past the cache" \
+  || bad "event window" "cached window $(evwin "$sess"), printed: $out"
+rm -f "$evstate/$sess.stop"
+
+sess="ev-env-$$"
+out="$(KEEL_CONTEXT_WINDOW=200000 fire_cw UserPromptSubmit "$work/cw150.jsonl" "$sess" '{"context_window_size": 1000000}')"
+case "$out" in *"Context is at 75%"*) ok "KEEL_CONTEXT_WINDOW overrides the event's full window" ;;
+  *) bad "event window" "KEEL_CONTEXT_WINDOW=200000 did not warn 150k at 75 percent: $out" ;; esac
+
+for kind in empty text dir unreadable; do
+  sess="ev-state-$kind-$$"
+  case "$kind" in
+    empty) : > "$evstate/$sess.window" ;;
+    text) printf 'lots\n' > "$evstate/$sess.window" ;;
+    dir) mkdir "$evstate/$sess.window" ;;
+    unreadable) printf '1000000\n' > "$evstate/$sess.window"; chmod 000 "$evstate/$sess.window" ;;
+  esac
+  out="$(fire_cw UserPromptSubmit "$work/cw150.jsonl" "$sess")"; rc=$?
+  case "$out" in *"Context is at 75%"*) good=1 ;; *) good=0 ;; esac
+  [ "$good" = 1 ] && [ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] \
+    && ok "a $kind window state file is ignored, silently" \
+    || bad "event window" "$kind window file: exit $rc, stderr $(cat "$work/ev.err"), printed: $out"
+done
+sess="ev-state-dir-$$"
+out="$(fire_cw PreToolUse "$work/cw150.jsonl" "$sess" '{"context_window_size": 1000000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ -z "$out" ] && [ "$(evwin "$sess")" = 400000 ] \
+  && ok "a window state file that cannot be written still leaves the event's window in use" \
+  || bad "event window" "exit $rc, stderr $(cat "$work/ev.err"), cached window $(evwin "$sess"), printed: $out"
+chmod 600 "$evstate/ev-state-unreadable-$$.window" 2>/dev/null
+
+out="$(fire_cw PreToolUse "$work/cw150.jsonl" "../x" '{"context_window_size": 1000000}')"
+[ ! -e "$tev/x.window" ] && [ ! -e "$work/tev/a/x.window" ] && [ -e "$evstate/nosession.window" ] \
+  && ok "a session id naming a path writes its window inside the state directory" \
+  || bad "event window" "a window file was written outside the state directory"
+rm -rf "$work/tev" "$work/ev.err"
+
 # measure is a diagnostic handed a transcript and no event, so it reports the full window.
 got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$work/home" \
   python3 "$LIB" measure "$work/cw300.jsonl")"
