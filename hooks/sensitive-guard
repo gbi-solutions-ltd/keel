@@ -282,10 +282,10 @@ GLOBAL_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--c
 # position: each stages changes when the command runs, after the hook has read the staged set.
 # git called by its path, `/usr/bin/git`, is git too, as the prefilter already reads it. So is git
 # after a shell operator that shlex leaves in the same token, `a;git` or `(git`: the part after the
-# last `;`, `&`, `|` or `(` is the command's name.
+# last `;`, `&`, `|`, `(` or backtick is the command's name.
 start, stages, adds = None, False, False
 for i, t in enumerate(tokens):
-    name = re.split(r"[;&|(]", t)[-1]
+    name = re.split(r"[;&|(`]", t)[-1]
     if name != "git" and not name.endswith("/git"):
         continue
     j = i + 1

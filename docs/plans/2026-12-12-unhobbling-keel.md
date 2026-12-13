@@ -1069,12 +1069,12 @@ changes).
 1. A token whose last path component is `git` starts the walk. Example: `/usr/bin/git commit -am x`
    with an unstaged change under a declared path asks, where it was silent.
 2. git after a shell operator that shlex keeps in the same token is git. Example: `true;git commit
-   -am x`, `true&&git commit -am x` and `(git commit -am x)` ask. Added 2026-12-13 from the
-   security-guidance review of the task 13 commit.
+   -am x`, `true&&git commit -am x`, `(git commit -am x)` and `` `git commit -am x` `` ask. Added
+   2026-12-13 from the security-guidance reviews of the task 13 commits.
 
 **Done when:** `tests/test-sensitive-guard.sh` passes.
 
-- [x] **Step 13.1: Red, then the fix** Note: RED witnessed: the new case got no ask (111/1); GREEN 112 passed; routing: inline
+- [x] **Step 13.1: Red, then the fix** Note: RED witnessed: the new case got no ask (111/1); GREEN 112 passed; routing: inline Note: RED witnessed: /usr/bin/git (111/1), then true;git, true&&git, (git (112/3), then a backtick (116/1); GREEN 117 passed; fail-closed widening on a prefilter match with no walk commit not taken, since the staged set is still judged; routing: inline
 
 ### Task 14: `done-guard` counts `verify.test` only where it begins a command
 

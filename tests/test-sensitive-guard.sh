@@ -216,7 +216,8 @@ rm -rf "$r"
 
 # A shell operator against git leaves one token to shlex, `a;git` or `(git`, which the walk read as
 # no git, the same silence as above.
-for cmd in 'true;git commit -am x' 'true&&git commit -am x' '(git commit -am x)'; do
+for cmd in 'true;git commit -am x' 'true&&git commit -am x' '(git commit -am x)' \
+           '`git commit -am x`' 'echo $(git commit -am x)'; do
     r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth/**"'
     : > "$r/src/auth/token.go"; git -C "$r" add -A; git -C "$r" commit -qm init
     printf 'changed\n' >> "$r/src/auth/token.go"

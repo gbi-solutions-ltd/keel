@@ -50,7 +50,7 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - `docs/runbooks/cutting-a-release.md` says to fetch the scenario files only after every arm has
   exited, since the isolation check matches names and not contents.
 - `hooks/sensitive-guard` reads git called by its path (`/usr/bin/git commit -am x`) or written
-  against a shell operator (`true;git commit -am x`, `(git commit -am x)`) as git; before, such a
+  against a shell operator or backtick (`true;git commit -am x`, `` `git commit -am x` ``) as git; before, such a
   commit of a `hard_block_paths` change went through without the ask.
 - `hooks/done-guard` counts `verify.test` only where it begins a command, as whole words; before, a
   command that merely mentioned it, such as `cat tests/run-tests.sh`, counted as a test run.
