@@ -14,7 +14,7 @@
 **Architecture:** no new component. `lib/context_watch.py` gains `compact_window()`, which finds the auto-compact window from the environment, Claude Code's settings files and the transcript's compaction records, and `_cached_measure` stores the smaller of that and the full window as the cached `win`. The full window comes from the event's `context_window.context_window_size` where present, remembered per session, and otherwise from `window_for` as today. `keel doctor` reports the auto-compact window through a new `compact-window` command on the library.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
-**Commits that ask:** tasks 1, 2, 3, 4, 5 and 6 (`lib/context_watch.py`, a `hard_block_paths` entry). Task 3a stages no sensitive path.
+**Commits that ask:** tasks 1, 2, 3, 4, 5, 6 and 7 (`lib/context_watch.py`, a `hard_block_paths` entry). Task 3a stages no sensitive path.
 **Delivery:** pull-request
 **Suite start:** pass at 8cad167
 **Concurrent batches:** none. `keel plan batches` runs every task alone: every task modifies `lib/context_watch.py`, each depends on the one before, and no Files block is in the strict form.
@@ -503,8 +503,10 @@ window); `docs/harness-support.md` (a record).
    window, with the auto-compact window's sources in order. Example: the `context_warn_pct`
    description reads "Percentage of the measurement window (the smaller of the full context window
    and Claude Code's auto-compact window) at which the watchdog starts warning. Default 70."
-2. `gates.context_window` is described as a floor on the full window, not on what the thresholds
-   are taken of. Example: its description names `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and
+2. `gates.context_window` is described as a floor on the full window where that window is inferred
+   from the model string and observation, not where a tool event reports it (the event's value is a
+   fact, decided by the coordinator on the task-4 review's recommendation, 2026-12-13), and not on
+   what the thresholds are taken of. Example: its description names `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and
    `autoCompactWindow` as what moves the thresholds.
 3. The prompting bullet sends an early warning to the right setting. Example: "If it fires far too
    early, check the auto-compact window `keel doctor` reports; set `KEEL_CONTEXT_WINDOW` to the real
@@ -542,4 +544,67 @@ git status --porcelain
 
 Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
 `git commit -s -m "docs(context-watch): the thresholds are taken of the auto-compact window"`.
+Paste the `git status --porcelain` output into your report.
+
+### Task 7: The review follow-ups from tasks 2 to 4
+
+**Task 7 added:** 2026-12-13, from the should-fix findings of the task 2, 3 and 4 reviews, decided by
+the coordinator.
+**Story:** S-02, S-03, S-04 (each finding is a guard those stories' code has and no test pins).
+**Files:**
+- Modify: `lib/context_watch.py` (`compact_window`'s docstring only, unless a behaviour below fails)
+- Test: `tests/test-context-watch.sh`
+
+**Docs searched:** none: no behaviour changes, so no live document is made wrong.
+
+**Interfaces:** none new.
+
+**Depends on:** task 6
+
+**Behaviours:**
+
+1. `parse_window` refuses a non-positive int. Example: the ints `-5` and `0` give `None`.
+2. `compact_window` with `cwd` `None` reads no project settings. Example: run from a directory whose
+   `.claude/settings.json` holds `autoCompactWindow` 300000, `compact_window(1000000, None, None)`
+   gives `(400000, "default")`.
+3. A compaction above the full window is capped and keeps its source. Example: an automatic
+   compaction at 367000 against a full window of 200000 gives `(200000, "transcript")`.
+4. A second event reporting the same window is served from the cache. Example: a `PreToolUse` for
+   `Bash` reporting 1000000 at 350000 tokens with 500000 in `.claude/settings.json` caches a window of
+   500000; the file is changed to 900000; a second such event in the same session within 20 seconds
+   still caches 500000.
+5. An unreadable window state file is passed over silently. Example: the session's `window` file
+   holding the bytes `\xff\xfe`: the hook run directly exits 0 with empty stderr and uses the event's
+   or inferred window.
+6. A reported full window above 1,000,000 is capped, as `window_for` caps every source. Example:
+   `CLAUDE_CODE_AUTO_COMPACT_WINDOW=1500000` and an event reporting 2000000: the cached window is
+   1000000.
+7. `compact_window`'s docstring keeps the file's indentation and wraps at 100 columns, as
+   `docs/standards.md` requires. Example: no line of that docstring is longer than 100 characters or
+   starts at column 0.
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 7.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 6: each guard already exists, so each case is expected to pass
+on arrival; prove each can fail by breaking its guard once, watching the case go red, and restoring
+the file, and quote those runs. Then rewrap the docstring for behaviour 7.
+Run: `tests/test-context-watch.sh`
+Expected: PASS on arrival for behaviours 1 to 6, and FAIL under each guard's mutation. Expected
+after: PASS.
+
+Run the profile's lint command and `tests/validate-citations.sh`, repairing any citation it flags
+by a phrase rather than a line and staging that file too. Run no `tests/run-tests.sh` (suite
+checkpoints). Expected: PASS.
+
+- [ ] **Step 7.2: Hand over**
+
+```bash
+git add lib/context_watch.py tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "test(context-watch): pin the guards the reviews found untested"`.
 Paste the `git status --porcelain` output into your report.
