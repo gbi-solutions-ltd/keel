@@ -21,6 +21,11 @@ bad() { printf '  FAIL  %s (%s)\n' "$1" "$2"; fail=$((fail+1)); }
 tmp="$(mktemp -d)"; [ -d "$tmp" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 trap 'rm -rf "$tmp"' EXIT
 
+# The handoff marker lives in the per-user state directory. Every case runs with scratch ones, so
+# no case writes into the real ~/.local/state.
+mkdir -p "$tmp/home" "$tmp/state"
+export HOME="$tmp/home" XDG_STATE_HOME="$tmp/state"
+
 # A profile carrying the two keys. Either may be empty, meaning that key is absent.
 fixture() {   # fixture <root> <response_style-or-empty> <explain_level-or-empty>
     local root="$1" style="$2" level="$3" body=""
@@ -467,6 +472,151 @@ out="$( cd "$w" && "$HOOK" 2>/dev/null )"
 case "$out" in *handoff*) bad "an emptied handoff is not named" "sent the session to an empty file" ;;
   *) ok "an emptied handoff is not named" ;; esac
 rm -rf "$w"
+
+# ---- where the handoff marker lives ------------------------------------------------------------
+#
+# Under $TMPDIR the marker did not last: macOS clears files there after about three days, and a
+# weeks-old handoff was then named to a new session as though it were fresh (2026-12-12). The marker
+# lives in the per-user state directory instead. Each case gets its own scratch HOME, state
+# directory, TMPDIR and project, so none of them shares a marker with another.
+handoff_scratch() {   # handoff_scratch <dir>: home/, state/, tmp/ and a project with a handoff
+    mkdir -p "$1/home" "$1/state" "$1/tmp" "$1/p/.keel"
+    printf 'a handoff\n' > "$1/p/.keel/handoff.md"
+}
+
+# 1. Clearing the old $TMPDIR marker directory does not bring a named handoff back.
+s="$tmp/hs1"; handoff_scratch "$s"
+out="$( cd "$s/p" && HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"
+case "$out" in *".keel/handoff.md"*) ok "a handoff is named before the temp directory is cleared" ;;
+  *) bad "a handoff is named before the temp directory is cleared" "the first run did not name it" ;; esac
+rm -rf "$s/tmp/keel-handoff-seen"
+out="$( cd "$s/p" && HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"
+case "$out" in *handoff*) bad "a named handoff stays named after the temp directory is cleared" "the handoff was named again" ;;
+  *) ok "a named handoff stays named after the temp directory is cleared" ;; esac
+
+# 2. With XDG_STATE_HOME unset the marker goes under $HOME/.local/state, and nowhere else.
+s="$tmp/hs2"; handoff_scratch "$s"
+( cd "$s/p" && env -u XDG_STATE_HOME HOME="$s/home" TMPDIR="$s/tmp" "$HOOK" >/dev/null 2>&1 )
+key="${s//\//_}_p"
+if [ -f "$s/home/.local/state/keel/handoff-seen/$key" ] && [ ! -e "$s/p/.keel/handoff.seen" ] \
+    && [ ! -e "$s/tmp/keel-handoff-seen" ]; then
+    ok "the marker is written under the state directory, not the tree or the temp directory"
+else
+    bad "the marker is written under the state directory, not the tree or the temp directory" \
+        "no $s/home/.local/state/keel/handoff-seen/$key, or a marker in the tree or under TMPDIR"
+fi
+
+# 3. An absolute XDG_STATE_HOME is used; a relative one is ignored, as the XDG specification says.
+s="$tmp/hs3"; handoff_scratch "$s"
+( cd "$s/p" && HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" >/dev/null 2>&1 )
+if [ -f "$s/state/keel/handoff-seen/${s//\//_}_p" ]; then
+    ok "an absolute XDG_STATE_HOME holds the marker"
+else
+    bad "an absolute XDG_STATE_HOME holds the marker" "no marker under $s/state/keel/handoff-seen"
+fi
+s="$tmp/hs3r"; handoff_scratch "$s"
+( cd "$s/p" && HOME="$s/home" XDG_STATE_HOME=rel TMPDIR="$s/tmp" "$HOOK" >/dev/null 2>&1 )
+if [ -f "$s/home/.local/state/keel/handoff-seen/${s//\//_}_p" ] && [ ! -e "$s/p/rel" ]; then
+    ok "a relative XDG_STATE_HOME is ignored for \$HOME/.local/state"
+else
+    bad "a relative XDG_STATE_HOME is ignored for \$HOME/.local/state" \
+        "no marker under $s/home/.local/state, or a rel/ directory in the project"
+fi
+
+# 4. With neither HOME nor XDG_STATE_HOME there is no marker, so the handoff is named every time.
+# The hook runs under `set -u`, so an unguarded $HOME would kill it and lose the router pointer.
+s="$tmp/hs4"; handoff_scratch "$s"
+for run in first second; do
+    out="$( cd "$s/p" && env -u HOME -u XDG_STATE_HOME TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"; rc=$?
+    case "$rc:$out" in
+        0:*"pick a skill"*".keel/handoff.md"*)
+            ok "with no HOME the $run run exits 0 and names the router and the handoff" ;;
+        *) bad "with no HOME the $run run exits 0 and names the router and the handoff" "exit $rc, or the router or handoff pointer missing" ;;
+    esac
+done
+
+# 5. A state directory that cannot be written names the handoff every time and still exits 0.
+# Skipped as root, which can write a read-only directory, so the case would pass while testing
+# nothing.
+if [ "$(id -u)" -eq 0 ]; then
+    printf '  SKIP  an unwritable state directory names the handoff every time (running as root)\n'
+else
+    s="$tmp/hs5"; handoff_scratch "$s"
+    chmod 555 "$s/home"
+    for run in first second; do
+        out="$( cd "$s/p" && env -u XDG_STATE_HOME HOME="$s/home" TMPDIR="$s/tmp" "$HOOK" 2>"$s/err" )"; rc=$?
+        case "$rc:$out" in
+            0:*".keel/handoff.md"*)
+                if [ -s "$s/err" ]; then
+                    bad "an unwritable state directory names the handoff on the $run run, silently" "stderr: $(cat "$s/err")"
+                else
+                    ok "an unwritable state directory names the handoff on the $run run, silently"
+                fi ;;
+            *) bad "an unwritable state directory names the handoff on the $run run, silently" "exit $rc, or the handoff not named" ;;
+        esac
+    done
+    chmod 755 "$s/home"
+fi
+
+# 6. A marker directory that exists but cannot be written: mkdir -p succeeds, so only the marker
+# write itself fails, and it must neither fail the hook nor print. Case 5 never reaches that write.
+# Skipped as root, for case 5's reason.
+if [ "$(id -u)" -eq 0 ]; then
+    printf '  SKIP  an unwritable marker directory names the handoff every time (running as root)\n'
+else
+    s="$tmp/hs6"; handoff_scratch "$s"
+    mkdir -p "$s/state/keel/handoff-seen" && chmod 555 "$s/state/keel/handoff-seen"
+    for run in first second; do
+        out="$( cd "$s/p" && HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" 2>"$s/err" )"; rc=$?
+        case "$rc:$out" in
+            0:*".keel/handoff.md"*)
+                if [ -s "$s/err" ]; then
+                    bad "an unwritable marker directory names the handoff on the $run run, silently" "stderr: $(cat "$s/err")"
+                else
+                    ok "an unwritable marker directory names the handoff on the $run run, silently"
+                fi ;;
+            *) bad "an unwritable marker directory names the handoff on the $run run, silently" "exit $rc, or the handoff not named" ;;
+        esac
+    done
+    chmod 755 "$s/state/keel/handoff-seen"
+fi
+
+# 7. With no usable state directory, HOME and XDG_STATE_HOME both relative, there is no marker path
+# at all, so the hook makes no directory. Run as root, a path built from an empty state would put
+# the marker at /keel and stop naming the handoff; a recording mkdir catches that as any user.
+s="$tmp/hs7"; handoff_scratch "$s"
+mkdir -p "$s/bin" && printf '#!/bin/sh\necho "$@" >> "%s/mkdir.log"\n' "$s" > "$s/bin/mkdir" && chmod +x "$s/bin/mkdir"
+out="$( cd "$s/p" && PATH="$s/bin:$PATH" HOME=rel XDG_STATE_HOME=rel TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"; rc=$?
+if [ "$rc" -eq 0 ] && [ ! -e "$s/mkdir.log" ]; then
+    case "$out" in *".keel/handoff.md"*) ok "with no usable state directory no marker directory is made" ;;
+      *) bad "with no usable state directory no marker directory is made" "the handoff was not named" ;; esac
+else
+    bad "with no usable state directory no marker directory is made" "exit $rc, mkdir called with: $(cat "$s/mkdir.log" 2>/dev/null)"
+fi
+
+# ---- when the handoff was written ----------------------------------------------------------------
+#
+# The pointer carries the handoff's modification date, so a session can tell a summary of the
+# conversation it just lost from one written weeks ago about other work. Read with
+# `date -r <file> +%F`, which GNU and BSD date both accept, so this case runs on macOS and in CI.
+s="$tmp/hd1"; handoff_scratch "$s"
+touch -t 202611181445 "$s/p/.keel/handoff.md"
+out="$( cd "$s/p" && HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"
+case "$out" in
+    *"Read .keel/handoff.md first, written 2026-11-18 when context was compacted."*)
+        ok "the handoff pointer carries the handoff's modification date" ;;
+    *) bad "the handoff pointer carries the handoff's modification date" "no 'written 2026-11-18' in the pointer" ;;
+esac
+
+# A date that cannot be read drops the date, not the pointer, and never the hook.
+s="$tmp/hd2"; handoff_scratch "$s"
+mkdir -p "$s/bin" && printf '#!/bin/sh\nexit 1\n' > "$s/bin/date" && chmod +x "$s/bin/date"
+out="$( cd "$s/p" && PATH="$s/bin:$PATH" HOME="$s/home" XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" "$HOOK" 2>/dev/null )"; rc=$?
+case "$rc:$out" in
+    0:*"Read .keel/handoff.md first, written when context was compacted."*)
+        ok "an unreadable date gives the dateless pointer and exit 0" ;;
+    *) bad "an unreadable date gives the dateless pointer and exit 0" "exit $rc, or no dateless pointer" ;;
+esac
 
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

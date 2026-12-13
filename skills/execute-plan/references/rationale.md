@@ -32,14 +32,14 @@ Raise everything before starting: finding it at task 6 wastes the five you alrea
 ## Step 3: Delegate, unless you say why not
 
 The coordinator writes no production code because every edit it makes itself is the only change
-in the run that no review pass sees: the diff both reviewers are given is the subagent's.
+in the run that no review pass sees: the diff every reviewer is given is the subagent's.
 
 Five tasks is not short because that is the size this skill exists for.
 
 The task goes out verbatim, with the whole Global constraints block, because a summary is where
 "never start on the default branch" quietly disappears.
 
-Review follows the references because the passes depend on what the task touches.
+Review follows the references because which review a task gets depends on what it touches.
 
 [parallel-batches.md](parallel-batches.md) has the batch rules and what breaks without them.
 
@@ -53,6 +53,15 @@ A full-loop rejection whose `Fix scope` is a list gets one fix pass because a fr
 whole task, to add one missing test case, pays for the task twice. The fix pass is safe because it
 goes to a fresh agent, so nobody defends their own work, and it is bounded by the fix scope and by
 one round. A second rejection discards the attempt, so a wrong approach is not patched twice.
+
+## What the full loop's reviewer calls blocking
+
+Section 3 says a correctness bug in what the diff ships is blocking, whatever the spec verdict,
+because the loop stops a tick only on a spec DEVIATES or a `blocking` finding, and a should fix is
+committed. Without the definition, the merged reviewer ranked a non-integer amount written to the
+ledger should fix in 2 of 3 runs, under `quality: nothing blocks`, where a standalone quality pass
+called it blocking 3 of 3, measured on 2026-12-13. Both of those runs had answered `Spec: COMPLIES`
+first, and the prompt had no rule ranking a correctness bug above a met spec.
 
 ## Step 5: Stop when blocked
 

@@ -200,7 +200,7 @@ fi
 
 KEEL_EVENT="$event" KEEL_PROFILE_TEXT="$profile_text" KEEL_HEAD_PROFILE_TEXT="$head_text" \
 KEEL_PROFILE_UNREADABLE="$unreadable" KEEL_DIR="$dir" python3 - <<'PY'
-import json, os, shlex, subprocess, sys, time
+import json, os, re, shlex, subprocess, sys, time
 from fnmatch import fnmatch
 
 # Claude Code kills this hook at its 10 second timeout in hooks.json and its `onFailure` blocks the
@@ -280,9 +280,13 @@ GLOBAL_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--c
 
 # The walk reads every `git` in the command, so it also sees an `add`, `stage`, `rm` or `mv` in any
 # position: each stages changes when the command runs, after the hook has read the staged set.
+# git called by its path, `/usr/bin/git`, is git too, as the prefilter already reads it. So is git
+# after a shell operator that shlex leaves in the same token, `a;git` or `(git`: the part after the
+# last `;`, `&`, `|`, `(` or backtick is the command's name.
 start, stages, adds = None, False, False
 for i, t in enumerate(tokens):
-    if t != "git":
+    name = re.split(r"[;&|(`]", t)[-1]
+    if name != "git" and not name.endswith("/git"):
         continue
     j = i + 1
     while j < len(tokens):

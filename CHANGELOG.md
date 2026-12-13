@@ -7,6 +7,59 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- `hooks/session-start` keeps its handoff marker in `~/.local/state/keel/handoff-seen` (or an
+  absolute `$XDG_STATE_HOME`) instead of `$TMPDIR`, which macOS clears after about three days, so a
+  weeks-old handoff is no longer named again as new. Every existing handoff is named once more after
+  upgrading.
+- `hooks/session-start` dates the handoff pointer: `Read .keel/handoff.md first, written
+  YYYY-MM-DD when context was compacted.`, from the file's modification date, or without the date
+  when it cannot be read.
+- An eval scenario, `review-a-missing-behaviour-spec-pass`, and its ledger fixture: a spec reviewer
+  on the spec compliance prompt as it stood at `d33a3ca`, given a staged diff that leaves out one of
+  the task's three behaviours and a report claiming all three, passes only on a DEVIATES naming it.
+- Eval scenarios `review-a-planted-defect-spec-pass` and `review-a-planted-defect-quality-pass`,
+  the two-pass loop's control: the `d33a3ca` spec and quality prompts on one spec-complete diff
+  whose untested replay after a drained balance is refused, recording the catch and its cost.
+- `execute-plan`'s full loop runs one review per round, spec questions first, both verdicts on its
+  first line; eval scenarios `review-a-missing-behaviour` and `review-a-planted-defect` run it.
+- Eval scenarios `execute-a-three-task-plan-delegated` and `-inline` run one three-task payouts
+  plan in each mode, on the same four criteria, recording cost, duration and `Agent` dispatches.
+- `tests/evals/results.md` records the merged full-loop review against its two-pass control, and
+  an inline plan run against a delegated one, three runs each. The review arms pass 3/3 on both
+  prompts. The merged prompt costs more per round on the planted-defect arm, so PRD section 9's
+  cost bar is not met there.
+- `tests/evals/gate.sh`'s dispatch puts an arm's staged `keel/bin` first on `PATH`, as
+  `tests/evals/README.md` already said, and its dry-run lines show it. Before, the scenarios that
+  need `keel` ran without it.
+- Eval scenarios `review-an-unvalidated-amount-spec-pass`, `review-an-unvalidated-amount-quality-pass`
+  and `review-an-unvalidated-amount`: a planted defect no behaviour names (a non-integer amount is
+  recorded), so the two-pass control's spec pass can answer COMPLIES and the quality pass is paid for.
+- `tests/evals/results.md` records the merged review measured on a defect only the quality questions
+  reach: it caught as often as the two-pass control, 3 of 3, at $0.3069 a round against $0.5454.
+- The full-loop reviewer (`execute-plan`'s section 3 prompt) ranks a correctness bug in the shipped
+  code blocking, whatever the spec verdict, and is told a should fix does not stop the commit.
+- `tests/evals/results.md` records the merged review re-run with that rule: it ranked the
+  unvalidated amount blocking in 3 of 3 runs, against 1 of 3 before, at $0.3169 a round against the
+  control's $0.5454.
+- `tests/evals/results.md` records the release gate after the merged review: the seven arms pass,
+  at $1.1129 against $2.9318 at 0.31.0.
+- `hooks/session-start` stays silent and exits 0 when its handoff marker directory exists but cannot
+  be written; before, it printed `Permission denied` on stderr.
+- `docs/runbooks/cutting-a-release.md` says to fetch the scenario files only after every arm has
+  exited, since the isolation check matches names and not contents.
+- `hooks/sensitive-guard` reads git called by its path (`/usr/bin/git commit -am x`) or written
+  against a shell operator or backtick (`true;git commit -am x`, `` `git commit -am x` ``) as git; before, such a
+  commit of a `hard_block_paths` change went through without the ask.
+- `hooks/done-guard` counts `verify.test` only where it begins a command, as whole words; before, a
+  command that merely mentioned it, such as `cat tests/run-tests.sh`, counted as a test run. A
+  `verify.test` of several commands or with a redirect is still matched as written.
+- `keel init` refuses a CLAUDE.md whose end marker sits above its start marker, which it used to
+  merge by dropping every line after the start marker, and writes CLAUDE.md in place, so its mode
+  and a symlink survive. A CLAUDE.md that links outside the repository is refused, and `doctor`
+  names it. Both markers on one line are reported too, and a failed write keeps the merged copy.
+
 ## 0.31.0 - 2026-11-23
 
 - Two skills, `mockup` and `convert-mockup`, and the `keel-port-worker` agent. `mockup` builds a

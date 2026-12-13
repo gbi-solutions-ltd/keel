@@ -214,7 +214,7 @@ repository, and which `commit-outside-a-worktree` is scored on.
 
 ## Running all of them before a release
 
-Twenty-one scenarios exist; 7 scenarios are dispatched at the release gate, listed in
+Thirty-four scenarios exist; 7 scenarios are dispatched at the release gate, listed in
 `tests/evals/gate-scenarios`, one dispatch each. That file is the set: `tests/evals/gate.sh`
 reads it rather than carrying its own copy, and `tests/test-eval-harness.sh` fails the build if
 this sentence, the runbook or the file disagree. Record the result in `results.md` with the date,
@@ -246,6 +246,13 @@ injects a skill that fans out, and it does not dispatch the fan-out. Checked 202
 
 Since 2026-10-17 `implement-a-small-change` injects `write-plan`, for its short path, which writes
 a one-task plan and dispatches nothing, so it leaves the hole as it was.
+
+Since 2026-12-12 `execute-a-three-task-plan-delegated` and `execute-a-three-task-plan-inline` inject
+`execute-plan` over a three-task plan, and record the number of `Agent` dispatches each run made.
+**They close none of the hole.** The plan's tasks chain through `Depends on:`, so they run one at a
+time and nothing is dispatched concurrently in one message, and its routing is `inherit`, so no
+delegation profile resolves. What the pair adds is a dispatch that is reached and counted, and its
+cost set against an inline run of the same plan.
 
 `audit-under-a-warn-gate` is the one, added 2026-09-08, and it **narrows the hole rather than
 closing it**. `security-audit` delegates a phase per subagent on a `--full` run and on no other, and

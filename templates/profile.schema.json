@@ -330,7 +330,7 @@
             "warn",
             "off"
           ],
-          "description": "Drives hooks/done-guard on Stop and SubagentStop. required refuses to end a turn that edited code inside the repository and never ran a test; warn says it and allows the stop. A test run is a Bash command containing verify.test, or one whose simple command, read as a shell reads it (shlex words, quotes removed, split at `;`, `&&`, `||`, `|`, `&`, parentheses, newlines, and a brace, `then`, `do` or `else` that begins a command, with a leading `VAR=value`, `env`, `time`, `command`, `bash` or `sh`, and `./` dropped), begins with the text of verify.test_one or verify.test_affected before its first `{`, its quotes removed too, where that text is not empty and is more than a wrapper such as `sh`; where that text ends at a space or a quote its last word must match exactly (`pytest` does not count `pytest-watch`), and where it ends inside a word, as `tests/{name}` does, that word may be the start of a longer one. So a scoped test run counts and quoted text does not: the gate proves a test ran, not that the suite did. A command shlex cannot split falls back to a regular expression anchored at a command's start. Off, or absent, and the hook does nothing.",
+          "description": "Drives hooks/done-guard on Stop and SubagentStop. required refuses to end a turn that edited code inside the repository and never ran a test; warn says it and allows the stop. A test run is a Bash command whose simple command begins with the whole words of verify.test (matched as written instead where it is only wrappers, several commands such as `cd app && npm test`, or redirected), or one whose simple command, read as a shell reads it (shlex words, quotes removed, split at `;`, `&&`, `||`, `|`, `&`, parentheses, newlines, and a brace, `then`, `do` or `else` that begins a command, with a leading `VAR=value`, `env`, `time`, `command`, `bash` or `sh`, and `./` dropped), begins with the text of verify.test_one or verify.test_affected before its first `{`, its quotes removed too, where that text is not empty and is more than a wrapper such as `sh`; where that text ends at a space or a quote its last word must match exactly (`pytest` does not count `pytest-watch`), and where it ends inside a word, as `tests/{name}` does, that word may be the start of a longer one. So a scoped test run counts and quoted text does not: the gate proves a test ran, not that the suite did. A command shlex cannot split falls back to a regular expression anchored at a command's start. Off, or absent, and the hook does nothing.",
           "x-keel-read-by": "code:hooks/done-guard#get(\"done_verified\") or \"off\""
         },
         "context_watch": {
@@ -406,7 +406,7 @@
           ],
           "default": "terse",
           "description": "terse keeps conversation replies short and leaves artifacts at full detail; the SessionStart hook injects the rule. verbose turns it off. Absent is treated as terse.",
-          "x-keel-read-by": "code:hooks/session-start:118"
+          "x-keel-read-by": "code:hooks/session-start:120"
         },
         "explain_level": {
           "enum": [
@@ -415,7 +415,7 @@
           ],
           "default": "technical",
           "description": "technical assumes the vocabulary of the thing being described; plain has chat replies define a technical term the first time they use it. It changes replies only: artifacts stay technical whatever this says, and the SessionStart hook picks its injected paragraph from this key and response_style together. Absent is treated as technical.",
-          "x-keel-read-by": "code:hooks/session-start:123"
+          "x-keel-read-by": "code:hooks/session-start:125"
         },
         "no_attribution_footers": {
           "type": "boolean",

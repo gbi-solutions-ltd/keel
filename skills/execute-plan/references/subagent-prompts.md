@@ -1,16 +1,22 @@
 # Subagent prompts for delegated mode
 
-One prompt implements a task, two review it (one in the light loop). Read before the first dispatch.
+One prompt implements a task. One reviews it each round: section 2 in the light loop, section 3 in
+the full loop. Read before the first dispatch.
 
-## Why two review passes and not one
+## Why one reviewer asks the spec questions first
 
-A single reviewer asked "is this good?" answers about code style, because that is the easier
-question, and skips the one that matters: did it build what the task asked for. Splitting them
-forces both to be answered.
+A full-loop round dispatches one reviewer, with section 3's prompt: the six spec questions first,
+under a spec verdict of their own on the first line, then the quality checklist. A reviewer asked
+"is this good?" answers about code style, because that is the easier question, and skips the one
+that matters: did it build what the task asked for. The order is what stops that. The spec
+questions come before any quality question and their verdict cannot be folded into a quality
+ranking, so both are answered.
 
-Pass one compares the work to the task and nothing else. Pass two judges the code on its merits.
-Run them in that order: a beautifully written implementation of the wrong task is still the wrong
-task, and finding that out after a style review wastes the style review.
+The order needs one dispatch, not two. In the 2026-12-12 measurement recorded in
+`docs/ideas/unhobbling-keel.md`, 14 spec passes answered COMPLIES and changed nothing, while the
+quality passes and their re-reviews found the defects that mattered. So the quality questions stay
+in every full-loop round, and the second dispatch goes. The light loop keeps its one spec
+pass, section 2, and no per-task quality review.
 
 ## 1. The implementer prompt
 
@@ -109,6 +115,8 @@ omission with more tokens.
 
 ## 2. Spec compliance review
 
+The light loop's per-task review.
+
 ```
 Review this work against the task it claims to implement. Judge only whether it did what was
 asked. Ignore style, naming, and elegance entirely; a separate pass covers those.
@@ -182,23 +190,30 @@ Paste the implementer's report whole, its last line included. In one reviewed ru
 spec DEVIATES on correct code because the coordinator's brief left out the porcelain line the
 report held. Question two has the reviewer read the tree's status itself for the same reason.
 
-## 3. Code quality review
+## 3. Full-loop review
 
-Only once pass one returns COMPLIES.
+The full loop's one review per round, in place of section 2. The filled parts come first and the
+fixed instructions follow `=== HOW TO REVIEW ===`. For a re-review after a fix pass, paste the
+previous verdict's `Fix scope:` line under the task.
 
 ```
-Review the quality of this work. It already matches its task; that is settled.
+=== TASK ===
+<paste the same task verbatim>
 
 === DIFF ===
-<paste the diff>
+<paste the diff, or name the changed files>
+
+=== IMPLEMENTER REPORT ===
+<paste the implementer's report verbatim>
 
 === PROJECT STANDARDS ===
 <paste the relevant parts of the project's standards, or the path to them>
 
-Look for: correctness bugs the tests would not catch, error and edge cases missed, duplication of
-something that already exists in this codebase, a guard added at a leaf where the boundary was the
-right place, and anything contradicting the standards above. Scoped tests are fine to run to
-check a finding; do not run `verify.test` or the lint command.
+=== HOW TO REVIEW ===
+Review this work against the task it claims to implement, and then on the quality of its code.
+Answer the spec questions first and give them their own verdict; a well-written change to the wrong
+task is still the wrong task. On a re-review, judge the previous `Fix scope:` and anything the fix
+broke.
 
 Do not change the tree you are judging. Run no git command that changes its index, working tree or
 stash: no `stash`, `checkout`, `restore`, `reset`, `commit`, or `git add` of a file. Read it with
@@ -218,12 +233,43 @@ moves a command to the background anyway, wait for it to finish before ending yo
 end your turn while anything you started is still running: the coordinator reads your stop as your
 report.
 
-Rank findings: blocking, should fix, consider. Cap at ten. If nothing blocks, say so in the first
-line. If something blocks, end with a `Fix scope:` line: the list of what must change, or `redo`
-when the approach itself is wrong.
+Answer six questions:
+1. Is every step's stated outcome actually present?
+2. Is anything here that no step asked for? Name it, and run `git status --porcelain` yourself in
+   the tree under review, which for a declared batch is the task's own worktree, to find any path
+   no step asked for. A report's form, such as a missing or trimmed porcelain paste, is not a
+   ground for DEVIATES.
+3. Does each listed behaviour have a test asserting its example, and does no test assert something
+   adjacent instead? For a task with no test, quote the line of the diff, or the check output, that
+   produces each behaviour's example. For a task with no behaviours list, in the older shape, does
+   the test assert the behaviour the task describes?
+4. Did the verify commands run, and did they pass? Quote the output rather than the claim. Re-run
+   the task's `Done when:` commands yourself: they take seconds and are the one independent check
+   that the report is real. But do not run `verify.test` or the lint command; quote the report's
+   output for those instead.
+5. Is the output of the task's `Done when:` command in the report? Absence is DEVIATES on its own,
+   however good the code looks: an unrun done condition means nothing here has been checked.
+6. Does the report quote a failing run from before the implementation, for the reason the task
+   names? Only passing output means the red was not witnessed: DEVIATES, unless the report names
+   the behaviour as already satisfied on arrival. A task with no test is exempt.
 
-Put the verdict on the first line. Keep the report to at most 250 words, and quote command output
-only where it is the evidence for a finding.
+The spec verdict is COMPLIES or DEVIATES. Deviating is not a failure to be softened; it is the
+finding.
+
+Then judge the code, whatever the spec verdict. Look for: correctness bugs the tests would not
+catch, error and edge cases missed, duplication of something that already exists in this codebase,
+a guard added at a leaf where the boundary was the right place, and anything contradicting the
+standards above. Scoped tests are fine to run to check a finding. Rank findings: blocking, should
+fix, consider. Cap at ten. A correctness bug in what the diff ships is blocking, whatever the spec
+verdict: wrong data written, wrong output, or a crash or injection on input the code accepts. A
+should fix does not stop the commit; it goes to a follow-up list.
+
+Put both verdicts on the first line: `Spec: COMPLIES` or `Spec: DEVIATES`, then `; quality:` and
+`nothing blocks` or `<N> blocking`, for example `Spec: DEVIATES; quality: 1 blocking`. Then the spec
+reasons, then the findings by rank. Unless the first line is `Spec: COMPLIES; quality: nothing
+blocks`, end with a `Fix scope:` line: the list of what must change, or `redo` when the approach
+itself is wrong. Keep the report to at most 400 words, and quote command output only where it is the
+evidence for a finding.
 ```
 
 [../../keel/references/reporting-findings.md](../../keel/references/reporting-findings.md) carries
@@ -231,9 +277,9 @@ the reason behind the ranking, cap and first-line rules the prompt above states.
 
 ## Which loop a task gets
 
-How many review passes a task gets depends on what it touches, and a command decides it, not your
-reading of the diff. "Running the loop" below is the full loop; this section says where the light
-loop differs.
+Which review a task gets depends on what it touches, and a command decides it, not your reading of
+the diff: one full-loop review (section 3) per round, or the light loop's one spec pass (section 2).
+"Running the loop" below is the full loop; this section says where the light loop differs.
 
 Once the implementer has staged, run `keel plan risk --staged`. For a batched task, run
 `keel plan risk --range <base>..<task-head>` over that task's commits. It compares the changed paths
@@ -301,7 +347,7 @@ implementer notified it had finished at 12:07:31, its spec review went out at 12
 implementer woke on its own background work and finished again at 12:15:45, so the task needed a
 second review; task 9 repeated it, at 12:59:09 and then 13:04:50.
 
-After both passes, with pass one at COMPLIES and pass two carrying nothing `blocking`: tick the
+When the full-loop review's first line reads `Spec: COMPLIES; quality: nothing blocks`: tick the
 task's steps with `keel plan tick <plan> <id>`, **then commit**, with the paths and the message the
 task's hand-over step names, then dispatch the next. Where `keel` cannot run, or reports the plan
 unaddressable because it has no step ids, tick the checkboxes by editing the plan file.
@@ -340,16 +386,18 @@ note or after `; `. The note applies in inline mode too, where you implement and
 task was redone. Nothing decides a loop in inline mode: write the loop `keel plan risk`
 printed if you ran it, and otherwise leave the field out.
 
-**On a DEVIATES verdict in the full loop**, send the task to a fresh subagent with the review
-attached, rather than asking the original to fix it. A subagent that has already justified its
-approach will defend it, and you get a negotiation instead of a correction.
+**On any other first line in the full loop**, a spec DEVIATES or a `blocking` finding, send the task
+to a fresh subagent with the review attached, rather than asking the original to fix it. A subagent
+that has already justified its approach will defend it, and you get a negotiation instead of a
+correction.
 
 **The first full-loop rejection whose `Fix scope:` is a list gets one fix pass**, as the light
 loop's does: a fresh implementer dispatch on the plan's routing, with the implementer's label,
 handed the staged attempt and the verdict and told to change only what the fix scope names. It
 counts toward `rounds`. In a declared batch it amends the task's commit with `git commit --amend`,
-and you re-resolve `<task-head>`. Then re-run the same `keel plan risk` command, and both passes
-again, spec then quality. [rationale.md](rationale.md) says why this is safe here.
+and you re-resolve `<task-head>`. Then re-run the same `keel plan risk` command, and one section 3
+review again, judging the previous `Fix scope:` and anything the fix broke.
+[rationale.md](rationale.md) says why this is safe here.
 
 **A second full-loop rejection, or a first whose fix scope is `redo`, discards the attempt before
 re-dispatching, and be explicit about what that means**, because "fresh subagent" is a claim about
@@ -365,7 +413,7 @@ task. If the work was committed anyway, by an implementer that ignored its rules
 before them, say so and stop: undoing a commit is the user's call, and it is the one repair this
 loop must not make silently.
 
-**A `blocking` finding from the quality review is handled exactly as a DEVIATES verdict is**, and
+**A `blocking` quality finding is handled exactly as a spec DEVIATES is**, and
 for the same reason: the tick is the gate, and a finding acted on only after the commit is a
 comment on history. Do not tick, do not commit. Send it to the fix pass or discard it, by the rules
 above, with the finding attached. `should fix` and `consider` findings do not
@@ -450,18 +498,19 @@ what a checkpoint has not yet seen. `review-code` does too, except that it quote
 
 ## Which model each prompt goes to
 
-**Dispatch implementation and both reviews with the routing named here, each description starting
-with it.** Both reviews go to model `inherit`, with the description starting `inherit: `. They judge
+**Dispatch implementation and every review with the routing named here, each description starting
+with it.** The light loop's spec pass and the full-loop review go to model `inherit`, with the
+description starting `inherit: `. They judge
 whether another agent's verdict is right, which is the work least worth making cheaper, and no plan
 routes them. The wide reading briefs in other skills go to delegation profile `keel-fanout`; these
 do not.
 
-**Dispatch the spec and quality reviews as agent type `keel-reviewer`**, keeping the `inherit: `
-description. A hook, `hooks/review-guard`, refuses that agent type the git commands that would
-change the author's tree, and the hook sees the agent type, not the description, so the label alone
-would not let it tell a reviewer from anyone else. Where the agent type does not exist, in a session
-without the plugin, dispatch a general agent with the same brief: the prompts above state the git
-rules, so the review still runs.
+**Dispatch the spec pass and the full-loop review as agent type `keel-reviewer`**, keeping the
+`inherit: ` description. A hook, `hooks/review-guard`, refuses that agent type the git commands that
+would change the author's tree, and the hook sees the agent type, not the description, so the label
+alone would not let it tell a reviewer from anyone else. Where the agent type does not exist, in a
+session without the plugin, dispatch a general agent with the same brief: the prompts above state
+the git rules, so the review still runs.
 
 **The implementer goes to the routing the plan's header names, and to `inherit` when it names
 none.** The line is `**Implementer routing:**`. On `inherit` the implementer is model `inherit`, its
@@ -483,9 +532,9 @@ you a question mid-task, so a task that needs one will guess.
 not the one-character fix that is plainly correct. Every correction goes back through a fresh
 dispatch, at any size.
 
-The reason is not tidiness. Every review pass, two in the full loop and one in the light, is fed the
-subagent's diff, so **an edit you make is the only change in the whole run that no pass sees.** It
-is not a small unreviewed change, it is the only unreviewed change.
+The reason is not tidiness. Every review, one per round in either loop, is fed the subagent's diff,
+so **an edit you make is the only change in the whole run that no pass sees.** It is not a small
+unreviewed change, it is the only unreviewed change.
 
 **The plan file is the exception, and it is yours.** The implementer prompt forbids the subagent
 from touching it and step 6 requires you to keep it true, so nobody else can. The test for an

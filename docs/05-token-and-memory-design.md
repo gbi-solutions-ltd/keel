@@ -303,7 +303,7 @@ teammate picking up the branch from GitHub gets the branch without the note, and
 the rare case where sharing it is wanted.
 
 <!-- keel:claim gate=session-start harness=claude -->
-**`.keel/handoff.seen` is an empty marker beside it, git-ignored the same way, and it exists because
+**An empty marker under `~/.local/state/keel/handoff-seen`, one per repository, exists because
 nothing deletes a handoff.** The `session-start` gate fires on startup and clear as well as compact,
 so naming the file whenever it is present made the pointer permanent: from the first compaction
 onward every session in that repository was told the previous context had been compacted into it and
@@ -311,6 +311,15 @@ sent to a summary of a conversation it never had. The marker is written when the
 compared by modification time, so a handoff is announced once and a new compaction is announced
 again. An empty handoff is not named at all, which is what makes `context-budget` step 7 emptying it
 the way to clear the pointer rather than a no-op.
+
+The marker sits in the per-user state directory, `$XDG_STATE_HOME/keel/handoff-seen` when that
+variable is an absolute path and `~/.local/state/keel/handoff-seen` otherwise, keyed on the
+repository's path. It is outside the tree because `git add -A` can commit a marker there, and a
+later checkout resets its modification time past an unread handoff, swallowing the pointer. It is
+not under `$TMPDIR` because macOS clears files there after about three days, which names a
+weeks-old handoff to a new session as new. With no usable state directory, or one that cannot be written, there is
+no marker and the handoff is named every time, the safe direction. The marker under `$TMPDIR` is not
+read, so every existing handoff is named once more after upgrading.
 
 **A plan run carries on past the stop.** The stop instruction keeps its four steps for an ordinary
 session, which ends with telling the person to `/clear`. When coordinating a `keel:execute-plan`

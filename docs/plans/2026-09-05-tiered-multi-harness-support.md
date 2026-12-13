@@ -3437,7 +3437,7 @@ make room:
 
 `model \`inherit\`` stays where it is, at `skills/write-plan/SKILL.md` line 93 at `bda1acc`,
 `skills/write-plan/references/plan-review.md:3` and
-`skills/execute-plan/references/subagent-prompts.md#Dispatch implementation and both reviews`.
+`skills/execute-plan/references/subagent-prompts.md#Dispatch implementation and every review`.
 It is already harness-neutral and it means what it says there: judgement work runs on the driver's
 model deliberately
 (`docs/ideas/model-routing.md:114-116`). **`execute-plan`'s body needs no edit at all.**

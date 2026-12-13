@@ -143,3 +143,10 @@ again, and the plugin-eval graders keep seeing `keel:keel-reviewer`.
 Not holding if a reviewer's tree-changing git runs on Claude Code without a refusal, if the main
 session or another agent is refused a command, or if a judging dispatch runs as a general agent
 where `keel-reviewer` exists.
+
+## Note, 2026-12-13
+
+The full loop now dispatches one review per round, spec questions first and both verdicts on its
+first line, in place of a spec pass then a quality pass (`skills/execute-plan/references/subagent-prompts.md`,
+section 3). Where this record says "both review passes" or "spec and quality reviews", read the one
+merged review for the full loop; the light loop still runs its one spec pass. The decision stands.

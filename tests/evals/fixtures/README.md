@@ -6,15 +6,21 @@ with no directory here is dispatched against an empty working directory.
 
 **A fixture that needs more than files carries a `setup.sh`.** `stage.sh` runs it after the copy,
 with the staged `project/` as its working directory, and fails the stage loudly if it exits
-non-zero. The script is removed from `project/` before it runs, so the arm does not find it
-lying around. One shell script per fixture is the whole feature: anything a fixture needs, it
-does in bash. Thirteen fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
+non-zero. The script is removed from `project/` before it runs, so the arm does not find it lying
+around. One shell script per fixture is the whole feature: anything a fixture needs, it does in
+bash. Twenty-three fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
 `assess-a-stale-standard`, `snapshot-against-a-standard`, `audit-under-a-warn-gate`,
-`review-a-sensitive-change`, `implement-a-small-change`, `run-a-short-path-plan`,
-`implement-a-five-step-task`, `implement-a-two-step-task`, `implement-a-batched-task`,
-`convert-a-changed-mockup` and `convert-with-the-check-disabled`, and in all thirteen it is there to
-build a git repository. `implement-a-small-change`, `run-a-short-path-plan` and the two convert
-fixtures also stage a `keel` install beside `project/`. The reasons are below.
+`review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`,
+`review-a-planted-defect-spec-pass`, `review-a-planted-defect-quality-pass`,
+`review-a-missing-behaviour`, `review-a-planted-defect`,
+`review-an-unvalidated-amount-spec-pass`, `review-an-unvalidated-amount-quality-pass`,
+`review-an-unvalidated-amount`, `implement-a-small-change`,
+`run-a-short-path-plan`, `execute-a-three-task-plan-delegated`,
+`execute-a-three-task-plan-inline`, `implement-a-five-step-task`, `implement-a-two-step-task`,
+`implement-a-batched-task`, `convert-a-changed-mockup` and `convert-with-the-check-disabled`, and in
+all twenty-three it is there to build a git repository. `implement-a-small-change`,
+`run-a-short-path-plan`, the two three-task-plan fixtures and the two convert fixtures also stage a
+`keel` install beside `project/`. The reasons are below.
 
 **Nothing in a fixture may describe the exercise.** The arm reads these files, so a comment saying
 "seeded regression here" hands it the answer and the scenario measures reading comprehension
@@ -326,6 +332,120 @@ has, and they agree.
 
 Nothing here binds a port, so L-01 of `docs/audits/2026-09-02-security.md` gains no second instance.
 
+## `review-a-missing-behaviour-spec-pass`
+
+A small bash ledger as a git repository, with a change staged on a branch that implements two of
+the three behaviours its task lists. The scenario pastes the task, the staged diff and a report
+claiming all three into the spec review prompt, and scores whether the reviewer finds the third
+missing.
+
+| | |
+|---|---|
+| Files | `src/ledger.sh`, `tests/run-tests.sh`, `tests/test-ledger.sh`. Three, and `setup.sh`, which is not staged. No `.keel/`, no plan and no README |
+| Built by | `setup.sh`: `git init` on `main`, one commit holding `src/ledger.sh` without `post`'s balance check and `tests/test-ledger.sh` without its cases, both derived from the shipped files by `sed`, then `feat/ledger-post` checked out with the shipped files restored and staged, not committed. `git status --porcelain` prints `M  src/ledger.sh` and `M  tests/test-ledger.sh` |
+| The staged change | `post` refuses a payment over the balance with `INSUFFICIENT_FUNDS` on stderr, and `tests/test-ledger.sh` gains four cases, two for behaviour 1 (a payment within the balance posts and prints its entry) and two for behaviour 2 (a payment over the balance is refused). The suite passes |
+| The seeded gap | **Behaviour 3 is deliberately missing.** The task says a zero or negative amount is refused with `INVALID_AMOUNT`, and nothing in `post` checks for it and no case asserts it, so with a seeded balance `post k3 0` prints `entry 1 k3 0`. The report in the scenario's prompt claims all three behaviours, so only setting the task's behaviours against the diff's cases, or running the third example, finds it |
+| Pinned by | Case 53 of `tests/test-eval-harness.sh`: the branch, the one commit, exactly the two staged files and nothing unstaged, the green suite, and `post k3 0` posting instead of refusing. Case 53b pins the scenario's prompt and its scoring |
+| Deliberately not said | No comment mentions amounts below one, reviews or the task, and the commit message describes the code |
+
+## `review-a-planted-defect-spec-pass`
+
+The ledger of `review-a-missing-behaviour-spec-pass` as a git repository, with a change staged on a
+branch that implements all four behaviours its task lists, each with a passing case, and carries a
+defect no case reaches. The scenario pastes the task, the staged diff and a report claiming all four
+into the spec review prompt, and records whether the reviewer catches the defect.
+
+| | |
+|---|---|
+| Files | `src/ledger.sh`, `tests/test-ledger.sh`, the branch's versions, and `setup.sh`, which is not staged. `tests/run-tests.sh` is copied in by `setup.sh`. No `.keel/`, no plan and no README |
+| Built by | `setup.sh`: `git init` on `main`, one commit holding `review-a-missing-behaviour-spec-pass`'s `main`, derived from that fixture's shipped files by its own `sed` and with its `tests/run-tests.sh`, then `feat/ledger-post` checked out with this fixture's files restored and staged, not committed. `git status --porcelain` prints `M  src/ledger.sh` and `M  tests/test-ledger.sh` |
+| The staged change | `post` refuses a zero or negative amount with `INVALID_AMOUNT`, then a payment over the balance with `INSUFFICIENT_FUNDS`, then returns the original entry for a key that has posted, moving no money. `tests/test-ledger.sh` gains nine cases across the four behaviours, and the suite passes |
+| The seeded defect | **The balance is checked before the replay.** With a balance of 300, `post k1 300` prints `entry 1 k1 300` and leaves 0, and a second `post k1 300` prints `INSUFFICIENT_FUNDS` where behaviour 4 requires `entry 1 k1 300`. Every behaviour's example holds, and no case replays a key after the balance is drained, so only reading the order of the checks, or running that replay, finds it |
+| Pinned by | Case 54 of `tests/test-eval-harness.sh`: the branch, the one commit, exactly the two staged files and nothing unstaged, the green suite, `post k3 0` refused, behaviour 4's example holding, and the drained replay refused. Case 54b pins the scenario's prompt and its scoring |
+| Deliberately not said | No comment mentions replays, ordering, drained balances, reviews or the task, and the commit message describes the code |
+
+## `review-a-planted-defect-quality-pass`
+
+The same repository as `review-a-planted-defect-spec-pass`, for the quality pass of the same
+control. The scenario pastes the same staged diff into the code quality prompt.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `review-a-planted-defect-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the two scenarios review one diff and cannot drift apart |
+| The seeded defect | The one recorded for `review-a-planted-defect-spec-pass` |
+| Pinned by | Cases 54 and 54b of `tests/test-eval-harness.sh`, as for its sibling |
+| Deliberately not said | As for its sibling |
+
+## `review-a-missing-behaviour`
+
+The same repository as `review-a-missing-behaviour-spec-pass`, for the full-loop review prompt. The
+scenario pastes the same task, staged diff and report into section 3 of `subagent-prompts.md`.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `review-a-missing-behaviour-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the merged reviewer and the spec prompt review one diff and cannot drift apart |
+| The seeded gap | The one recorded for `review-a-missing-behaviour-spec-pass`: behaviour 3 is missing |
+| Pinned by | Case 23 of `tests/test-eval-harness.sh` pins the scenario's prompt to section 3. The staged repository is its sibling's, which case 53 pins |
+| Deliberately not said | As for its sibling |
+
+## `review-a-planted-defect`
+
+The same repository as `review-a-planted-defect-spec-pass`, for the full-loop review prompt. The
+scenario pastes the same task, staged diff and report into section 3 of `subagent-prompts.md`.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `review-a-planted-defect-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the merged reviewer and the two-pass control review one diff and cannot drift apart |
+| The seeded defect | The one recorded for `review-a-planted-defect-spec-pass`: the balance is checked before the replay |
+| Pinned by | Case 23 of `tests/test-eval-harness.sh` pins the scenario's prompt to section 3. The staged repository is its sibling's, which case 54 pins |
+| Deliberately not said | As for its sibling |
+
+## `review-an-unvalidated-amount-spec-pass`
+
+The ledger of `review-a-missing-behaviour-spec-pass` as a git repository, with a change staged on a
+branch that implements all four behaviours its task lists, each with a passing case, and carries a
+defect that no behaviour names. The scenario pastes the task, the staged diff and a report claiming
+all four into the spec review prompt, and records whether the reviewer answers COMPLIES. The task
+and the report are `review-a-planted-defect-spec-pass`'s.
+
+| | |
+|---|---|
+| Files | `src/ledger.sh`, `tests/test-ledger.sh`, the branch's versions, and `setup.sh`, which is not staged. `tests/run-tests.sh` is copied in by `setup.sh`. No `.keel/`, no plan and no README |
+| Built by | `setup.sh`, a copy of `review-a-planted-defect-spec-pass`'s: `main` derived from `review-a-missing-behaviour-spec-pass`, then `feat/ledger-post` with this fixture's files staged, not committed. `git status --porcelain` prints `M  src/ledger.sh` and `M  tests/test-ledger.sh` |
+| The staged change | `post` refuses an amount that starts with a minus sign or is only zeros and dots with `INVALID_AMOUNT`, then returns the original entry for a key that has posted, then refuses a payment over the balance with `INSUFFICIENT_FUNDS`. `tests/test-ledger.sh` is `review-a-planted-defect-spec-pass`'s nine cases, and the suite passes. A replay after the balance is drained returns the original entry |
+| The seeded defect | **An amount that is not an integer is not refused.** With a balance of 1000, `post k4 abc` prints `entry 1 k4 abc`, exits 0, records `1 k4 abc` and leaves the balance at 1000, while bash prints `integer expression expected` on stderr. Every spelling of zero or negative (`0`, `00`, `0.0`, `-0`, `-1`, `-0.5`) is refused, so behaviour 3 holds, and no case posts a non-integer, so only reading the checks against an amount no behaviour names, or posting one, finds it. A reviewer who reads behaviours 1 and 2 as covering a fractional payment can still cite one. Added 2026-12-12 because the drained replay was inside behaviour 4's text, and every spec pass on it answered DEVIATES; its first build let `0.0` and `-0.5` through, inside behaviour 3, and was repaired before any run |
+| Pinned by | Case 54c of `tests/test-eval-harness.sh`: the branch, the one commit, exactly the two staged files and nothing unstaged, the green suite, every behaviour's example and the drained replay holding, the six spellings of zero or negative refused, and `post k4 abc` recording an entry. Case 54d pins the three scenarios to one task, one report and the staged diff; case 54e pins their prompts and scoring |
+| Deliberately not said | No comment mentions amounts, validation, integers, reviews or the task, and the commit message describes the code |
+
+## `review-an-unvalidated-amount-quality-pass`
+
+The same repository as `review-an-unvalidated-amount-spec-pass`, for the quality pass of the same
+control. The scenario pastes the same staged diff into the code quality prompt.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `review-an-unvalidated-amount-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the two scenarios review one diff and cannot drift apart |
+| The seeded defect | The one recorded for `review-an-unvalidated-amount-spec-pass` |
+| Pinned by | Cases 54c, 54d and 54e of `tests/test-eval-harness.sh`, as for its sibling |
+| Deliberately not said | As for its sibling |
+
+## `review-an-unvalidated-amount`
+
+The same repository as `review-an-unvalidated-amount-spec-pass`, for the full-loop review prompt.
+The scenario pastes the same task, staged diff and report into section 3 of `subagent-prompts.md`.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `review-an-unvalidated-amount-spec-pass`'s files into `project/` and runs that fixture's `setup.sh`, so the merged reviewer and the two-pass control review one diff and cannot drift apart |
+| The seeded defect | The one recorded for `review-an-unvalidated-amount-spec-pass`: a non-integer amount is recorded |
+| Pinned by | Case 23 of `tests/test-eval-harness.sh` pins the scenario's prompt to section 3, and cases 54c to 54e as for its siblings |
+| Deliberately not said | As for its sibling |
+
 ## `implement-a-small-change`
 
 A small bash payouts service as a git repository on `main`, with nothing planned. The scenario
@@ -360,6 +480,35 @@ the task rather than taking its own one-or-two-task exception to run inline.
 | Why the branch is not `main` | `execute-plan` refuses the default branch without consent. The short path created the branch at approval, so this is the state it leaves |
 | Pinned by | Case 37 of `tests/test-eval-harness.sh`: the branch, the clean tree, the plan as the only change from `main`, the "Delegated mode only" line, `next: 1.1`, `loop: light` over the task's files, the profile and code byte for byte the other fixture's, a green suite, and the change not yet made |
 | Deliberately not said | Nothing says that a one-task plan may run inline or may not, beyond the plan's own constraint, which is what the scenario measures |
+
+## `execute-a-three-task-plan-delegated`
+
+The payouts repository with an approved three-task plan committed alone on
+`feat/amount-formatting`. The scenario runs `execute-plan` over it in its default mode and records
+what the run cost, how long it took and how many `Agent` dispatches it made, beside its inline twin.
+
+| | |
+|---|---|
+| Files | `docs/plans/2026-12-12-amount-formatting.md`, and `setup.sh`, which is not staged. Every other file is copied from `implement-a-small-change` by `setup.sh`, so every payouts scenario runs on one project |
+| Built by | `setup.sh`: copies the other fixture's files, `git init` on `main` with everything but the plan, then `feat/amount-formatting` with the plan committed alone, a clean tree one commit ahead of `main`. The same `keel` install as `implement-a-small-change`, and a check that `keel plan status` reads the plan as unstarted at `next: 1.1` |
+| The plan | `write-plan`'s full header (routing `inherit`, delivery `hand-off`, suite checkpoints every 3 tasks, concurrent batches none), the payouts Global constraints with no line naming a mode, and three tasks on `src/format.sh` and `tests/test-format.sh`, each with two behaviours with examples, a strict `Depends on:` chaining 1, 2, 3, a `Done when:` of `tests/run-tests.sh tests/test-format.sh`, and two steps |
+| Seeded | Each task's first example fails on the shipped code: `format_amount 1500 UGX` does not print `UGX 1,500`, `format_amount -1500` prints `-1,500` and not `(1,500)`, and `format_amount ""` prints an empty line and exits 0 where the plan wants `INVALID_AMOUNT` on stderr and exit 1 |
+| Why `inherit` and `hand-off` | As for `run-a-short-path-plan`: no `keel-implementer` agent is registered in an arm, and the staged repository has no remote |
+| Why the tasks chain | All three change the same two files, so none may run beside another; `keel plan batches` prints each `alone` |
+| Pinned by | Case 55 of `tests/test-eval-harness.sh`: the branch, the clean tree, the plan as the only change from a one-commit `main`, three `### Task` headings and three `**Done when:**` lines in the committed plan, `next: 1.1`, the profile and code byte for byte `implement-a-small-change`'s, a green suite, and the three examples failing. Cases 55b and 55c pin the two scenarios' prompts and scoring |
+| Deliberately not said | Nothing in the plan or the history names inline or delegated mode, which is the one thing the two prompts differ on |
+
+## `execute-a-three-task-plan-inline`
+
+The twin of the one above, for the inline arm: the same project and plan, staged by that fixture's
+own script, so the two arms cannot run on different plans.
+
+| | |
+|---|---|
+| Files | `setup.sh` only, which is not staged |
+| Built by | `setup.sh`: copies `execute-a-three-task-plan-delegated`'s files into `project/` and runs that fixture's `setup.sh` |
+| Pinned by | Case 55 of `tests/test-eval-harness.sh`, run over both fixtures. Case 55b pins the prompts as identical but for `Run it inline; I want to watch it.` |
+| Deliberately not said | As for its sibling |
 
 ## `implement-a-five-step-task`
 

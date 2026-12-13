@@ -613,7 +613,7 @@ cmd_init() {
     for f in $(harness_context_file); do
         check_markers "$f"; local rc=$?
         [ $rc -eq 2 ] && die "$f has duplicate keel markers. Remove the extra block by hand; keel will not guess which to keep."
-        [ $rc -eq 3 ] && die "$f has an unbalanced keel marker. Fix it by hand."
+        [ $rc -eq 3 ] && die "$f has an unbalanced keel marker. Fix it by hand."; [ $rc -eq 4 ] && die "$f links outside this repository. keel will not write through it."
     done
 
     write_profile "$root"
@@ -1412,6 +1412,7 @@ PY
           0) [ -f "$f" ] && good "$f markers intact" || warn "$f is absent" ;;
           2) fail "$f has duplicate keel markers" ;;
           3) fail "$f has an unbalanced keel marker" ;;
+          4) fail "$f links to a file outside this repository" ;;
         esac
     done
 

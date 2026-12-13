@@ -33,10 +33,10 @@
 # it. A nested repository that is neither a submodule nor a worktree is not told apart: an edit
 # inside one that sits within a checkout is read as this repository's code.
 #
-# ITS LIMIT, STATED RATHER THAN DISCOVERED. It matches the profile's test command as a substring of
-# a Bash command, so verify.test counts wherever it appears, even merely mentioned. The text of
-# verify.test_one or verify.test_affected before its first `{`, quotes removed, where that text is
-# not empty, counts only where a simple command begins with it, read as a shell reads it: split
+# ITS LIMIT, STATED RATHER THAN DISCOVERED. verify.test counts where a simple command begins with
+# its whole words, or as written if all wrappers, compound or redirected. Naming it is no run. The
+# text of verify.test_one or verify.test_affected before its first `{`, quotes removed, where it is
+# not empty, counts only where a simple command begins with it. Both are read as a shell does: split
 # into words by Python's shlex, quotes removed, and into simple commands at `;`, `&&`, `||`, `|`,
 # `&`, `(`, `)`, a newline, and a `{`, `}`, `then`, `do` or `else` that begins one. Leading
 # `VAR=value`, `env`, `time`, `command`, and `bash` or `sh` before a path are dropped, and `./`, so
@@ -212,8 +212,20 @@ def prefix(head):
 
 prefix_words = [prefix(str(verify.get(k) or "").split("{", 1)[0])
                 for k in ("test_affected", "test_one")]
+# verify.test counts where it begins a simple command, as whole words after the wrappers. One made
+# only of wrappers, such as `env`, has no words to begin with, and keeps the substring match. So does
+# one of several commands or with a redirect, `cd app && npm test` or `npm test 2>&1`: no one simple
+# command can begin with all of it, so it is matched as written.
+try:
+    compound = len([c for c in simple_commands(test_cmd) if c]) > 1 or re.search(r"[<>]", test_cmd)
+    test_words = [] if compound else leading(shlex.split(test_cmd))
+except (ValueError, AttributeError):
+    test_words = []
+run_words = prefix_words + [(test_words, False)]
+
 # The anchored regex, for a command shlex cannot tokenise, built from the prefixes that can count.
 fallback_marks = [r"(?:^|[;|(\n]|&&)\s*" + re.escape(p) for p in scoped if prefix(p)[0]]
+fallback_marks.append(r"(?:^|[;|(\n]|&&)\s*" + re.escape(test_cmd) + r"(?:[\s;|&)]|$)")
 
 def begins(words, pw, open_end):
     n = len(pw)
@@ -222,13 +234,13 @@ def begins(words, pw, open_end):
     return words[n - 1].startswith(pw[-1]) if open_end else words[n - 1] == pw[-1]
 
 def is_run(cmd):
-    if test_cmd in cmd:
+    if not test_words and test_cmd in cmd:
         return True
     try:
         cmds = simple_commands(cmd)
     except (ValueError, AttributeError):  # an unbalanced quote, or a shlex without _pushback_chars
         return any(re.search(m, cmd) for m in fallback_marks)
-    return any(begins(leading(w), pw, e) for w in cmds for pw, e in prefix_words if pw)
+    return any(begins(leading(w), pw, e) for w in cmds for pw, e in run_words if pw)
 
 docs_root = (prof.get("docs_root") or "docs").rstrip("/")
 

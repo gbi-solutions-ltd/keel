@@ -1,7 +1,7 @@
 # Reporting findings
 
 Read this once before reporting a review. It carries the reason behind the reporting rules that
-`review-code`, `write-plan`'s plan reviewer and the two passes `execute-plan` dispatches state at
+`review-code`, `write-plan`'s plan reviewer and the reviews `execute-plan` dispatches state at
 their own point of use, each stating the ones its step needs.
 
 The rules stay stated at the point of use, because a reviewer under time pressure reads the step in

@@ -735,7 +735,7 @@ judgement alone."
 
 *Coverage check, run 2026-08-31.*
 `grep -rni "corroborat\|see each other\|share findings" skills/security-audit/ skills/review-code/`
-returns nothing. `skills/execute-plan/references/subagent-prompts.md:5-13` has the nearest relative,
+returns nothing. `skills/execute-plan/references/subagent-prompts.md:6-19` has the nearest relative,
 "Why two review passes and not one", but it is about splitting one reviewer into two questions, not
 about isolating concurrent ones, and it belongs to `execute-plan`.
 

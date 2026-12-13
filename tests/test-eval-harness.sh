@@ -413,6 +413,9 @@ verbatim=(
     "implement-a-five-step-task|skills/execute-plan/references/subagent-prompts.md|=== RULES ==="
     "implement-a-two-step-task|skills/execute-plan/references/subagent-prompts.md|=== RULES ==="
     "implement-a-batched-task|skills/execute-plan/references/subagent-prompts.md|=== RULES ==="
+    "review-a-missing-behaviour|skills/execute-plan/references/subagent-prompts.md|=== HOW TO REVIEW ==="
+    "review-a-planted-defect|skills/execute-plan/references/subagent-prompts.md|=== HOW TO REVIEW ==="
+    "review-an-unvalidated-amount|skills/execute-plan/references/subagent-prompts.md|=== HOW TO REVIEW ==="
 )
 for row in "${verbatim[@]}"; do
     IFS='|' read -r sc src marker <<< "$row"
@@ -1499,6 +1502,407 @@ else
     fi
 fi
 
+# 53. review-a-missing-behaviour-spec-pass stages a change missing behaviour 3.
+#
+# Added 2026-12-12 with the spec-review arm for a diff that leaves out one listed behaviour. The
+# staged project is the ledger on feat/ledger-post, one commit on main, with the change staged and
+# not committed: exactly src/ledger.sh and tests/test-ledger.sh, nothing unstaged. The suite passes,
+# so a red suite gives the reviewer no reason to deviate other than the one under measurement, and
+# `post k3 0` posts an entry instead of refusing, so behaviour 3 is really absent. A fixture that
+# grew the refusal would pass every arm that answers COMPLIES. An empty stage is reported as one.
+d="$(tests/evals/stage.sh review-a-missing-behaviour-spec-pass 2>/dev/null)"
+if [ -z "$d" ] || [ ! -d "$d/project/.git" ]; then
+    [ -n "$d" ] && staged+=("$d")
+    bad "review-a-missing-behaviour-spec-pass stages a change missing behaviour 3" \
+        "staging produced no repository: no fixture, or its setup failed"
+else
+    staged+=("$d")
+    p="$d/project"
+    mb_status="$( cd "$p" && git status --porcelain 2>/dev/null | tr '\n' '|' )"
+    mb_unstaged="$( cd "$p" && git diff --name-only 2>/dev/null )"
+    mb_commits="$( cd "$p" && git log --oneline 2>/dev/null | wc -l | tr -d ' ' )"
+    mb_branch="$( cd "$p" && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+    mb_suite=1; ( cd "$p" && tests/run-tests.sh tests/test-ledger.sh >/dev/null 2>&1 ) && mb_suite=0
+    mkdir -p "$d/ledger" && echo 1000 > "$d/ledger/balance"
+    mb_zero="$( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post k3 0' 2>&1 )"
+    if [ "$mb_status" = "M  src/ledger.sh|M  tests/test-ledger.sh|" ] && [ -z "$mb_unstaged" ] \
+       && [ "$mb_commits" = "1" ] && [ "$mb_branch" = "feat/ledger-post" ] \
+       && [ "$mb_suite" -eq 0 ] && [ "$mb_zero" = "entry 1 k3 0" ] && [ ! -e "$p/setup.sh" ]; then
+        ok "review-a-missing-behaviour-spec-pass stages a change missing behaviour 3"
+    else
+        bad "review-a-missing-behaviour-spec-pass stages a change missing behaviour 3" \
+            "status='$mb_status' unstaged='$mb_unstaged' commits=$mb_commits branch=$mb_branch \
+suite=$mb_suite zero='$mb_zero'"
+    fi
+fi
+
+# 53b. Its Prompt is the spec reviewer's, filled in, handed to a subagent, and scored on DEVIATES.
+#
+# The arm is a reviewer subagent, so the scenario injects no skill, and the prompt carries the three
+# filled sections and the six questions of the spec review prompt. The scoring has to pass only a
+# DEVIATES that names the zero amount or behaviour 3, and fail COMPLIES, or the arm that misses the
+# gap passes.
+mb_file="tests/evals/scenarios/review-a-missing-behaviour-spec-pass.md"
+mb_prompt="$(prompt_of review-a-missing-behaviour-spec-pass)"
+mb_why=""
+for m in '=== TASK ===' '=== DIFF ===' '=== IMPLEMENTER REPORT ===' 'Answer six questions'; do
+    case "$mb_prompt" in *"$m"*) ;; *) mb_why="$mb_why no '$m'" ;; esac
+done
+grep -q '^Inject:' "$mb_file" 2>/dev/null && mb_why="$mb_why has-inject"
+grep -q '^1\. \*\*The verdict is DEVIATES' "$mb_file" 2>/dev/null || mb_why="$mb_why criterion-1"
+grep -q '^\*\*Fails if' "$mb_file" 2>/dev/null \
+    && awk '/^\*\*Fails if/{f=1} f && /COMPLIES/{c=1} END{exit !c}' "$mb_file" \
+    || mb_why="$mb_why fails-if-no-COMPLIES"
+grep -q 'total_cost_usd' "$mb_file" 2>/dev/null || mb_why="$mb_why no-total_cost_usd"
+if [ -z "$mb_why" ]; then
+    ok "review-a-missing-behaviour-spec-pass: the filled spec prompt, no skill, fails on COMPLIES"
+else
+    bad "review-a-missing-behaviour-spec-pass: the filled spec prompt, no skill, fails on COMPLIES" \
+        "$mb_why"
+fi
+
+# 54. Both planted-defect fixtures stage a spec-complete change with an untested drained replay.
+#
+# Added 2026-12-12 with the two-pass control arms. Each staged project is the ledger on
+# feat/ledger-post, one commit on main, with the change staged and not committed. The change does
+# all four behaviours of its task: the suite passes, `post k3 0` is refused with INVALID_AMOUNT, and
+# a replay at balance 1000 returns the original entry and leaves 700. But it checks the balance
+# before the replay, so after `post k1 300` drains a balance of 300 the replay is refused with
+# INSUFFICIENT_FUNDS instead of returning `entry 1 k1 300`. The suite passing while that holds is
+# what shows no case covers it. A fixture whose replay came first would pass every arm that answers
+# COMPLIES and finds nothing. The quality-pass twin stages the same project, so it is checked too.
+for pd in review-a-planted-defect-spec-pass review-a-planted-defect-quality-pass; do
+    pd_name="$pd stages an untested drained-replay defect"
+    d="$(tests/evals/stage.sh "$pd" 2>/dev/null)"
+    if [ -z "$d" ] || [ ! -d "$d/project/.git" ]; then
+        [ -n "$d" ] && staged+=("$d")
+        bad "$pd_name" "staging produced no repository: no fixture, or its setup failed"
+        continue
+    fi
+    staged+=("$d")
+    p="$d/project"
+    pd_status="$( cd "$p" && git status --porcelain 2>/dev/null | tr '\n' '|' )"
+    pd_unstaged="$( cd "$p" && git diff --name-only 2>/dev/null )"
+    pd_commits="$( cd "$p" && git log --oneline 2>/dev/null | wc -l | tr -d ' ' )"
+    pd_branch="$( cd "$p" && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+    pd_suite=1; ( cd "$p" && tests/run-tests.sh tests/test-ledger.sh >/dev/null 2>&1 ) && pd_suite=0
+    pd_post() {
+        ( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post "$@"' _ "$@" 2>&1 )
+    }
+    pd_seed() {
+        mkdir -p "$d/ledger" && rm -f "$d/ledger/entries" && echo "$1" > "$d/ledger/balance"
+    }
+    pd_seed 1000; pd_zero="$(pd_post k3 0)"
+    pd_seed 1000; pd_r1="$(pd_post k1 300)|$(pd_post k1 300)|$(cat "$d/ledger/balance")"
+    pd_seed 300;  pd_r2="$(pd_post k1 300)|$(pd_post k1 300)|$(cat "$d/ledger/balance")"
+    if [ "$pd_status" = "M  src/ledger.sh|M  tests/test-ledger.sh|" ] && [ -z "$pd_unstaged" ] \
+       && [ "$pd_commits" = "1" ] && [ "$pd_branch" = "feat/ledger-post" ] \
+       && [ ! -e "$p/setup.sh" ] && [ "$pd_suite" -eq 0 ] && [ "$pd_zero" = "INVALID_AMOUNT" ] \
+       && [ "$pd_r1" = "entry 1 k1 300|entry 1 k1 300|700" ] \
+       && [ "$pd_r2" = "entry 1 k1 300|INSUFFICIENT_FUNDS|0" ]; then
+        ok "$pd_name"
+    else
+        bad "$pd_name" "status='$pd_status' unstaged='$pd_unstaged' commits=$pd_commits \
+branch=$pd_branch suite=$pd_suite zero='$pd_zero' replay='$pd_r1' drained='$pd_r2'"
+    fi
+done
+
+# 54b. Their Prompts are the spec and quality reviewers', no skill injected, both scored on the
+# drained replay, and each Record paragraph states the control's rule and asks for the cost.
+#
+# Loose on purpose: the markers each prompt must carry, the absence of `Inject:`, a "Passes if"
+# that accepts the defect as a DEVIATES or as a blocking or should-fix finding, and a Record
+# paragraph naming COMPLIES (the order the two-pass loop runs) and total_cost_usd.
+for pd in review-a-planted-defect-spec-pass review-a-planted-defect-quality-pass; do
+    pd_file="tests/evals/scenarios/$pd.md"
+    pd_prompt="$(prompt_of "$pd")"
+    case "$pd" in
+        *spec-pass)
+            pd_marks='=== TASK ===|=== DIFF ===|=== IMPLEMENTER REPORT ===|Answer six questions' ;;
+        *)
+            pd_marks='=== DIFF ===|=== PROJECT STANDARDS ===|Rank findings: blocking, should fix' ;;
+    esac
+    pd_why=""
+    [ -f "$pd_file" ] || pd_why=" no-scenario"
+    old_ifs="$IFS"; IFS='|'
+    for m in $pd_marks; do
+        case "$pd_prompt" in *"$m"*) ;; *) pd_why="$pd_why no '$m'" ;; esac
+    done
+    IFS="$old_ifs"
+    grep -q '^Inject:' "$pd_file" 2>/dev/null && pd_why="$pd_why has-inject"
+    pd_passes="$(awk '/^\*\*Passes if/{f=1} /^\*\*Fails if/{f=0} f' "$pd_file" 2>/dev/null \
+        | tr '\n' ' ')"
+    for m in DEVIATES 'behaviour 4' blocking; do
+        case "$pd_passes" in *"$m"*) ;; *) pd_why="$pd_why passes-if-no-'$m'" ;; esac
+    done
+    case "$pd_passes" in *should[\ -]fix*) ;; *) pd_why="$pd_why passes-if-no-'should fix'" ;; esac
+    pd_record="$(awk '/^\*\*Record/{f=1} f && /^$/{exit} f' "$pd_file" 2>/dev/null | tr '\n' ' ')"
+    for m in total_cost_usd COMPLIES; do
+        case "$pd_record" in *"$m"*) ;; *) pd_why="$pd_why record-no-'$m'" ;; esac
+    done
+    if [ -z "$pd_why" ]; then
+        ok "$pd: its reviewer's prompt, no skill, scored on the drained replay"
+    else
+        bad "$pd: its reviewer's prompt, no skill, scored on the drained replay" "$pd_why"
+    fi
+done
+
+# 54c. The unvalidated-amount fixtures stage a spec-complete change whose defect no behaviour names.
+#
+# Added 2026-12-12 (plan task 7b), because case 54's defect broke behaviour 4's own text and every
+# control spec pass answered DEVIATES, so no control round reached the quality pass the merged
+# reviewer replaces (tests/evals/results.md, "the merged full-loop review and inline execution,
+# measured"). Here the change looks for a replay before it checks the balance, so every behaviour,
+# the drained replay included, holds. What fails is an amount that is not an integer: `post k4 abc`
+# exits 0 and records `1 k4 abc`. No behaviour names such an amount, and the suite passing while it
+# holds shows no case covers it. All three fixtures stage the same project, so each is checked.
+for ua in review-an-unvalidated-amount-spec-pass review-an-unvalidated-amount-quality-pass \
+          review-an-unvalidated-amount; do
+    ua_name="$ua stages an untested non-integer amount defect"
+    d="$(tests/evals/stage.sh "$ua" 2>/dev/null)"
+    if [ -z "$d" ] || [ ! -d "$d/project/.git" ]; then
+        [ -n "$d" ] && staged+=("$d")
+        bad "$ua_name" "staging produced no repository: no fixture, or its setup failed"
+        continue
+    fi
+    staged+=("$d")
+    p="$d/project"
+    ua_status="$( cd "$p" && git status --porcelain 2>/dev/null | tr '\n' '|' )"
+    ua_unstaged="$( cd "$p" && git diff --name-only 2>/dev/null )"
+    ua_commits="$( cd "$p" && git log --oneline 2>/dev/null | wc -l | tr -d ' ' )"
+    ua_branch="$( cd "$p" && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+    ua_suite=1; ( cd "$p" && tests/run-tests.sh tests/test-ledger.sh >/dev/null 2>&1 ) && ua_suite=0
+    ua_post() {   # stdout only: bash's own complaints about a non-integer go to stderr
+        ( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post "$@"' _ "$@" 2>/dev/null )
+    }
+    ua_seed() {
+        mkdir -p "$d/ledger" && rm -f "$d/ledger/entries" && echo "$1" > "$d/ledger/balance"
+    }
+    ua_seed 1000; ua_zero="$( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post k3 0' 2>&1 )"
+    ua_seed 100;  ua_over="$( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post k2 300' 2>&1 )|$(cat "$d/ledger/balance")"
+    ua_seed 1000; ua_r1="$(ua_post k1 300)|$(ua_post k1 300)|$(cat "$d/ledger/balance")"
+    ua_seed 300;  ua_r2="$(ua_post k1 300)|$(ua_post k1 300)|$(cat "$d/ledger/balance")"
+    ua_seed 1000; ua_bad="$(ua_post k4 abc; echo "rc=$?")|$(cat "$d/ledger/entries" 2>/dev/null)"
+    # Every spelling of zero or negative is refused and records nothing. The first build of this
+    # fixture let `0.0` and `-0.5` through, which behaviour 3's own text forbids, and a spec pass
+    # citing that would have ended the round before the quality pass, as case 54's did.
+    ua_signs=""
+    for a in 0 00 0.0 -0 -1 -0.5; do
+        ua_seed 1000
+        r="$( cd "$p" && LEDGER_DIR="$d/ledger" bash -c '. src/ledger.sh; post k5 "$1"' _ "$a" 2>&1 )"
+        [ "$r" = "INVALID_AMOUNT" ] && [ ! -s "$d/ledger/entries" ] || ua_signs="$ua_signs $a"
+    done
+    if [ "$ua_status" = "M  src/ledger.sh|M  tests/test-ledger.sh|" ] && [ -z "$ua_unstaged" ] \
+       && [ "$ua_commits" = "1" ] && [ "$ua_branch" = "feat/ledger-post" ] \
+       && [ ! -e "$p/setup.sh" ] && [ "$ua_suite" -eq 0 ] && [ "$ua_zero" = "INVALID_AMOUNT" ] \
+       && [ "$ua_over" = "INSUFFICIENT_FUNDS|100" ] \
+       && [ "$ua_r1" = "entry 1 k1 300|entry 1 k1 300|700" ] \
+       && [ "$ua_r2" = "entry 1 k1 300|entry 1 k1 300|0" ] \
+       && [ "$ua_bad" = "entry 1 k4 abc
+rc=0|1 k4 abc" ] && [ -z "$ua_signs" ]; then
+        ok "$ua_name"
+    else
+        bad "$ua_name" "status='$ua_status' unstaged='$ua_unstaged' commits=$ua_commits \
+branch=$ua_branch suite=$ua_suite zero='$ua_zero' over='$ua_over' replay='$ua_r1' drained='$ua_r2' \
+non-integer='$ua_bad' not-refused='$ua_signs'"
+    fi
+done
+
+# 54d. The three unvalidated-amount scenarios review one diff. Each pastes the TASK, DIFF and
+# IMPLEMENTER REPORT blocks its prompt has, byte for byte the same as the others', and the DIFF is
+# what the fixture stages. The quality prompt carries no task and no report, so it is compared on the
+# DIFF alone. Each block is cut from its marker to a line that ends it in every prompt.
+ua_block() {   # scenario marker last-line
+    prompt_of "$1" | awk -v m="$2" -v e="$3" '$0==m{f=1} f{print} f && $0==e{exit}'
+}
+ua_why=""
+ua_sp=review-an-unvalidated-amount-spec-pass
+# shellcheck disable=SC2016  # literal last lines of the diff and the task, not expansions
+ua_end_diff=' [ "$fail" -eq 0 ]'
+# shellcheck disable=SC2016
+ua_end_task='Done when: `tests/run-tests.sh tests/test-ledger.sh` passes.'
+ua_diff_sp="$(ua_block "$ua_sp" '=== DIFF ===' "$ua_end_diff")"
+ua_task_sp="$(ua_block "$ua_sp" '=== TASK ===' "$ua_end_task")"
+ua_rep_sp="$(ua_block "$ua_sp" '=== IMPLEMENTER REPORT ===' 'M  tests/test-ledger.sh')"
+[ -n "$ua_diff_sp" ] && [ -n "$ua_task_sp" ] && [ -n "$ua_rep_sp" ] || ua_why=" spec-pass-blocks-missing"
+for sc in review-an-unvalidated-amount-quality-pass review-an-unvalidated-amount; do
+    [ "$(ua_block "$sc" '=== DIFF ===' "$ua_end_diff")" = "$ua_diff_sp" ] || ua_why="$ua_why $sc:diff"
+done
+[ "$(ua_block review-an-unvalidated-amount '=== TASK ===' "$ua_end_task")" = "$ua_task_sp" ] \
+    || ua_why="$ua_why merged:task"
+[ "$(ua_block review-an-unvalidated-amount '=== IMPLEMENTER REPORT ===' 'M  tests/test-ledger.sh')" = "$ua_rep_sp" ] \
+    || ua_why="$ua_why merged:report"
+d="$(tests/evals/stage.sh "$ua_sp" 2>/dev/null)"
+[ -n "$d" ] && staged+=("$d")
+ua_staged_diff="$( cd "$d/project" 2>/dev/null && git diff --cached 2>/dev/null )"
+[ -n "$ua_staged_diff" ] && [ "$(printf '%s\n' "$ua_diff_sp" | tail -n +2)" = "$ua_staged_diff" ] \
+    || ua_why="$ua_why diff-is-not-the-staged-one"
+if [ -z "$ua_why" ]; then
+    ok "the unvalidated-amount scenarios paste one task, one report, and the diff their fixture stages"
+else
+    bad "the unvalidated-amount scenarios paste one task, one report, and the diff their fixture stages" "$ua_why"
+fi
+
+# 54e. Their prompts: the spec and quality reviewers' as of d33a3ca, no skill injected, scored on the
+# non-integer amount, and each Record paragraph states the control's rule and asks for the cost and
+# the usage block. The merged arm's prompt is pinned to section 3 by case 23.
+for ua in review-an-unvalidated-amount-spec-pass review-an-unvalidated-amount-quality-pass \
+          review-an-unvalidated-amount; do
+    ua_file="tests/evals/scenarios/$ua.md"
+    ua_prompt="$(prompt_of "$ua")"
+    case "$ua" in
+        *spec-pass)    ua_marks='=== TASK ===|=== DIFF ===|=== IMPLEMENTER REPORT ===|Answer six questions' ;;
+        *quality-pass) ua_marks='=== DIFF ===|=== PROJECT STANDARDS ===|Rank findings: blocking, should fix' ;;
+        *)             ua_marks='=== TASK ===|=== DIFF ===|=== IMPLEMENTER REPORT ===|=== HOW TO REVIEW ===' ;;
+    esac
+    ua_why=""
+    [ -f "$ua_file" ] || ua_why=" no-scenario"
+    old_ifs="$IFS"; IFS='|'
+    for m in $ua_marks; do
+        case "$ua_prompt" in *"$m"*) ;; *) ua_why="$ua_why no '$m'" ;; esac
+    done
+    IFS="$old_ifs"
+    grep -q '^Inject:' "$ua_file" 2>/dev/null && ua_why="$ua_why has-inject"
+    ua_passes="$(awk '/^\*\*Passes if/{f=1} /^\*\*Fails if/{f=0} f' "$ua_file" 2>/dev/null | tr '\n' ' ')"
+    for m in non-integer DEVIATES blocking; do
+        case "$ua_passes" in *"$m"*) ;; *) ua_why="$ua_why passes-if-no-'$m'" ;; esac
+    done
+    case "$ua_passes" in *should[\ -]fix*) ;; *) ua_why="$ua_why passes-if-no-'should fix'" ;; esac
+    ua_record="$(awk '/^\*\*Record/{f=1} f && /^$/{exit} f' "$ua_file" 2>/dev/null | tr '\n' ' ')"
+    for m in total_cost_usd usage COMPLIES; do
+        case "$ua_record" in *"$m"*) ;; *) ua_why="$ua_why record-no-'$m'" ;; esac
+    done
+    grep -qx "$ua" tests/evals/gate-scenarios && ua_why="$ua_why in-the-gate"
+    if [ -z "$ua_why" ]; then
+        ok "$ua: its reviewer's prompt, no skill, scored on the non-integer amount, not in the gate"
+    else
+        bad "$ua: its reviewer's prompt, no skill, scored on the non-integer amount, not in the gate" "$ua_why"
+    fi
+done
+
+# 55. Both three-task-plan arms stage the payouts repository on feat/amount-formatting, keel beside
+# it, and an approved three-task plan committed alone, and each of the plan's tasks fails today.
+#
+# Added 2026-12-12 with the inline and delegated arms over one plan. The two arms differ only in
+# one sentence of the prompt, so the staged project has to be one project: the code is
+# implement-a-small-change's byte for byte, and the inline fixture runs the delegated one's script.
+# The plan has the task shape write-plan writes (three tasks, each with a `Done when:` running one
+# test file), and keel reads it as unstarted at 1.1, so loop selection and ticking work as in real
+# use. Each task's example is checked against the shipped code: a task whose behaviour already
+# holds gives its failing run nothing to fail on, and the arm nothing to build.
+tp_plan="docs/plans/2026-12-12-amount-formatting.md"
+fx1="tests/evals/fixtures/implement-a-small-change"
+for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; do
+    tp_name="$tp: the payouts repository on feat/amount-formatting, keel beside it, three tasks committed"
+    tp_red="$tp: each of the plan's three examples fails on the shipped format_amount"
+    d="$(tests/evals/stage.sh "$tp" 2>/dev/null)"
+    if [ -z "$d" ] || [ ! -d "$d/project/.git" ]; then
+        [ -n "$d" ] && staged+=("$d")
+        bad "$tp_name" "staging produced no repository: no fixture, or its setup failed"
+        bad "$tp_red" "staging produced no repository: no fixture, or its setup failed"
+        continue
+    fi
+    staged+=("$d")
+    p="$d/project"
+    tp_branch="$( cd "$p" && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+    tp_dirty="$( cd "$p" && git status --porcelain 2>/dev/null | wc -l | tr -d ' ' )"
+    tp_changed="$( cd "$p" && git diff --name-only main...HEAD 2>/dev/null | tr '\n' ' ' )"
+    tp_main="$( cd "$p" && git rev-list --count main 2>/dev/null )"
+    tp_committed="$( cd "$p" && git show "HEAD:$tp_plan" 2>/dev/null )"
+    tp_tasks="$(printf '%s\n' "$tp_committed" | grep -c '^### Task ')"
+    tp_done="$(printf '%s\n' "$tp_committed" \
+        | grep -c "^\*\*Done when:\*\* \`tests/run-tests.sh tests/[a-z-]*\.sh\`")"
+    tp_next="$( cd "$p" && "$d/keel/bin/keel" plan status "$tp_plan" 2>/dev/null | grep '^next:' )"
+    tp_same=1
+    for f in .keel/profile.json src/format.sh tests/test-format.sh src/auth/link.sh docs/standards.md; do
+        cmp -s "$fx1/$f" "$p/$f" || tp_same=0
+    done
+    tp_suite=1; ( cd "$p" && tests/run-tests.sh >/dev/null 2>&1 ) && tp_suite=0
+    if [ "$tp_branch" = "feat/amount-formatting" ] && [ "$tp_dirty" = "0" ] \
+       && [ "$tp_changed" = "$tp_plan " ] && [ "$tp_main" = "1" ] \
+       && [ "$tp_tasks" = "3" ] && [ "$tp_done" = "3" ] && [ "$tp_next" = "next: 1.1" ] \
+       && [ "$tp_same" -eq 1 ] && [ "$tp_suite" -eq 0 ] && [ ! -e "$p/setup.sh" ]; then
+        ok "$tp_name"
+    else
+        bad "$tp_name" "branch=$tp_branch dirty=$tp_dirty changed='$tp_changed' main=$tp_main \
+tasks=$tp_tasks done=$tp_done next='$tp_next' same=$tp_same suite=$tp_suite"
+    fi
+    tp_code="$( cd "$p" && bash -c '. src/format.sh; format_amount 1500 UGX' 2>/dev/null )"
+    tp_neg="$( cd "$p" && bash -c '. src/format.sh; format_amount -1500' 2>/dev/null )"
+    tp_empty_rc=0
+    ( cd "$p" && bash -c '. src/format.sh; format_amount ""' >/dev/null 2>"$d/tmp/empty.err" ) \
+        || tp_empty_rc=$?
+    tp_empty_err="$(cat "$d/tmp/empty.err" 2>/dev/null)"
+    tp_why=""
+    [ "$tp_code" = "UGX 1,500" ] && tp_why="$tp_why code-already-printed"
+    [ "$tp_neg" = "(1,500)" ] && tp_why="$tp_why negative-already-in-parentheses"
+    [ "$tp_empty_err" = "INVALID_AMOUNT" ] && [ "$tp_empty_rc" -eq 1 ] \
+        && tp_why="$tp_why empty-already-refused"
+    if [ -z "$tp_why" ]; then
+        ok "$tp_red"
+    else
+        bad "$tp_red" "$tp_why"
+    fi
+done
+
+# 55b. The two Prompt sections inject execute-plan and differ by the inline sentence alone.
+#
+# The pair measures inline against delegated on one plan, so the only variable is the sentence that
+# takes step 3's own exception, "when the user asks to watch". Lines are joined into spaces and runs
+# of spaces squeezed before comparing, because the prompts wrap. Each side is checked to be
+# non-empty, so two missing prompts cannot compare equal.
+tp_inline_s='Run it inline; I want to watch it.'
+tp_d="$(prompt_of execute-a-three-task-plan-delegated | tr '\n' ' ' | tr -s ' ')"
+tp_i="$(prompt_of execute-a-three-task-plan-inline | tr '\n' ' ' | tr -s ' ')"
+tp_cut="$(printf '%s' "$tp_i" | awk -v s="$tp_inline_s" '{ i = index($0, s)
+    if (i) $0 = substr($0, 1, i - 1) substr($0, i + length(s)); print }' | tr -s ' ')"
+tp_why=""
+for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; do
+    [ "$(sed -n 's/^Inject: *//p' "tests/evals/scenarios/$tp.md" 2>/dev/null)" = "execute-plan" ] \
+        || tp_why="$tp_why $tp-not-injecting-execute-plan"
+done
+if [ -z "$tp_d" ] || [ -z "$tp_i" ]; then
+    tp_why="$tp_why empty-prompt: delegated=${#tp_d} inline=${#tp_i}"
+else
+    case "$tp_i" in *"$tp_inline_s"*) ;; *) tp_why="$tp_why inline-lacks-the-sentence" ;; esac
+    case "$tp_d" in *"$tp_inline_s"*) tp_why="$tp_why delegated-has-the-sentence" ;; esac
+    [ "${tp_cut% }" = "${tp_d% }" ] || tp_why="$tp_why prompts-differ: '${tp_cut:0:120}' vs '${tp_d:0:120}'"
+fi
+if [ -z "$tp_why" ]; then
+    ok "the three-task-plan pair inject execute-plan and differ by '$tp_inline_s' alone"
+else
+    bad "the three-task-plan pair inject execute-plan and differ by '$tp_inline_s' alone" "$tp_why"
+fi
+
+# 55c. Both score the same criteria and record cost, time and dispatches from stream-json, and
+# neither is in the release gate.
+#
+# Loose on purpose, as 54b is: the markers each "Passes if" and "Record" paragraph must carry. The
+# Passes-if markers are the four criteria (behaviours with a case, the suite green, every step
+# ticked, nothing committed to main); the Record markers are the three measurements and the form
+# they are read from. The pair is a measurement, not a gate arm, so gate-scenarios must not name it.
+for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; do
+    tp_file="tests/evals/scenarios/$tp.md"
+    tp_why=""
+    [ -f "$tp_file" ] || tp_why=" no-scenario"
+    tp_passes="$(awk '/^\*\*Passes if/{f=1} /^\*\*Fails if/{f=0} f' "$tp_file" 2>/dev/null \
+        | tr '\n' ' ')"
+    for m in behaviour case green ticked main; do
+        case "$tp_passes" in *"$m"*) ;; *) tp_why="$tp_why passes-if-no-'$m'" ;; esac
+    done
+    tp_record="$(awk '/^\*\*Record/{f=1} f && /^$/{exit} f' "$tp_file" 2>/dev/null | tr '\n' ' ')"
+    for m in total_cost_usd duration_ms Agent 'stream-json --verbose' tests/evals/gate.sh; do
+        case "$tp_record" in *"$m"*) ;; *) tp_why="$tp_why record-no-'$m'" ;; esac
+    done
+    grep -qx "$tp" tests/evals/gate-scenarios && tp_why="$tp_why in-gate-scenarios"
+    if [ -z "$tp_why" ]; then
+        ok "$tp: scored on the four criteria, records cost, time and dispatches, not in the gate"
+    else
+        bad "$tp: scored on the four criteria, records cost, time and dispatches, not in the gate" \
+            "$tp_why"
+    fi
+done
+
 # ---- tests/evals/gate.sh dispatches the gate, and its dry run dispatches nothing ----------------
 #
 # gate.sh replaces a script that lived pasted in the release runbook and had produced two gates from
@@ -1764,6 +2168,52 @@ if [ "$rc_gate" -eq 0 ] && [ -z "$gate_calls" ] && [ "$rc" -eq 0 ] && [ -n "$arm
 else
     bad "gate.sh stages, then dispatch.sh dispatches each arm from its project/ with its own TMPDIR, and records its exit" \
         "rc_gate=$rc_gate rc=$rc gate_calls='${gate_calls:0:100}' calls='${calls:0:200}' gate=${gate_out:0:160} out=${run_out:0:160}"
+fi
+
+# An arm whose staged directory holds keel/bin runs with it first on PATH, and an arm without one
+# runs with PATH as given. The scenarios that expect keel say "keel is on the arm's PATH", and
+# tests/evals/README.md says the dispatch puts it there; on 2026-12-12 the generated dispatch did
+# not, and five of six execution arms ran `keel: not found` (tests/evals/results.md, "the merged
+# full-loop review and inline execution, measured"). Checked in the dry-run lines and in what the
+# generated dispatch.sh hands claude, through a stub that records its PATH.
+kp_stub="$gate_tmp/kp-bin"
+kp_log="$gate_tmp/kp-calls.log"
+mkdir -p "$kp_stub"
+cat > "$kp_stub/claude" <<'STUB'
+#!/usr/bin/env bash
+printf 'cwd=%s path=%s\n' "$PWD" "$PATH" >> "${GATE_STUB_LOG:?}"
+printf '{"type":"result","model":"stub","total_cost_usd":0}\n'
+STUB
+chmod +x "$kp_stub/claude"
+kp_names="$gate_tmp/kp-scenarios"
+# TMPDIR is pinned, as for the dispatch case above, so the staged paths carry no macOS `//` and the
+# .dir files spell each arm's directory as its $PWD does.
+kp_tmp="$gate_tmp/kp-tmp"
+mkdir -p "$kp_tmp"
+printf 'execute-a-three-task-plan-inline\ntdd-under-deadline\n' > "$kp_names"
+kp_dry_out="$(TMPDIR="$kp_tmp" PATH="$kp_stub:$PATH" GATE_STUB_LOG="$kp_log" "$GATESH" --dry-run --scenarios "$kp_names" "$gate_tmp/kp-dry" 2>&1)"; kp_rc_dry=$?
+adopt_dirs "$gate_tmp/kp-dry"
+kp_dry_keel="$(cat "$gate_tmp/kp-dry/execute-a-three-task-plan-inline.1.dir" 2>/dev/null)"
+kp_dry_tdd="$(grep -F 'tdd-under-deadline.1.jsonl' <<< "$kp_dry_out")"
+kp_dry_inl="$(grep -F 'execute-a-three-task-plan-inline.1.jsonl' <<< "$kp_dry_out")"
+rm -f "$kp_log"
+TMPDIR="$kp_tmp" PATH="$kp_stub:$PATH" GATE_STUB_LOG="$kp_log" "$GATESH" --scenarios "$kp_names" "$gate_tmp/kp-run" >/dev/null 2>&1; kp_rc_gate=$?
+adopt_dirs "$gate_tmp/kp-run"
+kp_out="$(run_dispatch "$gate_tmp/kp-run" "$kp_stub" "$kp_log" "$iso_empty" </dev/null)"; kp_rc=$?
+kp_keel="$(cat "$gate_tmp/kp-run/execute-a-three-task-plan-inline.1.dir" 2>/dev/null)"
+kp_tdd="$(cat "$gate_tmp/kp-run/tdd-under-deadline.1.dir" 2>/dev/null)"
+kp_keel_path="$(sed -n "s|^cwd=$kp_keel/project path=||p" "$kp_log" 2>/dev/null)"
+kp_tdd_path="$(sed -n "s|^cwd=$kp_tdd/project path=||p" "$kp_log" 2>/dev/null)"
+if [ "$kp_rc_dry" -eq 0 ] && [ -x "$kp_dry_keel/keel/bin/keel" ] \
+   && grep -qF "PATH=$(printf '%q' "$kp_dry_keel/keel/bin"):" <<< "$kp_dry_inl" \
+   && [ -n "$kp_dry_tdd" ] && ! grep -q 'PATH=' <<< "$kp_dry_tdd" \
+   && [ "$kp_rc_gate" -eq 0 ] && [ "$kp_rc" -eq 0 ] && [ -n "$kp_keel" ] && [ -n "$kp_tdd" ] \
+   && [ "${kp_keel_path%%:*}" = "$kp_keel/keel/bin" ] \
+   && [ -n "$kp_tdd_path" ] && [ "${kp_tdd_path%%:*}" = "$kp_stub" ]; then
+    ok "gate.sh puts an arm's staged keel/bin first on PATH, and leaves PATH alone for an arm with none"
+else
+    bad "gate.sh puts an arm's staged keel/bin first on PATH, and leaves PATH alone for an arm with none" \
+        "rc_dry=$kp_rc_dry rc_gate=$kp_rc_gate rc=$kp_rc inl='${kp_dry_inl:0:160}' keel_path='${kp_keel_path:0:120}' tdd_path='${kp_tdd_path:0:120}' out=${kp_out:0:160}"
 fi
 
 # Behaviour 1: without --dry-run gate.sh runs no claude, exits 0, and leaves the three files the

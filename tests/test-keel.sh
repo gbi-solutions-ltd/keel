@@ -1491,6 +1491,100 @@ if ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 ); then
 else ok "duplicate markers are reported, not silently fixed"; fi
 rm -rf "$d"
 
+# An end marker above the start marker counts as balanced, one of each, and the merge then printed
+# the block at the start marker and skipped every line after it, looking for an end it had passed.
+d="$(fixture node-ts)"
+printf '%s\n' '# My project' '<!-- keel:end -->' 'Between.' '<!-- keel:start v1 -->' 'old block' \
+  'My notes below the block.' > "$d/CLAUDE.md"
+cp "$d/CLAUDE.md" "$d.before"
+if ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 ); then
+  bad "reversed markers are reported" "init succeeded on an end marker above the start marker"
+else ok "reversed markers are reported, not merged"; fi
+cmp -s "$d.before" "$d/CLAUDE.md" && ok "reversed markers leave CLAUDE.md unchanged" \
+  || bad "reversed markers leave CLAUDE.md unchanged" "init changed it"
+rm -rf "$d" "$d.before"
+
+# Both markers on one line are unbalanced too: the merge would skip from that line to the end.
+d="$(fixture node-ts)"
+printf '%s\n' '# My project' '<!-- keel:start v1 --><!-- keel:end -->' 'My notes below.' > "$d/CLAUDE.md"
+cp "$d/CLAUDE.md" "$d.before"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+cmp -s "$d.before" "$d/CLAUDE.md" && ok "markers on one line are reported, and CLAUDE.md is unchanged" \
+  || bad "markers on one line are reported, and CLAUDE.md is unchanged" "init changed it"
+rm -rf "$d" "$d.before"
+
+# A write into CLAUDE.md that fails keeps the merged copy and names it on stderr. Skipped as root,
+# which can write a read-only file.
+if [ "$(id -u)" -ne 0 ]; then
+  d="$(fixture node-ts)"
+  ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+  cp "$d/CLAUDE.md" "$d.before" && chmod 444 "$d/CLAUDE.md"
+  err="$( cd "$d" && "$KEEL" init -y 2>&1 >/dev/null )"
+  kept="$(printf '%s\n' "$err" | sed -n 's/.*the merged copy is kept at //p' | head -1)"
+  if [ -n "$kept" ] && [ -f "$kept" ] && grep -qF '<!-- keel:start' "$kept" && cmp -s "$d.before" "$d/CLAUDE.md"; then
+    ok "a failed write into CLAUDE.md keeps the merged copy and names it"
+  else
+    bad "a failed write into CLAUDE.md keeps the merged copy and names it" "stderr: ${err:0:160}"
+  fi
+  chmod 644 "$d/CLAUDE.md"; [ -n "$kept" ] && rm -f "$kept"
+  rm -rf "$d" "$d.before"
+else
+  printf '  SKIP  a failed write into CLAUDE.md keeps the merged copy (running as root)\n'
+fi
+
+# The merge writes the file's content in place, so its mode and a symlink survive. Through a
+# temporary file and mv, CLAUDE.md came back 0600 and a link became a separate regular file.
+mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }   # GNU first: its -f exits 0
+d="$(fixture node-ts)"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+chmod 644 "$d/CLAUDE.md"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+[ "$(mode_of "$d/CLAUDE.md")" = 644 ] && ok "a 0644 CLAUDE.md stays 0644 after the block is replaced" \
+  || bad "a 0644 CLAUDE.md stays 0644 after the block is replaced" "mode $(mode_of "$d/CLAUDE.md")"
+rm -rf "$d"
+d="$(fixture node-ts)"
+printf '# Shared notes\n' > "$d/AGENTS.md" && chmod 644 "$d/AGENTS.md" && ln -s AGENTS.md "$d/CLAUDE.md"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+if [ -L "$d/CLAUDE.md" ] && grep -qF '<!-- keel:start' "$d/AGENTS.md" && grep -q 'Shared notes' "$d/AGENTS.md" \
+   && [ "$(mode_of "$d/AGENTS.md")" = 644 ]; then
+  ok "a CLAUDE.md symlink stays a link, and its target takes the block and keeps its mode"
+else
+  bad "a CLAUDE.md symlink stays a link, and its target takes the block and keeps its mode" \
+    "link $( [ -L "$d/CLAUDE.md" ] && echo kept || echo replaced ), target mode $(mode_of "$d/AGENTS.md")"
+fi
+rm -rf "$d"
+
+# Writing in place follows the link, so a CLAUDE.md linking outside the repository would have keel
+# write into a file it does not own, such as a cloned repository's link into $HOME. Refused.
+d="$(fixture node-ts)"
+o="$(mktemp -d)"; [ -d "$o" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+printf 'not keel\n' > "$o/outside.md" && ln -s "$o/outside.md" "$d/CLAUDE.md"
+if ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 ); then
+  bad "a CLAUDE.md linking outside the repository is refused" "init succeeded"
+else ok "a CLAUDE.md linking outside the repository is refused"; fi
+[ "$(cat "$o/outside.md")" = "not keel" ] && ok "the link's target outside the repository is unchanged" \
+  || bad "the link's target outside the repository is unchanged" "init wrote into $o/outside.md"
+rm -rf "$d" "$o"
+# `..` after a linked directory is resolved on disk, not as text: sub/.. reads as the repository and
+# is the outside directory's parent.
+d="$(fixture node-ts)"
+o="$(mktemp -d)"; [ -d "$o" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+mkdir -p "$o/a/b" && printf 'not keel\n' > "$o/a/outside.md"
+ln -s "$o/a/b" "$d/sub" && ln -s sub/../outside.md "$d/CLAUDE.md"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+[ "$(cat "$o/a/outside.md")" = "not keel" ] && ok "a link out through a linked directory and .. is refused" \
+  || bad "a link out through a linked directory and .. is refused" "init wrote into $o/a/outside.md"
+rm -rf "$d" "$o"
+d="$(fixture node-ts)"
+o="$(mktemp -d)"; [ -d "$o" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+cp "$d/CLAUDE.md" "$o/outside.md" && rm "$d/CLAUDE.md" && ln -s "$o/outside.md" "$d/CLAUDE.md"
+out="$( cd "$d" && "$KEEL" doctor 2>&1 || true )"
+case "$out" in *"CLAUDE.md links to a file outside this repository"*)
+    ok "doctor names a CLAUDE.md that links outside the repository" ;;
+  *) bad "doctor names a CLAUDE.md that links outside the repository" "no such line" ;; esac
+rm -rf "$d" "$o"
+
 # ---- the gitignored docs root --------------------------------------------
 
 d="$(fixture node-ts)"

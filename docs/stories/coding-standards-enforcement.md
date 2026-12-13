@@ -12,7 +12,7 @@
 All 7 stories are `build`: every FR describes behaviour that does not exist yet, wired into a
 mechanism that does. Checked against the current code before classifying, not assumed:
 `skills/ship/SKILL.md:29` has no `gates.coding_standards` awareness at all;
-`skills/execute-plan/references/subagent-prompts.md#On a DEVIATES` states `DEVIATES` handling in
+`skills/execute-plan/references/subagent-prompts.md#On any other first line in the full loop` states `DEVIATES` handling in
 full and nothing about a `Blocking` quality finding; `lib/detect-stack.sh` only detects existing
 lint/type-check tooling, never writes it; `skills/repo-snapshot/SKILL.md` has zero mentions of
 `coding-standards` or `assess`; `keel doctor`'s `gates.coding_standards` check does not exist
@@ -203,7 +203,7 @@ Scenario: a task in the light loop (amended 2026-10-16, decided by Bernard)
     review-code
 ```
 
-**Notes:** `skills/execute-plan/references/subagent-prompts.md#Code quality review` already
+**Notes:** `skills/execute-plan/references/subagent-prompts.md#3. Full-loop review` already
 dispatches this review with the `PROJECT STANDARDS` block and the `Blocking`/`Should fix`/`Consider`
 vocabulary on every task; `#On a DEVIATES` only ever discusses `DEVIATES` handling. This story adds
 the missing branch to "Running the loop," not a new review pass. Confirmed by Bernard, 2026-09-21,

@@ -850,7 +850,7 @@ tests/test-validate-skills.sh:840                    tests/validate-skills.sh:59
 tests/test-validate-skills.sh:842                    tests/validate-skills.sh:475           "Ten pairs on 2026-09-02"
 ```
 
-**`tests/test-keel.sh:1867` cites `fi`, which names nothing.** Do not convert it to the phrase `fi`.
+**A `tests/test-keel.sh` line citation that lands on `fi` names nothing.** Do not convert it to the phrase `fi`.
 Read the sentence, find the line it means, and cite that. If the sentence names something that is
 gone, remove the citation and record it in the findings section.
 

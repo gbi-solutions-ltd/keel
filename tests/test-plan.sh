@@ -3638,6 +3638,51 @@ grep -qF 'its last line included' "$f" \
   && ok "subagent-prompts hands the spec reviewer the whole report" \
   || bad "subagent-prompts whole report" "the spec prompt's notes do not paste the report whole, its last line included"
 
+# The full loop's one review per round: section 3's fixed instructions, from its line-exact
+# `=== HOW TO REVIEW ===` marker to the fence that closes the prompt, with line breaks joined and
+# spaces squeezed, because the prompt wraps and the same phrases appear in section 2 above it.
+fr="$(awk '$0=="=== HOW TO REVIEW ==="{f=1} f && $0=="```"{exit} f' "$f" | tr '\n' ' ' | tr -s ' ')"
+fr_has() { case "$fr" in *"$1"*) return 0 ;; esac; return 1; }
+fr_q="$(awk -v s="$fr" 'BEGIN{print index(s, "Answer six questions")}')"
+fr_l="$(awk -v s="$fr" 'BEGIN{print index(s, "Look for: correctness bugs")}')"
+[ -n "$fr" ] && [ "$fr_q" -gt 0 ] && [ "$fr_l" -gt "$fr_q" ] \
+  && ok "full-loop review asks the six spec questions before the quality checklist" \
+  || bad "full-loop review spec first" "no HOW TO REVIEW block, or spec questions at $fr_q, checklist at $fr_l"
+fr_has 'Spec: COMPLIES' && fr_has 'Spec: DEVIATES' && fr_has '; quality:' \
+  && ok "full-loop review's first line carries the spec verdict and the quality ranking" \
+  || bad "full-loop review first line" "the block does not name Spec: COMPLIES, Spec: DEVIATES and ; quality:"
+fr_has 'Re-run the task'"'"'s `Done when:` commands yourself' && fr_has 'run `git status --porcelain` yourself' \
+  && fr_has 'do not run `verify.test` or the lint command' \
+  && ok "full-loop review keeps the spec pass's own checks" \
+  || bad "full-loop review own checks" "the block does not re-run Done when, read porcelain itself, and skip verify.test and lint"
+fr_has 'at most 400 words' && fr_has 'Cap at ten' \
+  && ok "full-loop review caps the report at 400 words and ten findings" \
+  || bad "full-loop review cap" "the block does not say at most 400 words and Cap at ten"
+fr_has 'Do not change the tree you are judging.' && fr_has 'Run every command in the foreground' \
+  && ok "full-loop review keeps the tree rules and the foreground rule" \
+  || bad "full-loop review tree rules" "the block does not carry the tree rules and the foreground rule"
+
+loops="$(awk '/^## Which loop a task gets$/{f=1; next} /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' ')"
+case "$loops" in *'one full-loop review (section 3) per round'*) true ;; *) false ;; esac \
+  && tr '\n' ' ' < "$ROOT/skills/execute-plan/SKILL.md" | tr -s ' ' \
+     | grep -qF "one implementer prompt, the light loop's spec prompt and the full loop's review prompt" \
+  && ok "a full-loop round dispatches one section 3 review, and SKILL.md names the three prompts" \
+  || bad "full-loop round" "Which loop a task gets or SKILL.md step 3 does not name one full-loop review per round"
+
+# No live document says a task gets two review passes. docs/07-open-decisions.md is left out: it is
+# a record, and its "two reviewers" are a skill change's pull request reviewers, not a task's passes.
+two_hits=""
+while IFS= read -r tf; do
+    tj="$(tr '\n' ' ' < "$tf" | tr -s ' ')"
+    for tp in 'both review passes' 'two review passes' 'two reviewers' 'both reviewers' \
+              'two-stage review' "the full loop's two passes" 'the two passes'; do
+        case "$tj" in *"$tp"*) two_hits="$two_hits ${tf#"$ROOT"/}:'$tp'" ;; esac
+    done
+done < <(find "$ROOT/skills" "$ROOT/agents" -type f -name '*.md'; ls "$ROOT"/docs/0[1-6]*.md)
+[ -z "$two_hits" ] \
+  && ok "no live document says a task gets two review passes" \
+  || bad "two review passes" "$two_hits"
+
 f="$ROOT/skills/execute-plan/references/delivery.md"
 grep -qF 'Adding a task to an approved plan' "$f" \
   && ok "delivery points tasks added from review findings to the added-task section" \
