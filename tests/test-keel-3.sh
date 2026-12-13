@@ -187,6 +187,64 @@ case "$out" in *KEEL_CONTEXT_WINDOW*500000*|*500000*KEEL_CONTEXT_WINDOW*) ok "do
   *) bad "doctor window" "doctor ignored KEEL_CONTEXT_WINDOW while claiming it overrides" ;; esac
 rm -rf "$h"
 
+# The thresholds are taken of the auto-compact window, not the full one, so doctor names that window
+# and where it came from. Every run is scoped to a HOME under the test's own directory with the
+# variables that choose the window removed, so the real user's settings and shell never reach it;
+# a case adds back only the variable it tests.
+k="$(fixture node-ts)"
+( cd "$k" && "$KEEL" init -y >/dev/null 2>&1 )
+kw="$(mktemp -d)"; [ -d "$kw" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+mkdir -p "$kw/home"
+acw_doctor() {   # acw_doctor [NAME=VALUE...]: doctor's auto-compact line, or nothing
+    ( cd "$k" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u CLAUDE_CONFIG_DIR \
+        HOME="$kw/home" "$@" "$KEEL" doctor 2>&1 ) | grep 'auto-compact window'
+}
+line="$(acw_doctor)"
+case "$line" in *"auto-compact window 400000"*"Claude Code's default"*) ok "doctor names the 400000 default auto-compact window" ;;
+  *) bad "auto-compact window" "no default line: '$line'" ;; esac
+case "$line" in *"automatic compaction"*lower*) ok "doctor says a session's own compaction can lower the default" ;;
+  *) bad "auto-compact window" "the default line does not say compaction can lower it: '$line'" ;; esac
+case "$line" in *KEEL_CONTEXT_WINDOW*) bad "auto-compact window" "named KEEL_CONTEXT_WINDOW with it unset: '$line'" ;;
+  *) ok "doctor names no KEEL_CONTEXT_WINDOW override when it is unset" ;; esac
+
+line="$(acw_doctor CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k)"
+case "$line" in *600000*CLAUDE_CODE_AUTO_COMPACT_WINDOW*) ok "doctor names the auto-compact window from the variable" ;;
+  *) bad "auto-compact window" "variable not named: '$line'" ;; esac
+
+line="$(acw_doctor KEEL_CONTEXT_WINDOW=500000)"
+case "$line" in *"auto-compact window 400000"*KEEL_CONTEXT_WINDOW*) ok "doctor says KEEL_CONTEXT_WINDOW overrides the auto-compact window" ;;
+  *) bad "auto-compact window" "KEEL_CONTEXT_WINDOW not named on the line: '$line'" ;; esac
+
+# A malformed variable or settings file is passed over, never a traceback.
+printf '{' > "$k/.claude/settings.local.json"
+out="$( cd "$k" && env -u KEEL_CONTEXT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$kw/home" \
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW=lots "$KEEL" doctor 2>&1 )"
+case "$out" in *Traceback*) bad "auto-compact window" "a malformed source printed a traceback" ;;
+  *"auto-compact window 400000"*) ok "doctor passes over a malformed variable and settings file" ;;
+  *) bad "auto-compact window" "a malformed source lost the default line" ;; esac
+rm -f "$k/.claude/settings.local.json"
+
+python3 - "$k" <<'PY5'
+import json,sys,pathlib
+p=pathlib.Path(sys.argv[1])/".claude/settings.json"; d=json.loads(p.read_text())
+d["autoCompactWindow"]=300000
+p.write_text(json.dumps(d,indent=2)+"\n")
+PY5
+line="$(acw_doctor)"
+case "$line" in *300000*".claude/settings.json"*) ok "doctor names the auto-compact window from a settings file" ;;
+  *) bad "auto-compact window" "settings file not named: '$line'" ;; esac
+
+python3 - "$k" <<'PY6'
+import json,sys,pathlib
+p=pathlib.Path(sys.argv[1])/".keel/profile.json"; d=json.loads(p.read_text())
+d["gates"]["context_watch"]=False
+p.write_text(json.dumps(d,indent=2)+"\n")
+PY6
+line="$(acw_doctor)"
+[ -z "$line" ] && ok "doctor prints no auto-compact line with the watchdog off" \
+  || bad "auto-compact window" "a line with the watchdog off: '$line'"
+rm -rf "$k" "$kw"
+
 # The enabledPlugins entry stays. That is the part that is true of the project: this is the plugin
 # set the repository expects, and a teammate running /plugin sees it already listed.
 case "$(plugins_of "$d")" in *"keel@gbi"*) ok "init still records that the project expects keel@gbi" ;;

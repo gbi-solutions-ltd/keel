@@ -1756,6 +1756,25 @@ for k,v in d.items():
             else
                 good "context watchdog available (window assumed 200000, raised once a session is observed exceeding it). A profile written by a newer keel carries gates.context_window; set it here to start from a larger value."
             fi
+
+            # The thresholds are taken of the auto-compact window, not the full one above, so name it
+            # and its source. One python3 start; on any failure the line is simply absent.
+            local acw acwsrc acwnote=""
+            acw="$(python3 "$HERE/lib/context_watch.py" compact-window "$PWD" 2>/dev/null || true)"
+            acwsrc="${acw#* }"; acw="${acw%% *}"
+            case "$acwsrc" in
+                default) acwsrc="Claude Code's default. A session's own automatic compaction can lower it" ;;
+                CLAUDE_CODE_AUTO_COMPACT_WINDOW) acwsrc="from CLAUDE_CODE_AUTO_COMPACT_WINDOW in this shell" ;;
+                .claude/*) acwsrc="from autoCompactWindow in $acwsrc" ;;
+                "user settings") acwsrc="from autoCompactWindow in the user settings file" ;;
+                "CLAUDE_CONFIG_DIR settings") acwsrc="from autoCompactWindow in settings.json under CLAUDE_CONFIG_DIR" ;;
+                *) acw="" ;;
+            esac
+            [ "$envnum" = 1 ] && acwnote=" KEEL_CONTEXT_WINDOW overrides it in this shell."
+            case "$acw" in
+                ''|*[!0-9]*) ;;
+                *) good "auto-compact window $acw ($acwsrc). The watchdog's thresholds are taken of it.$acwnote" ;;
+            esac
         fi
     fi
 

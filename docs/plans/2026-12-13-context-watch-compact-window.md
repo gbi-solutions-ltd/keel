@@ -442,7 +442,7 @@ window lines (kept; they report the full window, which is still true).
 
 **Done when:** `tests/test-keel-3.sh`, `tests/test-keel.sh` and `tests/test-keel-5.sh` pass.
 
-- [ ] **Step 5.1: Build it test first**
+- [x] **Step 5.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 7. Each case runs `keel doctor` under `env -u
 CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u CLAUDE_CONFIG_DIR HOME=<dir under the
@@ -456,7 +456,7 @@ by a phrase rather than a line and staging that file too. Run no `tests/run-test
 checkpoints). Expected: PASS, or reds this task did not cause, each named and matched against the
 start record.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; review should fix: about 130 existing doctor runs in tests/test-keel*.sh now read the real user settings through compact-window (NFR-04), no assertion depends on it; recorded for the person, not fixed
 
 ```bash
 git add lib/context_watch.py bin/keel tests/test-keel-3.sh

@@ -875,6 +875,11 @@ def main(argv):
     if len(argv) < 3:
         return 2
     cmd, path = argv[1], argv[2]
+    if cmd == "compact-window":
+        # For keel doctor: `path` is a project, not a transcript, and no session is named, so the
+        # window is the one a 1M session would compact at before its own compactions are seen.
+        print("%d %s" % compact_window(LONG_WINDOW, cwd=path))
+        return 0
     tokens, model = _measure_parts(path)
     # The project is passed, never guessed. These two commands are handed a transcript and nothing
     # else, and a transcript does not say which project it belongs to. Inferring it from the current
