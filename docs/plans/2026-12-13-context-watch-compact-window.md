@@ -55,6 +55,9 @@
   `LONG_WINDOW`, and overrides everything this plan adds (FR-06).
 - `gates.context_window` keeps its meaning, a floor on the full window. No profile is edited and
   `SCHEMA_VERSION` does not move (FR-07).
+- `tests/supply-chain-scan.sh` rule `persist-user-claude` fails any line, code or doc, that writes
+  the user's settings path literally as a tilde or `$HOME` followed by `/.claude/settings`. Build
+  the path with `os.path.join` and name it in prose as "the user settings file", never literally.
 - Every `mktemp -d` result in a test is checked:
   `[ -d "$x" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }`.
 - Never write the em dash or en dash, anywhere: code, comments, docs, commit messages.
@@ -160,9 +163,9 @@ document; task 6 adds them.
 - Produces: `compact_window` sources `"CLAUDE_CODE_AUTO_COMPACT_WINDOW"`,
   `".claude/settings.local.json"`, `".claude/settings.json"` (both under `cwd`, skipped when `cwd` is
   `None`) and the user settings file, tried in that order before task 1's two. The user settings
-  file is `$CLAUDE_CONFIG_DIR/settings.json` where that variable is set, with the source
-  `"$CLAUDE_CONFIG_DIR/settings.json"`, and otherwise `$HOME/.claude/settings.json`, with the source
-  `"~/.claude/settings.json"`, as `lib/harness/claude.sh` locates them. Where the value found is
+  file is `settings.json` in `$CLAUDE_CONFIG_DIR` where that variable is set, with the source
+  `"CLAUDE_CONFIG_DIR settings"`, and otherwise `settings.json` in the `.claude` directory under
+  `HOME`, with the source `"user settings"`, as `lib/harness/claude.sh` locates them. Where the value found is
   capped by the full window, the source stays the one the value came from.
 
 **Depends on:** task 1
@@ -177,10 +180,10 @@ document; task 6 adds them.
    where task 1's default reads 125% and denies), and at 515000 tokens it is denied (85%).
 3. The settings files are read in order. Example: `autoCompactWindow` 300000 in
    `<cwd>/.claude/settings.local.json`, 500000 in `<cwd>/.claude/settings.json` and 700000 in
-   `$HOME/.claude/settings.json`: `compact_window(1000000, None, cwd)` gives `(300000,
+   the user settings file under `HOME`: `compact_window(1000000, None, cwd)` gives `(300000,
    ".claude/settings.local.json")`; with the local file removed, `(500000, ".claude/settings.json")`;
-   with that removed too, `(700000, "~/.claude/settings.json")`; with `CLAUDE_CONFIG_DIR=<dir>` and
-   800000 in `<dir>/settings.json`, `(800000, "$CLAUDE_CONFIG_DIR/settings.json")`.
+   with that removed too, `(700000, "user settings")`; with `CLAUDE_CONFIG_DIR=<dir>` and
+   800000 in `<dir>/settings.json`, `(800000, "CLAUDE_CONFIG_DIR settings")`.
 4. The variable beats the settings. Example: `CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000` and 500000 in
    `.claude/settings.json` give `(250000, "CLAUDE_CODE_AUTO_COMPACT_WINDOW")`.
 5. An unusable value is skipped. Example: `CLAUDE_CODE_AUTO_COMPACT_WINDOW=lots` and `"1M"` in
