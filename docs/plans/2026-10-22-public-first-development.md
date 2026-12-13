@@ -2165,7 +2165,7 @@ Recorded by the coordinator as the tasks ran, so the next reader of this plan se
 tree disagreed.
 
 1. **Task 4, behaviour 1's example cannot print nothing.** `git grep -n export-public.sh -- tests
-   bin lib hooks .github` still prints `tests/evals/results.md:2670`, a dated eval record that no
+   bin lib hooks .github` still prints a line of `tests/evals/results.md` (the one citing `tests/export-public.sh:43-48`), a dated eval record that no
    task lists and that is history, not a procedure. It was left as it is.
 2. **Task 5 leaves a gap that fails open.** A deny-list line that is not a valid regular expression
    makes `grep` exit 2; its stderr is discarded, so that pattern is silently never applied, and the
