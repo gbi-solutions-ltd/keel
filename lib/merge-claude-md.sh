@@ -11,10 +11,30 @@
 MARK_START='<!-- keel:start v1 -->'
 MARK_END='<!-- keel:end -->'
 
-# 0 clean, 2 duplicate, 3 unbalanced. An end marker above the start marker is unbalanced too: the
-# merge below would print the block at the start and drop every line after it, seeking an end.
+# True when $1 is a symlink whose final target lies outside the current directory, the repository
+# root keel runs from. The merge writes through a link, so a cloned repository's CLAUDE.md linking
+# to ~/.bashrc would otherwise have keel write there. A loop, or a target directory that does not
+# resolve, counts as outside.
+links_outside() {
+    local p="$1" t n=0 root dir
+    [ -L "$p" ] || return 1
+    while [ -L "$p" ] && [ "$n" -lt 40 ]; do
+        t="$(readlink "$p")"
+        case "$t" in /*) p="$t" ;; *) p="$(dirname "$p")/$t" ;; esac
+        n=$((n+1))
+    done
+    [ -L "$p" ] && return 0
+    root="$(pwd -P)"
+    dir="$(cd "$(dirname "$p")" 2>/dev/null && pwd -P)" || return 0
+    case "$dir/" in "$root"/*) return 1 ;; *) return 0 ;; esac
+}
+
+# 0 clean, 2 duplicate, 3 unbalanced, 4 a link outside the repository. An end marker above the start
+# marker is unbalanced too: the merge below would print the block at the start and drop every line
+# after it, seeking an end.
 check_markers() {
     local f="$1" s e sl el
+    links_outside "$f" && return 4
     [ -f "$f" ] || return 0
     s=$(grep -cF "$MARK_START" "$f"); e=$(grep -cF "$MARK_END" "$f")
     [ "$s" -gt 1 ] || [ "$e" -gt 1 ] && return 2
@@ -31,6 +51,10 @@ check_markers() {
 # mktemp file left CLAUDE.md 0600, and replaced a link with a separate regular file.
 merge_block() {
     local f="$1" block="$2" tmp rc
+    if links_outside "$f"; then
+        printf 'keel: %s links outside this repository; not writing through it\n' "$f" >&2
+        return 4
+    fi
     tmp="$(mktemp)"
 
     if [ ! -f "$f" ]; then

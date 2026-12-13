@@ -1101,7 +1101,7 @@ substring rule, `CHANGELOG.md`.
 
 **Story:** none: a bug on `main`. **Depends on:** task 14.
 **Files:** `lib/merge-claude-md.sh`, `tests/test-keel.sh` (it covers `keel init`'s merge),
-`CHANGELOG.md`. `bin/keel` needs no change: return code 3 already names an unbalanced marker.
+`bin/keel` (return code 4's messages in `init` and `doctor`), `CHANGELOG.md`.
 
 **Behaviours:**
 
@@ -1111,10 +1111,15 @@ substring rule, `CHANGELOG.md`.
 2. A merge writes the file's content in place, so its mode and a symlink survive. Example: a 0644
    CLAUDE.md stays 0644; a CLAUDE.md that links to AGENTS.md is still a link and AGENTS.md holds
    the block.
+3. A CLAUDE.md that links outside the repository is refused, since writing in place follows the
+   link: `init` stops with return code 4's message and writes nothing, `doctor` names it, and
+   `merge_block` refuses it for `keel new`. Example: CLAUDE.md linking to a file in another
+   directory leaves that file unchanged. Added 2026-12-13 from the security-guidance review of the
+   task 15 commit.
 
 **Done when:** the covering test file passes.
 
-- [x] **Step 15.1: Red, then the fix** Note: RED witnessed: all four new cases failed (0/4) on a sourced extract; GREEN 4/4, then tests/test-keel.sh 315 passed; merge_block keeps returning the write's status; routing: inline
+- [x] **Step 15.1: Red, then the fix** Note: RED witnessed: all four new cases failed (0/4) on a sourced extract; GREEN 4/4, then tests/test-keel.sh 315 passed; merge_block keeps returning the write's status; routing: inline Note: RED witnessed: four cases 0/4, then the outside link 4/2 with the outside file written; GREEN 7/7 on the sourced extract; mutants on the check_markers guard and the inside test each killed; merge_block's own guard held alone; tests/test-keel.sh full run pending in the plan-end suite; routing: inline
 
 ### Task 16: `date -r` is seen on Linux
 

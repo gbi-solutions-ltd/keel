@@ -1526,6 +1526,25 @@ else
 fi
 rm -rf "$d"
 
+# Writing in place follows the link, so a CLAUDE.md linking outside the repository would have keel
+# write into a file it does not own, such as a cloned repository's link to ~/.bashrc. Refused.
+d="$(fixture node-ts)"; o="$(mktemp -d)"
+printf 'not keel\n' > "$o/outside.md" && ln -s "$o/outside.md" "$d/CLAUDE.md"
+if ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 ); then
+  bad "a CLAUDE.md linking outside the repository is refused" "init succeeded"
+else ok "a CLAUDE.md linking outside the repository is refused"; fi
+[ "$(cat "$o/outside.md")" = "not keel" ] && ok "the link's target outside the repository is unchanged" \
+  || bad "the link's target outside the repository is unchanged" "init wrote into $o/outside.md"
+rm -rf "$d" "$o"
+d="$(fixture node-ts)"; o="$(mktemp -d)"
+( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+cp "$d/CLAUDE.md" "$o/outside.md" && rm "$d/CLAUDE.md" && ln -s "$o/outside.md" "$d/CLAUDE.md"
+out="$( cd "$d" && "$KEEL" doctor 2>&1 || true )"
+case "$out" in *"CLAUDE.md links to a file outside this repository"*)
+    ok "doctor names a CLAUDE.md that links outside the repository" ;;
+  *) bad "doctor names a CLAUDE.md that links outside the repository" "no such line" ;; esac
+rm -rf "$d" "$o"
+
 # ---- the gitignored docs root --------------------------------------------
 
 d="$(fixture node-ts)"

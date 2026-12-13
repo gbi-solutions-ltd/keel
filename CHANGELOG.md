@@ -56,7 +56,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   command that merely mentioned it, such as `cat tests/run-tests.sh`, counted as a test run.
 - `keel init` refuses a CLAUDE.md whose end marker sits above its start marker, which it used to
   merge by dropping every line after the start marker, and writes CLAUDE.md in place, so its mode
-  and a symlink survive.
+  and a symlink survive. A CLAUDE.md that links outside the repository is refused, and `doctor`
+  names it.
 
 ## 0.31.0 - 2026-11-23
 
