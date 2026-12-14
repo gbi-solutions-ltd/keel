@@ -1150,13 +1150,13 @@ PR #24").
 
 **Done when:** `tests/test-context-watch.sh` and `tests/test-keel-3.sh` pass.
 
-- [ ] **Step 14.1: Build it test first**
+- [x] **Step 14.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 7 (expected before: FAIL, per-model values are ignored and
 the default is used). Run the profile's lint command and `tests/validate-citations.sh` (repair any
 flagged citation by a phrase, records included). Run no `tests/run-tests.sh`.
 
-- [ ] **Step 14.2: Hand over**
+- [x] **Step 14.2: Hand over** Note: rounds: 2; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py bin/keel tests/test-context-watch.sh tests/test-keel-3.sh
@@ -1271,3 +1271,4 @@ commits after review, with
   - consider (security-audit 2, worth checking): `_profile` still reads `.keel/profile.json` with plain open, so a committed FIFO or a link to /dev/zero there stalls the hook until its timeout, as on main (lib/context_watch.py)
   - consider (security-audit 2, worth checking): the main measurement read and `measure`/`handoff` still read the whole transcript; only the compaction scan resumes (lib/context_watch.py)
   - consider (task 13 review): the 5000-digit settings case relies on Python 3.11's limit on int digits to fail inside json.loads; on an older Python it would read the value and the case would change result (tests/test-context-watch.sh)
+  - consider (task 14 review): the `if model:` guard in `_settings_window` is pinned by no test; removing it changes only a literal `"[1m]"` key (lib/context_watch.py)

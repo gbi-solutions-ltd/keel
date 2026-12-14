@@ -1760,8 +1760,9 @@ for k,v in d.items():
 
             # The thresholds are taken of the auto-compact window, not the full one above, so name it
             # and its source. One python3 start; on any failure the line is simply absent.
-            local acw acwsrc acwnote=""
-            acw="$(python3 "$HERE/lib/context_watch.py" compact-window "$PWD" 2>/dev/null || true)"
+            local acw acwsrc acwnote="" acwout acwtag acwkey acwval acwfile
+            acwout="$(python3 "$HERE/lib/context_watch.py" compact-window "$PWD" 2>/dev/null || true)"
+            acw="${acwout%%$'\n'*}"
             acwsrc="${acw#* }"; acw="${acw%% *}"
             case "$acwsrc" in
                 default) acwsrc="Claude Code's default. A session's own automatic compaction can lower it" ;;
@@ -1776,6 +1777,21 @@ for k,v in d.items():
                 ''|*[!0-9]*) ;;
                 *) good "auto-compact window $acw for a 1M session ($acwsrc). The watchdog's thresholds are taken of it.$acwnote" ;;
             esac
+            # Then each per-model value, `model <key> <value> <source>`, which applies only to a
+            # session on that model.
+            while read -r acwtag acwkey acwval acwfile; do
+                [ "$acwtag" = model ] || continue
+                case "$acwfile" in
+                    *settings.local.json|*settings.json) ;;
+                    "user settings") acwfile="the user settings file" ;;
+                    "CLAUDE_CONFIG_DIR settings") acwfile="settings.json under CLAUDE_CONFIG_DIR" ;;
+                    *) continue ;;
+                esac
+                case "$acwval" in
+                    ''|*[!0-9]*) ;;
+                    *) good "per-model autoCompactWindow $acwval for $acwkey in $acwfile. It is the auto-compact window for a session on that model, unless a source Claude Code reads first is set." ;;
+                esac
+            done <<< "$acwout"
         fi
     fi
 

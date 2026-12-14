@@ -336,10 +336,65 @@ def parse_setting(value):
     return int(value) if value >= MIN_COMPACT_WINDOW else None
 
 
-def _settings_window(path):
-    """One settings file's autoCompactWindow, read by parse_setting, or None."""
+MODEL_ALIASES = ("opus", "sonnet", "haiku", "fable")
+
+
+def _model_settings(settings):
+    """[(key, value)] for each modelSettings entry of a parsed settings file, in file order, whose
+    autoCompactWindow parse_setting reads. A key that is empty, holds a space, or is not printable
+    (str.isprintable, so any other whitespace or control character) names no model, and would break
+    the lines compact-window prints, so it is passed over.
+    """
+    per = settings.get("modelSettings") if isinstance(settings, dict) else None
+    if not isinstance(per, dict):
+        return []
+    found = []
+    for key, entry in per.items():
+        value = parse_setting(entry.get("autoCompactWindow")) if isinstance(entry, dict) else None
+        if value and key and key.isprintable() and " " not in key:
+            found.append((key, value))
+    return found
+
+
+def _settings_window(path, model=None):
+    """One settings file's autoCompactWindow, read by parse_setting, or None.
+
+    With a model, a per-model value whose key names it comes before the top-level one, as Claude
+    Code 2.1.346 reads them (PRD section 14, P16 to P19): the key equal to the model id ignoring case
+    and a trailing [1m], else a MODEL_ALIASES family the id names as `claude-<alias>-`. An exact
+    key whose value parse_setting skips falls to a matching alias key before the file's top-level
+    value.
+    """
     settings = _read_settings(path)
-    return parse_setting(settings.get("autoCompactWindow")) if settings else None
+    if not settings:
+        return None
+    if model:
+        def bare(s):
+            s = s.lower()
+            return s[:-4] if s.endswith("[1m]") else s
+        exact = alias = None
+        for key, value in _model_settings(settings):
+            if bare(key) == bare(model):
+                exact = exact or value
+            elif key.lower() in MODEL_ALIASES and bare(model).startswith("claude-%s-" % key.lower()):
+                alias = alias or value
+        if exact or alias:
+            return exact or alias
+    return parse_setting(settings.get("autoCompactWindow"))
+
+
+def _settings_files(cwd):
+    """[(path, source)]: the settings files compact_window reads, in its order."""
+    files = []
+    if cwd:
+        files += [(os.path.join(cwd, ".claude", "settings.local.json"), ".claude/settings.local.json"),
+                  (os.path.join(cwd, ".claude", "settings.json"), ".claude/settings.json")]
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    if config:
+        files.append((os.path.join(config, "settings.json"), "CLAUDE_CONFIG_DIR settings"))
+    else:
+        files.append((os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), "user settings"))
+    return files
 
 
 def _compaction_window(path, session=None):
@@ -402,7 +457,7 @@ def _compaction_window(path, session=None):
     return best or None
 
 
-def compact_window(full, transcript=None, cwd=None, session=None):
+def compact_window(full, transcript=None, cwd=None, session=None, model=None):
     """(window, source): the auto-compact window of a session whose full window is `full`.
 
     The thresholds are taken of this, not of `full`. Claude Code compacts a 1M session near 400K, so
@@ -414,27 +469,20 @@ def compact_window(full, transcript=None, cwd=None, session=None):
     autoCompactWindow, read by parse_setting, in `cwd`'s .claude/settings.local.json, then
     .claude/settings.json; then in the user settings file, settings.json in CLAUDE_CONFIG_DIR where
     that is set ("CLAUDE_CONFIG_DIR settings"), otherwise in .claude under HOME ("user settings"),
-    as lib/harness/claude.sh locates it. Then DEFAULT_COMPACT_WINDOW, "default", when `full` is at
-    least LONG_WINDOW; otherwise `full` itself, "full window". Between the settings and the default,
-    the largest automatic compaction in `transcript`, "transcript", from _compaction_window. The
-    result is never above `full`, and a capped value keeps the source it came from. `transcript` and
-    `cwd` name the session's transcript and project, and None for either means nothing is read from
-    it: the current directory is never guessed in its place.
+    as lib/harness/claude.sh locates it. Within each file, a per-model value for `model`, the
+    session's model id, comes first, and keeps the file's source; with no model none is read. Then
+    DEFAULT_COMPACT_WINDOW, "default", when `full` is at least LONG_WINDOW; otherwise `full`
+    itself, "full window". Between the settings and the default, the largest automatic compaction in
+    `transcript`, "transcript", from _compaction_window. The result is never above `full`, and a
+    capped value keeps the source it came from. `transcript` and `cwd` name the session's transcript
+    and project, and None for either means nothing is read from it: the current directory is never
+    guessed in its place.
     """
     found = parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"))
     if found:
         return min(max(found, MIN_COMPACT_WINDOW), full), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
-    files = []
-    if cwd:
-        files += [(os.path.join(cwd, ".claude", "settings.local.json"), ".claude/settings.local.json"),
-                  (os.path.join(cwd, ".claude", "settings.json"), ".claude/settings.json")]
-    config = os.environ.get("CLAUDE_CONFIG_DIR")
-    if config:
-        files.append((os.path.join(config, "settings.json"), "CLAUDE_CONFIG_DIR settings"))
-    else:
-        files.append((os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), "user settings"))
-    for path, source in files:
-        found = _settings_window(path)
+    for path, source in _settings_files(cwd):
+        found = _settings_window(path, model)
         if found:
             return min(found, full), source
     found = _compaction_window(transcript, session) if transcript else None
@@ -665,7 +713,7 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
         full = _read_window(remember)
     window = window_for(model, observed=tokens, configured=configured)
     if _env_window() is None:
-        window = compact_window(full or window, path, cwd, session_id)[0]
+        window = compact_window(full or window, path, cwd, session_id, model)[0]
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
@@ -960,6 +1008,10 @@ def main(argv):
         # For keel doctor: `path` is a project, not a transcript, and no session is named, so the
         # window is the one a 1M session would compact at before its own compactions are seen.
         print("%d %s" % compact_window(LONG_WINDOW, cwd=path))
+        # Then each per-model value it can read, which applies only to a session on that model.
+        for file, source in _settings_files(path):
+            for key, value in _model_settings(_read_settings(file)):
+                print("model %s %d %s" % (key, value, source))
         return 0
     tokens, model = _measure_parts(path)
     # The project is passed, never guessed. These two commands are handed a transcript and nothing
@@ -984,7 +1036,7 @@ def main(argv):
         configured = (_profile(project).get("gates") or {}).get("context_window")
     window = window_for(model, observed=tokens, configured=configured)
     if _env_window() is None:
-        window = compact_window(window, path, cwd=project)[0]
+        window = compact_window(window, path, cwd=project, model=model)[0]
     if cmd == "measure":
         pct = int(100 * tokens / window) if window else 0
         print("%d %d %d %s" % (tokens, window, pct, model or "unknown"))

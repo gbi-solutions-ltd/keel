@@ -92,7 +92,7 @@ Variants of the idea, ranked by how much a measurement could support them:
 | Delegation is the default | `skills/execute-plan/SKILL.md:41`, `:99` | This is the article's "mandatory delegation". It can't be measured yet (next row) |
 | No eval arm exercises fan-out, and the batched-task arm is outside the gate | `tests/evals/README.md:240`; `tests/evals/results.md` (the 0.31.0 gate, "What the gate does not cover") | A change to delegation can't be checked against keel's own evals yet |
 | Eval results record cost per arm | `tests/evals/results.md`, "Cost" in each gate entry | Before and after comparison, as the article advises, is already possible for the covered skills |
-| context-watch warns at 70% and denies tools at 85% | `lib/context_watch.py:357`, `:358`, `:613` | A hard limit used as a backstop, which the article endorses. The open question is whether the handoff gets read |
+| context-watch warns at 70% and denies tools at 85% | `lib/context_watch.py#WARN_PCT = 70`, `lib/context_watch.py#STOP_PCT = 85`, `lib/context_watch.py#"permissionDecision": "deny"` | A hard limit used as a backstop, which the article endorses. The open question is whether the handoff gets read |
 | The measurement tool exists and has not been used for this | `bin/keel:3369` (`keel plan report`); proportional-ceremony.md status: "the measurement itself is not taken" | The cheapest next step is already built |
 
 ## Measurement, 2026-12-12

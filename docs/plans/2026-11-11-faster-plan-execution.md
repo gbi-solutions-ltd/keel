@@ -247,7 +247,7 @@ passes, with `git commit -m "fix(done-guard): ignore edits outside the repositor
    branch and the kept handoff where it describes the stop ending with `/clear`, and
    `skills/execute-plan/references/delivery.md:54` no longer says a context-watch block always
    stops. Any citation into `lib/context_watch.py` the edit shifts is repaired, including
-   `lib/context_watch.py:459` in `templates/profile.schema.json` and the regenerated
+   `lib/context_watch.py#get("context_watch") is False` in `templates/profile.schema.json` and the regenerated
    `docs/profile-keys.md`. Example: `grep -n 'carry on' docs/05-token-and-memory-design.md
    skills/execute-plan/references/delivery.md` prints a line from each.
 

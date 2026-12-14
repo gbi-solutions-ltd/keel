@@ -551,6 +551,114 @@ got="$(compact 1000000 "$cwp")"
 [ "$got" = "400000 default" ] && ok "a \"300k\" string in the local settings is ignored" \
   || bad "configured window" "local \"300k\" alone: $got"
 rm -f "$cwp/.claude/settings.local.json"
+
+# A per-model value, modelSettings.<key>.autoCompactWindow, is read where its key names the
+# session's model, as Claude Code 2.1.346 reads it (PRD FR-11; section 14, P7 and P14 to P19).
+# compact_m <model> <full> <cwd> [NAME=value ...]: compact's answer for a session on <model>.
+compact_m() {
+    local model="$1" full="$2" dir="$3"; shift 3
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" "$@" \
+      python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(int(sys.argv[2]), None, sys.argv[3] or None, None, sys.argv[4]); print(w, s)' \
+      "$ROOT/lib" "$full" "$dir" "$model" 2>&1
+}
+permodel() {   # permodel <file> <key> <value> [top-level value]: a settings file with one per-model value
+    if [ -n "${4:-}" ]; then
+        printf '{"modelSettings":{"%s":{"autoCompactWindow":%s}},"autoCompactWindow":%s}\n' "$2" "$3" "$4" > "$1"
+    else
+        printf '{"modelSettings":{"%s":{"autoCompactWindow":%s}}}\n' "$2" "$3" > "$1"
+    fi
+}
+pmlocal="$cwp/.claude/settings.local.json"
+pmuser="$cwhome/.claude/settings.json"
+# The key names the model ignoring case and a trailing [1m], or is the family alias (P17, P18).
+got=""
+for key in claude-opus-5-5 Claude-Opus-5-5 'claude-opus-5-5[1m]' opus; do
+    permodel "$pmlocal" "$key" 250000
+    got="$got $key=$(compact_m claude-opus-5-5 1000000 "$cwp")"
+done
+[ "$got" = " claude-opus-5-5=250000 .claude/settings.local.json Claude-Opus-5-5=250000 .claude/settings.local.json claude-opus-5-5[1m]=250000 .claude/settings.local.json opus=250000 .claude/settings.local.json" ] \
+  && ok "a per-model key matching the id, any case, a [1m] tag or the alias applies" \
+  || bad "per-model window" "matching keys:$got"
+got=""
+for key in sonnet claude-opus-5; do
+    permodel "$pmlocal" "$key" 250000
+    got="$got $key=$(compact_m claude-opus-5-5 1000000 "$cwp")"
+done
+[ "$got" = " sonnet=400000 default claude-opus-5=400000 default" ] \
+  && ok "a per-model key naming another model or family does not apply" \
+  || bad "per-model window" "keys that do not match:$got"
+# The alias names a family only where the id has `claude-<alias>-`, so opus does not name opusx.
+permodel "$pmlocal" opus 250000
+got="$(compact_m claude-opusx-5 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "an alias key does not apply to a model whose family only starts with it" \
+  || bad "per-model window" "opus 250000 for claude-opusx-5: $got"
+# Within one file the per-model value comes first (P16); files keep their order (P7, P15).
+permodel "$pmlocal" claude-opus-5-5 280000 300000
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "280000 .claude/settings.local.json" ] && ok "a file's per-model value comes before its top-level one" \
+  || bad "per-model window" "local per-model 280000, top-level 300000: $got"
+printf '{"autoCompactWindow":300000}\n' > "$pmlocal"
+permodel "$pmuser" claude-opus-5-5 250000
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "300000 .claude/settings.local.json" ] && ok "a local top-level value beats a per-model one in the user settings file" \
+  || bad "per-model window" "local top-level 300000, user per-model 250000: $got"
+rm -f "$pmlocal"
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "250000 user settings" ] && ok "a per-model value in the user settings file is read" \
+  || bad "per-model window" "user per-model 250000 alone: $got"
+rm -f "$pmuser"
+# A per-model value Claude Code skips falls through to the same file's top-level one (P19).
+permodel "$pmlocal" claude-opus-5-5 90000 300000
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "300000 .claude/settings.local.json" ] && ok "a skipped per-model value falls through to the top-level one" \
+  || bad "per-model window" "per-model 90000, top-level 300000: $got"
+permodel "$pmlocal" claude-opus-5-5 '"250k"'
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "a per-model \"250k\" alone is skipped" \
+  || bad "per-model window" "per-model \"250k\" alone: $got"
+# Where the alias and the exact id both apply, the exact id wins, in either order.
+printf '{"modelSettings":{"opus":{"autoCompactWindow":250000},"claude-opus-5-5":{"autoCompactWindow":260000}}}\n' > "$pmlocal"
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+printf '{"modelSettings":{"claude-opus-5-5":{"autoCompactWindow":260000},"opus":{"autoCompactWindow":250000}}}\n' > "$pmlocal"
+got="$got / $(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "260000 .claude/settings.local.json / 260000 .claude/settings.local.json" ] \
+  && ok "the exact model id beats the family alias, whichever is written first" \
+  || bad "per-model window" "opus 250000 and claude-opus-5-5 260000: $got"
+# With no model known, per-model values are not read.
+permodel "$pmlocal" claude-opus-5-5 250000
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "with no model, a per-model value is not read" \
+  || bad "per-model window" "no model, per-model 250000: $got"
+# The measure command passes the transcript's model.
+transcript "$work/pm220.jsonl" 220000 'claude-opus-5-5'
+read -r _ win _ _ < <(lib measure "$work/pm220.jsonl" "$cwp")
+[ "$win" = 250000 ] && ok "the measure command reads the per-model value for the transcript's model" \
+  || bad "per-model window" "measure with per-model 250000: window $win"
+# compact-window lists each per-model value it can read, in file order, after its first line.
+printf '{"modelSettings":{"opus":{"autoCompactWindow":250000},"sonnet":{"autoCompactWindow":"250k"},"bad key":{"autoCompactWindow":250000},"claude-opus-5-5[1m]":{"autoCompactWindow":260000}}}\n' > "$pmlocal"
+permodel "$pmuser" haiku 300000.0
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" \
+  python3 "$LIB" compact-window "$cwp" 2>&1)"
+want="400000 default
+model opus 250000 .claude/settings.local.json
+model claude-opus-5-5[1m] 260000 .claude/settings.local.json
+model haiku 300000 user settings"
+[ "$got" = "$want" ] && ok "compact-window lists the per-model values it can read, in file order" \
+  || bad "per-model window" "compact-window: $(printf '%s' "$got" | tr '\n' '|')"
+rm -f "$pmlocal" "$pmuser"
+# The hook reads it: 220000 tokens against a per-model 250000 is 88 percent and stops a Bash call,
+# where the 400000 default would make it 55 percent. HOME is its own, so no other case sees the file.
+mkdir -p "$work/pm-home/.claude"
+permodel "$work/pm-home/.claude/settings.json" claude-opus-5-5 250000
+out="$(printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/pm220.jsonl" "$work" "pm-hook-$$" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$work/pm-home" \
+    TMPDIR="$tcs" "$HOOK" 2>/dev/null)"
+case "$out" in *'"permissionDecision": "deny"'*'of 250,000 tokens'*)
+    ok "the hook stops a Bash call at 220000 against a per-model 250000" ;;
+  *) bad "per-model window" "220000 against a per-model 250000 was not denied: $out" ;; esac
+rm -rf "$work/pm-home"
 # The variable keeps its suffixes, is raised to 100000 (P10) and capped at the full window (P11).
 got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=50k) / $(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=50000)"
 [ "$got" = "100000 CLAUDE_CODE_AUTO_COMPACT_WINDOW / 100000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] \

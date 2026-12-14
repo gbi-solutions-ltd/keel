@@ -207,6 +207,32 @@ case "$line" in *"automatic compaction"*lower*) ok "doctor says a session's own 
 case "$line" in *KEEL_CONTEXT_WINDOW*) bad "auto-compact window" "named KEEL_CONTEXT_WINDOW with it unset: '$line'" ;;
   *) ok "doctor names no KEEL_CONTEXT_WINDOW override when it is unset" ;; esac
 
+# Each per-model value is named with its key and file (PRD FR-12); with none, no such line.
+pm_doctor() {   # pm_doctor: doctor's per-model lines, or nothing
+    ( cd "$k" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u CLAUDE_CONFIG_DIR \
+        HOME="$kw/home" "$KEEL" doctor 2>&1 ) | grep 'per-model'
+}
+line="$(pm_doctor)"
+[ -z "$line" ] && ok "doctor names no per-model value where none is set" \
+  || bad "per-model window" "a per-model line with none set: '$line'"
+python3 - "$k" <<'PY7'
+import json,sys,pathlib
+p=pathlib.Path(sys.argv[1])/".claude/settings.json"; d=json.loads(p.read_text())
+d["modelSettings"]={"claude-opus-5-5":{"autoCompactWindow":250000}}
+p.write_text(json.dumps(d,indent=2)+"\n")
+PY7
+line="$(pm_doctor)"
+case "$line" in *250000*claude-opus-5-5*".claude/settings.json"*) ok "doctor names a per-model value with its key and file" ;;
+  *) bad "per-model window" "per-model value not named: '$line'" ;; esac
+case "$(acw_doctor)" in *"auto-compact window 400000"*"Claude Code's default"*) ok "a per-model value leaves doctor's 1M line as it was" ;;
+  *) bad "per-model window" "the 1M line moved: '$(acw_doctor)'" ;; esac
+python3 - "$k" <<'PY8'
+import json,sys,pathlib
+p=pathlib.Path(sys.argv[1])/".claude/settings.json"; d=json.loads(p.read_text())
+del d["modelSettings"]
+p.write_text(json.dumps(d,indent=2)+"\n")
+PY8
+
 line="$(acw_doctor CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k)"
 case "$line" in *600000*CLAUDE_CODE_AUTO_COMPACT_WINDOW*) ok "doctor names the auto-compact window from the variable" ;;
   *) bad "auto-compact window" "variable not named: '$line'" ;; esac
