@@ -503,7 +503,7 @@
             "type": "string"
           },
           "description": "Plugins this project expects, as marketplace-qualified names such as typescript-lsp@claude-plugins-official. keel doctor names any that are not enabled, along with the command that installs them. A value here is preserved when init is re-run, so a curated list survives.",
-          "x-keel-read-by": "code:lib/harness/claude.sh:82"
+          "x-keel-read-by": "code:lib/harness/claude.sh#rec = _names(plugs.get(\"recommended\"))"
         },
         "excluded": {
           "type": "array",
@@ -511,7 +511,7 @@
             "type": "string"
           },
           "description": "Plugins this project deliberately does not want, as marketplace-qualified names. `keel doctor` will not recommend one listed here, even where `plugins.recommended` also carries it, because an exclusion is the later and more specific decision. keel's own plugin is the exception and stays reported, since that warning is about keel not loading at all rather than a skill degrading.",
-          "x-keel-read-by": "code:lib/harness/claude.sh:83"
+          "x-keel-read-by": "code:lib/harness/claude.sh#exc = set(_names(plugs.get(\"excluded\"))"
         }
       }
     },

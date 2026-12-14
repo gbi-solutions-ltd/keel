@@ -866,13 +866,13 @@ the coordinator.
 
 **Done when:** `tests/validate-skills.sh` and `tests/test-harness-claims.sh` pass.
 
-- [ ] **Step 10a.1: Repair it**
+- [x] **Step 10a.1: Repair it**
 
 Run `tests/validate-skills.sh` and quote the failing line; change the two values (check the phrase
 form the validator accepts: `#<phrase>` per its own message); regenerate `docs/profile-keys.md`; run
 both Done-when files and `tests/validate-citations.sh`. Run no `tests/run-tests.sh`.
 
-- [ ] **Step 10a.2: Hand over**
+- [x] **Step 10a.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add templates/profile.schema.json docs/profile-keys.md
