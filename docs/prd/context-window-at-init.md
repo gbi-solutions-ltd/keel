@@ -96,14 +96,14 @@ prevent, found against a real 2.4MB transcript holding 401,247 tokens.
 | FR-09 | For a profile that sets `gates.context_window`, `keel doctor` must state that the value is a floor which observation can raise. | confirmed | Bernard, 2026-08-18, answering Q1. The current message at `bin/keel#window $cw from gates.context_window` names the value and its source only, which stops being the whole truth under FR-01 |
 | FR-10 | Every location that documents the window precedence must describe the behaviour FR-01 to FR-03 and FR-11 define. Those locations are the `gates.context_window` description at `templates/profile.schema.json:290`, both doctor messages at `bin/keel#window $cw from gates.context_window` and `:1271`, and the priority list in `window_for`'s docstring at `lib/context_watch.py:130-140`. | confirmed | Bernard, 2026-08-18: "let's re-word so that the documentation is up to date". All four currently state that a configured value simply wins |
 | FR-11 | The effective window must never exceed 1,000,000 tokens. A configured value above that, from either source, must be treated as 1,000,000. | confirmed | Bernard, 2026-08-18, answering Q2: bound it by the largest window that exists, else 1M. Those are the same number, see CON-06 |
-| FR-12 | The bound in FR-11 must be the existing `LONG_WINDOW` constant rather than a second literal. | inferred | `lib/context_watch.py:28`. One constant then governs both the observed ceiling at `:148-150` and the configured ceiling, so a larger window ships as one edit |
+| FR-12 | The bound in FR-11 must be the existing `LONG_WINDOW` constant rather than a second literal. | inferred | `lib/context_watch.py#LONG_WINDOW = 1_000_000`. One constant then governs both the observed ceiling at `:148-150` and the configured ceiling, so a larger window ships as one edit |
 | FR-13 | When a configured value is reduced by FR-11, `keel doctor` must say so and name both values. | inferred | A silent clamp is the failure mode FR-11 exists to prevent, relocated rather than removed |
 
 ## 6. Non-functional requirements
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| NFR-01 | The floor computation must add no filesystem or network reads to `window_for`. | inferred | It already receives `configured` and `observed` as arguments (`lib/context_watch.py:120`). The hook runs on every prompt and every tool call |
+| NFR-01 | The floor computation must add no filesystem or network reads to `window_for`. | inferred | It already receives `configured` and `observed` as arguments (`lib/context_watch.py#def window_for(model, observed=0, configured=None)`). The hook runs on every prompt and every tool call |
 | NFR-02 | This change must add zero tokens to what `hooks/session-start` injects. | confirmed | Piece three is out of scope. The hook measured 356 estimated tokens against a 400 ceiling on 2026-08-18 (`tests/validate-skills.sh:284-285`) |
 | NFR-03 | The watchdog must continue to do nothing when `python3` is absent, rather than reporting an error. | inferred | `hooks/context-watch:14-16, 22` |
 | NFR-04 | Every existing assertion in `tests/test-context-watch.sh` must still pass unmodified after FR-01. | inferred | Verified 2026-08-18: every configured value in that file (500000 at `:86`, 1000000 at `:91`) exceeds the observed occupancy in its fixture, so the floor rule yields the same result |
@@ -117,7 +117,7 @@ prevent, found against a real 2.4MB transcript holding 401,247 tokens.
 | CON-03 | `200000` is correct for the default model tier and understates a 1M session. It is written knowing it is sometimes wrong, because FR-01 makes being wrong recoverable. | The absence of any readable window field (`lib/context_watch.py:121-127`) |
 | CON-04 | `/clear` cannot be triggered by keel. No hook output clears a session and a plugin cannot start one. | Claude Code's hook interface |
 | CON-05 | The watchdog is advisory infrastructure, not a correctness gate, and must fail silently. | `hooks/context-watch:14-16` |
-| CON-06 | 1,000,000 is the largest context window any current Claude model offers. Verified 2026-08-18: Fable 5, Opus 5, Opus 4.8, 4.7 and 4.6, Sonnet 5 and Sonnet 4.6 are all 1M; Haiku 4.5 is 200K. | Anthropic's published model table. It is also already the highest value the watchdog can reach by observation (`LONG_WINDOW`, `lib/context_watch.py:28`, reached at `:148-150`), so FR-11 imposes no ceiling that the observed path did not already have |
+| CON-06 | 1,000,000 is the largest context window any current Claude model offers. Verified 2026-08-18: Fable 5, Opus 5, Opus 4.8, 4.7 and 4.6, Sonnet 5 and Sonnet 4.6 are all 1M; Haiku 4.5 is 200K. | Anthropic's published model table. It is also already the highest value the watchdog can reach by observation (`LONG_WINDOW`, `lib/context_watch.py#LONG_WINDOW = 1_000_000`, reached at `:148-150`), so FR-11 imposes no ceiling that the observed path did not already have |
 
 ## 8. Observed but not required
 

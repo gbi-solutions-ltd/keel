@@ -355,10 +355,12 @@ event after compaction measures again rather than reusing that figure for up to 
 marker cannot be removed, `PreCompact` sets its mtime to now, so the kept handoff is older than it
 and the next stop blocks until a new one is written. Only when that touch fails as well is a line
 naming the marker written to the library's stderr, and compaction still goes ahead; the hook sends
-that stderr to `/dev/null`, so the line is not shown in a session. The `.stop`, `.measure` and
-`.window` state files, the last holding the full window a tool event reported, are named from the
-session id, and an id holding `/`, `\`, `..` or a NUL is read as `nosession`, so no id names a file
-outside the state directory.
+that stderr to `/dev/null`, so the line is not shown in a session. The `.stop`, `.measure`,
+`.window` and `.compact` state files, `.window` holding the full window a tool event reported and
+`.compact` the transcript's inode, the byte offset the last compaction scan reached and the largest
+automatic compaction it found, so the next scan reads only what was appended since, are named from
+the session id, and an id holding `/`, `\`, `..` or a NUL is read as `nosession`, so no id names a
+file outside the state directory.
 
 <!-- keel:claim gate=context-watch harness=claude -->
 **The state directory is private to its user.** The state files live in

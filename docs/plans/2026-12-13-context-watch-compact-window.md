@@ -764,13 +764,13 @@ is about the usage scan, not this one.
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 9.1: Build it test first**
+- [x] **Step 9.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5, then edit docs/05 for behaviour 6. Expected before: FAIL,
 no `compact` state file is written. Run the profile's lint command and `tests/validate-citations.sh`
 (repair any flagged citation by a phrase, records included). Run no `tests/run-tests.sh`.
 
-- [ ] **Step 9.2: Hand over**
+- [x] **Step 9.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; suite checkpoint follows task 9
 
 ```bash
 git add lib/context_watch.py docs/05-token-and-memory-design.md tests/test-context-watch.sh

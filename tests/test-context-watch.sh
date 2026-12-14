@@ -767,6 +767,122 @@ got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTE
 w, s = c.compact_window(1000000, sys.argv[2], sys.argv[3]); print(w, s)' "$ROOT/lib" "$tl" "$cwp" 2>&1)"
 [ "$got" = "500000 .claude/settings.json" ] && ok "the settings beat an automatic compaction" \
   || bad "transcript window" "settings 500000, compaction 367000: $got"
+rm -f "$cwp/.claude/settings.json"
+
+# ---- the compaction scan resumes where it stopped --------------------------
+#
+# A session's transcript only grows, so each scan for compactions reads from where the last one
+# stopped, recorded in the session's `compact` state file as `<inode> <offset> <largest>`. Under a
+# nested TMPDIR, with session ids ending in this shell's pid, so no live state is read or written.
+t9="$work/t9"
+mkdir -p "$t9"
+t9state="$t9/keel-context-watch-$EUID"
+# compact_s <transcript> <session>: compact_window's answer for a 1m session, scanning in <session>.
+compact_s() {
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" \
+      TMPDIR="$t9" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(1000000, sys.argv[2], None, sys.argv[3]); print(w, s)' \
+      "$ROOT/lib" "$1" "$2" 2>&1
+}
+# t9offset <session>: the offset the session's compact state file records.
+t9offset() { read -r _ o _ < "$t9state/$1.compact" 2>/dev/null; printf '%s' "${o:-}"; }
+t9size() { wc -c < "$1" | tr -d ' '; }
+
+# Behaviour 1: a second scan reads only the new lines. The first line is then rewritten in place,
+# same inode and length, to a larger compaction: a scan that re-read it would return 399000.
+t9a="$work/t9-append.jsonl"
+: > "$t9a"
+compaction "$t9a" auto 367000
+compact_s "$t9a" "s9-$$" >/dev/null
+compaction "$t9a" auto 300000
+got="$(compact_s "$t9a" "s9-$$")"
+[ "$got" = "367000 transcript" ] && [ "$(t9offset "s9-$$")" = "$(t9size "$t9a")" ] \
+  && ok "a second compaction scan reads on to the end of the file and keeps the largest" \
+  || bad "compaction scan" "got $got, offset $(t9offset "s9-$$") of $(t9size "$t9a") bytes"
+python3 -c 'import sys
+with open(sys.argv[1], "r+b") as fh:
+    data = fh.read(); fh.seek(data.index(b"367000")); fh.write(b"399000")' "$t9a"
+got="$(compact_s "$t9a" "s9-$$")"
+[ "$got" = "367000 transcript" ] && ok "a compaction scan does not re-read what it has already read" \
+  || bad "compaction scan" "the first line rewritten to 399000 in place: $got"
+
+# Behaviour 2: a larger compaction appended later wins.
+t9b="$work/t9-larger.jsonl"
+: > "$t9b"
+compaction "$t9b" auto 367000
+compact_s "$t9b" "s9b-$$" >/dev/null
+compaction "$t9b" auto 390000
+got="$(compact_s "$t9b" "s9b-$$")"
+[ "$got" = "390000 transcript" ] && ok "a larger compaction appended after a scan wins" \
+  || bad "compaction scan" "367000, then 390000 appended: $got"
+
+# Behaviour 3: a transcript rewritten shorter, or replaced by another file, is scanned from the
+# start.
+: > "$t9b"
+compaction "$t9b" auto 250000
+got="$(compact_s "$t9b" "s9b-$$")"
+[ "$got" = "250000 transcript" ] && ok "a transcript rewritten shorter is scanned from the start" \
+  || bad "compaction scan" "rewritten shorter, holding 250000: $got"
+t9r="$work/t9-replace.jsonl"
+: > "$t9r"
+compaction "$t9r" auto 240000
+compaction "$t9r" auto 120000 true
+compaction "$t9r" manual 130000
+mv "$t9r" "$t9b"
+got="$(compact_s "$t9b" "s9b-$$")"
+[ "$got" = "240000 transcript" ] && ok "a transcript replaced by a longer file is scanned from the start" \
+  || bad "compaction scan" "replaced, holding 240000: $got"
+
+# Behaviour 4: a torn last line is read again once it is complete.
+t9t="$work/t9-torn.jsonl"
+: > "$t9t"
+compaction "$t9t" auto 200000
+whole="$(t9size "$t9t")"
+printf '{"type":"system","subtype":"compact_boundary","isSidechain":false,"compactMetadata":{"trigger":"auto","preTo' >> "$t9t"
+compact_s "$t9t" "s9t-$$" >/dev/null
+[ "$(t9offset "s9t-$$")" = "$whole" ] && ok "the scan's offset stops before a torn last line" \
+  || bad "compaction scan" "offset $(t9offset "s9t-$$"), want $whole"
+printf 'kens":380000}}\n' >> "$t9t"
+got="$(compact_s "$t9t" "s9t-$$")"
+[ "$got" = "380000 transcript" ] && ok "a torn last line is read once it is complete" \
+  || bad "compaction scan" "the torn line completed with 380000: $got"
+
+# Behaviour 5: a malformed, non-UTF-8, negative or directory state file is passed over silently,
+# the scan running from the start. Through the hook, run directly, since fire discards stderr.
+t9h="$work/t9-hook.jsonl"
+: > "$t9h"
+compaction "$t9h" auto 250000
+transcript "$work/t9-turn.jsonl" 179999 'claude-opus-5[1m]'
+cat "$work/t9-turn.jsonl" >> "$t9h"
+mkdir -p "$t9state"
+for kind in malformed binary negative directory; do
+    sess="s9m-$kind-$$"
+    case "$kind" in
+      malformed) printf 'x y z\n' > "$t9state/$sess.compact" ;;
+      binary) printf '\377\376 1 2\n' > "$t9state/$sess.compact" ;;
+      negative) printf '%s -5 0\n' "$(python3 -c 'import os, sys; print(os.stat(sys.argv[1]).st_ino)' "$t9h")" > "$t9state/$sess.compact" ;;
+      directory) mkdir -p "$t9state/$sess.compact" ;;
+    esac
+    out="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+      "$t9h" "$work" "$sess" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+          HOME="$work/home" TMPDIR="$t9" python3 "$LIB" hook 2>"$t9/err")"
+    rc=$?
+    case "$rc|$(cat "$t9/err")|$out" in "0||"*"Context is at 72%"*)
+        ok "a $kind compact state file is passed over silently and the scan runs from the start" ;;
+      *) bad "compaction scan" "$kind state file: exit $rc, stderr $(cat "$t9/err"), out $out" ;; esac
+done
+
+# PreCompact leaves the compact state file in place: the transcript keeps its compactions.
+# Its own project, so the handoff PreCompact writes is not the one later cases look for.
+sess="s9m-malformed-$$"
+printf '{"hook_event_name":"PreCompact","transcript_path":"%s","cwd":"%s","session_id":"%s"}' \
+  "$t9h" "$t9/proj" "$sess" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/home" TMPDIR="$t9" python3 "$LIB" hook >/dev/null 2>&1
+[ "$(t9offset "$sess")" = "$(t9size "$t9h")" ] && ok "PreCompact leaves the compact state file in place" \
+  || bad "compaction scan" "after PreCompact the state file holds: $(cat "$t9state/$sess.compact" 2>&1)"
+rm -rf "$t9"
 rm -rf "$cwstate" "$cwp" "$cwhome" "$cwconf"
 
 # Run by a relative path with CDPATH set and no CLAUDE_PLUGIN_ROOT, a ROOT captured from a cd that

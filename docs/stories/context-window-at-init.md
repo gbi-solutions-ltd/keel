@@ -121,7 +121,7 @@ Scenario: the bound is the same constant the observed path uses
 
 **Notes:** 1,000,000 is the largest context window any current Claude model offers, verified
 2026-08-18 (`CON-06`). It is already the highest value observation can promote to
-(`lib/context_watch.py:28`, reached at `:148-150`), so this adds no ceiling the observed path did
+(`lib/context_watch.py#LONG_WINDOW = 1_000_000`, reached at `:148-150`), so this adds no ceiling the observed path did
 not have. The last scenario is what keeps a future larger model a one-line change. The second
 scenario is the one to challenge at review: it applies the bound to the environment variable, per
 assumption `A8`.
@@ -197,7 +197,7 @@ Scenario: the existing suite is untouched
 ```
 
 **Notes:** `window_for` already receives `configured` and `observed` as arguments
-(`lib/context_watch.py:120`). NFR-04 was verified by inspection on 2026-08-18 before the PRD was
+(`lib/context_watch.py#def window_for(model, observed=0, configured=None)`). NFR-04 was verified by inspection on 2026-08-18 before the PRD was
 written: every configured value in the existing suite exceeds its fixture's occupancy. This story
 turns that inspection into a run.
 

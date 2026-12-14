@@ -61,7 +61,7 @@ would be promising a thing the harness does not offer.
 front of the request is byte-identical... No date, no branch, no git status, no counter, no reading
 of any file that changes. One volatile byte here costs the cache on every request in every session."
 `.keel/handoff.md` is the single most volatile file keel writes, rewritten on every stop and every
-compact, and `render_handoff` (`lib/context_watch.py:200-235`) emits up to five trimmed prompts and
+compact, and `render_handoff` (`lib/context_watch.py#def render_handoff`) emits up to five trimmed prompts and
 thirty file paths, roughly 1,300 tokens. Reading its contents into the always-loaded prefix would be
 the exact thing the hook forbids, at about thirty times the cost of the rule it already carries.
 
@@ -123,7 +123,7 @@ costed together or the second one to land fails the build.
 | SessionStart already fires on `clear` | `hooks/hooks.json`, matcher `startup|clear|compact` | The hook that would carry the pointer already runs at exactly the right moment |
 | `hooks/session-start` never reads the handoff | No `handoff` match anywhere in the file | This is the actual gap, and it is small |
 | The hook forbids reading volatile files, with one bounded exception | `hooks/session-start:4-14` | A pointer is permissible under the stated bound; the contents are not |
-| The handoff is roughly 1,300 tokens | `lib/context_watch.py:200-235`: 5 prompts at 300 chars, 30 paths | Far too large for the cached prefix |
+| The handoff is roughly 1,300 tokens | `lib/context_watch.py#def render_handoff`: 5 prompts at 300 chars, 30 paths | Far too large for the cached prefix |
 | The hook is at 356 of a 400 ceiling | Measured 2026-08-18; `tests/validate-skills.sh:284-285` | ~44 tokens for this and `plain-language-chat.md` combined |
 | Write, Edit and Read stay allowed at the stop | `lib/context_watch.py#ALWAYS_ALLOWED = {"Write", "Edit"` | The session can always write its handoff. No deadlock to design around |
 | The handoff is git-ignored and doctor enforces it | `bin/keel#if repo_ignores .keel/handoff.md; then` | Nothing here risks committing session state |

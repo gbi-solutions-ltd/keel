@@ -16,7 +16,8 @@ returns, so counting its usage would report the main thread as full because a su
 files, which is the opposite of what delegation does.
 
 All I/O is here: it reads the transcript, profile, Claude Code's settings files and handoff, writes
-the handoff, reads and writes the .measure, .stop and .window state files. No network; no command.
+the handoff, reads and writes the .measure, .stop, .window and .compact state files. No network; no
+command.
 """
 
 import json
@@ -318,7 +319,7 @@ def _settings_window(path):
     return parse_window(settings.get("autoCompactWindow")) if settings else None
 
 
-def _compaction_window(path):
+def _compaction_window(path, session=None):
     """The largest preTokens of the main thread's automatic compactions, or None.
 
     An automatic compaction fires where Claude Code's window is, so the context it started from is
@@ -326,15 +327,36 @@ def _compaction_window(path):
     The largest wins because compaction fires once the context passes the window, never before it.
     Lines are checked for the substring before they are parsed, so a long transcript costs one pass
     of string checks; this runs only where the measurement cache misses.
+
+    With a session, the scan starts where the session's last one stopped. Its `compact` state file
+    holds `<inode> <offset> <largest>`: the offset is the end of the last complete line, so a torn
+    last line is read again once complete, and a transcript replaced or shorter than the offset is
+    scanned from the start. A state file that is unusable, or cannot be written, is passed over.
     """
-    best = None
+    state = _state_path(session, "compact") if session else None
+    best, start, ino = 0, 0, None
+    if state:
+        try:
+            with open(state, encoding="utf-8") as fh:
+                ino, start, best = (int(x) for x in fh.read().split())
+            if start < 0 or best < 0:
+                raise ValueError
+        except (OSError, ValueError):
+            best, start, ino = 0, 0, None
     try:
-        with open(path, "r", encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if "compact_boundary" not in line:
+        with open(path, "rb") as fh:
+            st = os.fstat(fh.fileno())
+            if st.st_ino != ino or st.st_size < start:
+                best, start = 0, 0
+            fh.seek(start)
+            end = start
+            for raw in fh:
+                if raw.endswith(b"\n"):
+                    end += len(raw)
+                if b"compact_boundary" not in raw:
                     continue
                 try:
-                    d = json.loads(line)
+                    d = json.loads(raw.decode("utf-8", "replace"))
                 except (ValueError, RecursionError):  # torn, malformed, or an int over 4300 digits
                     continue
                 if not isinstance(d, dict) or not _compact_boundary(d):
@@ -345,13 +367,19 @@ def _compaction_window(path):
                 pre = meta.get("preTokens")
                 # bool is an int, and True would read as a one token window.
                 if isinstance(pre, int) and not isinstance(pre, bool) and pre > 0:
-                    best = max(best or 0, pre)
+                    best = max(best, pre)
     except OSError:
         return None
-    return best
+    if state:
+        try:
+            with open(state, "w", encoding="utf-8") as fh:
+                fh.write("%d %d %d" % (st.st_ino, end, best))
+        except OSError:
+            pass
+    return best or None
 
 
-def compact_window(full, transcript=None, cwd=None):
+def compact_window(full, transcript=None, cwd=None, session=None):
     """(window, source): the auto-compact window of a session whose full window is `full`.
 
     The thresholds are taken of this, not of `full`. Claude Code compacts a 1M session near 400K, so
@@ -385,7 +413,7 @@ def compact_window(full, transcript=None, cwd=None):
         found = _settings_window(path)
         if found:
             return min(found, full), source
-    found = _compaction_window(transcript) if transcript else None
+    found = _compaction_window(transcript, session) if transcript else None
     if found:
         return min(found, full), "transcript"
     if full >= LONG_WINDOW:
@@ -613,7 +641,7 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
         full = _read_window(remember)
     window = window_for(model, observed=tokens, configured=configured)
     if _positive_int(os.environ.get("KEEL_CONTEXT_WINDOW", "").strip()) is None:
-        window = compact_window(full or window, path, cwd)[0]
+        window = compact_window(full or window, path, cwd, session_id)[0]
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
