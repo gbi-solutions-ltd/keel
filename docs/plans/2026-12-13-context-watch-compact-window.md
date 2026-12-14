@@ -992,7 +992,7 @@ Behaviours 1 to 3 change the harness of the tests, not a product behaviour: show
 with `KEEL_CONTEXT_WINDOW=999999` exported fails), then fix it and show the same runs pass. Run the
 profile's lint command and `tests/supply-chain-scan.sh`. Run no `tests/run-tests.sh`.
 
-- [x] **Step 12.2: Hand over** Note: rounds: 2; routing: inherit; loop: light
+- [x] **Step 12.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; suite: red at tree 1327d07e2f63766fe02e627af0c2bb7a5ac5f46a, tests/validate-citations.sh and tests/test-harness-claims.sh on docs/stories/context-window-at-init.md citing tests/test-context-watch.sh:80-83, moved by task 12 (repaired by task 12a); tests/test-mockup-engine.sh two cases timed out under suite load, the start record's red, rerun alone
 
 ```bash
 git add tests/keel-test-lib.sh tests/test-context-watch.sh tests/test-keel-3.sh tests/test-keel-4.sh \
@@ -1002,6 +1002,45 @@ git status --porcelain
 
 Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
 `git commit -s -m "test: no doctor run reads the real user settings, no case writes live state"`.
+
+### Task 12a: Name a moved test citation by phrase
+
+**Task 12a added:** 2026-12-14, from the plan-end suite (red at tree 1327d07), decided by the
+coordinator.
+**Story:** S-06
+**Files:**
+- Modify: `docs/stories/context-window-at-init.md` (the citation of `tests/test-context-watch.sh:80-83`)
+
+**Docs searched:** none.
+
+**Interfaces:** none.
+
+**Depends on:** task 12
+
+**Behaviours:**
+
+1. The citation names, by a phrase present in `tests/test-context-watch.sh`, the case it named when
+   it was written. Example: `git log --format=%h -1 -- docs/stories/context-window-at-init.md` gives
+   the commit that last wrote the record; lines 80 to 83 of the test file at that commit are the
+   case; the phrase is taken from that case as it reads now, and `tests/validate-citations.sh`
+   prints OK.
+
+**Done when:** `tests/validate-citations.sh` and `tests/test-harness-claims.sh` pass.
+
+- [ ] **Step 12a.1: Repair it**
+
+Quote the failing line, find the case the citation meant (as behaviour 1 says), replace the line
+number with a phrase, and run both Done-when files. Run no `tests/run-tests.sh`.
+
+- [ ] **Step 12a.2: Hand over**
+
+```bash
+git add docs/stories/context-window-at-init.md
+git status --porcelain
+```
+
+Stage exactly that path and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "docs(stories): name a moved context-watch test citation by phrase"`.
 
 ## Delivery
 
