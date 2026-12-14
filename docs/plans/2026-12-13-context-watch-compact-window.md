@@ -640,7 +640,7 @@ the coordinator.
 
 **Done when:** `tests/test-context-watch.sh` and `tests/test-keel-3.sh` pass.
 
-- [ ] **Step 7.1: Build it test first**
+- [x] **Step 7.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 6 and 8: each guard already exists, so each case is expected to pass
 on arrival; prove each can fail by breaking its guard once, watching the case go red, and restoring
@@ -653,7 +653,7 @@ Run the profile's lint command and `tests/validate-citations.sh`, repairing any 
 by a phrase rather than a line and staging that file too. Run no `tests/run-tests.sh` (suite
 checkpoints). Expected: PASS.
 
-- [ ] **Step 7.2: Hand over**
+- [x] **Step 7.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh tests/test-keel-3.sh

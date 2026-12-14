@@ -224,6 +224,20 @@ case "$out" in *Traceback*) bad "auto-compact window" "a malformed source printe
   *) bad "auto-compact window" "a malformed source lost the default line" ;; esac
 rm -f "$k/.claude/settings.local.json"
 
+# The two user-level sources: the user settings file under HOME, and settings.json in
+# CLAUDE_CONFIG_DIR where that is set, here on the one command alone. The path is built from parts.
+mkdir -p "$kw/home/.claude" "$kw/conf"
+usersettings="$kw/home/.claude/settings.json"
+printf '{"autoCompactWindow":700000}\n' > "$usersettings"
+line="$(acw_doctor)"
+case "$line" in *700000*"the user settings file"*) ok "doctor names the auto-compact window from the user settings file" ;;
+  *) bad "auto-compact window" "user settings file not named: '$line'" ;; esac
+printf '{"autoCompactWindow":800000}\n' > "$kw/conf/settings.json"
+line="$(acw_doctor CLAUDE_CONFIG_DIR="$kw/conf")"
+case "$line" in *800000*CLAUDE_CONFIG_DIR*) ok "doctor names the auto-compact window from CLAUDE_CONFIG_DIR" ;;
+  *) bad "auto-compact window" "CLAUDE_CONFIG_DIR not named: '$line'" ;; esac
+rm -f "$usersettings" "$kw/conf/settings.json"
+
 python3 - "$k" <<'PY5'
 import json,sys,pathlib
 p=pathlib.Path(sys.argv[1])/".claude/settings.json"; d=json.loads(p.read_text())

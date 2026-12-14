@@ -15,8 +15,8 @@ Sidechain entries are excluded. A subagent runs in its own context that is disca
 returns, so counting its usage would report the main thread as full because a subagent read twenty
 files, which is the opposite of what delegation does.
 
-All I/O is here: it reads the transcript, the profile and Claude Code's settings files, and writes
-the handoff and the .measure, .stop and .window state files. No network; no branch runs a command.
+All I/O is here: it reads the transcript, profile, Claude Code's settings files and handoff, writes
+the handoff, reads and writes the .measure, .stop and .window state files. No network; no command.
 """
 
 import json
@@ -332,13 +332,13 @@ def compact_window(full, transcript=None, cwd=None):
     Sources, in the order Claude Code reads them, the first usable value winning:
     CLAUDE_CODE_AUTO_COMPACT_WINDOW; autoCompactWindow in `cwd`'s .claude/settings.local.json, then
     .claude/settings.json; then in the user settings file, settings.json in CLAUDE_CONFIG_DIR where
-    that is set ("CLAUDE_CONFIG_DIR settings"), otherwise in .claude under HOME ("user settings"), as
-    lib/harness/claude.sh locates it. Then DEFAULT_COMPACT_WINDOW, "default", when `full` is at least
-    LONG_WINDOW; otherwise `full` itself, "full window". Between the settings and the default, the
-largest automatic compaction in `transcript`, "transcript", from _compaction_window. The result is never above `full`, and a
-    capped value keeps the source it came from. `transcript` and `cwd` name the session's transcript
-    and project, and None for either means nothing is read from it: the current directory is never
-    guessed in its place.
+    that is set ("CLAUDE_CONFIG_DIR settings"), otherwise in .claude under HOME ("user settings"),
+    as lib/harness/claude.sh locates it. Then DEFAULT_COMPACT_WINDOW, "default", when `full` is at
+    least LONG_WINDOW; otherwise `full` itself, "full window". Between the settings and the default,
+    the largest automatic compaction in `transcript`, "transcript", from _compaction_window. The
+    result is never above `full`, and a capped value keeps the source it came from. `transcript` and
+    `cwd` name the session's transcript and project, and None for either means nothing is read from
+    it: the current directory is never guessed in its place.
     """
     found = parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"))
     if found:

@@ -370,10 +370,11 @@ out="$(KEEL_CONTEXT_WINDOW=200000 fire_cw UserPromptSubmit "$work/cw150.jsonl" "
 case "$out" in *"Context is at 75%"*) ok "KEEL_CONTEXT_WINDOW overrides the event's full window" ;;
   *) bad "event window" "KEEL_CONTEXT_WINDOW=200000 did not warn 150k at 75 percent: $out" ;; esac
 
-for kind in empty text dir unreadable; do
+for kind in empty text dir unreadable bytes; do
   sess="ev-state-$kind-$$"
   case "$kind" in
     empty) : > "$evstate/$sess.window" ;;
+    bytes) printf '\377\376' > "$evstate/$sess.window" ;;
     text) printf 'lots\n' > "$evstate/$sess.window" ;;
     dir) mkdir "$evstate/$sess.window" ;;
     unreadable) printf '1000000\n' > "$evstate/$sess.window"; chmod 000 "$evstate/$sess.window" ;;
@@ -438,6 +439,12 @@ print(" ".join("%r->%r" % (v, c.parse_window(v)) for v, want in cases if c.parse
   "$ROOT/lib" 2>&1)"
 [ -z "$got" ] && ok "parse_window reads k and M suffixes and plain counts, and rejects the rest" \
   || bad "configured window" "parse_window: $got"
+# The cases above reach the string branch only; an int setting takes its own branch.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+print(c.parse_window(-5), c.parse_window(0))' "$ROOT/lib" 2>&1)"
+[ "$got" = "None None" ] && ok "parse_window refuses the ints -5 and 0" \
+  || bad "configured window" "parse_window of the ints -5 and 0: $got"
 
 # The variable is used first: 600k makes 500k of a 1m session 83 percent, where the 400k default
 # makes it 125 percent and denies.
@@ -496,6 +503,14 @@ got="$(compact 200000 "$cwp")"
 [ "$got" = "200000 .claude/settings.json" ] && ok "a capped value keeps its source" \
   || bad "configured window" "600000 against a 200000 full window: $got"
 
+# With no cwd named, the current directory is never read in its place, even when it has settings.
+printf '{"autoCompactWindow":300000}\n' > "$cwp/.claude/settings.json"
+got="$(cd "$cwp" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+  HOME="$cwhome" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(1000000, None, None); print(w, s)' "$ROOT/lib" 2>&1)"
+[ "$got" = "400000 default" ] && ok "compact_window with no cwd reads no project settings" \
+  || bad "configured window" "run from a project with 300000, cwd None: $got"
+
 # The watchdog is advisory: a settings file that does not parse is passed over without a word, run
 # directly rather than through fire, whose wrapper discards stderr.
 printf '{not json' > "$cwp/.claude/settings.json"
@@ -521,11 +536,40 @@ case "$out|$out2" in *"Context is at 70%"*"|"*"Context is at 70%"*)
     ok "a cached turn keeps the window it measured and reads no settings" ;;
   *) bad "configured window" "first: $out second: $out2" ;; esac
 
+# The same holds for a tool event that reports the full window: one reporting the window already
+# remembered is not a fresh measurement, so it is served from the cache too.
+# cs_event <session> <transcript> <full> [NAME=value ...]: a PreToolUse for Bash in $cwp reporting
+# the full window <full>, run directly, with the person's own variables kept out.
+cs_event() {
+    local sess="$1" tr="$2" size="$3"; shift 3
+    printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash","context_window":{"context_window_size":%s}}' \
+      "$tr" "$cwp" "$sess" "$size" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+          HOME="$work/home" TMPDIR="$tcs" "$@" python3 "$LIB" hook >/dev/null 2>&1
+}
+cswin() { read -r _ _ w < "$cwstate/$1.measure" 2>/dev/null; printf '%s' "${w:-}"; }
+sess="cs-evcache-$$"
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+cs_event "$sess" "$work/cs350.jsonl" 1000000
+first="$(cswin "$sess")"
+printf '{"autoCompactWindow":900000}\n' > "$cwp/.claude/settings.json"
+cs_event "$sess" "$work/cs350.jsonl" 1000000
+[ "$first" = 500000 ] && [ "$(cswin "$sess")" = 500000 ] \
+  && ok "a second event reporting the same full window is served from the cache" \
+  || bad "configured window" "cached window $first, then $(cswin "$sess") after the settings moved to 900000"
+
 # The variable above the full window is capped by it, and keeps its source.
 rm -f "$cwp/.claude/settings.json"
 got="$(compact 200000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600000)"
 [ "$got" = "200000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] && ok "a capped variable keeps its source" \
   || bad "configured window" "variable 600000 against a 200000 full window: $got"
+
+# A reported full window above 1,000,000 is bounded, as window_for bounds every source, so a
+# variable between the two is capped at 1,000,000 rather than taken whole.
+sess="cs-evcap-$$"
+cs_event "$sess" "$work/cw150.jsonl" 2000000 CLAUDE_CODE_AUTO_COMPACT_WINDOW=1500000
+[ "$(cswin "$sess")" = 1000000 ] && ok "an event's full window above 1000000 is capped at 1000000" \
+  || bad "configured window" "event 2000000, variable 1500000: cached window $(cswin "$sess")"
 
 # Values that Python refuses or cannot nest are passed over without a word: int() refuses more than
 # 4300 digits, and json.load overflows the stack on a deep enough nesting. The next source is used.
@@ -602,6 +646,9 @@ compaction "$tl" auto 232000
 got="$(compact_t 1000000 "$tl")"
 [ "$got" = "367000 transcript" ] && ok "the largest automatic compaction wins" \
   || bad "transcript window" "compactions at 367000 then 232000: $got"
+got="$(compact_t 200000 "$tl")"
+[ "$got" = "200000 transcript" ] && ok "a compaction above the full window is capped and keeps its source" \
+  || bad "transcript window" "a compaction at 367000 against a 200000 full window: $got"
 
 # Behaviour 3: a manual compaction says where the person chose to compact, not where Claude Code does.
 tm="$work/ta-manual.jsonl"
