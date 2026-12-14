@@ -913,13 +913,13 @@ pattern, never `python3`, and the session's `window` state file as one integer.
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 11.1: Build it test first**
+- [~] **Step 11.1: Build it test first** Not applicable: the cached shortcut in hooks/context-watch runs only for PreToolUse on the ALWAYS_ALLOWED tools (Write, Edit, NotebookEdit, Read, TodoWrite, TaskUpdate, TaskCreate), which python also allows before any measurement, so a stale cached window changes no decision; Bash and UserPromptSubmit always reach python, which already re-measures on a changed window (task 4). The follow-up was a false finding; found by the task 11 implementer at HEAD efd48dd and confirmed by the coordinator, 2026-12-14
 
 Follow `keel:tdd` for behaviours 1 to 3; expected before: FAIL, behaviour 1 is allowed. Bash 3.2
 parsing; no new process on the shortcut beyond what it starts today. Run the profile's lint command.
 Run no `tests/run-tests.sh`.
 
-- [ ] **Step 11.2: Hand over**
+- [~] **Step 11.2: Hand over** Not applicable: the cached shortcut in hooks/context-watch runs only for PreToolUse on the ALWAYS_ALLOWED tools (Write, Edit, NotebookEdit, Read, TodoWrite, TaskUpdate, TaskCreate), which python also allows before any measurement, so a stale cached window changes no decision; Bash and UserPromptSubmit always reach python, which already re-measures on a changed window (task 4). The follow-up was a false finding; found by the task 11 implementer at HEAD efd48dd and confirmed by the coordinator, 2026-12-14
 
 ```bash
 git add hooks/context-watch tests/test-context-watch.sh
