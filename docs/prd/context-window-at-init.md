@@ -34,7 +34,7 @@ A keel project's context watchdog protects against a session running to its limi
 losing the reasoning that got it there. To do that it needs to know how large the window is, and
 there is no reliable way to read it: a genuine 1M session records its model as plain
 `claude-opus-5`, with no marker, and no field in the transcript names the window
-(`lib/context_watch.py:121-127`). The only correct mechanism is the explicit setting, and nothing
+(`lib/context_watch.py#no transcript field carries it`). The only correct mechanism is the explicit setting, and nothing
 writes it.
 
 **What that costs today.** `write_profile` emits the gates object at `bin/keel:364` and
@@ -68,7 +68,7 @@ prevent, found against a real 2.4MB transcript holding 401,247 tokens.
 
 - Automating `/clear`. It is a user keystroke and no hook output can produce it.
 - Injecting the handoff, or a pointer to it, at session start. Deferred, see Out of scope.
-- Detecting the window. `lib/context_watch.py:121-127` records that it cannot be read, which is why
+- Detecting the window. `lib/context_watch.py#no transcript field carries it` records that it cannot be read, which is why
   the setting exists.
 - Changing the warn and stop thresholds, or how occupancy is counted.
 
@@ -114,7 +114,7 @@ prevent, found against a real 2.4MB transcript holding 401,247 tokens.
 |---|---|---|
 | CON-01 | `SCHEMA_VERSION` must not move for this change. `gates.context_window` is already declared at `templates/profile.schema.json:287`, so writing it adds no field. | The existing schema, and the drift rule at `tests/validate-skills.sh:351-365` |
 | CON-02 | Between the true window and 1,000,000, a configured value that overstates the window cannot be corrected downward. FR-11 bounds the damage but does not eliminate it: setting 1,000,000 on a 200,000 session still silences the watchdog. | The platform: occupancy proves a lower bound on the window and never an upper one (`lib/context_watch.py#occupancy proves a lower bound and never an upper one`) |
-| CON-03 | `200000` is correct for the default model tier and understates a 1M session. It is written knowing it is sometimes wrong, because FR-01 makes being wrong recoverable. | The absence of any readable window field (`lib/context_watch.py:121-127`) |
+| CON-03 | `200000` is correct for the default model tier and understates a 1M session. It is written knowing it is sometimes wrong, because FR-01 makes being wrong recoverable. | The absence of any readable window field (`lib/context_watch.py#no transcript field carries it`) |
 | CON-04 | `/clear` cannot be triggered by keel. No hook output clears a session and a plugin cannot start one. | Claude Code's hook interface |
 | CON-05 | The watchdog is advisory infrastructure, not a correctness gate, and must fail silently. | `hooks/context-watch:14-16` |
 | CON-06 | 1,000,000 is the largest context window any current Claude model offers. Verified 2026-08-18: Fable 5, Opus 5, Opus 4.8, 4.7 and 4.6, Sonnet 5 and Sonnet 4.6 are all 1M; Haiku 4.5 is 200K. | Anthropic's published model table. It is also already the highest value the watchdog can reach by observation (`LONG_WINDOW`, `lib/context_watch.py#LONG_WINDOW = 1_000_000`, reached at `:148-150`), so FR-11 imposes no ceiling that the observed path did not already have |
@@ -167,7 +167,7 @@ follow this batch of work, which orders it but does not date it.
 
 | # | Assumption | Falsified if | Checked |
 |---|---|---|---|
-| A1 | Observed occupancy above a tier proves the window is larger than that tier | A request could succeed while exceeding the window | Yes. Stated at `lib/context_watch.py:220-222`, and it follows from the API rejecting oversized requests |
+| A1 | Observed occupancy above a tier proves the window is larger than that tier | A request could succeed while exceeding the window | Yes. Stated at `lib/context_watch.py#Occupancy above a tier is`, and it follows from the API rejecting oversized requests |
 | A2 | `200000` is the right conservative default to write | Most sessions in keel projects use a larger window | Partly. True of the default model tier; this session and this repository are both 1M |
 | A3 | No existing test breaks under the floor rule | Any current fixture configures a window below its observed occupancy | Yes, verified 2026-08-18. See NFR-04 |
 | A4 | `merge_profile` preserves a hand-set value on re-init | A non-empty existing value could be replaced by the generated one | Yes, `bin/keel#out[k] = v            # human value wins` |

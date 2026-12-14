@@ -528,6 +528,39 @@ print(c.parse_window(" 400k "))' "$ROOT/lib" 2>&1)"
 [ "$got" = "400000" ] && ok "parse_window strips the spaces round \" 400k \"" \
   || bad "configured window" "parse_window of \" 400k \": $got"
 
+# A settings file's autoCompactWindow is read as Claude Code 2.1.346 reads it (PRD section 14, P2
+# to P9): a JSON number with no fractional part, 100000 or more. Strings of any form are ignored.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+cases = [(300000, 300000), (300000.0, 300000), (100000, 100000), (300000.7, None), (99999, None),
+         ("300k", None), ("300000", None), ("auto", None), (True, None), (None, None)]
+print(" ".join("%r->%r" % (v, c.parse_setting(v)) for v, want in cases
+               if c.parse_setting(v) != want or type(c.parse_setting(v)) is float))' \
+  "$ROOT/lib" 2>&1)"
+[ -z "$got" ] && ok "parse_setting reads whole numbers of 100000 or more, and no string" \
+  || bad "configured window" "parse_setting: $(printf '%s' "$got" | tail -n 1)"
+# A skipped settings value falls through to the next file, and a skipped one alone to the default.
+printf '{"autoCompactWindow":300000.7}\n' > "$cwp/.claude/settings.local.json"
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "500000 .claude/settings.json" ] && ok "a fractional local value falls through to the shared settings" \
+  || bad "configured window" "local 300000.7, shared 500000: $got"
+rm -f "$cwp/.claude/settings.json"
+printf '{"autoCompactWindow":"300k"}\n' > "$cwp/.claude/settings.local.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "a \"300k\" string in the local settings is ignored" \
+  || bad "configured window" "local \"300k\" alone: $got"
+rm -f "$cwp/.claude/settings.local.json"
+# The variable keeps its suffixes, is raised to 100000 (P10) and capped at the full window (P11).
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=50k) / $(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=50000)"
+[ "$got" = "100000 CLAUDE_CODE_AUTO_COMPACT_WINDOW / 100000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] \
+  && ok "the variable at 50k or 50000 is raised to 100000" \
+  || bad "configured window" "variable 50k / 50000: $got"
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k) / $(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=2M)"
+[ "$got" = "600000 CLAUDE_CODE_AUTO_COMPACT_WINDOW / 1000000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] \
+  && ok "the variable at 600k is 600000, and at 2M the full window" \
+  || bad "configured window" "variable 600k / 2M: $got"
+
 # The variable is used first: 600k makes 500k of a 1m session 83 percent, where the 400k default
 # makes it 125 percent and denies.
 transcript "$work/cs500.jsonl" 500000 'claude-opus-5-5'
@@ -574,7 +607,8 @@ got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000)"
   || bad "configured window" "variable and settings: $got"
 
 # An unusable value is skipped, not read as nothing configured.
-printf '{"autoCompactWindow":"1M"}\n' > "$cwp/.claude/settings.json"
+# A number, not "1M": Claude Code ignores a string in a settings file (NFR-05; PRD section 14, P3).
+printf '{"autoCompactWindow":1000000}\n' > "$cwp/.claude/settings.json"
 got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=lots)"
 [ "$got" = "1000000 .claude/settings.json" ] && ok "an unusable variable is passed over for the settings" \
   || bad "configured window" "variable lots, settings 1M: $got"
@@ -668,7 +702,9 @@ rc=$?
 [ "$rc" -eq 0 ] && [ -z "$err" ] && ok "a 5000 digit variable is passed over silently by the hook" \
   || bad "configured window" "5000 digit variable, exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
 printf '{"autoCompactWindow":700000}\n' > "$cwhome/.claude/settings.json"
-printf '{"autoCompactWindow":"%s"}\n' "$long" > "$cwp/.claude/settings.json"
+# A bare number, not a string: as a string parse_setting would drop it before int() ran, so it is a
+# number to keep testing an oversized value, which fails inside json.loads.
+printf '{"autoCompactWindow":%s}\n' "$long" > "$cwp/.claude/settings.json"
 got="$(compact 1000000 "$cwp")"
 [ "$got" = "700000 user settings" ] && ok "a 5000 digit autoCompactWindow is passed over" \
   || bad "configured window" "5000 digit settings value: $(printf '%s' "$got" | tail -n 1)"

@@ -30,6 +30,8 @@ DEFAULT_WINDOW = 200_000
 LONG_WINDOW = 1_000_000
 # Claude Code's auto-compact window for an unconfigured 1M session, per its 2.1.334 changelog entry.
 DEFAULT_COMPACT_WINDOW = 400_000
+# The least auto-compact window Claude Code takes, probed on 2.1.346 (PRD section 14, P9 and P10).
+MIN_COMPACT_WINDOW = 100_000
 
 
 def _entries(path):
@@ -267,8 +269,10 @@ def window_for(model, observed=0, configured=None):
 def parse_window(value):
     """The value as a positive token count, or None: an int, or digits with an optional k or M.
 
-    These are the forms Claude Code reads for its auto-compact window, so a value it would use is
-    used here too, and one it would ignore is ignored. `bool` is excluded because it is an `int`.
+    These are the forms Claude Code reads from CLAUDE_CODE_AUTO_COMPACT_WINDOW, so a value it would
+    use is used here too, and one it would ignore is ignored. A settings file's value is read by
+    parse_setting instead, since Claude Code ignores these strings there. `bool` is excluded because
+    it is an `int`.
     ASCII digits only: `isascii()` keeps out the non-ASCII digits `str.isdigit` passes and `int`
     would accept, such as "١٢", which `int` reads as 12.
     """
@@ -318,10 +322,24 @@ def _read_settings(path):
     return settings if isinstance(settings, dict) else None
 
 
+def parse_setting(value):
+    """A settings file's autoCompactWindow as an int, or None where Claude Code ignores it.
+
+    Claude Code 2.1.346 takes a JSON number with no fractional part, MIN_COMPACT_WINDOW or more, so
+    300000 and 300000.0 are read, and a string of any form ("300k", "300000", "auto"), 300000.7 or
+    99999 is skipped (PRD section 14, P2 to P9). `bool` is excluded because it is an `int`.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not value.is_integer():  # NaN and infinity included
+        return None
+    return int(value) if value >= MIN_COMPACT_WINDOW else None
+
+
 def _settings_window(path):
-    """One settings file's autoCompactWindow, read by parse_window, or None."""
+    """One settings file's autoCompactWindow, read by parse_setting, or None."""
     settings = _read_settings(path)
-    return parse_window(settings.get("autoCompactWindow")) if settings else None
+    return parse_setting(settings.get("autoCompactWindow")) if settings else None
 
 
 def _compaction_window(path, session=None):
@@ -392,7 +410,8 @@ def compact_window(full, transcript=None, cwd=None, session=None):
     the watchdog exists to protect.
 
     Sources, in the order Claude Code reads them, the first usable value winning:
-    CLAUDE_CODE_AUTO_COMPACT_WINDOW; autoCompactWindow in `cwd`'s .claude/settings.local.json, then
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW, read by parse_window and raised to MIN_COMPACT_WINDOW;
+    autoCompactWindow, read by parse_setting, in `cwd`'s .claude/settings.local.json, then
     .claude/settings.json; then in the user settings file, settings.json in CLAUDE_CONFIG_DIR where
     that is set ("CLAUDE_CONFIG_DIR settings"), otherwise in .claude under HOME ("user settings"),
     as lib/harness/claude.sh locates it. Then DEFAULT_COMPACT_WINDOW, "default", when `full` is at
@@ -404,7 +423,7 @@ def compact_window(full, transcript=None, cwd=None, session=None):
     """
     found = parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"))
     if found:
-        return min(found, full), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+        return min(max(found, MIN_COMPACT_WINDOW), full), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
     files = []
     if cwd:
         files += [(os.path.join(cwd, ".claude", "settings.local.json"), ".claude/settings.local.json"),

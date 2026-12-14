@@ -1080,14 +1080,14 @@ PR #24").
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 13.1: Build it test first**
+- [x] **Step 13.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5 (expected before: FAIL, `parse_setting` is not defined;
 "300k" gives 300000; `50k` gives 50000). Run the profile's lint command and
 `tests/validate-citations.sh` (repair any flagged citation by a phrase, records included). Run no
 `tests/run-tests.sh`.
 
-- [ ] **Step 13.2: Hand over**
+- [x] **Step 13.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh
@@ -1210,7 +1210,8 @@ records.
 6. Every existing assertion whose numbers change is changed with a comment naming the buffer
    (NFR-05); none is deleted.
 7. The documents say the thresholds are taken of the point where compaction fires, the window less
-   33000; `docs/profile-keys.md` matches `tests/generate-profile-keys.sh` output; `CHANGELOG.md` has
+   33000, and state task 13's value rules and task 14's per-model values where they describe the
+   sources (docs/05 says both settings accept a `k` or `M` suffix, which task 13 made false); `docs/profile-keys.md` matches `tests/generate-profile-keys.sh` output; `CHANGELOG.md` has
    one line for tasks 13 to 15.
 
 **Done when:** `tests/test-context-watch.sh`, `tests/test-keel-3.sh`, `tests/validate-skills.sh`
@@ -1269,3 +1270,4 @@ commits after review, with
   - consider (security-audit 2, worth checking): a top-level key written with an escape, `"tool_name"`, leaves a nested `"tool_name":"Read"` as the only literal match, so the shortcut and python disagree; unreachable from a JSON serialiser and needs a stop below the warn level (hooks/context-watch)
   - consider (security-audit 2, worth checking): `_profile` still reads `.keel/profile.json` with plain open, so a committed FIFO or a link to /dev/zero there stalls the hook until its timeout, as on main (lib/context_watch.py)
   - consider (security-audit 2, worth checking): the main measurement read and `measure`/`handoff` still read the whole transcript; only the compaction scan resumes (lib/context_watch.py)
+  - consider (task 13 review): the 5000-digit settings case relies on Python 3.11's limit on int digits to fail inside json.loads; on an older Python it would read the value and the case would change result (tests/test-context-watch.sh)
