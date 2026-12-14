@@ -67,6 +67,8 @@ window was written keeps the 1M window it switched to (P22) across `/clear`, whi
 transcript in the same process, and across a session left idle at its first prompt, whose transcript
 is created only then; keyed on the transcript, both would take the new mode and compact near 967K
 with no stop. Hooks receive `CLAUDE_PID`, the Claude Code process, whose start `ps -o lstart=` gives
-(probe P25). The mode is new when the marker's time is at or before that start; no `CLAUDE_PID`, or a
+(probe P25). The mode is new when the marker's time is strictly before that start (the start is to the
+second, so a process started in the marker's own second may have begun before the write, and is
+old); no `CLAUDE_PID`, or a
 start that cannot be read, decides the old mode. The marker is keyed on the project's real path
 (`pwd -P`, `os.path.realpath`), so a symlinked path or a session started in it reads the same marker.

@@ -34,8 +34,9 @@
 - **The old mode is the default and stays what PR #24 left.** A session with no enable marker, or
   whose mode cannot be decided, is in the old mode (FR-06, ADR-0019): every existing case passes
   unchanged unless a task names it.
-- **The mode** (ADR-0019, Amended): new when the enable marker exists, its time is at or before the
-  start of the Claude Code process named by `CLAUDE_PID` (read with `ps -o lstart= -p <pid>` under
+- **The mode** (ADR-0019, Amended): new when the enable marker exists, its time is strictly before the
+  start of the Claude Code process (`ps` gives whole seconds, so a process started in the marker's
+  own second may predate the write and is old) named by `CLAUDE_PID` (read with `ps -o lstart= -p <pid>` under
   `LC_ALL=C`), and `KEEL_CONTEXT_HANDOFF` is not `on`; old otherwise, including when `CLAUDE_PID` is
   unset or anything cannot be read. Decided once per session and kept in its `mode` state file. The
   marker is `$XDG_STATE_HOME/keel/auto-compact/<key>` when `XDG_STATE_HOME` is absolute, else under
