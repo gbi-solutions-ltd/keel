@@ -680,3 +680,5 @@ Paste the `git status --porcelain` output into your report.
   - consider: behaviour 4 of task 7 relies on two back-to-back runs inside the 20 second cache; a comment saying so would help whoever reads a failure (tests/test-context-watch.sh)
   - consider: `fire_cw` does not unset `KEEL_CONTEXT_WINDOW` (tests/test-context-watch.sh)
   - consider: the `measure` and `handoff` commands in `main()` still report against the full window, not the measurement window (lib/context_watch.py)
+  - consider (security-audit, worth checking): a repository's `.claude/settings*.json` that is a symlink to `/dev/zero` or a FIFO hangs the hook until its 10 second timeout; main already allows the same through `.keel/profile.json`; accept only regular files and cap the bytes read, in both readers (lib/context_watch.py, lib/harness/claude.sh)
+  - consider (security-audit, worth checking): the compaction scan reads the whole transcript every 20 seconds; 2.1 s on a 506 MB file, so a multi-GB transcript would let the watchdog time out silently (lib/context_watch.py)
