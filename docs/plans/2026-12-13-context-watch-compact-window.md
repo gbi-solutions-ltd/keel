@@ -1276,7 +1276,6 @@ commits after review, with
   - consider (security-audit 2, worth checking): the main measurement read and `measure`/`handoff` still read the whole transcript; only the compaction scan resumes (lib/context_watch.py)
   - consider (task 13 review): the 5000-digit settings case relies on Python 3.11's limit on int digits to fail inside json.loads; on an older Python it would read the value and the case would change result (tests/test-context-watch.sh)
   - consider (task 14 review): the `if model:` guard in `_settings_window` is pinned by no test; removing it changes only a literal `"[1m]"` key (lib/context_watch.py)
-
   - (fixed in the second delivery's fix pass) should fix: a recorded compaction capped at a full window the event reported kept source "transcript", so no buffer was taken off; now it becomes "full window", while one above a guessed full window is used as it is (lib/context_watch.py)
   - (fixed in the second delivery's fix pass) should fix: the PRD's probe P1 showed 1m, not the 400K default, and the PRD did not say the default rests on the 22 records (docs/prd/context-watch-compact-window.md)
   - (fixed in the second delivery's fix pass) consider: the stop, warn and handoff text called the compaction point the session's window; the CHANGELOG stated the buffer twice; a bare `:676` citation (lib/context_watch.py, CHANGELOG.md, docs/plans/2026-11-12-plan-execution-follow-ups.md)
