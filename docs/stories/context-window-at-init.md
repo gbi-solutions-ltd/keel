@@ -76,7 +76,7 @@ Scenario: a small session is still not promoted
 **Notes:** `window_for` returns the configured value at `lib/context_watch.py#def window_for(`,
 before reaching the observation correction at `:149-150`, which is why this is `fix` and not
 `build`. The last scenario is the guard the existing suite already has for the unconfigured path
-(`tests/test-context-watch.sh:80-83`), restated for the configured one, because a floor implemented
+(`tests/test-context-watch.sh#a session inside the default window is not promoted`), restated for the configured one, because a floor implemented
 as "always promote" would silently stop protecting ordinary sessions.
 
 ### S-02 No window above one million is ever reported

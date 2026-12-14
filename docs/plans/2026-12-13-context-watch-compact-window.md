@@ -1027,12 +1027,12 @@ coordinator.
 
 **Done when:** `tests/validate-citations.sh` and `tests/test-harness-claims.sh` pass.
 
-- [ ] **Step 12a.1: Repair it**
+- [x] **Step 12a.1: Repair it**
 
 Quote the failing line, find the case the citation meant (as behaviour 1 says), replace the line
 number with a phrase, and run both Done-when files. Run no `tests/run-tests.sh`.
 
-- [ ] **Step 12a.2: Hand over**
+- [x] **Step 12a.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add docs/stories/context-window-at-init.md
