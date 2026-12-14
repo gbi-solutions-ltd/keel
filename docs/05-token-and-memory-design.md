@@ -242,18 +242,25 @@ whoever picks it up next.
 | `PreToolUse` | Nothing below 85% of the measurement window. Past it, denies tool calls until a handoff is written |
 | `PreCompact` | Writes a mechanical handoff before the session's own memory is rewritten, unless the session wrote one since the stop fired carrying its `session:` line |
 
-**The thresholds are taken of the auto-compact window.** The measurement window is the smaller of
-the full context window and Claude Code's auto-compact window, because Claude Code compacts a 1M
-session near 400K, long before 70% of 1M. The full window is the `context_window_size` a tool event
-reports, remembered for the session so a prompt uses it too; with none reported, it is inferred
-from the model string and observation, with `gates.context_window` as a floor. The auto-compact
-window is the first usable value of `CLAUDE_CODE_AUTO_COMPACT_WINDOW`; `autoCompactWindow` in the
-project's `.claude/settings.local.json`, then `.claude/settings.json`, then the user settings file
-(`settings.json` under `CLAUDE_CONFIG_DIR` where that is set); the largest automatic compaction
-recorded in the session's transcript; 400000 when the full window is 1,000,000 or more; otherwise
-the full window. Both settings accept a plain integer or a `k` or `M` suffix. `KEEL_CONTEXT_WINDOW`,
-where set, is the measurement window and overrides all of these. `keel doctor` names the
-auto-compact window it can see and its source.
+**The thresholds are taken of the point where compaction fires.** Claude Code compacts 33000 tokens
+below its auto-compact window, at every window probed on 2.1.346, so the measurement window is the
+auto-compact window less 33000: 367000 for a 1M session with nothing set, 167000 for a 200K one. A
+compaction recorded in the transcript is already that point and is used as it is. The full window
+is the `context_window_size` a tool event reports, remembered for the session so a prompt uses it
+too; with none reported, it is inferred from the model string and observation, with
+`gates.context_window` as a floor. Claude Code compacts a 1M session near 400K, long before 70% of
+1M, so the auto-compact window is the first usable value of the sources below, never above the full
+window: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, a plain integer or one with a `k` or `M` suffix, raised
+to 100000; `autoCompactWindow` in the project's
+`.claude/settings.local.json`, then `.claude/settings.json`, then the user settings file
+(`settings.json` under `CLAUDE_CONFIG_DIR` where that is set), where it is read only as a JSON number
+with no fractional part and 100000 or more, any string ignored, and where, within each file, a
+`modelSettings` entry for the session's model (its id, ignoring case and a trailing `[1m]`, or the
+`opus`, `sonnet`, `haiku` or `fable` family it names) comes before the file's own value; the largest
+automatic compaction recorded in the session's transcript; 400000 when the full window is 1,000,000
+or more; otherwise the full window. `KEEL_CONTEXT_WINDOW`, where set, is the measurement window, used
+as set, and overrides all of these. `keel doctor` names the auto-compact window it can see, its
+source and the point where compaction fires, and each per-model value with its file.
 
 **Occupancy is read, not estimated.** Claude Code's transcript records the usage the API reported for
 each request, so the last main-thread assistant turn gives the answer directly:
@@ -297,7 +304,7 @@ somebody an hour, and then nothing would be watching at all.
 
 **Escape hatches**, per decision 3: `KEEL_CONTEXT_WATCH=off` for a shell, `gates.context_watch: false`
 for a project, `gates.context_warn_pct` and `gates.context_stop_pct` to move the thresholds, and
-`KEEL_CONTEXT_WINDOW` to set the measurement window when the auto-compact window is not the one a
+`KEEL_CONTEXT_WINDOW` to set the measurement window when the point keel works out is not the one a
 session compacts at. 85 is a judgement, not a fact about any model.
 
 **The handoff lands in `.keel/handoff.md`, git-ignored, and not in the docs tree.** It is session

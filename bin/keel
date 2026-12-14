@@ -1758,12 +1758,12 @@ for k,v in d.items():
                 good "context watchdog available (window assumed 200000, raised once a session is observed exceeding it). A profile written by a newer keel carries gates.context_window; set it here to start from a larger value."
             fi
 
-            # The thresholds are taken of the auto-compact window, not the full one above, so name it
-            # and its source. One python3 start; on any failure the line is simply absent.
-            local acw acwsrc acwnote="" acwout acwtag acwkey acwval acwfile
+            # The thresholds are taken of the point where compaction fires, the auto-compact window
+            # less Claude Code's buffer, not of the full window above, so name the window, its source
+            # and the point. One python3 start; on any failure the line is simply absent.
+            local acw acwpt acwsrc acwnote="" acwout acwtag acwkey acwval acwfile
             acwout="$(python3 "$HERE/lib/context_watch.py" compact-window "$PWD" 2>/dev/null || true)"
-            acw="${acwout%%$'\n'*}"
-            acwsrc="${acw#* }"; acw="${acw%% *}"
+            read -r acw acwpt acwsrc <<< "${acwout%%$'\n'*}"
             case "$acwsrc" in
                 default) acwsrc="Claude Code's default. A session's own automatic compaction can lower it" ;;
                 CLAUDE_CODE_AUTO_COMPACT_WINDOW) acwsrc="from CLAUDE_CODE_AUTO_COMPACT_WINDOW in this shell" ;;
@@ -1773,9 +1773,9 @@ for k,v in d.items():
                 *) acw="" ;;
             esac
             [ "$envnum" = 1 ] && acwnote=" KEEL_CONTEXT_WINDOW overrides it in this shell."
-            case "$acw" in
+            case "$acw$acwpt" in
                 ''|*[!0-9]*) ;;
-                *) good "auto-compact window $acw for a 1M session ($acwsrc). The watchdog's thresholds are taken of it.$acwnote" ;;
+                *) good "auto-compact window $acw for a 1M session ($acwsrc), so compaction fires at $acwpt tokens. The watchdog's thresholds are taken of that point.$acwnote" ;;
             esac
             # Then each per-model value, `model <key> <value> <source>`, which applies only to a
             # session on that model.

@@ -187,8 +187,8 @@ case "$out" in *KEEL_CONTEXT_WINDOW*500000*|*500000*KEEL_CONTEXT_WINDOW*) ok "do
   *) bad "doctor window" "doctor ignored KEEL_CONTEXT_WINDOW while claiming it overrides" ;; esac
 rm -rf "$h"
 
-# The thresholds are taken of the auto-compact window, not the full one, so doctor names that window
-# and where it came from. Every run is scoped to a HOME under the test's own directory with the
+# The thresholds are taken of the point where compaction fires, the auto-compact window less 33000
+# tokens, not of the full window, so doctor names that window, where it came from and the point. Every run is scoped to a HOME under the test's own directory with the
 # variables that choose the window removed, so the real user's settings and shell never reach it;
 # a case adds back only the variable it tests.
 k="$(fixture node-ts)"
@@ -206,6 +206,9 @@ case "$line" in *"automatic compaction"*lower*) ok "doctor says a session's own 
   *) bad "auto-compact window" "the default line does not say compaction can lower it: '$line'" ;; esac
 case "$line" in *KEEL_CONTEXT_WINDOW*) bad "auto-compact window" "named KEEL_CONTEXT_WINDOW with it unset: '$line'" ;;
   *) ok "doctor names no KEEL_CONTEXT_WINDOW override when it is unset" ;; esac
+# The thresholds are taken of the point where compaction fires, the window less 33000 tokens.
+case "$line" in *"auto-compact window 400000"*"compaction fires at 367000"*) ok "doctor names the 367000 compaction point" ;;
+  *) bad "compaction point" "the default line does not name 367000: '$line'" ;; esac
 
 # Each per-model value is named with its key and file (PRD FR-12); with none, no such line.
 pm_doctor() {   # pm_doctor: doctor's per-model lines, or nothing

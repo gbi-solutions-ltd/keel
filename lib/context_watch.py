@@ -32,6 +32,9 @@ LONG_WINDOW = 1_000_000
 DEFAULT_COMPACT_WINDOW = 400_000
 # The least auto-compact window Claude Code takes, probed on 2.1.346 (PRD section 14, P9 and P10).
 MIN_COMPACT_WINDOW = 100_000
+# Claude Code compacts this many tokens below its auto-compact window, at every window probed on
+# 2.1.346 (PRD section 14).
+COMPACT_BUFFER = 33_000
 
 
 def _entries(path):
@@ -222,8 +225,8 @@ def window_for(model, observed=0, configured=None):
     """The full context window, inferred where no tool event has reported one.
 
     _cached_measure uses a tool event's context_window_size instead where Claude Code sends one, and
-    takes the thresholds of the smaller of the full window and compact_window's auto-compact window,
-    unless KEEL_CONTEXT_WINDOW is set. Otherwise the full window cannot be read: a 1M session has
+    takes the thresholds of compaction_point, where compaction fires within the full window, unless
+    KEEL_CONTEXT_WINDOW is set. Otherwise the full window cannot be read: a 1M session has
     its model recorded as `claude-opus-5`, with no marker, and no transcript field carries it. On a
     real 2.4MB transcript of 401,247 tokens the first version of this reported 200% of a 200,000
     window, which hard-stops the session immediately, on the sessions with the most room left.
@@ -460,9 +463,9 @@ def _compaction_window(path, session=None):
 def compact_window(full, transcript=None, cwd=None, session=None, model=None):
     """(window, source): the auto-compact window of a session whose full window is `full`.
 
-    The thresholds are taken of this, not of `full`. Claude Code compacts a 1M session near 400K, so
-    70% and 85% of 1M fire at 700K and 850K, long after compaction has already rewritten the context
-    the watchdog exists to protect.
+    The thresholds are taken of compaction_point of this, not of `full`. Claude Code compacts a 1M
+    session near 400K, so 70% and 85% of 1M fire at 700K and 850K, long after compaction has already
+    rewritten the context the watchdog exists to protect.
 
     Sources, in the order Claude Code reads them, the first usable value winning:
     CLAUDE_CODE_AUTO_COMPACT_WINDOW, read by parse_window and raised to MIN_COMPACT_WINDOW;
@@ -491,6 +494,18 @@ def compact_window(full, transcript=None, cwd=None, session=None, model=None):
     if full >= LONG_WINDOW:
         return DEFAULT_COMPACT_WINDOW, "default"
     return full, "full window"
+
+
+def compaction_point(window, source):
+    """The token count at which Claude Code compacts, for compact_window's (window, source).
+
+    The window less COMPACT_BUFFER, except a "transcript" window: a recorded compaction's preTokens
+    is already the point. A window of COMPACT_BUFFER or less is returned as it is, so the point is
+    never zero or below, against which no session would ever be warned.
+    """
+    if source == "transcript" or window <= COMPACT_BUFFER:
+        return window
+    return window - COMPACT_BUFFER
 
 
 def _text_of(content):
@@ -677,8 +692,9 @@ def _read_window(path):
 def _cached_measure(path, session_id, configured=None, cwd=None, event_window=None):
     """(tokens, window, pct), from a recent cache where one exists.
 
-    The window is the auto-compact window, from compact_window, worked out only on a cache miss so
-    an ordinary turn reads nothing new. KEEL_CONTEXT_WINDOW, where set, is the window as it stands.
+    The window is the point where compaction fires, compaction_point of compact_window's answer,
+    worked out only on a cache miss so an ordinary turn reads nothing new. KEEL_CONTEXT_WINDOW,
+    where set, is the window as it stands.
 
     The full window is `event_window`, the event's context_window_size, where that is a positive
     int, bounded by LONG_WINDOW. It is remembered in the session's `window` state file, so an event
@@ -713,7 +729,7 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
         full = _read_window(remember)
     window = window_for(model, observed=tokens, configured=configured)
     if _env_window() is None:
-        window = compact_window(full or window, path, cwd, session_id, model)[0]
+        window = compaction_point(*compact_window(full or window, path, cwd, session_id, model))
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
@@ -1006,8 +1022,10 @@ def main(argv):
     cmd, path = argv[1], argv[2]
     if cmd == "compact-window":
         # For keel doctor: `path` is a project, not a transcript, and no session is named, so the
-        # window is the one a 1M session would compact at before its own compactions are seen.
-        print("%d %s" % compact_window(LONG_WINDOW, cwd=path))
+        # window is the one a 1M session would compact at before its own compactions are seen. The
+        # line is `<window> <point> <source>`, the point where compaction fires within the window.
+        found, source = compact_window(LONG_WINDOW, cwd=path)
+        print("%d %d %s" % (found, compaction_point(found, source), source))
         # Then each per-model value it can read, which applies only to a session on that model.
         for file, source in _settings_files(path):
             for key, value in _model_settings(_read_settings(file)):
@@ -1024,8 +1042,8 @@ def main(argv):
     # With no project named, the full window comes from the transcript alone. That is the
     # conservative answer and the one observation corrects upward, so the failure mode is an early
     # warning rather than a session that is never warned at all. The thresholds are taken of the
-    # measurement window, as the hook's are: compact_window of the full window, reading no project
-    # settings where no project is named.
+    # measurement window, as the hook's are: compaction_point of compact_window of the full window,
+    # reading no project settings where no project is named.
     project = None
     if cmd == "measure" and len(argv) > 3:
         project = argv[3]
@@ -1036,7 +1054,7 @@ def main(argv):
         configured = (_profile(project).get("gates") or {}).get("context_window")
     window = window_for(model, observed=tokens, configured=configured)
     if _env_window() is None:
-        window = compact_window(window, path, cwd=project, model=model)[0]
+        window = compaction_point(*compact_window(window, path, cwd=project, model=model))
     if cmd == "measure":
         pct = int(100 * tokens / window) if window else 0
         print("%d %d %d %s" % (tokens, window, pct, model or "unknown"))

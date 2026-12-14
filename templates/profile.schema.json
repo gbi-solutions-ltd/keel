@@ -341,21 +341,21 @@
         "context_window": {
           "type": "integer",
           "minimum": 1,
-          "description": "Full context window in tokens for sessions in this project, written by keel init as 200000. It is a floor on the full window where that window is inferred from the model string and observation, and does nothing where a tool event reports the window as context_window_size, which is used as reported for the rest of the session. The watchdog raises the inferred window once a session is observed exceeding it, since the API would have refused the request otherwise, so a value that understates the window costs nothing beyond an early first estimate. It is never raised above 1000000, the largest window any current model offers, so a mistyped extra zero cannot silence the watchdog. A floor only ever raises, so setting a value at or below the window the session already has does nothing. It is not a floor on the measurement window the thresholds are taken of, which is the smaller of the full window and Claude Code's auto-compact window: CLAUDE_CODE_AUTO_COMPACT_WINDOW and autoCompactWindow in Claude Code's settings files move the thresholds. KEEL_CONTEXT_WINDOW is how a measurement window is forced deliberately, and it is used as set except that it too is capped at 1000000.",
+          "description": "Full context window in tokens for sessions in this project, written by keel init as 200000. It is a floor on the full window where that window is inferred from the model string and observation, and does nothing where a tool event reports the window as context_window_size, which is used as reported for the rest of the session. The watchdog raises the inferred window once a session is observed exceeding it, since the API would have refused the request otherwise, so a value that understates the window costs nothing beyond an early first estimate. It is never raised above 1000000, the largest window any current model offers, so a mistyped extra zero cannot silence the watchdog. A floor only ever raises, so setting a value at or below the window the session already has does nothing. It is not a floor on the measurement window the thresholds are taken of, which is the point where compaction fires: the smaller of the full window and Claude Code's auto-compact window, less the 33000 tokens Claude Code compacts below it, or a compaction recorded in the transcript as it is. CLAUDE_CODE_AUTO_COMPACT_WINDOW and autoCompactWindow in Claude Code's settings files, including a per-model value under modelSettings, move the thresholds. KEEL_CONTEXT_WINDOW is how a measurement window is forced deliberately, and it is used as set except that it too is capped at 1000000.",
           "x-keel-read-by": "code:lib/context_watch.py#configured=(profile.get(\"gates\") or {}).get(\"context_window\")"
         },
         "context_warn_pct": {
           "type": "integer",
           "minimum": 1,
           "maximum": 99,
-          "description": "Percentage of the measurement window (the smaller of the full context window and Claude Code's auto-compact window) at which the watchdog starts warning. Default 70.",
+          "description": "Percentage of the measurement window, the point where compaction fires (the smaller of the full context window and Claude Code's auto-compact window, less the 33000 tokens Claude Code compacts below it, or a compaction recorded in the transcript as it is), at which the watchdog starts warning. Default 70.",
           "x-keel-read-by": "code:lib/context_watch.py#pick(\"KEEL_CONTEXT_WARN\", \"context_warn_pct\", WARN_PCT)"
         },
         "context_stop_pct": {
           "type": "integer",
           "minimum": 1,
           "maximum": 100,
-          "description": "Percentage of the measurement window (the smaller of the full context window and Claude Code's auto-compact window) at which the watchdog blocks tool calls until a handoff is written. Default 85.",
+          "description": "Percentage of the measurement window, the point where compaction fires (the smaller of the full context window and Claude Code's auto-compact window, less the 33000 tokens Claude Code compacts below it, or a compaction recorded in the transcript as it is), at which the watchdog blocks tool calls until a handoff is written. Default 85.",
           "x-keel-read-by": "code:lib/context_watch.py#pick(\"KEEL_CONTEXT_STOP\", \"context_stop_pct\", STOP_PCT)"
         },
         "suite_warn_seconds": {

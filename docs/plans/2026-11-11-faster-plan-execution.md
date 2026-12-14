@@ -236,7 +236,8 @@ passes, with `git commit -m "fix(done-guard): ignore edits outside the repositor
    passes).
 3. The release is unchanged: once the handoff is newer than the stop marker, a non-allowed tool is
    let through (`lib/context_watch.py:513-520`). Example: the existing release case at
-   `tests/test-context-watch.sh:336-341` still passes; no new case.
+   `tests/test-context-watch.sh#with the handoff written, tool calls are allowed again` still
+   passes; no new case.
 4. PreCompact keeps a handoff the session wrote: when the stop marker exists and the handoff is
    newer than it, PreCompact leaves the file as it is instead of rewriting it with the mechanical
    render (`lib/context_watch.py:484-489`). With no stop marker, or a handoff older than it,
