@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | proposed |
+| Status | accepted |
 | Date | 2026-12-14 |
-| Deciders | Bernard Tebandeke (asked for it 2026-12-14; acceptance pending) |
+| Deciders | Bernard Tebandeke, accepted 2026-12-14 |
 | Requirements | FR-03, FR-04, FR-05, FR-06, FR-07 of `docs/prd/auto-compact-retires-handoff.md` |
 | Supersedes | none; reverses, for supporting versions only, the stop-and-handoff premise of the context watchdog in `docs/05-token-and-memory-design.md` |
 

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | proposed |
+| Status | accepted |
 | Date | 2026-12-14 |
-| Deciders | Bernard Tebandeke (chose this option 2026-12-14; acceptance pending) |
+| Deciders | Bernard Tebandeke, accepted 2026-12-14 |
 | Requirements | FR-12, FR-15 of `docs/prd/auto-compact-retires-handoff.md`; CON-06 |
 | Supersedes | none |
 

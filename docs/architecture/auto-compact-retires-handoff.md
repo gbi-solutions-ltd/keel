@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft |
+| Status | accepted |
 | Mode | existing |
 | Date | 2026-12-14 |
 | Requirements | `docs/prd/auto-compact-retires-handoff.md` |
