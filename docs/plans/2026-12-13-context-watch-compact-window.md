@@ -1283,3 +1283,4 @@ commits after review, with
   - consider (second delivery): an alias key matches only ids starting `claude-<alias>-`, so a provider-prefixed id such as `us.anthropic.claude-opus-5-5-v1:0` gets the default; no probe covered such ids (lib/context_watch.py)
   - consider (second delivery): first-in-file is not pinned for two alias keys such as `opus` and `Opus` (lib/context_watch.py)
   - consider (second delivery): under KEEL_CONTEXT_WINDOW the text says "the point where this session compacts" of a forced window (lib/context_watch.py)
+  - consider (security-audit 3, worth checking): keel matches per-model keys ignoring case, a `[1m]` tag and family aliases; probes P17 and P18 showed Claude Code 2.1.346 does the same for `Claude-Opus-5-5`, `claude-opus-5-5[1m]` and `opus`, but aliases other than `opus` and other versions are unprobed; the worst case is the full window, as on main (lib/context_watch.py)
