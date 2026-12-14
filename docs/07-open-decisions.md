@@ -567,7 +567,7 @@ score that case as a partial so it is visible if it persists.
 
 Raised because the posture every engineer gets had never been recorded as a decision. `keel init`
 writes `permissions.defaultMode: bypassPermissions` into `.claude/settings.local.json`
-(`lib/harness/claude.sh:394-417`), and `init` runs on every machine, so a per-machine file written by a shared
+(`lib/harness/claude.sh#write_local_settings() {`), and `init` runs on every machine, so a per-machine file written by a shared
 tool is a team default by another name.
 
 **One correction to the framing this was raised under.** The argument is not confined to a code

@@ -125,7 +125,7 @@ costed together or the second one to land fails the build.
 | The hook forbids reading volatile files, with one bounded exception | `hooks/session-start:4-14` | A pointer is permissible under the stated bound; the contents are not |
 | The handoff is roughly 1,300 tokens | `lib/context_watch.py:200-235`: 5 prompts at 300 chars, 30 paths | Far too large for the cached prefix |
 | The hook is at 356 of a 400 ceiling | Measured 2026-08-18; `tests/validate-skills.sh:284-285` | ~44 tokens for this and `plain-language-chat.md` combined |
-| Write, Edit and Read stay allowed at the stop | `lib/context_watch.py:260-263` | The session can always write its handoff. No deadlock to design around |
+| Write, Edit and Read stay allowed at the stop | `lib/context_watch.py#ALWAYS_ALLOWED = {"Write", "Edit"` | The session can always write its handoff. No deadlock to design around |
 | The handoff is git-ignored and doctor enforces it | `bin/keel#if repo_ignores .keel/handoff.md; then` | Nothing here risks committing session state |
 
 ## Open questions

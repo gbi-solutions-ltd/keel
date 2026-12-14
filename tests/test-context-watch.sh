@@ -605,6 +605,61 @@ got="$(compact 1000000 "$cwp")"
 [ "$got" = "700000 user settings" ] && ok "a settings file that is not an object is passed over" \
   || bad "configured window" "settings []: $(printf '%s' "$got" | tail -n 1)"
 
+# Only a regular file of at most 1 MiB is read. A FIFO nothing writes to blocks its open for ever,
+# and /dev/zero never ends, so each case runs under a two second limit and a regression fails here
+# rather than hanging the suite. The limit is timeout, or gtimeout, or perl's alarm where neither
+# exists, as tests/test-plan.sh's rk_timed takes it. The project and home are their own, empty.
+if command -v timeout >/dev/null 2>&1; then rd_lim=(timeout 2)
+elif command -v gtimeout >/dev/null 2>&1; then rd_lim=(gtimeout 2)
+else rd_lim=(perl -e 'alarm 2; exec @ARGV or die "exec: $!"'); fi
+rdp="$work/rd-proj"
+mkdir -p "$rdp/.claude" "$work/rd-home"
+# rd_compact: compact_window(1000000, None, $rdp) as "<window> <source>", under the limit.
+rd_compact() {
+    "${rd_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/rd-home" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(1000000, None, sys.argv[2]); print(w, s)' "$ROOT/lib" "$rdp" 2>&1
+}
+# rd_hook <session>: the hook's exit status for a prompt in $rdp, under the limit, stderr in $err.
+rd_hook() {
+    err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+      "$work/cs500.jsonl" "$rdp" "$1" \
+      | "${rd_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+          HOME="$work/rd-home" TMPDIR="$tcs" python3 "$LIB" hook 2>&1 >/dev/null)"
+}
+ln -s /dev/zero "$rdp/.claude/settings.json"
+got="$(rd_compact)"
+[ "$got" = "400000 default" ] && ok "a settings file linked to /dev/zero is passed over" \
+  || bad "settings reader" "linked to /dev/zero: $(printf '%s' "$got" | tail -n 1)"
+rd_hook "rd-zero-$$"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "the hook passes over a settings file linked to /dev/zero" \
+  || bad "settings reader" "linked to /dev/zero, hook exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+rm -f "$rdp/.claude/settings.json"
+mkfifo "$rdp/.claude/settings.json"
+got="$(rd_compact)"
+[ "$got" = "400000 default" ] && ok "a settings file that is a FIFO is passed over" \
+  || bad "settings reader" "a FIFO: $(printf '%s' "$got" | tail -n 1)"
+rd_hook "rd-fifo-$$"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "the hook passes over a settings file that is a FIFO" \
+  || bad "settings reader" "a FIFO, hook exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+rm -f "$rdp/.claude/settings.json"
+# A link to a regular file is still read: the rule is what the path opens, not what it is.
+printf '{"autoCompactWindow":300000}\n' > "$work/rd-target.json"
+ln -s "$work/rd-target.json" "$rdp/.claude/settings.json"
+got="$(rd_compact)"
+[ "$got" = "300000 .claude/settings.json" ] && ok "a settings file linked to a regular file is read" \
+  || bad "settings reader" "linked to a regular file: $(printf '%s' "$got" | tail -n 1)"
+rm -f "$rdp/.claude/settings.json"
+# One byte over 1 MiB, and valid JSON throughout, so only the size can pass it over.
+python3 -c 'import json, sys
+pad = 1048576 - len(json.dumps({"autoCompactWindow": 300000, "pad": ""})) + 1
+sys.stdout.write(json.dumps({"autoCompactWindow": 300000, "pad": "p" * pad}))' \
+  > "$rdp/.claude/settings.json"
+got="$(rd_compact)"
+[ "$got" = "400000 default" ] && ok "a settings file over 1 MiB is passed over" \
+  || bad "settings reader" "1 MiB and a byte: $(printf '%s' "$got" | tail -n 1)"
+rm -rf "$rdp" "$work/rd-home" "$work/rd-target.json"
+
 # ---- the window learned from automatic compactions -------------------------
 #
 # With nothing configured, the context an automatic compaction started from is the window Claude
@@ -981,6 +1036,38 @@ out="$(printf 'this is not json' | "$HOOK" 2>/dev/null)"; rc=$?
 out="$(fire UserPromptSubmit "$work/stop.jsonl" /nonexistent-project-dir)"; rc=$?
 [ "$rc" -eq 0 ] && ok "a cwd with no profile is not an error" \
   || bad "failure" "rc=$rc"
+
+# A line that parses as JSON but is not an object is skipped like one that does not parse: a list,
+# a number or a string has no fields to read, and reading one raised AttributeError. The turn after
+# them is cw150, 150000 cache reads and one input token, so 150001 is measured.
+{ printf '[1,2]\n7\n"x"\n'; cat "$work/cw150.jsonl"; } > "$work/nonobj.jsonl"
+sess="nonobj-$$"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/nonobj.jsonl" "$work" "$sess" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/home" TMPDIR="$tcs" python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+tok=""
+read -r _ tok _ < "$cwstate/$sess.measure" 2>/dev/null
+[ "$rc" -eq 0 ] && [ -z "$err" ] && [ "${tok:-}" = 150001 ] \
+  && ok "transcript lines that are JSON but not objects are skipped, and the turn after is measured" \
+  || bad "failure" "exit $rc, measured ${tok:-nothing}, stderr: $(printf '%s' "$err" | tail -n 1)"
+# The same lines past TAIL_BYTES, where only the end of the file is parsed.
+python3 -c 'import sys
+row = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"%s\"}}\n" % ("p" * 1000)
+sys.stdout.write(row * 600)' > "$work/nonobj-tail.jsonl"
+cat "$work/nonobj.jsonl" >> "$work/nonobj-tail.jsonl"
+sess="nonobj-tail-$$"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/nonobj-tail.jsonl" "$work" "$sess" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/home" TMPDIR="$tcs" python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+tok=""
+read -r _ tok _ < "$cwstate/$sess.measure" 2>/dev/null
+[ "$rc" -eq 0 ] && [ -z "$err" ] && [ "${tok:-}" = 150001 ] \
+  && ok "lines that are JSON but not objects are skipped in the tail of a long transcript too" \
+  || bad "failure" "tail: exit $rc, measured ${tok:-nothing}, stderr: $(printf '%s' "$err" | tail -n 1)"
 
 # ---- a recorded transcript, and a shape that is not one -------------------
 #

@@ -32,11 +32,12 @@ DEFAULT_COMPACT_WINDOW = 400_000
 
 
 def _entries(path):
-    """Yield parsed transcript entries, skipping anything unparseable.
+    """Yield parsed transcript entries, skipping anything unparseable or not an object.
 
     A partially written last line is normal: the hook fires while the session is still appending to
     this file. Skipping a bad line is correct here, where raising would take down a hook that runs
-    on every prompt.
+    on every prompt. A line that parses to a list, number or string has no fields to read, so it is
+    skipped too.
     """
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as fh:
@@ -45,9 +46,11 @@ def _entries(path):
                 if not line:
                     continue
                 try:
-                    yield json.loads(line)
+                    d = json.loads(line)
                 except ValueError:
                     continue
+                if isinstance(d, dict):
+                    yield d
     except OSError:
         return
 
@@ -82,9 +85,11 @@ def _tail_entries(path):
         if not line:
             continue
         try:
-            out.append(json.loads(line.decode("utf-8", "replace")))
+            d = json.loads(line.decode("utf-8", "replace"))
         except ValueError:
             continue
+        if isinstance(d, dict):
+            out.append(d)
     return out
 
 
@@ -279,14 +284,38 @@ def parse_window(value):
         return None
 
 
-def _settings_window(path):
-    """autoCompactWindow from one settings file, or None for a file absent, unreadable or malformed."""
+SETTINGS_MAX_BYTES = 1_048_576
+
+
+def _read_settings(path):
+    """The parsed top-level object of one settings file, or None.
+
+    None for a file absent, unreadable, malformed, not an object, over SETTINGS_MAX_BYTES, or not a
+    regular file. A FIFO nothing writes to blocks its open for ever, and a link to /dev/zero never
+    ends, so either would hang the hook on every prompt. The path is checked before it is opened,
+    and the opened descriptor again, without blocking, in case the path changed in between. A link
+    to a regular file is read.
+    """
     try:
-        with open(path, encoding="utf-8") as fh:
-            settings = json.load(fh)
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            return None
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as fh:
+            if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+                return None
+            data = fh.read(SETTINGS_MAX_BYTES + 1)
+        if len(data) > SETTINGS_MAX_BYTES:
+            return None
+        settings = json.loads(data.decode("utf-8"))
     except (OSError, ValueError, RecursionError):
         return None
-    return parse_window(settings.get("autoCompactWindow")) if isinstance(settings, dict) else None
+    return settings if isinstance(settings, dict) else None
+
+
+def _settings_window(path):
+    """autoCompactWindow from one settings file, or None where _read_settings gives none."""
+    settings = _read_settings(path)
+    return parse_window(settings.get("autoCompactWindow")) if settings else None
 
 
 def _compaction_window(path):

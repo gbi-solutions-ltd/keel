@@ -806,6 +806,36 @@ case "$out" in *"not enabled: typescript-lsp"*) ok "a plugin missing from every 
   *) bad "plugin scope" "the scope fix silenced a genuinely missing plugin" ;; esac
 rm -rf "$pu"
 
+# A settings file that is not a regular file is passed over, and the others are still read. A FIFO
+# nothing writes to blocks its open for ever, so doctor runs under a limit, its output to a file:
+# timeout, or gtimeout, or perl's alarm, as tests/test-plan.sh's rk_timed takes it. A reader left
+# blocked when the limit fires is released by opening the FIFO for writing, so nothing outlives the
+# case. init runs first, on a regular file, since init reads the settings too.
+pq="$(fixture node-ts)"
+mkdir -p "$pq/.claude" "$pq/userconf" "$pq/home" "$pq/tmp"
+printf '{\n  "permissions": { "allow": ["Bash(ls:*)"] }\n}\n' > "$pq/.claude/settings.json"
+printf '{ "enabledPlugins": { "keel@gbi": true } }\n' > "$pq/userconf/settings.json"
+( cd "$pq" && "$KEEL" init -y >/dev/null 2>&1 )
+rm -f "$pq/.claude/settings.json"
+mkfifo "$pq/.claude/settings.json"
+if command -v timeout >/dev/null 2>&1; then pq_lim=(timeout 60)
+elif command -v gtimeout >/dev/null 2>&1; then pq_lim=(gtimeout 60)
+else pq_lim=(perl -e 'alarm 60; exec @ARGV or die "exec: $!"'); fi
+( cd "$pq" && "${pq_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW \
+    CLAUDE_CONFIG_DIR="$pq/userconf" HOME="$pq/home" TMPDIR="$pq/tmp" "$KEEL" doctor \
+    > "$pq/doctor.out" 2>&1 ); rc=$?
+python3 -c 'import os, sys
+try:
+    os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_NONBLOCK))
+except OSError:
+    pass' "$pq/.claude/settings.json"
+out="$(cat "$pq/doctor.out")"
+case "$rc|$out" in 124\|*|142\|*) bad "settings reader" "doctor did not finish with a FIFO for its settings file: exit $rc" ;;
+  *"not enabled: keel@gbi"*) bad "settings reader" "doctor stopped reading the user scope beside a FIFO" ;;
+  *"not enabled: typescript-lsp"*) ok "doctor passes over a settings file that is a FIFO and reads the others" ;;
+  *) bad "settings reader" "doctor reported no plugin beside a FIFO: exit $rc, $out" ;; esac
+rm -rf "$pq"
+
 # plugins.excluded was declared so a project had somewhere to record the decision, and nothing
 # honoured it, so a plugin a team had deliberately rejected was recommended to them on every
 # doctor run. The recommended list wins nothing here: excluded is the later decision.

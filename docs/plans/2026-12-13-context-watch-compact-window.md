@@ -704,7 +704,7 @@ silently" sentences, still true.
 
 **Done when:** `tests/test-context-watch.sh` and `tests/test-keel-4.sh` pass.
 
-- [ ] **Step 8.1: Build it test first**
+- [x] **Step 8.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5; behaviour 1 is a bug, so its failing case comes first and
 must fail with the AttributeError. Run the Done-when files before and after; quote the failing
@@ -712,7 +712,7 @@ output. Run the profile's lint command, `tests/validate-citations.sh` (repair an
 by a phrase, records included, and stage that file too) and `tests/supply-chain-scan.sh`. Run no
 `tests/run-tests.sh`.
 
-- [ ] **Step 8.2: Hand over**
+- [x] **Step 8.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py lib/harness/claude.sh tests/test-context-watch.sh tests/test-keel-4.sh
