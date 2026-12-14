@@ -521,7 +521,7 @@ window); `docs/harness-support.md` (a record).
 
 **Done when:** `tests/validate-skills.sh`, `tests/validate-citations.sh` and `tests/test-context-watch.sh` pass.
 
-- [ ] **Step 6.1: Build it test first**
+- [x] **Step 6.1: Build it test first**
 
 There is no new behaviour to test first here: the checks are the generated-file test and the
 citation validator. Edit the schema descriptions, regenerate `docs/profile-keys.md`, then edit the
@@ -533,7 +533,7 @@ Run: `tests/validate-citations.sh` and `tests/test-context-watch.sh`. Expected: 
 Run the profile's lint command. Run no `tests/run-tests.sh` (the coordinator runs the plan-end
 checkpoint after this task). Expected: PASS.
 
-- [ ] **Step 6.2: Hand over**
+- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py bin/keel templates/profile.schema.json docs/profile-keys.md \

@@ -15,8 +15,8 @@ Sidechain entries are excluded. A subagent runs in its own context that is disca
 returns, so counting its usage would report the main thread as full because a subagent read twenty
 files, which is the opposite of what delegation does.
 
-All I/O is here and it is confined to two paths: the transcript, which is read, and the handoff,
-which is written. Nothing reaches the network, and there is no branch that runs a command.
+All I/O is here: it reads the transcript, the profile and Claude Code's settings files, and writes
+the handoff and the .measure, .stop and .window state files. No network; no branch runs a command.
 """
 
 import json
@@ -27,7 +27,7 @@ import time
 
 DEFAULT_WINDOW = 200_000
 LONG_WINDOW = 1_000_000
-# Claude Code's auto-compact window for a 1M session with nothing configured, near 400K since 2.1.334.
+# Claude Code's auto-compact window for an unconfigured 1M session, per its 2.1.334 changelog entry.
 DEFAULT_COMPACT_WINDOW = 400_000
 
 
@@ -206,14 +206,14 @@ def _positive_int(value):
 
 
 def window_for(model, observed=0, configured=None):
-    """The context window this session is working against.
+    """The full context window, inferred where no tool event has reported one.
 
-    On Claude Code there is no reliable way to read this. A real 1M session records its model as
-    `claude-opus-5`, with no marker, and no field in the transcript carries the window. That was
-    found by running this against a real 2.4MB transcript holding 401,247 tokens, which the first
-    version of this function reported as 200% of a 200,000 window. A watchdog that reports 200%
-    hard-stops the session immediately and never lifts, on exactly the sessions with the most room
-    left.
+    _cached_measure uses a tool event's context_window_size instead where Claude Code sends one, and
+    takes the thresholds of the smaller of the full window and compact_window's auto-compact window,
+    unless KEEL_CONTEXT_WINDOW is set. Otherwise the full window cannot be read: a 1M session has
+    its model recorded as `claude-opus-5`, with no marker, and no transcript field carries it. On a
+    real 2.4MB transcript of 401,247 tokens the first version of this reported 200% of a 200,000
+    window, which hard-stops the session immediately, on the sessions with the most room left.
 
     So, in order:
 

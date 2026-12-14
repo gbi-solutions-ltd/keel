@@ -343,12 +343,12 @@ write_profile() {
       # (bin/keel#gates.coding_standards is a promise about a document): a fresh project sees the
       # gap immediately and writes docs/standards.md (coding-standards' seed mode covers a project
       # with no code yet) rather than drifting for months on a gate nobody switched on.
-      # context_window is written even though it is sometimes wrong. The window cannot be read from
-      # a session, so an unset key means the watchdog assumes 200000 and only discovers otherwise
-      # once a session exceeds it. Writing the conservative value is safe because a configured
-      # window is a floor: observation raises it in flight. It was a ceiling until 2026-08-18, and
-      # writing this key before that change would have hard-stopped every 1M session at 170,000
-      # tokens permanently.
+      # context_window is written even though it is sometimes wrong. It floors only the full window
+      # inferred where no tool event has reported context_window_size, so unset, the inference
+      # starts at 200000 and learns otherwise once a session exceeds it. Writing the conservative
+      # value is safe because a floor is raised by observation in flight. It was a ceiling until
+      # 2026-08-18, and writing this key before that change would have hard-stopped every 1M
+      # session at 170,000 tokens permanently.
       printf '  "gates": { "coding_standards": "required", "security_audit": "required", "commit_guard": "off", "done_verified": "warn", "context_window": 200000, "suite_warn_seconds": 60 },\n'
       printf '  "observability": { "backend": "signoz", "otlp_endpoint_var": "OTEL_EXPORTER_OTLP_ENDPOINT" },\n'
       # response_style and explain_level are written explicitly rather than left absent and
@@ -1711,12 +1711,12 @@ for k,v in d.items():
         elif ! have_python; then
             warn "python3 is absent, so the context watchdog is inert. Sessions here run to their context limit with no warning and no handoff. Everything else still works."
         else
-            # The window cannot be read from a session. A 1M session records its model as plain
-            # `claude-opus-5` and no field anywhere names its window, which was found by measuring a
-            # real 2.4MB transcript holding 401,247 tokens against an assumed 200,000. So the
-            # assumption in force is printed rather than left silent: a wrong one either stops
-            # sessions at a fifth of their capacity or never fires at all, and neither announces
-            # itself.
+            # Tool events report the full window where Claude Code sends context_window_size, but
+            # doctor has no event, so it reports the inferred window: a 1M session records its model
+            # as plain `claude-opus-5` and its transcript names no window, found by measuring a real
+            # 2.4MB transcript of 401,247 tokens against an assumed 200,000. So the assumption in
+            # force is printed rather than left silent: a wrong one either stops sessions at a fifth
+            # of their capacity or never fires at all, and neither announces itself.
             local cw; cw="$(json_get .keel/profile.json gates.context_window 2>/dev/null || true)"
             # The bound is LONG_WINDOW, read from the one place it is defined. A second literal here
             # would drift the day a larger model ships, and that is exactly the day it matters. Read
