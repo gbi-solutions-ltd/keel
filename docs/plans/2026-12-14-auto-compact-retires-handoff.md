@@ -97,13 +97,13 @@
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 6 (expected before: FAIL, the `mode` command does not exist).
 Run the lint command, `python3 -m py_compile lib/context_watch.py` and `tests/validate-citations.sh`.
 Run no `tests/run-tests.sh`.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 4; routing: inherit; loop: full; round 4 was a test-only pass the person approved after the third quality block, spec-checked by the coordinator (319 passed) with no fourth mutation round; survivors judged equivalent: check=False, OverflowError, ps run with no marker, pid isascii, pid isinstance, `start and`, `if session else None`, read_marker version unused
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh

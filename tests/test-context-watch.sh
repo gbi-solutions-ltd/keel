@@ -64,11 +64,15 @@ printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
 # ownership check. Pointing that at a nested directory here means no case can reach the real cache
 # under $HOME, whatever state the shared TMPDIR is in.
 export XDG_CACHE_HOME="$work/xdg/cache"
+# The enable marker is read under XDG_STATE_HOME, so fire, lib and every helper read one a case
+# planted under $work, never the person's own.
+export XDG_STATE_HOME="$work/xdg/state"
 # KEEL_CONTEXT_WINDOW overrides every window asserted here, so the person's own is removed, once:
 # fire, fire_cw, cs_event, lib and every direct run of the hook then see it only where a case sets
 # it on that command. A helper cannot tell such a setting from an exported one, so it cannot unset
-# the variable itself without undoing the cases that test it.
-unset KEEL_CONTEXT_WINDOW
+# the variable itself without undoing the cases that test it. The same holds for the variables the
+# compaction mode reads: a suite run inside Claude Code inherits its CLAUDE_PID and CLAUDECODE.
+unset KEEL_CONTEXT_WINDOW KEEL_CONTEXT_HANDOFF CLAUDECODE CLAUDE_PID
 
 # The measure and handoff commands read the auto-compact window from the variable and the settings
 # files, so they run as fire does: the person's own variable, config directory and home kept out.
@@ -2372,6 +2376,234 @@ out="$(sc_fire "sc-read-$$" '"tool_name":"Read","tool_input":{"file_path":"x"}')
   && ok "a Read event still takes the cached shortcut without starting python" \
   || bad "cached shortcut" "exit $rc, output: $out, python calls: $(cat "$work/pyshim/calls")"
 rm -rf "$work/tsc" "$work/pyshim" "$work/sc150.jsonl"
+
+# ---- the compaction mode ---------------------------------------------------
+
+# A session is in the new mode when the project's enable marker was written strictly before its
+# Claude Code process (CLAUDE_PID) started, and in the old mode otherwise (ADR-0019, Amended).
+# Every old case below starts from a marker and a process that give new and takes away the one
+# thing it names, so an answer of old for everything fails the new cases.
+#
+# mode_of <project> [session]: the mode command, with home, state, temp and config under $work. A
+# case sets CLAUDE_PID or KEEL_CONTEXT_HANDOFF on the call; the file unsets both above.
+mode_of() {
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW HOME="$work/home" TMPDIR="$work/tfire" \
+      CLAUDE_CONFIG_DIR="$work/cfg" python3 "$LIB" mode "$@" 2>&1
+}
+# marker <project> <line>: the enable marker for <project>, keyed on its real path. mktemp's
+# directory is itself reached through a symlink on macOS (/var is /private/var), so the key comes
+# from pwd -P and never from the $work string.
+marker() {
+    local d="$XDG_STATE_HOME/keel/auto-compact"
+    mkdir -p "$d" && printf '%s\n' "$2" > "$d/$(cd "$1" && pwd -P | tr / _)"
+}
+mkdir -p "$work/mp" "$work/cfg"
+
+marker "$work/mp" "1 2.1.346"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$got" = "new" ] && ok "a marker before the process start gives the new mode" \
+  || bad "mode" "marker at epoch 1 gave: $got"
+marker "$work/mp" "$(( $(date +%s) + 3600 )) 2.1.346"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "a marker written after the process started gives the old mode" \
+  || bad "mode" "marker an hour ahead gave: $got"
+
+rm -rf "$XDG_STATE_HOME/keel"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "no marker gives the old mode" || bad "mode" "no marker gave: $got"
+marker "$work/mp" ""
+got="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "an empty marker gives the old mode" || bad "mode" "empty marker gave: $got"
+marker "$work/mp" "abc 2.1.346"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "a marker whose epoch is not a number gives the old mode" \
+  || bad "mode" "marker abc gave: $got"
+marker "$work/mp" "1 2.1.346 extra"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "a marker with a third field gives the old mode" \
+  || bad "mode" "a three-field marker gave: $got"
+# U+0661, ARABIC-INDIC DIGIT ONE: a digit to Python's isdigit and int(), but not an epoch.
+marker "$work/mp" "$(printf '\331\241') 2.1.346"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "a marker whose epoch is a non-ASCII digit gives the old mode" \
+  || bad "mode" "a non-ASCII digit epoch gave: $got"
+# A sign or an underscore int() would accept: each is a number to Python, not an epoch.
+for epoch in +1 -1 1_0; do
+  marker "$work/mp" "$epoch 2.1.346"
+  got="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+  [ "$got" = "old" ] && ok "a marker whose epoch is $epoch gives the old mode" \
+    || bad "mode" "marker epoch $epoch gave: $got"
+done
+# A marker that is not UTF-8 is unreadable, so old, silently: mode_of folds stderr into the answer,
+# so an answer of exactly old means nothing reached stderr.
+marker "$work/mp" "1 $(printf '\377')"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp")"; rc=$?
+[ "$got" = "old" ] && [ "$rc" -eq 0 ] && ok "a marker that is not UTF-8 gives the old mode, silently" \
+  || bad "mode" "an undecodable marker gave exit $rc, output: $got"
+# A relative XDG_STATE_HOME names no fixed place, and with HOME unset there is no other, so no
+# marker is read, not even the one planted where the relative path points.
+mkdir -p "$work/rel/relstate/keel/auto-compact"
+printf '1 2.1.346\n' > "$work/rel/relstate/keel/auto-compact/$(cd "$work/mp" && pwd -P | tr / _)"
+got="$(cd "$work/rel" && env -u HOME -u CLAUDE_CODE_AUTO_COMPACT_WINDOW XDG_STATE_HOME=relstate \
+  TMPDIR="$work/tfire" CLAUDE_CONFIG_DIR="$work/cfg" CLAUDE_PID=$$ python3 "$LIB" mode "$work/mp" 2>&1)"
+[ "$got" = "old" ] && ok "no state directory, XDG_STATE_HOME relative and HOME unset, gives the old mode" \
+  || bad "mode" "a relative XDG_STATE_HOME with HOME unset gave: $got"
+mkdir -p "$work/rel/relhome/.local/state/keel/auto-compact"
+printf '1 2.1.346\n' > "$work/rel/relhome/.local/state/keel/auto-compact/$(cd "$work/mp" && pwd -P | tr / _)"
+got="$(cd "$work/rel" && env -u XDG_STATE_HOME -u CLAUDE_CODE_AUTO_COMPACT_WINDOW HOME=relhome \
+  TMPDIR="$work/tfire" CLAUDE_CONFIG_DIR="$work/cfg" CLAUDE_PID=$$ python3 "$LIB" mode "$work/mp" 2>&1)"
+[ "$got" = "old" ] && ok "no state directory, HOME relative and XDG_STATE_HOME unset, gives the old mode" \
+  || bad "mode" "a relative HOME with XDG_STATE_HOME unset gave: $got"
+rm -rf "$work/rel"
+# An empty project names none, so it is not read as the directory the hook runs in.
+marker "$work/mp" "1 2.1.346"
+got="$(cd "$work/mp" && CLAUDE_PID=$$ mode_of "")"
+[ "$got" = "old" ] && ok "an empty project gives the old mode" || bad "mode" "an empty project gave: $got"
+
+marker "$work/mp" "1 2.1.346"
+got="$(mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "CLAUDE_PID unset gives the old mode" || bad "mode" "no CLAUDE_PID gave: $got"
+got="$(CLAUDE_PID=abc mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "a CLAUDE_PID that is not a pid gives the old mode" \
+  || bad "mode" "CLAUDE_PID=abc gave: $got"
+# The pid of a shell that has already exited, which ps no longer finds.
+# shellcheck disable=SC2016 # $$ is the inner shell's pid, so it must not expand here.
+dead="$(sh -c 'echo $$')"
+got="$(CLAUDE_PID="$dead" mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "a CLAUDE_PID naming no process gives the old mode" \
+  || bad "mode" "exited pid $dead gave: $got"
+
+# The process start is ps's lstart, read in the C locale and as local time. The shim answers in
+# another locale's form unless LC_ALL is C. 1797237198 is Mon Dec 14 17:33:18 2026 at UTC+9, as
+# `TZ=Asia/Tokyo date -j -f` gives it, so a parse as UTC, or a second either side, fails. The marker
+# must be strictly before the start: one in the start's own second may have been written after it.
+mkdir -p "$work/psshim"
+cat > "$work/psshim/ps" <<'SH'
+#!/bin/sh
+if [ "${LC_ALL:-}" = C ]; then printf 'Mon Dec 14 17:33:18 2026    \n'; else printf 'lun 14 dec 17:33:18 2026\n'; fi
+SH
+chmod +x "$work/psshim/ps"
+marker "$work/mp" "1797237197 2.1.346"
+got="$(CLAUDE_PID=$$ TZ=JST-9 PATH="$work/psshim:$PATH" LC_ALL=fr_FR.UTF-8 mode_of "$work/mp")"
+[ "$got" = "new" ] && ok "a marker one second before the parsed process start gives the new mode" \
+  || bad "mode" "a marker a second before the parsed start gave: $got"
+marker "$work/mp" "1797237198 2.1.346"
+got="$(CLAUDE_PID=$$ TZ=JST-9 PATH="$work/psshim:$PATH" LC_ALL=fr_FR.UTF-8 mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "a marker in the parsed process start's own second gives the old mode" \
+  || bad "mode" "a marker at the parsed start gave: $got"
+# A pid ps would take though it names no single process, `-1` or a list, is refused before ps runs:
+# the shim answers any pid, so only the refusal gives old.
+marker "$work/mp" "1 2.1.346"
+for pid in -1 1,2; do
+  got="$(CLAUDE_PID="$pid" PATH="$work/psshim:$PATH" mode_of "$work/mp")"
+  [ "$got" = "old" ] && ok "CLAUDE_PID $pid gives the old mode" || bad "mode" "CLAUDE_PID $pid gave: $got"
+done
+# A ps that hangs is given up on, and the hook goes on in the old mode.
+cat > "$work/psshim/ps" <<'SH'
+#!/bin/sh
+sleep 5
+printf 'Mon Dec 14 17:33:18 2026\n'
+SH
+got="$(CLAUDE_PID=$$ PATH="$work/psshim:$PATH" mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "a ps that does not answer within its timeout gives the old mode" \
+  || bad "mode" "a hanging ps gave: $got"
+# A ps that answers in no form strptime reads is no start, so old, silently.
+cat > "$work/psshim/ps" <<'SH'
+#!/bin/sh
+printf 'garbage\n'
+SH
+got="$(CLAUDE_PID=$$ PATH="$work/psshim:$PATH" mode_of "$work/mp")"; rc=$?
+[ "$got" = "old" ] && [ "$rc" -eq 0 ] && ok "a ps that prints no date gives the old mode, silently" \
+  || bad "mode" "a ps printing garbage gave exit $rc, output: $got"
+# A ps that fails says why on stderr; the hook discards it, so the answer is exactly old.
+cat > "$work/psshim/ps" <<'SH'
+#!/bin/sh
+echo 'ps: no such process' >&2
+exit 1
+SH
+got="$(CLAUDE_PID=$$ PATH="$work/psshim:$PATH" mode_of "$work/mp")"; rc=$?
+[ "$got" = "old" ] && [ "$rc" -eq 0 ] && ok "a ps that fails gives the old mode with its stderr discarded" \
+  || bad "mode" "a failing ps gave exit $rc, output: $got"
+rm -rf "$work/psshim"
+# With no ps on PATH at all there is no start, so old, silently. python3 is run by its own path,
+# since PATH names only an empty directory.
+mkdir -p "$work/nops"
+py="$(command -v python3)"
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW HOME="$work/home" TMPDIR="$work/tfire" \
+  CLAUDE_CONFIG_DIR="$work/cfg" CLAUDE_PID=$$ PATH="$work/nops" "$py" "$LIB" mode "$work/mp" 2>&1)"; rc=$?
+[ "$got" = "old" ] && [ "$rc" -eq 0 ] && ok "no ps on PATH gives the old mode, silently" \
+  || bad "mode" "no ps on PATH gave exit $rc, output: $got"
+rm -rf "$work/nops"
+
+marker "$work/mp" "1 2.1.346"
+got="$(KEEL_CONTEXT_HANDOFF=on CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$got" = "old" ] && ok "KEEL_CONTEXT_HANDOFF=on gives the old mode whatever the marker says" \
+  || bad "mode" "KEEL_CONTEXT_HANDOFF=on gave: $got"
+# Only `on` keeps the old mode: any other value leaves the marker to decide.
+for v in off 1; do
+  got="$(KEEL_CONTEXT_HANDOFF=$v CLAUDE_PID=$$ mode_of "$work/mp")"; rc=$?
+  [ "$got" = "new" ] && [ "$rc" -eq 0 ] && ok "KEEL_CONTEXT_HANDOFF=$v leaves the new mode, exit 0" \
+    || bad "mode" "KEEL_CONTEXT_HANDOFF=$v gave exit $rc, output: $got"
+done
+
+rm -rf "$XDG_STATE_HOME/keel"
+first="$(CLAUDE_PID=$$ mode_of "$work/mp" "m-$$")"
+marker "$work/mp" "1 2.1.346"
+again="$(CLAUDE_PID=$$ mode_of "$work/mp" "m-$$")"
+other="$(CLAUDE_PID=$$ mode_of "$work/mp" "n-$$")"
+[ "$first $again $other" = "old old new" ] \
+  && ok "a session's mode is decided once: a marker written later changes only a new session" \
+  || bad "mode" "m before, m after, n after the marker gave: $first $again $other"
+# A mode file holding neither word, garbage or a partial write, is decided afresh, not printed.
+printf 'garbage' > "$work/tfire/keel-context-watch-$EUID/m-$$.mode"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp" "m-$$")"
+[ "$got" = "new" ] && ok "a mode file holding neither new nor old is decided afresh" \
+  || bad "mode" "a garbage mode file gave: $got"
+# A mode file that is not UTF-8 is decided afresh too, silently.
+printf '\377' > "$work/tfire/keel-context-watch-$EUID/m-$$.mode"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp" "m-$$")"; rc=$?
+[ "$got" = "new" ] && [ "$rc" -eq 0 ] && ok "a mode file that is not UTF-8 is decided afresh, silently" \
+  || bad "mode" "an undecodable mode file gave exit $rc, output: $got"
+# A stored new holds as a stored old does: the marker removed later leaves the session new.
+first="$(CLAUDE_PID=$$ mode_of "$work/mp" "s-$$")"
+rm -rf "$XDG_STATE_HOME/keel"
+again="$(CLAUDE_PID=$$ mode_of "$work/mp" "s-$$")"
+[ "$first $again" = "new new" ] && ok "a session decided new stays new after the marker is removed" \
+  || bad "mode" "s before and after removing the marker gave: $first $again"
+# A mode file that cannot be written is not stored, and the mode is still answered, silently. A
+# directory at the file's path refuses the write for root too, and the state directory itself
+# stays 0700, so the write is not moved to the fallback directory instead.
+marker "$work/mp" "1 2.1.346"
+mkdir -p "$work/tfire/keel-context-watch-$EUID/w-$$.mode"
+got="$(CLAUDE_PID=$$ mode_of "$work/mp" "w-$$")"; rc=$?
+[ "$got" = "new" ] && [ "$rc" -eq 0 ] && ok "a mode file that cannot be written still gives the mode, silently" \
+  || bad "mode" "an unwritable mode file gave exit $rc, output: $got"
+rmdir "$work/tfire/keel-context-watch-$EUID/w-$$.mode"
+rm -rf "$XDG_STATE_HOME/keel"
+first="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+marker "$work/mp" "1 2.1.346"
+again="$(CLAUDE_PID=$$ mode_of "$work/mp")"
+[ "$first $again" = "old new" ] && [ ! -e "$work/tfire/keel-context-watch-$EUID/nosession.mode" ] \
+  && ok "with no session id nothing is stored and the mode is decided each time" \
+  || bad "mode" "no session gave $first then $again; stored: $(ls "$work/tfire/keel-context-watch-$EUID")"
+# A session id _state_path reads as `nosession` names no file of its own, so it is not stored
+# either: kept there, one such session's mode would be every other one's.
+rm -rf "$XDG_STATE_HOME/keel"
+first="$(CLAUDE_PID=$$ mode_of "$work/mp" "a/m-$$")"
+marker "$work/mp" "1 2.1.346"
+again="$(CLAUDE_PID=$$ mode_of "$work/mp" "b/n-$$")"
+[ "$first $again" = "old new" ] \
+  && ok "a session id holding a path separator is not stored under another session's name" \
+  || bad "mode" "a/m then b/n gave $first then $again"
+
+mkdir -p "$work/mreal"
+ln -s "$work/mreal" "$work/mlink"
+rm -rf "$XDG_STATE_HOME/keel"
+marker "$work/mreal" "1 2.1.346"
+got="$(CLAUDE_PID=$$ mode_of "$work/mlink")"
+[ "$got" = "new" ] && ok "a project reached through a symlink reads the marker for its real path" \
+  || bad "mode" "the symlinked project gave: $got"
+rm -rf "$XDG_STATE_HOME/keel" "$work/mp" "$work/mreal" "$work/mlink"
 
 rm -rf "$work"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"

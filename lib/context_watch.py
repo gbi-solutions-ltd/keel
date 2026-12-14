@@ -15,14 +15,15 @@ Sidechain entries are excluded. A subagent runs in its own context that is disca
 returns, so counting its usage would report the main thread as full because a subagent read twenty
 files, which is the opposite of what delegation does.
 
-All I/O is here: it reads the transcript, profile, Claude Code's settings files and handoff, writes
-the handoff, reads and writes the .measure, .stop, .window and .compact state files. No network; no
-command.
+All I/O is here: it reads the transcript, profile, Claude Code's settings files, enable marker and
+handoff, writes the handoff, reads and writes the .measure, .stop, .window, .compact and .mode state
+files. No network; one command, `ps`, for the Claude Code process's start.
 """
 
 import json
 import os
 import stat
+import subprocess
 import sys
 import time
 
@@ -977,6 +978,102 @@ def _stop_marker(session, active):
     return p if os.path.exists(p) else None
 
 
+def marker_path(cwd):
+    """The enable marker's path for the project at `cwd`, or None.
+
+    `$XDG_STATE_HOME/keel/auto-compact/<key>` where XDG_STATE_HOME is absolute, else under
+    `$HOME/.local/state`; the key is the project's real path with every `/` as `_`, so a project
+    reached through a symlink reads the marker its real path was given (ADR-0019). HOME is read and
+    not `~`: with HOME unset `~` is the user database's home, and a relative path names no fixed
+    place, so with neither absolute there is no marker.
+    """
+    if not cwd:
+        return None
+    base = os.environ.get("XDG_STATE_HOME") or ""
+    if not os.path.isabs(base):
+        home = os.environ.get("HOME") or ""
+        if not os.path.isabs(home):
+            return None
+        base = os.path.join(home, ".local", "state")
+    key = os.path.realpath(cwd).replace("/", "_")
+    return os.path.join(base, "keel", "auto-compact", key)
+
+
+def read_marker(cwd):
+    """(epoch, version) from the project's enable marker, `<epoch> <claude version>`, or None.
+
+    None for a marker absent, unreadable or not those two fields with an ASCII-digit epoch.
+    """
+    path = marker_path(cwd)
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            fields = fh.read().split()
+        if len(fields) != 2 or not (fields[0].isascii() and fields[0].isdigit()):
+            return None
+        return int(fields[0]), fields[1]
+    except (OSError, ValueError):  # ValueError: undecodable, or more digits than int() converts
+        return None
+
+
+def _process_start(pid):
+    """The start of process `pid` in epoch seconds, or None.
+
+    `ps -o lstart=` prints it as `Mon Dec 14 17:33:18 2026` in local time; LC_ALL=C keeps the day
+    and month names in that form whatever the person's locale. A pid that is not digits is refused
+    before anything runs, and ps's own errors are discarded, since the watchdog fails silently. A ps
+    that has not answered in 2 seconds is given up on, so it cannot hold up the hook.
+    """
+    if not (isinstance(pid, str) and pid.isascii() and pid.isdigit()):
+        return None
+    try:
+        out = subprocess.run(["ps", "-o", "lstart=", "-p", pid], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, env=dict(os.environ, LC_ALL="C"),
+                             check=True, timeout=2).stdout.decode("ascii", "replace")
+        return int(time.mktime(time.strptime(out.strip(), "%a %b %d %H:%M:%S %Y")))
+    except (OSError, subprocess.SubprocessError, ValueError, OverflowError):
+        return None
+
+
+def _mode(session, cwd):
+    """"new" or "old": the session's compaction mode (ADR-0019, Amended).
+
+    New when the project's enable marker was written strictly before the Claude Code process named
+    by CLAUDE_PID started, and KEEL_CONTEXT_HANDOFF is not `on`. Old otherwise, including whenever
+    any of these cannot be read: old keeps the stop, the safe direction. A process started before
+    the marker may hold the 1M window it switched to when the window was written, so it keeps the
+    stop; both are whole seconds, so a marker in the start's own second counts as after it.
+
+    Decided once and kept in the session's `mode` state file, since a session's real window is fixed
+    when its process starts. With no session id, or one _state_path does not name a file for, there
+    is no file of its own, so nothing is stored and it is decided each time.
+    """
+    if os.environ.get("KEEL_CONTEXT_HANDOFF") == "on":
+        return "old"
+    state = _state_path(session, "mode") if session else None
+    if state and os.path.basename(state) != "%s.mode" % session:
+        state = None
+    if state:
+        try:
+            with open(state, encoding="utf-8") as fh:
+                stored = fh.read().strip()
+            if stored in ("new", "old"):
+                return stored
+        except (OSError, ValueError):
+            pass
+    marker = read_marker(cwd)
+    start = _process_start(os.environ.get("CLAUDE_PID")) if marker else None
+    mode = "new" if marker and start is not None and marker[0] < start else "old"
+    if state:
+        try:
+            with open(state, "w", encoding="utf-8") as fh:
+                fh.write(mode)
+        except OSError:
+            pass
+    return mode
+
+
 def _warn_text(pct, stop_at, handoff):
     return (
         "Context is at %d%% of the point where this session compacts. At %d%% keel will pause the "
@@ -1030,6 +1127,10 @@ def main(argv):
     if len(argv) < 3:
         return 2
     cmd, path = argv[1], argv[2]
+    if cmd == "mode":
+        # `path` is a project; the session, where named, is the one whose mode is kept.
+        print(_mode(argv[3] if len(argv) > 3 else "", path))
+        return 0
     if cmd == "compact-window":
         # For keel doctor: `path` is a project, not a transcript, and no session is named, so the
         # window is the one a 1M session would compact at before its own compactions are seen. The
