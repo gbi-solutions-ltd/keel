@@ -207,7 +207,6 @@ named are the project's own unless the row says otherwise; the user file was an 
 | P17 | local per-model key `Claude-Opus-5-5` or `claude-opus-5-5[1m]` | 250k (matched) |
 | P18 | local per-model key `opus` | 250k (matched) |
 | P19 | local per-model `"250k"`; per-model `90000` with top-level `300000` | 1m (ignored); 300k (fell through) |
-
 | P20 | local `100000`, `200000` and `400000` in turn | 100k, 200k, 400k; buffer 33k at each |
 
 The autocompact buffer was 33k at every window shown: 100k, 200k, 300k and 400k (P2, P20), 1m (P1)

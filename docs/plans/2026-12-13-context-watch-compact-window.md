@@ -1246,6 +1246,7 @@ commits after review, with
   - a window of exactly 33000 was unpinned in `compaction_point` (lib/context_watch.py)
   - which of two keys naming the exact model id wins was unpinned and unstated (lib/context_watch.py)
   - the variable's cap at a full window under 100000 was unpinned (lib/context_watch.py)
+- review-code second delivery: 2 blocking, no standards violation open (2026-12-14, re-review of fix pass 69711e4): `guessed=not full` in `_cached_measure` and the `min(found, LONG_WINDOW)` cap under a guessed window each survive mutation; no hook case without an event window, and no guessed case with a record above LONG_WINDOW (lib/context_watch.py). Round 1's three survivors are killed. Should fix: `compact_window`'s docstring and docs/05 still say the result is never above the full window. The run stops here for the person.
 - follow-up:
   - (fixed: task 10) should fix: `_compaction_window`'s docstring gives the reason for "the largest wins" backwards; automatic compaction fires at or below the window, so the largest seen is the closest lower bound (PRD Q3) (lib/context_watch.py#fires once the context passes the window)
   - (fixed: task 10) should fix: `_settings_window`'s one-line docstring runs to 103 columns; wrap it keeping the file's line count (lib/context_watch.py)
