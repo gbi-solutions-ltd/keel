@@ -2034,6 +2034,16 @@ out="$(sc_fire "sc-nested-$$" '"tool_name":"Grep","tool_input":{"tool_name":"Rea
 case "$out" in *'"permissionDecision": "deny"'*'Context is at 90%'*)
     ok "a tool whose input has its own tool_name of Read does not take the cached shortcut" ;;
   *) bad "cached shortcut" "Grep with a nested tool_name was not denied: $out" ;; esac
+# The shortcut reads the first "tool_name" and python's json keeps the last of duplicate keys, so a
+# Read ahead of the real name, nested or a repeated key, must still go to python.
+out="$(sc_fire "sc-nestfirst-$$" '"tool_input":{"tool_name":"Read"},"tool_name":"Grep"')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 90%'*)
+    ok "a nested tool_name of Read ahead of the real one does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "Grep after a nested tool_name of Read was not denied: $out" ;; esac
+out="$(sc_fire "sc-dupkey-$$" '"tool_name":"Read","tool_input":{},"tool_name":"Grep"')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 90%'*)
+    ok "a repeated tool_name key, Read then Grep, does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "a tool_name of Read repeated as Grep was not denied: $out" ;; esac
 out="$(sc_fire "sc-prefix-$$" '"tool_name":"ReadMcp","tool_input":{}')"
 case "$out" in *'"permissionDecision": "deny"'*'Context is at 90%'*)
     ok "a tool name that only starts with Read does not take the cached shortcut" ;;
