@@ -1074,3 +1074,6 @@ Stage exactly that path and stop. **Do not commit.** The coordinator commits aft
   - consider: the hook_event_name match in hooks/context-watch has the loose shape the fix pass removed from the tool match; unreachable today (hooks/context-watch)
   - consider: task 11's note should state the current reason in one sentence: the shortcut runs only on an exactly matched always-allowed tool, which python allows before measuring (this plan)
   - consider: the hook's comment ties the compact JSON form to the tests' events; the reason is that Claude Code sends compact JSON (hooks/context-watch)
+  - consider (security-audit 2, worth checking): a top-level key written with an escape, `"tool_name"`, leaves a nested `"tool_name":"Read"` as the only literal match, so the shortcut and python disagree; unreachable from a JSON serialiser and needs a stop below the warn level (hooks/context-watch)
+  - consider (security-audit 2, worth checking): `_profile` still reads `.keel/profile.json` with plain open, so a committed FIFO or a link to /dev/zero there stalls the hook until its timeout, as on main (lib/context_watch.py)
+  - consider (security-audit 2, worth checking): the main measurement read and `measure`/`handoff` still read the whole transcript; only the compaction scan resumes (lib/context_watch.py)
