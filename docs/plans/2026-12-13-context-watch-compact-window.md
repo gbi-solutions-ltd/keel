@@ -1217,14 +1217,14 @@ records.
 **Done when:** `tests/test-context-watch.sh`, `tests/test-keel-3.sh`, `tests/validate-skills.sh`
 and `tests/test-harness-claims.sh` pass.
 
-- [ ] **Step 15.1: Build it test first**
+- [x] **Step 15.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 6 (expected before: FAIL, the 1M default measures against
 400000; 145000 against 200000 is not stopped), then behaviour 7. Run the profile's lint command and
 `tests/validate-citations.sh` (repair any flagged citation by a phrase, records included). Run no
 `tests/run-tests.sh`.
 
-- [ ] **Step 15.2: Hand over**
+- [x] **Step 15.2: Hand over** Note: rounds: 2; routing: inherit; loop: full; suite: pass at tree 1e900004f5e23b139e5294dc94ea3b495acc864e
 
 ```bash
 git add lib/context_watch.py bin/keel tests/test-context-watch.sh tests/test-keel-3.sh docs/05-token-and-memory-design.md templates/profile.schema.json docs/profile-keys.md CHANGELOG.md
