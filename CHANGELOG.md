@@ -63,6 +63,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   auto-compact window (400000 by default on 1M sessions), not of the full window: 21 of 22
   automatic compactions since 2026-12-03 came with no warning, because 70% of 1M is past where
   Claude Code compacts.
+- The context watchdog and `keel doctor` read a settings file only when it is a regular file of at
+  most 1 MiB, so a FIFO or a link to `/dev/zero` in a repository cannot hang either, and doctor
+  ignores the plugins such a file enables. A transcript line that is not a JSON object no longer
+  crashes the hook, the compaction scan resumes where it stopped, `measure` and `handoff` report
+  the measurement window, and the cached shortcut matches the tool name exactly.
 
 ## 0.31.0 - 2026-11-23
 

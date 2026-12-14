@@ -767,6 +767,53 @@ kill "$rd_writer" 2>/dev/null; wait "$rd_writer" 2>/dev/null
 [ -e "$work/rd-filled" ] && [ "$got" = "400000 default" ] \
   && ok "a settings file that is a FIFO a writer has filled is passed over" \
   || bad "settings reader" "a filled FIFO: $(printf '%s' "$got" | tail -n 1)"
+rm -f "$work/rd-filled"
+
+# Each guard alone. The path check, the non-blocking open and the descriptor check each cover for
+# the others above, so dropping any one of them passes those cases. Here os.stat reports the FIFO
+# as a regular file, as a path swapped between the check and the open would, so only the open and
+# the descriptor check stand: an unwritten FIFO hangs an open that blocks, and a filled one is read
+# and parsed without the descriptor check. The last case leaves stat alone and asserts the path
+# check refuses the FIFO before anything opens it. Each prints _read_settings' answer, under the
+# limit; a writer is released when its case ends.
+# rd_guard <mode>: _read_settings on $rdp's FIFO. mode "stat" fakes os.stat, "spy" records os.open.
+rd_guard() {
+    "${rd_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/rd-home" python3 -c 'import os, stat, sys
+sys.path.insert(0, sys.argv[1]); import context_watch as c
+fifo, mode = sys.argv[2], sys.argv[3]
+real_stat, real_open, opened = os.stat, os.open, []
+def fake_stat(p, *a, **k):
+    st = real_stat(p, *a, **k)
+    return os.stat_result((stat.S_IFREG | 0o644,) + tuple(st)[1:]) if p == fifo else st
+def spy_open(p, *a, **k):
+    opened.append(p)
+    return real_open(p, *a, **k)
+if mode == "stat":
+    os.stat = fake_stat
+else:
+    os.open = spy_open
+got = c._read_settings(fifo)
+print(got, fifo in opened) if mode == "spy" else print(got)' "$ROOT/lib" "$rdp/.claude/settings.json" "$1" 2>&1
+}
+got="$(rd_guard stat)"
+[ "$got" = None ] && ok "an unwritten FIFO the path check misses is opened without blocking" \
+  || bad "settings reader" "a FIFO stat calls regular, unwritten: exit or output $(printf '%s' "$got" | tail -n 1)"
+python3 -c 'import os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR)
+os.write(fd, b"{\"autoCompactWindow\": 300000}")
+open(sys.argv[2], "w").close()
+time.sleep(30)' "$rdp/.claude/settings.json" "$work/rd-filled" &
+rd_writer=$!
+n=0; while [ ! -e "$work/rd-filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+got="$(rd_guard stat)"
+kill "$rd_writer" 2>/dev/null; wait "$rd_writer" 2>/dev/null
+[ -e "$work/rd-filled" ] && [ "$got" = None ] \
+  && ok "a filled FIFO the path check misses is refused by the descriptor check" \
+  || bad "settings reader" "a FIFO stat calls regular, filled: $(printf '%s' "$got" | tail -n 1)"
+got="$(rd_guard spy)"
+[ "$got" = "None False" ] && ok "a settings file that is a FIFO is refused before it is opened" \
+  || bad "settings reader" "a FIFO, answer and whether it was opened: $(printf '%s' "$got" | tail -n 1)"
 rm -rf "$rdp" "$work/rd-home" "$work/rd-target.json" "$work/rd-filled"
 
 # ---- the window learned from automatic compactions -------------------------
@@ -1952,6 +1999,54 @@ rmdir "/tmp/keel-context-watch-$EUID" 2>/dev/null
   || bad "private state" \
        "exit $rc; measure stored: $stored; in the current directory: $(ls -A "$work/scratch")"
 rm -rf "$work/scratch" "$work/xdg-empty"
+
+# --- the cached shortcut matches the tool name itself ---------------------------------------------
+#
+# The shortcut is for the tools python always allows, so it must read the event's own tool name and
+# not any quoted "Read" further on. Each case plants a window of 1000000 and a fresh cache line of
+# 180000 tokens of a 400000 window, low enough for the shortcut to allow, then sends a PreToolUse
+# reporting a 200000 window on a transcript at 180000, so python, if it runs, measures 90 percent.
+# The events are compact JSON, no space after a colon, as Claude Code sends them; a form the
+# shortcut cannot read for certain goes to python. The shim records each python call.
+tsc="$work/tsc/a/b"
+scstate="$tsc/keel-context-watch-$EUID"
+mkdir -p "$scstate" "$work/pyshim" && chmod 700 "$scstate"
+printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "$work/pyshim/calls" "$real_python" \
+  > "$work/pyshim/python3"
+chmod +x "$work/pyshim/python3"
+transcript "$work/sc180.jsonl" 180000 'claude-opus-5-5'
+# sc_fire <session> <tool fields>: plant the state, then send one PreToolUse whose tool_name and
+# tool_input are <tool fields>, under the shim. Prints whatever the hook printed.
+sc_fire() {
+    printf '1000000\n' > "$scstate/$1.window"
+    printf '%s 180000 400000\n' "$(date +%s)" > "$scstate/$1.measure"
+    : > "$work/pyshim/calls"
+    printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PreToolUse",%s,"context_window":{"context_window_size":200000}}' \
+      "$1" "$work/sc180.jsonl" "$work" "$2" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" \
+          TMPDIR="$tsc" PATH="$work/pyshim:$PATH" "$HOOK" 2>/dev/null
+}
+out="$(sc_fire "sc-grep-$$" '"tool_name":"Grep","tool_input":{"pattern":"Read"}')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 90%'*)
+    ok "a tool whose input holds a quoted Read does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "Grep for \"Read\" was not denied: $out" ;; esac
+out="$(sc_fire "sc-nested-$$" '"tool_name":"Grep","tool_input":{"tool_name":"Read"}')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 90%'*)
+    ok "a tool whose input has its own tool_name of Read does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "Grep with a nested tool_name was not denied: $out" ;; esac
+out="$(sc_fire "sc-prefix-$$" '"tool_name":"ReadMcp","tool_input":{}')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 90%'*)
+    ok "a tool name that only starts with Read does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "ReadMcp was not denied: $out" ;; esac
+sc_fire "sc-space-$$" '"tool_name": "Read","tool_input":{}' >/dev/null
+grep -q 'context_watch.py hook' "$work/pyshim/calls" \
+  && ok "a tool name the shortcut cannot read for certain goes to python" \
+  || bad "cached shortcut" "a spaced tool_name was answered in bash"
+out="$(sc_fire "sc-read-$$" '"tool_name":"Read","tool_input":{"file_path":"x"}')"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$out" ] && [ ! -s "$work/pyshim/calls" ] \
+  && ok "a Read event still takes the cached shortcut without starting python" \
+  || bad "cached shortcut" "exit $rc, output: $out, python calls: $(cat "$work/pyshim/calls")"
+rm -rf "$work/tsc" "$work/pyshim" "$work/sc180.jsonl"
 
 rm -rf "$work"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"

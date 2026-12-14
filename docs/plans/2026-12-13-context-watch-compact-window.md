@@ -913,13 +913,13 @@ pattern, never `python3`, and the session's `window` state file as one integer.
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [~] **Step 11.1: Build it test first** Not applicable: the cached shortcut in hooks/context-watch runs only for PreToolUse on the ALWAYS_ALLOWED tools (Write, Edit, NotebookEdit, Read, TodoWrite, TaskUpdate, TaskCreate), which python also allows before any measurement, so a stale cached window changes no decision; Bash and UserPromptSubmit always reach python, which already re-measures on a changed window (task 4). The follow-up was a false finding; found by the task 11 implementer at HEAD efd48dd and confirmed by the coordinator, 2026-12-14
+- [~] **Step 11.1: Build it test first** Not applicable: the task's own change was not needed, but its premise was wrong (review-code round 1, 2026-12-14: the shortcut matched an allowed tool's name anywhere after tool_name, so a Grep whose input held "Read" skipped the stop; fixed by the review-code fix pass, which matches the tool name exactly). Original reason: the cached shortcut in hooks/context-watch runs only for PreToolUse on the ALWAYS_ALLOWED tools (Write, Edit, NotebookEdit, Read, TodoWrite, TaskUpdate, TaskCreate), which python also allows before any measurement, so a stale cached window changes no decision; Bash and UserPromptSubmit always reach python, which already re-measures on a changed window (task 4). The follow-up was a false finding; found by the task 11 implementer at HEAD efd48dd and confirmed by the coordinator, 2026-12-14
 
 Follow `keel:tdd` for behaviours 1 to 3; expected before: FAIL, behaviour 1 is allowed. Bash 3.2
 parsing; no new process on the shortcut beyond what it starts today. Run the profile's lint command.
 Run no `tests/run-tests.sh`.
 
-- [~] **Step 11.2: Hand over** Not applicable: the cached shortcut in hooks/context-watch runs only for PreToolUse on the ALWAYS_ALLOWED tools (Write, Edit, NotebookEdit, Read, TodoWrite, TaskUpdate, TaskCreate), which python also allows before any measurement, so a stale cached window changes no decision; Bash and UserPromptSubmit always reach python, which already re-measures on a changed window (task 4). The follow-up was a false finding; found by the task 11 implementer at HEAD efd48dd and confirmed by the coordinator, 2026-12-14
+- [~] **Step 11.2: Hand over** Not applicable: the task's own change was not needed, but its premise was wrong (review-code round 1, 2026-12-14: the shortcut matched an allowed tool's name anywhere after tool_name, so a Grep whose input held "Read" skipped the stop; fixed by the review-code fix pass, which matches the tool name exactly). Original reason: the cached shortcut in hooks/context-watch runs only for PreToolUse on the ALWAYS_ALLOWED tools (Write, Edit, NotebookEdit, Read, TodoWrite, TaskUpdate, TaskCreate), which python also allows before any measurement, so a stale cached window changes no decision; Bash and UserPromptSubmit always reach python, which already re-measures on a changed window (task 4). The follow-up was a false finding; found by the task 11 implementer at HEAD efd48dd and confirmed by the coordinator, 2026-12-14
 
 ```bash
 git add hooks/context-watch tests/test-context-watch.sh
@@ -1045,18 +1045,29 @@ Stage exactly that path and stop. **Do not commit.** The coordinator commits aft
 ## Delivery
 
 - review-code: nothing blocking, no standards violation open (2026-12-14, base 6561abc; 10 of 10 mutants on lib/context_watch.py killed, 5 revert checks red; the code-review plugin was not run, since it reviews a pull request and none exists before ship)
+- review-code round 1: 2 blocking (2026-12-14, base 6561abc)
+  - the cached shortcut's tool match was not tied to tool_name's value, so a non-allowed tool whose input held an allowed name skipped the stop, and task 11's not-applicable reason was false (hooks/context-watch)
+  - `_read_settings`'s path check, O_NONBLOCK and fstat recheck each survived mutation alone (lib/context_watch.py)
 - follow-up:
-  - should fix: `_compaction_window`'s docstring gives the reason for "the largest wins" backwards; automatic compaction fires at or below the window, so the largest seen is the closest lower bound (PRD Q3) (lib/context_watch.py#fires once the context passes the window)
-  - should fix: `_settings_window`'s one-line docstring runs to 103 columns; wrap it keeping the file's line count (lib/context_watch.py)
-  - should fix: about 130 existing `keel doctor` runs in `tests/test-keel*.sh` now start `compact-window` under the real HOME and environment, so they read the user settings file (NFR-04); no assertion depends on it; scope HOME and the two variables in the shared doctor helper, or record the exception in the PRD (tests/keel-test-lib.sh, bin/keel)
-  - should fix: pre-existing, not made more reachable here: a transcript line that is valid JSON but not an object raises AttributeError in `_compact_boundary`, called from `_measure_claude`; it wants its own fix (lib/context_watch.py)
-  - consider: the doctor line computes the window as for a 1M session; say "for a 1M session" so it does not overstate for 200K sessions (bin/keel)
-  - consider: `parse_window`'s docstring says `int` refuses "²" with a traceback; the try/except already catches it, so drop `isascii()` or correct the reason (lib/context_watch.py)
-  - consider: the `KEEL_CONTEXT_WINDOW` parse is duplicated between `_cached_measure` and the doctor; one `_env_window` helper (lib/context_watch.py)
-  - consider: `KEEL_CONTEXT_WINDOW=0` reads as an override in the doctor but is ignored by the watchdog (bin/keel)
-  - consider: a shrinking full window can go unnoticed for up to 20 seconds through the bash fast path's cached `win` (hooks/context-watch)
-  - consider: behaviour 4 of task 7 relies on two back-to-back runs inside the 20 second cache; a comment saying so would help whoever reads a failure (tests/test-context-watch.sh)
-  - consider: `fire_cw` does not unset `KEEL_CONTEXT_WINDOW` (tests/test-context-watch.sh)
-  - consider: the `measure` and `handoff` commands in `main()` still report against the full window, not the measurement window (lib/context_watch.py)
-  - consider (security-audit, worth checking): a repository's `.claude/settings*.json` that is a symlink to `/dev/zero` or a FIFO hangs the hook until its 10 second timeout; main already allows the same through `.keel/profile.json`; accept only regular files and cap the bytes read, in both readers (lib/context_watch.py, lib/harness/claude.sh)
-  - consider (security-audit, worth checking): the compaction scan reads the whole transcript every 20 seconds; 2.1 s on a 506 MB file, so a multi-GB transcript would let the watchdog time out silently (lib/context_watch.py)
+  - (fixed: task 10) should fix: `_compaction_window`'s docstring gives the reason for "the largest wins" backwards; automatic compaction fires at or below the window, so the largest seen is the closest lower bound (PRD Q3) (lib/context_watch.py#fires once the context passes the window)
+  - (fixed: task 10) should fix: `_settings_window`'s one-line docstring runs to 103 columns; wrap it keeping the file's line count (lib/context_watch.py)
+  - (fixed: task 12, for FR-04's sources) should fix: about 130 existing `keel doctor` runs in `tests/test-keel*.sh` now start `compact-window` under the real HOME and environment, so they read the user settings file (NFR-04); no assertion depends on it; scope HOME and the two variables in the shared doctor helper, or record the exception in the PRD (tests/keel-test-lib.sh, bin/keel)
+  - (fixed: task 8) should fix: pre-existing, not made more reachable here: a transcript line that is valid JSON but not an object raises AttributeError in `_compact_boundary`, called from `_measure_claude`; it wants its own fix (lib/context_watch.py)
+  - (fixed: task 10) consider: the doctor line computes the window as for a 1M session; say "for a 1M session" so it does not overstate for 200K sessions (bin/keel)
+  - (fixed: task 10) consider: `parse_window`'s docstring says `int` refuses "²" with a traceback; the try/except already catches it, so drop `isascii()` or correct the reason (lib/context_watch.py)
+  - (fixed: task 10) consider: the `KEEL_CONTEXT_WINDOW` parse is duplicated between `_cached_measure` and the doctor; one `_env_window` helper (lib/context_watch.py)
+  - (fixed: task 10) consider: `KEEL_CONTEXT_WINDOW=0` reads as an override in the doctor but is ignored by the watchdog (bin/keel)
+  - (no change needed: task 11's reason, with the review-code fix pass) consider: a shrinking full window can go unnoticed for up to 20 seconds through the bash fast path's cached `win` (hooks/context-watch)
+  - (fixed: task 12) consider: behaviour 4 of task 7 relies on two back-to-back runs inside the 20 second cache; a comment saying so would help whoever reads a failure (tests/test-context-watch.sh)
+  - (fixed: task 12) consider: `fire_cw` does not unset `KEEL_CONTEXT_WINDOW` (tests/test-context-watch.sh)
+  - (fixed: task 10) consider: the `measure` and `handoff` commands in `main()` still report against the full window, not the measurement window (lib/context_watch.py)
+  - (fixed: task 8) consider (security-audit, worth checking): a repository's `.claude/settings*.json` that is a symlink to `/dev/zero` or a FIFO hangs the hook until its 10 second timeout; main already allows the same through `.keel/profile.json`; accept only regular files and cap the bytes read, in both readers (lib/context_watch.py, lib/harness/claude.sh)
+  - (fixed: task 9) consider (security-audit, worth checking): the compaction scan reads the whole transcript every 20 seconds; 2.1 s on a 506 MB file, so a multi-GB transcript would let the watchdog time out silently (lib/context_watch.py)
+  - should fix (review-code round 1, fixed in the fix pass): no CHANGELOG line for tasks 8 to 10 (CHANGELOG.md)
+  - consider: `settings_report_load` is a second copy of `_read_settings` with its own size literals; it could import it from lib/context_watch.py through KEEL_HERE (lib/harness/claude.sh)
+  - consider: no case pins a settings file of exactly 1,048,576 bytes (tests/test-context-watch.sh, tests/test-keel-4.sh)
+  - consider: the filled-FIFO doctor case reports "doctor counted a plugin" whenever the expected line is missing, even when doctor reports no plugins (tests/test-keel-4.sh)
+  - consider: ADR-0017 treats a checkpoint red caused by the staged task as a rejection of it; tasks 6, 10 and 12 were ticked red and repaired by an added task instead (this plan)
+  - consider: the plugin reader in lib/harness/claude.sh reads the user settings directory whatever CLAUDE_CONFIG_DIR says, so unscoped doctor runs in the suite still read it (tests/keel-test-lib.sh)
+  - consider: `_positive_int` accepts non-ASCII digits, so KEEL_CONTEXT_WINDOW="١٢" reads as 12; doctor and the watchdog also disagree on " 500000" and on over-long zero-padded values (lib/context_watch.py, bin/keel)
+  - consider: the hook_event_name match in hooks/context-watch has the loose shape the fix pass removed from the tool match; unreachable today (hooks/context-watch)

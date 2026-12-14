@@ -45,12 +45,18 @@ is_digits() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; return 0; }
 fast=0
 case "$event" in
     *'"hook_event_name"'*'"PreToolUse"'*)
-        case "$event" in
-            *'"tool_name"'*'"Write"'*|*'"tool_name"'*'"Edit"'*|*'"tool_name"'*'"NotebookEdit"'*| \
-            *'"tool_name"'*'"Read"'*|*'"tool_name"'*'"TodoWrite"'*|*'"tool_name"'*'"TaskUpdate"'*| \
-            *'"tool_name"'*'"TaskCreate"'*)
-                fast=1
-                ;;
+        # The tool name's own value, pulled out as the session id is below. It is read only where
+        # it follows `"tool_name":"` directly, the compact JSON the events in the tests carry. A
+        # second "tool_name" key, a nested one in tool_input, or any other spacing is not read for
+        # certain, so it leaves tool empty and the call goes to python, which parses the event.
+        tool=""
+        tail="${event#*\"tool_name\"}"
+        case "$tail" in
+            "$event"|*'"tool_name"'*) ;;
+            ':"'*) tail="${tail#:\"}"; tool="${tail%%\"*}" ;;
+        esac
+        case "$tool" in
+            Write|Edit|NotebookEdit|Read|TodoWrite|TaskUpdate|TaskCreate) fast=1 ;;
         esac
         ;;
 esac
