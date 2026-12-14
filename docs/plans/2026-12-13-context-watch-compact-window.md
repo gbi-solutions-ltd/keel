@@ -958,7 +958,8 @@ by Bernard.
 2. `fire` writes no state outside the test's work directory. Example: `fire` runs with `TMPDIR`
    under `$work`, as `fire_cw` does; after the file runs, no `keel-context-watch-*` entry under the
    real `TMPDIR` has a session id the suite made.
-3. `fire` and `fire_cw` unset `KEEL_CONTEXT_WINDOW` unless a case sets it. Example: running
+3. `fire`, `fire_cw`, `cs_event` and task 10's `lib` helper unset `KEEL_CONTEXT_WINDOW` unless a
+   case sets it. Example: running
    `tests/test-context-watch.sh` with `KEEL_CONTEXT_WINDOW=999999` exported still passes.
 4. Comments state what is true: task 7's same-window cache case says it relies on two runs inside
    the 20 second cache; the `test-keel-3.sh` comment says the path sits under the scoped home.
