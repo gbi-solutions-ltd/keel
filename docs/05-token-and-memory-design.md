@@ -251,9 +251,9 @@ above a full window inferred from the model string proves the window is larger, 
 is. The full window is the `context_window_size` a tool event reports, remembered for the session so
 a prompt uses it too; with none reported, it is inferred from the model string and observation, with
 `gates.context_window` as a floor. Claude Code compacts a 1M session near 400K, long before 70% of
-1M, so the auto-compact window is the first usable value of the sources below, never above the full
-window: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, a plain integer or one with a `k` or `M` suffix, raised
-to 100000; `autoCompactWindow` in the project's
+1M, so the auto-compact window is the first usable value of the sources below, never above a full
+window a tool event reported nor above 1,000,000: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, a plain
+integer or one with a `k` or `M` suffix, raised to 100000; `autoCompactWindow` in the project's
 `.claude/settings.local.json`, then `.claude/settings.json`, then the user settings file
 (`settings.json` under `CLAUDE_CONFIG_DIR` where that is set), where it is read only as a JSON number
 with no fractional part and 100000 or more, any string ignored, and where, within each file, a

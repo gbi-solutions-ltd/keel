@@ -1157,6 +1157,20 @@ cat "$work/ta-guess-turn.jsonl" >> "$tg"
 read -r _ win _ _ < <(lib measure "$tg")
 [ "$win" = 367000 ] && ok "with a guessed full window, a compaction at 367000 is the point" \
   || bad "transcript window" "measure with a guessed window and a compaction at 367000: window $win"
+# The hook guesses too, where no event reports the full window: measure passes guessed itself, so
+# only a prompt event proves _cached_measure does, rather than taking the buffer off 200000.
+sess="ta-guess-hook-$$"
+TMPDIR="$tcs" fire UserPromptSubmit "$tg" "$work" Bash "$sess" >/dev/null
+[ "$(cswin "$sess")" = 367000 ] && ok "the hook, with no event window, keeps a compaction at 367000 as the point" \
+  || bad "transcript window" "hook with a guessed window and a compaction at 367000: cached window $(cswin "$sess")"
+# A guessed window is still bounded: a compaction recorded at 5000000 gives LONG_WINDOW, not itself.
+th="$work/ta-huge.jsonl"
+: > "$th"
+compaction "$th" auto 5000000
+cat "$work/ta-guess-turn.jsonl" >> "$th"
+read -r _ win _ _ < <(lib measure "$th")
+[ "$win" = 1000000 ] && ok "with a guessed full window, a compaction at 5000000 is capped at 1000000" \
+  || bad "transcript window" "measure with a guessed window and a compaction at 5000000: window $win"
 
 # Behaviour 3: a manual compaction says where the person chose to compact, not where Claude Code does.
 tm="$work/ta-manual.jsonl"

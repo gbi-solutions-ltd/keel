@@ -476,12 +476,12 @@ def compact_window(full, transcript=None, cwd=None, session=None, model=None, gu
     session's model id, comes first, and keeps the file's source; with no model none is read. Then
     DEFAULT_COMPACT_WINDOW, "default", when `full` is at least LONG_WINDOW; otherwise `full`
     itself, "full window". Between the settings and the default, the largest automatic compaction in
-    `transcript`, "transcript", from _compaction_window. The result is never above `full`, and a
-    capped value keeps the source it came from, except for a compaction above `full`. Where `full` is
-    known, reported by a tool event or remembered from one, the compaction was not made within it,
-    so it gives `full`, "full window", and compaction_point takes the buffer off. Where `full` is `guessed`, by
-    window_for, a compaction above it proves the window is larger, so it keeps "transcript", capped
-    at LONG_WINDOW instead.
+    `transcript`, "transcript", from _compaction_window. The result is never above a full window a
+    tool event reported, or one remembered from it, nor above LONG_WINDOW; a capped value keeps its
+    source, except for a compaction above `full`. Where `full` is known, the compaction was not made
+    within it, so it gives `full`, "full window", and compaction_point takes the buffer off. Where
+    `full` is `guessed`, by window_for, a compaction above it proves the window is larger, so it
+    keeps "transcript", capped at LONG_WINDOW instead.
     `transcript` and `cwd` name the session's transcript and project, and None for either means
     nothing is read from it: the current directory is never guessed in its place.
     """
