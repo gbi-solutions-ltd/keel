@@ -124,7 +124,7 @@ design question for `design-architecture`.
 | Status of requirement | FR-01, FR-02 and FR-15 confirmed; NFR-01 and NFR-03 author-added |
 
 **As a** developer on a supporting Claude Code
-**I want** keel init, keel upgrade and keel doctor --fix to set my window to 300000
+**I want** keel init, keel new and keel doctor --fix to set my window to 300000
 **So that** my sessions compact near 300K without my choosing it
 
 **Acceptance criteria**
@@ -137,7 +137,7 @@ Scenario: nothing set
 
 Scenario: the developer chose a window
   Given modelSettings claude-opus-5-5 250000 in the user settings file, or CLAUDE_CODE_AUTO_COMPACT_WINDOW set, or autoCompactWindow in either project file
-  When keel init, keel upgrade or keel doctor --fix runs
+  When keel init, keel new or keel doctor --fix runs
   Then .claude/settings.local.json is not changed and doctor names the developer's window
 
 Scenario: an older version

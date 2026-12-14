@@ -12,7 +12,7 @@
 
 ## 1. Summary
 
-The watchdog gains a second mode. A keel command (`init`, `upgrade`, `doctor --fix`) that finds
+The watchdog gains a second mode. A keel command (`init`, `new`, or `doctor --fix`, a new flag that makes only this repair) that finds
 Claude Code 2.1.329 or later writes a 300000 `autoCompactWindow` into the developer's
 `.claude/settings.local.json` where they have no window of their own, and writes an **enable
 marker** with the time into keel's per-user state directory. Every hook then asks one question per
@@ -82,12 +82,12 @@ flowchart LR
 
 | Component | Responsibility | Satisfies | Depends on |
 |---|---|---|---|
-| `bin/keel` auto-compact enable (in `init`, `upgrade`, `doctor --fix`) | Check the version against 2.1.329; where the developer has no window (`compact-window` reports source `default` and no per-model line, and the variable is unset), add `autoCompactWindow: 300000` to `.claude/settings.local.json`, keeping every other key, refusing a file that is not a JSON object or not git-ignored; write the enable marker; print the restart notice | FR-01, FR-02, FR-12, FR-15, NFR-01 | doctor's version check, `compact-window` |
+| `bin/keel` auto-compact enable (in `init`, `new`, `doctor --fix`) | Check the version against 2.1.329; where the developer has no window (`compact-window` reports source `default` and no per-model line, and the variable is unset), add `autoCompactWindow: 300000` to `.claude/settings.local.json`, keeping every other key, refusing a file that is not a JSON object or not git-ignored; write the enable marker; print the restart notice | FR-01, FR-02, FR-12, FR-15, NFR-01 | doctor's version check, `compact-window` |
 | `bin/keel doctor` mode report | Report the mode, window, compaction point and who set it; remove the marker when the version has fallen below 2.1.329; name a leftover handoff once | FR-11, FR-12, FR-14 | the enable marker |
 | `_mode(session, transcript, cwd)` in `lib/context_watch.py` | `new` when the marker for `cwd` exists and the transcript's first timestamp is at or after its time, and `KEEL_CONTEXT_HANDOFF` is not `on`; otherwise `old`. Decided once per session and kept in the session's `mode` state file | FR-04, FR-06, FR-13, FR-15 | marker, transcript |
-| Warning, new mode | At 70% of the compaction point, one paragraph as `additionalContext` on `UserPromptSubmit`, `PreToolUse` and `PostToolUse`, never a decision; the session's `warned` state file holds it once per cycle and is cleared when a measurement falls below the threshold again (after compaction) | FR-03, FR-04, NFR-02 | `_cached_measure` |
+| Warning, new mode | At 70% of the compaction point, one paragraph as `additionalContext` on `UserPromptSubmit` and `PreToolUse`, never a decision (PostToolUse is not registered: PreToolUse already runs on every tool call, and a second hook process per call costs more than it adds); the session's `warned` state file holds it once per cycle and is cleared when a measurement falls below the threshold again (after compaction) | FR-03, FR-04, NFR-02 | `_cached_measure` |
 | PreCompact, new mode | Print summary instructions, under 10,000 characters: the plan and its next step where one is found, decisions not yet in an ADR or artifact, the files being changed. Write no handoff | FR-05, FR-09 | plan finder |
-| SessionStart `compact`, new mode | Add the plan file and `keel plan status <plan>` where one is found; name no handoff | FR-05, FR-10 | plan finder |
+| SessionStart `compact`, new mode | `hooks/context-watch` gains a SessionStart registration with matcher `compact` in `hooks/hooks.json`, since `hooks/session-start` reads no stdin and runs no python by design. Add the plan file and `keel plan status <plan>` where one is found; name no handoff | FR-05, FR-10 | plan finder |
 | Plan finder in `lib/context_watch.py` | The last `keel plan ... <plan>` Bash call in the transcript, its path checked to exist under `cwd`; next step from `keel plan status` | FR-09, FR-10 | transcript, `bin/keel plan` |
 | Old mode | Everything after PR #24, unchanged | FR-06 | |
 | ADR-0018, docs/05 and the skills naming the handoff | Record the reversal; say which mode each passage describes | FR-07 | |
@@ -220,7 +220,7 @@ measures against correctly since PR #24.
 ## 11. Open questions
 
 None blocking. Recorded as consequences: a developer who upgrades Claude Code past 2.1.329 gets the
-new mode at their next `keel init`, `keel upgrade` or `keel doctor --fix`, not automatically
+new mode at their next `keel init`, `keel new` or `keel doctor --fix`, not automatically
 (ADR-0019).
 
 ## Self-review

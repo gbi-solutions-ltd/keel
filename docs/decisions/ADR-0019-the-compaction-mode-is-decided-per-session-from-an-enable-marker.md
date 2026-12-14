@@ -54,3 +54,9 @@ developer. One developer's upgrade would switch the mode for a teammate still on
   says so.
 - A downgrade leaves new sessions in the new mode until doctor next runs.
 - Any unreadable input decides the old mode, which keeps the stop: the safe direction.
+
+## Amended
+
+2026-12-14, by Bernard, before any code: keel has no `upgrade` command and `keel doctor` had no
+`--fix`. The enabling commands are `keel init`, `keel new` and a new `keel doctor --fix`, which
+makes only this repair. Where the Decision above says `keel upgrade`, read `keel new`.
