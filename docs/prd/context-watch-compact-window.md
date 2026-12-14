@@ -208,4 +208,13 @@ named are the project's own unless the row says otherwise; the user file was an 
 | P18 | local per-model key `opus` | 250k (matched) |
 | P19 | local per-model `"250k"`; per-model `90000` with top-level `300000` | 1m (ignored); 300k (fell through) |
 
-The autocompact buffer was 33k at windows of 100k, 200k, 300k, 400k and 1m.
+| P20 | local `100000`, `200000` and `400000` in turn | 100k, 200k, 400k; buffer 33k at each |
+
+The autocompact buffer was 33k at every window shown: 100k, 200k, 300k and 400k (P2, P20), 1m (P1)
+and the 200k of P13.
+
+P1 shows 1m, not the 400k default FR-04 assumes, although this account's own interactive sessions
+compacted near 367K in all 22 records. Either `/context` in print mode does not show the rolled-out
+default, or print-mode sessions do not get it (CON-02's rollout). The 400000 default and FR-10's
+367000 for a 1M session with nothing set therefore rest on the 22 compaction records, not on these
+probes.

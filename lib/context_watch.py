@@ -364,9 +364,9 @@ def _settings_window(path, model=None):
 
     With a model, a per-model value whose key names it comes before the top-level one, as Claude
     Code 2.1.346 reads them (PRD section 14, P16 to P19): the key equal to the model id ignoring case
-    and a trailing [1m], else a MODEL_ALIASES family the id names as `claude-<alias>-`. An exact
-    key whose value parse_setting skips falls to a matching alias key before the file's top-level
-    value.
+    and a trailing [1m], else a MODEL_ALIASES family the id names as `claude-<alias>-`. Of several
+    keys equal to the model id, the first in the file wins. An exact key whose value parse_setting
+    skips falls to a matching alias key before the file's top-level value.
     """
     settings = _read_settings(path)
     if not settings:
@@ -460,7 +460,7 @@ def _compaction_window(path, session=None):
     return best or None
 
 
-def compact_window(full, transcript=None, cwd=None, session=None, model=None):
+def compact_window(full, transcript=None, cwd=None, session=None, model=None, guessed=False):
     """(window, source): the auto-compact window of a session whose full window is `full`.
 
     The thresholds are taken of compaction_point of this, not of `full`. Claude Code compacts a 1M
@@ -477,9 +477,13 @@ def compact_window(full, transcript=None, cwd=None, session=None, model=None):
     DEFAULT_COMPACT_WINDOW, "default", when `full` is at least LONG_WINDOW; otherwise `full`
     itself, "full window". Between the settings and the default, the largest automatic compaction in
     `transcript`, "transcript", from _compaction_window. The result is never above `full`, and a
-    capped value keeps the source it came from. `transcript` and `cwd` name the session's transcript
-    and project, and None for either means nothing is read from it: the current directory is never
-    guessed in its place.
+    capped value keeps the source it came from, except for a compaction above `full`. Where `full` is
+    known, reported by a tool event or remembered from one, the compaction was not made within it,
+    so it gives `full`, "full window", and compaction_point takes the buffer off. Where `full` is `guessed`, by
+    window_for, a compaction above it proves the window is larger, so it keeps "transcript", capped
+    at LONG_WINDOW instead.
+    `transcript` and `cwd` name the session's transcript and project, and None for either means
+    nothing is read from it: the current directory is never guessed in its place.
     """
     found = parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"))
     if found:
@@ -490,7 +494,9 @@ def compact_window(full, transcript=None, cwd=None, session=None, model=None):
             return min(found, full), source
     found = _compaction_window(transcript, session) if transcript else None
     if found:
-        return min(found, full), "transcript"
+        if guessed:
+            return min(found, LONG_WINDOW), "transcript"
+        return (found, "transcript") if found <= full else (full, "full window")
     if full >= LONG_WINDOW:
         return DEFAULT_COMPACT_WINDOW, "default"
     return full, "full window"
@@ -572,7 +578,8 @@ def render_handoff(path, session_id, tokens, window):
         "| | |",
         "|---|---|",
         "| Session | `%s` |" % (session_id or "unknown"),
-        "| Context at handoff | %s of %s tokens, %s%% |" % (f"{tokens:,}", f"{window:,}", pct),
+        "| Context at handoff | %s of %s tokens, %s%% of the point where the session compacts |"
+        % (f"{tokens:,}", f"{window:,}", pct),
         "",
         "## What was asked",
         "",
@@ -729,7 +736,8 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
         full = _read_window(remember)
     window = window_for(model, observed=tokens, configured=configured)
     if _env_window() is None:
-        window = compaction_point(*compact_window(full or window, path, cwd, session_id, model))
+        window = compaction_point(*compact_window(full or window, path, cwd, session_id, model,
+                                                  guessed=not full))
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
@@ -971,7 +979,8 @@ def _stop_marker(session, active):
 
 def _warn_text(pct, stop_at, handoff):
     return (
-        "Context is at %d%% of this session's window. At %d%% keel will pause the session.\n"
+        "Context is at %d%% of the point where this session compacts. At %d%% keel will pause the "
+        "session.\n"
         "Prefer finishing the current step over starting a new one, and delegate wide reading to a "
         "subagent so its tokens land in a context that is discarded rather than this one.\n"
         "Nothing is required yet. The handoff, when it is needed, goes to %s."
@@ -986,7 +995,8 @@ def _stop_text(pct, tokens, window, handoff, session):
             "     `session: %s`, which is how compaction knows the file is this session's.\n"
             % session) if session else ".\n"
     return (
-        "PAUSE. Context is at %d%% (%s of %s tokens), past the keel stop threshold.\n"
+        "PAUSE. Context is at %d%% (%s of %s tokens, the point where this session compacts), past\n"
+        "the keel stop threshold.\n"
         "\n"
         "In an ordinary session, do these, in order, and nothing else:\n"
         "  1. Write or refresh %s: what is done, what is not, the next concrete step, any\n"
@@ -1054,7 +1064,8 @@ def main(argv):
         configured = (_profile(project).get("gates") or {}).get("context_window")
     window = window_for(model, observed=tokens, configured=configured)
     if _env_window() is None:
-        window = compaction_point(*compact_window(window, path, cwd=project, model=model))
+        window = compaction_point(*compact_window(window, path, cwd=project, model=model,
+                                                  guessed=True))
     if cmd == "measure":
         pct = int(100 * tokens / window) if window else 0
         print("%d %d %d %s" % (tokens, window, pct, model or "unknown"))

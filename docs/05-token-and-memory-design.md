@@ -245,9 +245,11 @@ whoever picks it up next.
 **The thresholds are taken of the point where compaction fires.** Claude Code compacts 33000 tokens
 below its auto-compact window, at every window probed on 2.1.346, so the measurement window is the
 auto-compact window less 33000: 367000 for a 1M session with nothing set, 167000 for a 200K one. A
-compaction recorded in the transcript is already that point and is used as it is. The full window
-is the `context_window_size` a tool event reports, remembered for the session so a prompt uses it
-too; with none reported, it is inferred from the model string and observation, with
+compaction recorded in the transcript is already that point and is used as it is. One above a full
+window a tool event reported was not made within it, so that window less 33000 is used instead; one
+above a full window inferred from the model string proves the window is larger, and is used as it
+is. The full window is the `context_window_size` a tool event reports, remembered for the session so
+a prompt uses it too; with none reported, it is inferred from the model string and observation, with
 `gates.context_window` as a floor. Claude Code compacts a 1M session near 400K, long before 70% of
 1M, so the auto-compact window is the first usable value of the sources below, never above the full
 window: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, a plain integer or one with a `k` or `M` suffix, raised

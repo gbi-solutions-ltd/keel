@@ -60,9 +60,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   and a symlink survive. A CLAUDE.md that links outside the repository is refused, and `doctor`
   names it. Both markers on one line are reported too, and a failed write keeps the merged copy.
 - The context watchdog takes its thresholds of the smaller of the full window and Claude Code's
-  auto-compact window (400000 by default on 1M sessions), less a 33000 token buffer, not of the
-  full window: 21 of 22 automatic compactions since 2026-12-03 came with no warning, because 70% of
-  1M is past where Claude Code compacts.
+  auto-compact window (400000 by default on 1M sessions), not of the full window: 21 of 22
+  automatic compactions since 2026-12-03 came with no warning, because 70% of 1M is past where
+  Claude Code compacts.
 - The context watchdog and `keel doctor` read a settings file only when it is a regular file of at
   most 1 MiB, so a FIFO or a link to `/dev/zero` in a repository cannot hang either, and doctor
   ignores the plugins such a file enables. A transcript line that is not a JSON object no longer

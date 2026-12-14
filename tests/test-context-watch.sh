@@ -353,10 +353,17 @@ transcript "$work/cw311.jsonl" 311949 'claude-opus-5-5'
 out="$(TMPDIR="$tcw" fire UserPromptSubmit "$work/cw256.jsonl" "$work" Bash "cw-p70-$$")"
 case "$out" in *"Context is at 70%"*) ok "a 1m session with nothing set is warned from 256900 tokens" ;;
   *) bad "compaction point" "256900 tokens of a 1m session was not warned at 70 percent: $out" ;; esac
+# The warning names the number it is a percentage of: where the session compacts, not its window.
+case "$out" in *"Context is at 70% of the point where this session compacts."*)
+    ok "the warning says its percentage is of the point where the session compacts" ;;
+  *) bad "compaction point" "warning wording: $out" ;; esac
 out="$(TMPDIR="$tcw" fire PreToolUse "$work/cw311.jsonl" "$work" Bash "cw-p85-$$")"
 case "$out" in *'"permissionDecision": "deny"'*PAUSE*'of 367,000 tokens'*)
     ok "a 1m session with nothing set is stopped from 311950 tokens" ;;
   *) bad "compaction point" "a Bash call at 311950 tokens of a 1m session was not denied: $out" ;; esac
+case "$out" in *'of 367,000 tokens, the point where this session compacts)'*)
+    ok "the stop text names 367,000 the point where the session compacts" ;;
+  *) bad "compaction point" "stop wording: $out" ;; esac
 # autoCompactWindow 200000 compacts at 167000, so a session at 145000 is stopped; against 200000 it
 # was 72 percent and only warned.
 mkdir -p "$work/cw-p200/.claude"
@@ -443,6 +450,12 @@ sess="ev-small-$$"
 out="$(fire_cw PreToolUse "$work/ev20.jsonl" "$sess" '{"context_window_size": 30000}')"; rc=$?
 [ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ -z "$out" ] && [ "$(evwin "$sess")" = 30000 ] \
   && ok "an event window of 30000, under the buffer, is measured as it is" \
+  || bad "compaction point" "exit $rc, cached window $(evwin "$sess"), printed: $out"
+# At exactly COMPACT_BUFFER the window is still used as it is: less the buffer it would be zero.
+sess="ev-buf-$$"
+out="$(fire_cw PreToolUse "$work/ev20.jsonl" "$sess" '{"context_window_size": 33000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ "$(evwin "$sess")" = 33000 ] \
+  && ok "an event window of 33000, the buffer exactly, is measured as it is" \
   || bad "compaction point" "exit $rc, cached window $(evwin "$sess"), printed: $out"
 
 # A cached 200000 window must not deny a call whose event reports 1000000: 175k is 104% of the one's
@@ -548,6 +561,10 @@ lib handoff "$work/cw300.jsonl" "$work/mw-out/h1.md" "mw-h1-$$" >/dev/null 2>&1
 case "$(cat "$work/mw-out/h1.md" 2>/dev/null)" in
   *"300,001 of 367,000 tokens, 81.7%"*) ok "the handoff command renders against the measurement window" ;;
   *) bad "measure window" "handoff: $(grep 'Context at handoff' "$work/mw-out/h1.md" 2>&1)" ;; esac
+# The number is where the session compacts, not its window, and the row says so.
+grep -q '81.7% of the point where the session compacts |' "$work/mw-out/h1.md" 2>/dev/null \
+  && ok "the handoff names its number the point where the session compacts" \
+  || bad "measure window" "handoff wording: $(grep 'Context at handoff' "$work/mw-out/h1.md" 2>&1)"
 lib handoff "$work/cw300.jsonl" "$work/mw-out/h2.md" "mw-h2-$$" "$mwp" >/dev/null 2>&1
 case "$(cat "$work/mw-out/h2.md" 2>/dev/null)" in
   *"300,001 of 317,000 tokens, 94.6%"*) ok "the handoff command reads the named project's settings" ;;
@@ -705,6 +722,14 @@ got="$got / $(compact_m claude-opus-5-5 1000000 "$cwp")"
 [ "$got" = "260000 .claude/settings.local.json / 260000 .claude/settings.local.json" ] \
   && ok "the exact model id beats the family alias, whichever is written first" \
   || bad "per-model window" "opus 250000 and claude-opus-5-5 260000: $got"
+# Of two keys that both name the exact id, the first in the file wins, in either order.
+printf '{"modelSettings":{"claude-opus-5-5":{"autoCompactWindow":260000},"Claude-Opus-5-5":{"autoCompactWindow":270000}}}\n' > "$pmlocal"
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+printf '{"modelSettings":{"Claude-Opus-5-5":{"autoCompactWindow":270000},"claude-opus-5-5":{"autoCompactWindow":260000}}}\n' > "$pmlocal"
+got="$got / $(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "260000 .claude/settings.local.json / 270000 .claude/settings.local.json" ] \
+  && ok "of two keys naming the exact id, the first in the file wins" \
+  || bad "per-model window" "claude-opus-5-5 260000 and Claude-Opus-5-5 270000, both orders: $got"
 # With no model known, per-model values are not read.
 permodel "$pmlocal" claude-opus-5-5 250000
 got="$(compact 1000000 "$cwp")"
@@ -878,6 +903,12 @@ rm -f "$cwp/.claude/settings.json"
 got="$(compact 200000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600000)"
 [ "$got" = "200000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] && ok "a capped variable keeps its source" \
   || bad "configured window" "variable 600000 against a 200000 full window: $got"
+# The cap holds below 100000 too: raised to 100000 first, then capped at an event's full window of
+# 30000, so the variable at 50k is measured as 30000, a window under the buffer used as it is.
+sess="cs-evsmall-$$"
+cs_event "$sess" "$work/cw150.jsonl" 30000 CLAUDE_CODE_AUTO_COMPACT_WINDOW=50k
+[ "$(cswin "$sess")" = 30000 ] && ok "the variable at 50k is capped at an event's full window of 30000" \
+  || bad "configured window" "event 30000, variable 50k: cached window $(cswin "$sess")"
 
 # A reported full window above 1,000,000 is bounded, as window_for bounds every source, so a
 # variable between the two is capped at 1,000,000 rather than taken whole.
@@ -1092,9 +1123,40 @@ compaction "$tl" auto 232000
 got="$(compact_t 1000000 "$tl")"
 [ "$got" = "367000 transcript" ] && ok "the largest automatic compaction wins" \
   || bad "transcript window" "compactions at 367000 then 232000: $got"
+# Changed from "200000 transcript": a compaction above the full window was not made within it, so
+# the full window is the source and the buffer is taken off it, as Claude Code compacts a 200k
+# session at 167000, not at 200000.
 got="$(compact_t 200000 "$tl")"
-[ "$got" = "200000 transcript" ] && ok "a compaction above the full window is capped and keeps its source" \
+[ "$got" = "200000 full window" ] && ok "a compaction above the full window gives the full window as the source" \
   || bad "transcript window" "a compaction at 367000 against a 200000 full window: $got"
+# A compaction at the full window exactly was made within it, and keeps its source.
+te="$work/ta-equal.jsonl"
+: > "$te"
+compaction "$te" auto 200000
+got="$(compact_t 200000 "$te")"
+[ "$got" = "200000 transcript" ] && ok "a compaction at the full window keeps its source" \
+  || bad "transcript window" "a compaction at 200000 against a 200000 full window: $got"
+# The hook takes the buffer off: a session whose transcript records a compaction at 367000, with an
+# event window of 200000, is measured against 167000.
+tb="$work/ta-big.jsonl"
+: > "$tb"
+compaction "$tb" auto 367000
+cat "$work/cw125.jsonl" >> "$tb"
+sess="ta-big-$$"
+cs_event "$sess" "$tb" 200000
+[ "$(cswin "$sess")" = 167000 ] && ok "a compaction at 367000 in a 200000 window is measured against 167000" \
+  || bad "transcript window" "compaction 367000, event 200000: cached window $(cswin "$sess")"
+# Where no event reports the full window it is guessed: claude-opus-5-5 carries no [1m], so
+# window_for gives 200000. A compaction recorded at 367000 proves the window is larger, so measure
+# keeps it as the point rather than taking the buffer off the guess.
+tg="$work/ta-guess.jsonl"
+: > "$tg"
+compaction "$tg" auto 367000
+transcript "$work/ta-guess-turn.jsonl" 100000 'claude-opus-5-5'
+cat "$work/ta-guess-turn.jsonl" >> "$tg"
+read -r _ win _ _ < <(lib measure "$tg")
+[ "$win" = 367000 ] && ok "with a guessed full window, a compaction at 367000 is the point" \
+  || bad "transcript window" "measure with a guessed window and a compaction at 367000: window $win"
 
 # Behaviour 3: a manual compaction says where the person chose to compact, not where Claude Code does.
 tm="$work/ta-manual.jsonl"

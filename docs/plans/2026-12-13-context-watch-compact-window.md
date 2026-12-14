@@ -1242,6 +1242,10 @@ commits after review, with
   - the cached shortcut's tool match was not tied to tool_name's value, so a non-allowed tool whose input held an allowed name skipped the stop, and task 11's not-applicable reason was false (hooks/context-watch)
   - `_read_settings`'s path check, O_NONBLOCK and fstat recheck each survived mutation alone (lib/context_watch.py)
 - review-code (before tasks 13 to 15, superseded: delivery runs again after them): nothing blocking remains, no standards violation open (2026-12-14, base 6561abc). The re-review of fix pass 6e0a9c3 found 1 blocking, taken to Bernard, who approved one more test-only fix the same day: two cases (`tool_input` ahead of `tool_name`, and a repeated `tool_name` key) now pin the guard, red with its arm deleted and green restored. The re-review's finding, for the record: the hook's guard sending a second or nested `tool_name` to python survives mutation, and an event with `tool_input` ahead of `tool_name` (`"tool_input":{"tool_name":"Read"},"tool_name":"Grep"`) would take the shortcut without it; no case pins it (hooks/context-watch, tests/test-context-watch.sh). Round 1's two findings are fixed: all three `_read_settings` survivors and the three `settings_report_load` guards are now killed. The run stops here for the person.
+- review-code second delivery, round 1 (tasks 13 to 15): 3 blocking (2026-12-14, base 6561abc, new work 0e82f8f...24e2e0c)
+  - a window of exactly 33000 was unpinned in `compaction_point` (lib/context_watch.py)
+  - which of two keys naming the exact model id wins was unpinned and unstated (lib/context_watch.py)
+  - the variable's cap at a full window under 100000 was unpinned (lib/context_watch.py)
 - follow-up:
   - (fixed: task 10) should fix: `_compaction_window`'s docstring gives the reason for "the largest wins" backwards; automatic compaction fires at or below the window, so the largest seen is the closest lower bound (PRD Q3) (lib/context_watch.py#fires once the context passes the window)
   - (fixed: task 10) should fix: `_settings_window`'s one-line docstring runs to 103 columns; wrap it keeping the file's line count (lib/context_watch.py)
@@ -1272,3 +1276,10 @@ commits after review, with
   - consider (security-audit 2, worth checking): the main measurement read and `measure`/`handoff` still read the whole transcript; only the compaction scan resumes (lib/context_watch.py)
   - consider (task 13 review): the 5000-digit settings case relies on Python 3.11's limit on int digits to fail inside json.loads; on an older Python it would read the value and the case would change result (tests/test-context-watch.sh)
   - consider (task 14 review): the `if model:` guard in `_settings_window` is pinned by no test; removing it changes only a literal `"[1m]"` key (lib/context_watch.py)
+
+  - (fixed in the second delivery's fix pass) should fix: a recorded compaction capped at a full window the event reported kept source "transcript", so no buffer was taken off; now it becomes "full window", while one above a guessed full window is used as it is (lib/context_watch.py)
+  - (fixed in the second delivery's fix pass) should fix: the PRD's probe P1 showed 1m, not the 400K default, and the PRD did not say the default rests on the 22 records (docs/prd/context-watch-compact-window.md)
+  - (fixed in the second delivery's fix pass) consider: the stop, warn and handoff text called the compaction point the session's window; the CHANGELOG stated the buffer twice; a bare `:676` citation (lib/context_watch.py, CHANGELOG.md, docs/plans/2026-11-12-plan-execution-follow-ups.md)
+  - consider (second delivery): an alias key matches only ids starting `claude-<alias>-`, so a provider-prefixed id such as `us.anthropic.claude-opus-5-5-v1:0` gets the default; no probe covered such ids (lib/context_watch.py)
+  - consider (second delivery): first-in-file is not pinned for two alias keys such as `opus` and `Opus` (lib/context_watch.py)
+  - consider (second delivery): under KEEL_CONTEXT_WINDOW the text says "the point where this session compacts" of a forced window (lib/context_watch.py)
