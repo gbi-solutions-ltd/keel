@@ -992,7 +992,7 @@ Behaviours 1 to 3 change the harness of the tests, not a product behaviour: show
 with `KEEL_CONTEXT_WINDOW=999999` exported fails), then fix it and show the same runs pass. Run the
 profile's lint command and `tests/supply-chain-scan.sh`. Run no `tests/run-tests.sh`.
 
-- [x] **Step 12.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; suite: red at tree 1327d07e2f63766fe02e627af0c2bb7a5ac5f46a, tests/validate-citations.sh and tests/test-harness-claims.sh on docs/stories/context-window-at-init.md citing tests/test-context-watch.sh:80-83, moved by task 12 (repaired by task 12a); tests/test-mockup-engine.sh two cases timed out under suite load, the start record's red, rerun alone
+- [x] **Step 12.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; suite: red at tree 1327d07e2f63766fe02e627af0c2bb7a5ac5f46a, tests/validate-citations.sh and tests/test-harness-claims.sh on docs/stories/context-window-at-init.md citing lines 80 to 83 of tests/test-context-watch.sh, moved by task 12 (repaired by task 12a); tests/test-mockup-engine.sh two cases timed out under suite load, the start record's red, rerun alone
 
 ```bash
 git add tests/keel-test-lib.sh tests/test-context-watch.sh tests/test-keel-3.sh tests/test-keel-4.sh \
@@ -1009,7 +1009,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 coordinator.
 **Story:** S-06
 **Files:**
-- Modify: `docs/stories/context-window-at-init.md` (the citation of `tests/test-context-watch.sh:80-83`)
+- Modify: `docs/stories/context-window-at-init.md` (the citation of lines 80 to 83 of `tests/test-context-watch.sh`)
 
 **Docs searched:** none.
 
