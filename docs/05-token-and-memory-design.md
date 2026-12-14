@@ -233,6 +233,10 @@ session nobody is: the context fills, compaction runs, and the reasoning that pr
 state is summarised into a paragraph. The work continues on a worse foundation and the cost lands on
 whoever picks it up next.
 
+**Extended by** `docs/architecture/auto-compact-retires-handoff.md` (ADR-0018, ADR-0019, both proposed
+and not yet built): on Claude Code 2.1.329 and later it replaces the stop and handoff below with a
+300K auto-compact window and one warning. Everything in this section stays true for older versions.
+
 <!-- keel:claim gate=context-watch harness=claude -->
 `hooks/context-watch` measures it instead. Registered on three events:
 
