@@ -829,7 +829,7 @@ Follow `keel:tdd` for behaviours 1 to 4 (expected before: FAIL, `measure` prints
 profile's lint command and `tests/validate-citations.sh` (repair any flagged citation by a phrase,
 records included). Run no `tests/run-tests.sh`.
 
-- [x] **Step 10.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
+- [x] **Step 10.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; suite: red at tree f90c871441c2a3a69e4fb5015e6b4d1084540cfb, tests/validate-skills.sh and tests/test-harness-claims.sh: the schema's x-keel-read-by for plugins.recommended and plugins.excluded cites lib/harness/claude.sh:82 and :83, which task 8 moved; repaired by task 10a
 
 ```bash
 git add lib/context_watch.py bin/keel tests/test-context-watch.sh tests/test-keel-3.sh
@@ -839,6 +839,48 @@ git status --porcelain
 Stage exactly those paths, plus any citation repair, and stop. **Do not commit.** The coordinator
 commits after review, with
 `git commit -s -m "fix(context-watch): measure and doctor read the measurement window as the hook does"`.
+
+### Task 10a: Name the plugin keys' readers by phrase
+
+**Task 10a added:** 2026-12-14, from the task-10 suite checkpoint (red at tree f90c871), decided by
+the coordinator.
+**Story:** S-06
+**Files:**
+- Modify: `templates/profile.schema.json` (`x-keel-read-by` of `plugins.recommended` and
+  `plugins.excluded`)
+- Modify: `docs/profile-keys.md` (regenerated: `tests/generate-profile-keys.sh > docs/profile-keys.md`)
+
+**Docs searched:** "claude.sh:8". Hit not listed: none.
+
+**Interfaces:** none.
+
+**Depends on:** task 10
+
+**Behaviours:**
+
+1. Each key names its reader by a phrase that stays true when lines move. Example:
+   `plugins.recommended` reads `code:lib/harness/claude.sh#rec = _names(plugs.get("recommended"))`
+   and `plugins.excluded` reads `code:lib/harness/claude.sh#exc = set(_names(plugs.get("excluded"))`,
+   and `tests/validate-skills.sh` no longer reports an `x-keel-read-by` problem.
+2. `docs/profile-keys.md` is the generator's output.
+
+**Done when:** `tests/validate-skills.sh` and `tests/test-harness-claims.sh` pass.
+
+- [ ] **Step 10a.1: Repair it**
+
+Run `tests/validate-skills.sh` and quote the failing line; change the two values (check the phrase
+form the validator accepts: `#<phrase>` per its own message); regenerate `docs/profile-keys.md`; run
+both Done-when files and `tests/validate-citations.sh`. Run no `tests/run-tests.sh`.
+
+- [ ] **Step 10a.2: Hand over**
+
+```bash
+git add templates/profile.schema.json docs/profile-keys.md
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "docs(schema): name the plugin keys' reader by phrase, not line"`.
 
 ### Task 11: The cached shortcut sees a changed window
 
@@ -854,7 +896,7 @@ paragraph, still true.
 **Interfaces:** none new. The shortcut reads the event's `context_window_size` digits with a shell
 pattern, never `python3`, and the session's `window` state file as one integer.
 
-**Depends on:** task 10
+**Depends on:** task 10a
 
 **Behaviours:**
 
