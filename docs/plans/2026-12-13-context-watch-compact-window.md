@@ -1048,6 +1048,7 @@ Stage exactly that path and stop. **Do not commit.** The coordinator commits aft
 - review-code round 1: 2 blocking (2026-12-14, base 6561abc)
   - the cached shortcut's tool match was not tied to tool_name's value, so a non-allowed tool whose input held an allowed name skipped the stop, and task 11's not-applicable reason was false (hooks/context-watch)
   - `_read_settings`'s path check, O_NONBLOCK and fstat recheck each survived mutation alone (lib/context_watch.py)
+- review-code: 1 blocking, no standards violation open (2026-12-14, base 6561abc, re-review of fix pass 6e0a9c3): the hook's guard sending a second or nested `tool_name` to python survives mutation, and an event with `tool_input` ahead of `tool_name` (`"tool_input":{"tool_name":"Read"},"tool_name":"Grep"`) would take the shortcut without it; no case pins it (hooks/context-watch, tests/test-context-watch.sh). Round 1's two findings are fixed: all three `_read_settings` survivors and the three `settings_report_load` guards are now killed. The run stops here for the person.
 - follow-up:
   - (fixed: task 10) should fix: `_compaction_window`'s docstring gives the reason for "the largest wins" backwards; automatic compaction fires at or below the window, so the largest seen is the closest lower bound (PRD Q3) (lib/context_watch.py#fires once the context passes the window)
   - (fixed: task 10) should fix: `_settings_window`'s one-line docstring runs to 103 columns; wrap it keeping the file's line count (lib/context_watch.py)
@@ -1071,3 +1072,5 @@ Stage exactly that path and stop. **Do not commit.** The coordinator commits aft
   - consider: the plugin reader in lib/harness/claude.sh reads the user settings directory whatever CLAUDE_CONFIG_DIR says, so unscoped doctor runs in the suite still read it (tests/keel-test-lib.sh)
   - consider: `_positive_int` accepts non-ASCII digits, so KEEL_CONTEXT_WINDOW="١٢" reads as 12; doctor and the watchdog also disagree on " 500000" and on over-long zero-padded values (lib/context_watch.py, bin/keel)
   - consider: the hook_event_name match in hooks/context-watch has the loose shape the fix pass removed from the tool match; unreachable today (hooks/context-watch)
+  - consider: task 11's note should state the current reason in one sentence: the shortcut runs only on an exactly matched always-allowed tool, which python allows before measuring (this plan)
+  - consider: the hook's comment ties the compact JSON form to the tests' events; the reason is that Claude Code sends compact JSON (hooks/context-watch)
