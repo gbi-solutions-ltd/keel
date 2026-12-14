@@ -42,21 +42,33 @@ transcript() {   # transcript <file> <cache_read_tokens> [model]
 # Tests never read the real user's settings or environment, and tests/run-tests.sh's header has
 # every override scoped to one command, so the hook runs without the person's own auto-compact
 # variable, config directory or home: a case that needs one sets it on that command alone. HOME
-# points at an empty directory under $work.
+# points at an empty directory under $work. KEEL_CONTEXT_WINDOW is unset for the whole file below,
+# so the one fire sees is a case's own.
+#
+# The state goes under $work too, as fire_cw's does, so no case writes to the live state directory
+# a real session reads. A case's own TMPDIR, one under $work or the empty one, is kept; any other,
+# the person's own, becomes $work/tfire, which statedir names further down.
 fire() {   # fire <event> <transcript> <cwd> [tool_name] [session]
-    local event="$1" tr="$2" cwd="$3" tool="${4:-Bash}" sess="${5:-s-$RANDOM}"
+    local event="$1" tr="$2" cwd="$3" tool="${4:-Bash}" sess="${5:-s-$RANDOM}" tmp="$work/tfire"
+    case "${TMPDIR+set}:${TMPDIR:-}" in set:|set:"$work"/*) tmp="$TMPDIR" ;; esac
     printf '{"hook_event_name":"%s","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"%s"}' \
       "$event" "$tr" "$cwd" "$sess" "$tool" \
-      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" "$HOOK" 2>/dev/null
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" \
+          TMPDIR="$tmp" "$HOOK" 2>/dev/null
 }
 
 work="$(mktemp -d)"; [ -d "$work" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
-mkdir -p "$work/.keel" "$work/home"
+mkdir -p "$work/.keel" "$work/home" "$work/tfire"
 printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
 # The watchdog falls back to a state directory under XDG_CACHE_HOME when its TMPDIR one fails the
 # ownership check. Pointing that at a nested directory here means no case can reach the real cache
 # under $HOME, whatever state the shared TMPDIR is in.
 export XDG_CACHE_HOME="$work/xdg/cache"
+# KEEL_CONTEXT_WINDOW overrides every window asserted here, so the person's own is removed, once:
+# fire, fire_cw, cs_event, lib and every direct run of the hook then see it only where a case sets
+# it on that command. A helper cannot tell such a setting from an exported one, so it cannot unset
+# the variable itself without undoing the cases that test it.
+unset KEEL_CONTEXT_WINDOW
 
 # The measure and handoff commands read the auto-compact window from the variable and the settings
 # files, so they run as fire does: the person's own variable, config directory and home kept out.
@@ -509,6 +521,12 @@ got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome
 print(c.parse_window("\u0661\u0662"))' "$ROOT/lib" 2>&1)"
 [ "$got" = "None" ] && ok "parse_window refuses non-ASCII digits int() would accept" \
   || bad "configured window" "parse_window of Arabic-Indic twelve: $got"
+# Spaces round a value are stripped before the suffix is read.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+print(c.parse_window(" 400k "))' "$ROOT/lib" 2>&1)"
+[ "$got" = "400000" ] && ok "parse_window strips the spaces round \" 400k \"" \
+  || bad "configured window" "parse_window of \" 400k \": $got"
 
 # The variable is used first: 600k makes 500k of a 1m session 83 percent, where the 400k default
 # makes it 125 percent and denies.
@@ -601,7 +619,8 @@ case "$out|$out2" in *"Context is at 70%"*"|"*"Context is at 70%"*)
   *) bad "configured window" "first: $out second: $out2" ;; esac
 
 # The same holds for a tool event that reports the full window: one reporting the window already
-# remembered is not a fresh measurement, so it is served from the cache too.
+# remembered is not a fresh measurement, so it is served from the cache too. The case relies on its
+# two events running inside the cache's 20 seconds; a slower second one would measure afresh.
 # cs_event <session> <transcript> <full> [NAME=value ...]: a PreToolUse for Bash in $cwp reporting
 # the full window <full>, run directly, with the person's own variables kept out.
 cs_event() {
@@ -657,6 +676,14 @@ python3 -c 'print("[" * 200000)' > "$cwp/.claude/settings.json"
 got="$(compact 1000000 "$cwp")"
 [ "$got" = "700000 user settings" ] && ok "a deeply nested settings file is passed over" \
   || bad "configured window" "deeply nested settings: $(printf '%s' "$got" | tail -n 1)"
+# Valid JSON nested 100000 deep, closed. Python 3.9 raises RecursionError on it; 3.14 parses it to
+# a list, which is not an object; measured 2026-12-14. Passed over silently either way. On 3.14 the
+# unclosed 200000 above is the case that raises RecursionError.
+python3 -c 'print("[" * 100000 + "]" * 100000)' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] \
+  && ok "a settings file nested 100000 deep is passed over silently" \
+  || bad "configured window" "settings nested 100000 deep: $(printf '%s' "$got" | tail -n 1)"
 err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
   "$work/cs500.jsonl" "$cwp" "cs-deep-$$" \
   | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tcs" \
@@ -722,7 +749,25 @@ sys.stdout.write(json.dumps({"autoCompactWindow": 300000, "pad": "p" * pad}))' \
 got="$(rd_compact)"
 [ "$got" = "400000 default" ] && ok "a settings file over 1 MiB is passed over" \
   || bad "settings reader" "1 MiB and a byte: $(printf '%s' "$got" | tail -n 1)"
-rm -rf "$rdp" "$work/rd-home" "$work/rd-target.json"
+# A FIFO a writer has filled. With no writer, as above, the read finds nothing and the JSON fails,
+# so the regular-file rule is not what passes it over. Here the writer opens the FIFO for reading
+# and writing, so the JSON waits in it before the reader opens, and only the rule refuses it. The
+# writer is released when the case ends, and exits by itself after 30 seconds besides.
+rm -f "$rdp/.claude/settings.json"
+mkfifo "$rdp/.claude/settings.json"
+python3 -c 'import os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR)
+os.write(fd, b"{\"autoCompactWindow\": 300000}")
+open(sys.argv[2], "w").close()
+time.sleep(30)' "$rdp/.claude/settings.json" "$work/rd-filled" &
+rd_writer=$!
+n=0; while [ ! -e "$work/rd-filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+got="$(rd_compact)"
+kill "$rd_writer" 2>/dev/null; wait "$rd_writer" 2>/dev/null
+[ -e "$work/rd-filled" ] && [ "$got" = "400000 default" ] \
+  && ok "a settings file that is a FIFO a writer has filled is passed over" \
+  || bad "settings reader" "a filled FIFO: $(printf '%s' "$got" | tail -n 1)"
+rm -rf "$rdp" "$work/rd-home" "$work/rd-target.json" "$work/rd-filled"
 
 # ---- the window learned from automatic compactions -------------------------
 #
@@ -946,6 +991,31 @@ printf '{"hook_event_name":"PreCompact","transcript_path":"%s","cwd":"%s","sessi
       HOME="$work/home" TMPDIR="$t9" python3 "$LIB" hook >/dev/null 2>&1
 [ "$(t9offset "$sess")" = "$(t9size "$t9h")" ] && ok "PreCompact leaves the compact state file in place" \
   || bad "compaction scan" "after PreCompact the state file holds: $(cat "$t9state/$sess.compact" 2>&1)"
+
+# A state file whose largest is negative is passed over. Its inode is the transcript's and its
+# offset the transcript's size, so a scan that trusted it would read nothing and return -5.
+t9n="$work/t9-negative.jsonl"
+: > "$t9n"
+compaction "$t9n" auto 260000
+printf '%s %s -5\n' "$(python3 -c 'import os, sys; print(os.stat(sys.argv[1]).st_ino)' "$t9n")" \
+  "$(t9size "$t9n")" > "$t9state/s9n-$$.compact"
+got="$(compact_s "$t9n" "s9n-$$")"
+[ "$got" = "260000 transcript" ] \
+  && ok "a compact state file with a negative largest is passed over for the transcript's own" \
+  || bad "compaction scan" "state file <inode> <size> -5: $got"
+
+# With no session the scan keeps no state: no nosession.compact is written, and a second scan
+# returns what the first did.
+nostate=absent; [ -e "$t9state/nosession.compact" ] && nostate=present
+nostate2=absent
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" TMPDIR="$t9" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+print(c._compaction_window(sys.argv[2]), c._compaction_window(sys.argv[2]))' \
+  "$ROOT/lib" "$t9n" 2>&1)"
+[ -e "$t9state/nosession.compact" ] && nostate2=present
+[ "$nostate" = absent ] && [ "$nostate2" = absent ] && [ "$got" = "260000 260000" ] \
+  && ok "a compaction scan with no session writes no nosession.compact and answers the same twice" \
+  || bad "compaction scan" "nosession.compact before: $nostate, after: $nostate2, got: $got"
 rm -rf "$t9"
 rm -rf "$cwstate" "$cwp" "$cwhome" "$cwconf"
 
@@ -954,7 +1024,7 @@ rm -rf "$cwstate" "$cwp" "$cwhome" "$cwconf"
 # link to this repository, because CDPATH is never consulted for a path starting with a dot.
 ln -s "$ROOT" "$work/kp"
 out="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"s-cdpath","tool_name":"Bash"}' \
-  "$work/warn.jsonl" "$work" | ( cd "$work" && unset CLAUDE_PLUGIN_ROOT && CDPATH="$work" kp/hooks/context-watch ) 2>/dev/null)"
+  "$work/warn.jsonl" "$work" | ( cd "$work" && unset CLAUDE_PLUGIN_ROOT && CDPATH="$work" TMPDIR="$work/tfire" kp/hooks/context-watch ) 2>/dev/null)"
 case "$out" in *"75%"*) ok "run by a relative path with CDPATH set, the warn still fires" ;;
   *) bad "CDPATH" "the hook went silent with CDPATH set: $out" ;; esac
 rm -f "$work/kp"
@@ -1075,7 +1145,7 @@ case "$out" in *deny*execute-plan*'keel plan status'*'carry on'*)
 # render, or the plan run resumes from a summary instead of its `next:` line. The stop marker goes
 # at PreCompact, so a later stop in the same session starts fresh rather than being released by
 # the first stop's handoff.
-statedir="${TMPDIR:-/tmp}/keel-context-watch-$EUID"
+statedir="$work/tfire/keel-context-watch-$EUID"
 sess="plan-run-$$"
 rm -f "$statedir/$sess.stop"
 fire PreToolUse "$work/stop.jsonl" "$work" Bash "$sess" >/dev/null
@@ -1283,7 +1353,7 @@ got="$(usage "$fresh" 1)"
 [ "$got" = claude ] && ok "a transcript with no assistant turn yet is recognised, not unsupported" \
   || bad "a transcript with no assistant turn yet is recognised" "got $got"
 err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"s-fresh"}' \
-  "$fresh" "$work" | python3 "$LIB" hook 2>&1 >/dev/null)"
+  "$fresh" "$work" | TMPDIR="$work/tfire" python3 "$LIB" hook 2>&1 >/dev/null)"
 [ -z "$err" ] && ok "and the hook says nothing about it" \
   || bad "and the hook says nothing about it" "stderr was: $err"
 rm -f "$fresh"
@@ -1338,7 +1408,7 @@ got="$(python3 -c 'import sys;sys.path.insert(0,"lib");import context_watch as c
 bad_t="$work/unsupported.jsonl"
 printf '{"type":"something-else","payload":{"nope":1}}\n' > "$bad_t"
 err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"s-unsup"}' \
-  "$bad_t" "$work" | python3 "$LIB" hook 2>&1 >/dev/null)"
+  "$bad_t" "$work" | TMPDIR="$work/tfire" python3 "$LIB" hook 2>&1 >/dev/null)"
 printf '%s' "$err" | grep -q 'watchdog inactive' \
   && ok "an unparseable transcript is reported, not silently measured as zero" \
   || bad "unsupported is surfaced" "stderr was: ${err:-<empty>}"
@@ -1637,7 +1707,7 @@ sys.argv = [lib, "hook"]
 runpy.run_path(lib, run_name="__main__")
 PY3
 err="$(printf '{"hook_event_name":"PreCompact","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
-  "$work/stop.jsonl" "$work" "$sess" | python3 -c "$refuse" "$LIB" 2>&1 >/dev/null)"
+  "$work/stop.jsonl" "$work" "$sess" | TMPDIR="$work/tfire" python3 -c "$refuse" "$LIB" 2>&1 >/dev/null)"
 rc=$?
 case "$err" in *'keel context-watch'*'stop marker'*)
     ok "a stop marker PreCompact can neither remove nor touch is named on stderr" ;;
@@ -1875,7 +1945,7 @@ rc=$?
 stored=no
 [ -f "/tmp/keel-context-watch-$EUID/$sess.measure" ] && stored=tmp
 [ -f "$work/xdg-empty/cache/keel-context-watch/$sess.measure" ] && stored=xdg
-rm -f "/tmp/keel-context-watch-$EUID/$sess.measure"
+rm -f "/tmp/keel-context-watch-$EUID/$sess".{measure,compact,window,stop}
 rmdir "/tmp/keel-context-watch-$EUID" 2>/dev/null
 [ "$rc" -eq 0 ] && [ "$stored" != no ] && [ -z "$(ls -A "$work/scratch")" ] \
   && ok "an empty TMPDIR puts the state under /tmp, not in the current directory" \

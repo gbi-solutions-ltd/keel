@@ -239,7 +239,8 @@ case "$out" in *Traceback*) bad "auto-compact window" "a malformed source printe
 rm -f "$k/.claude/settings.local.json"
 
 # The two user-level sources: the user settings file under HOME, and settings.json in
-# CLAUDE_CONFIG_DIR where that is set, here on the one command alone. The path is built from parts.
+# CLAUDE_CONFIG_DIR where that is set, here on the one command alone. The user settings file sits
+# under the scoped home, $kw/home, never the real one, and its path is built from parts.
 mkdir -p "$kw/home/.claude" "$kw/conf"
 usersettings="$kw/home/.claude/settings.json"
 printf '{"autoCompactWindow":700000}\n' > "$usersettings"

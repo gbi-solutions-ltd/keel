@@ -834,6 +834,42 @@ case "$rc|$out" in 124\|*|142\|*) bad "settings reader" "doctor did not finish w
   *"not enabled: keel@gbi"*) bad "settings reader" "doctor stopped reading the user scope beside a FIFO" ;;
   *"not enabled: typescript-lsp"*) ok "doctor passes over a settings file that is a FIFO and reads the others" ;;
   *) bad "settings reader" "doctor reported no plugin beside a FIFO: exit $rc, $out" ;; esac
+
+# The same FIFO with a writer that has filled it, enabling typescript-lsp. With no writer, as above,
+# the read finds nothing and the JSON fails, so the regular-file rule is not what passes it over.
+# Here the writer opens the FIFO for reading and writing, so the JSON waits in it before doctor
+# opens it, and only the rule refuses it. The writer is released when the case ends, and exits by
+# itself after 90 seconds besides.
+python3 -c 'import os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR)
+os.write(fd, b"{\"enabledPlugins\": {\"typescript-lsp@claude-plugins-official\": true}}")
+open(sys.argv[2], "w").close()
+time.sleep(90)' "$pq/.claude/settings.json" "$pq/filled" &
+pq_writer=$!
+n=0; while [ ! -e "$pq/filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+( cd "$pq" && "${pq_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW \
+    CLAUDE_CONFIG_DIR="$pq/userconf" HOME="$pq/home" TMPDIR="$pq/tmp" "$KEEL" doctor \
+    > "$pq/doctor.out" 2>&1 ); rc=$?
+kill "$pq_writer" 2>/dev/null; wait "$pq_writer" 2>/dev/null
+out="$(cat "$pq/doctor.out")"
+case "$rc|$out" in 124\|*|142\|*) bad "settings reader" "doctor did not finish with a filled FIFO: exit $rc" ;;
+  *"not enabled: typescript-lsp"*) [ -e "$pq/filled" ] \
+      && ok "doctor counts no plugin a filled FIFO for its settings file enables" \
+      || bad "settings reader" "the writer never filled the FIFO" ;;
+  *) bad "settings reader" "doctor counted a plugin a filled FIFO enables: exit $rc, $out" ;; esac
+
+# Only a settings file of at most 1 MiB is read. One byte over, valid JSON throughout and enabling
+# typescript-lsp, so only the size can pass it over.
+rm -f "$pq/.claude/settings.json"
+python3 -c 'import json, sys
+body = {"enabledPlugins": {"typescript-lsp@claude-plugins-official": True}, "pad": ""}
+body["pad"] = "p" * (1048576 - len(json.dumps(body)) + 1)
+sys.stdout.write(json.dumps(body))' > "$pq/.claude/settings.json"
+out="$( cd "$pq" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW \
+    CLAUDE_CONFIG_DIR="$pq/userconf" HOME="$pq/home" TMPDIR="$pq/tmp" "$KEEL" doctor 2>&1 )"
+case "$(wc -c < "$pq/.claude/settings.json" | tr -d ' ')|$out" in
+  1048577\|*"not enabled: typescript-lsp"*) ok "doctor counts no plugin a settings file over 1 MiB enables" ;;
+  *) bad "settings reader" "doctor read a settings file of 1 MiB and a byte: $(printf '%s\n' "$out" | grep -i plugin)" ;; esac
 rm -rf "$pq"
 
 # plugins.excluded was declared so a project had somewhere to record the decision, and nothing

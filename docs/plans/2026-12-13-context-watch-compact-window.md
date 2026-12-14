@@ -985,14 +985,14 @@ by Bernard.
 `tests/test-keel-3.sh`, `tests/test-keel-4.sh`, `tests/test-keel-5.sh` and
 `tests/test-keel-fleet.sh` pass, and behaviour 1's and 3's runs pass as described.
 
-- [ ] **Step 12.1: Build it**
+- [x] **Step 12.1: Build it**
 
 Behaviours 1 to 3 change the harness of the tests, not a product behaviour: show each problem first
 (behaviour 1: the doctor line in a run with the sentinel exported names 123000; behaviour 3: the run
 with `KEEL_CONTEXT_WINDOW=999999` exported fails), then fix it and show the same runs pass. Run the
 profile's lint command and `tests/supply-chain-scan.sh`. Run no `tests/run-tests.sh`.
 
-- [ ] **Step 12.2: Hand over**
+- [x] **Step 12.2: Hand over** Note: rounds: 2; routing: inherit; loop: light
 
 ```bash
 git add tests/keel-test-lib.sh tests/test-context-watch.sh tests/test-keel-3.sh tests/test-keel-4.sh \

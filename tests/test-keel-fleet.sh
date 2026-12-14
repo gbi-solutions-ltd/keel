@@ -23,6 +23,12 @@ printf '#!/bin/sh\necho "%s (Claude Code)"\n' \
   "$(bash -c ". '$ROOT/lib/harness/resolve.sh'; harness_min_version")" > "$KEEL_CLAUDE"
 chmod +x "$KEEL_CLAUDE"
 export KEEL_CLAUDE
+# Scoped as tests/keel-test-lib.sh scopes it, and for the same reason: doctor names the auto-compact
+# window, so the person's own variable is removed and CLAUDE_CONFIG_DIR names an empty directory.
+unset CLAUDE_CODE_AUTO_COMPACT_WINDOW
+CLAUDE_CONFIG_DIR="$(dirname "$KEEL_CLAUDE")/config"
+mkdir -p "$CLAUDE_CONFIG_DIR"
+export CLAUDE_CONFIG_DIR
 
 a="$(mktemp -d)"; [ -d "$a" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; ( cd "$a" && "$KEEL" new proj --stack minimal >/dev/null 2>&1 )
 repo_a="$a/proj"
