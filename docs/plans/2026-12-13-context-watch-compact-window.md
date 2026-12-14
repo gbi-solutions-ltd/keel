@@ -16,7 +16,7 @@
 **Suite checkpoints:** every 3 tasks
 **Commits that ask:** tasks 1, 2, 3, 4, 5, 6 and 7 (`lib/context_watch.py`, a `hard_block_paths` entry). Task 3a stages no sensitive path.
 **Delivery:** pull-request
-**Suite start:** pass at 8cad167
+**Suite start:** pass at 5354304
 **Concurrent batches:** none. `keel plan batches` runs every task alone: every task modifies `lib/context_watch.py`, each depends on the one before, and no Files block is in the strict form.
 
 ## Global constraints
