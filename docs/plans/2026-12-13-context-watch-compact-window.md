@@ -940,6 +940,8 @@ by Bernard.
 - Modify: `tests/test-context-watch.sh` (`fire` and `fire_cw`; comments)
 - Modify: `tests/test-keel-3.sh` (the "built from parts" comment)
 - Modify: `tests/test-keel-4.sh` (behaviours 6 and 7, beside task 8's doctor case)
+- Modify: `tests/test-keel-fleet.sh` (scoped as the library is: its `keel doctor --json --fast` reaches
+  `compact-window`, and it does not source `tests/keel-test-lib.sh`)
 
 **Docs searched:** "NFR-04", "real user". Hit not listed: the PRD's NFR-04, which this makes true.
 
@@ -990,7 +992,8 @@ profile's lint command and `tests/supply-chain-scan.sh`. Run no `tests/run-tests
 - [ ] **Step 12.2: Hand over**
 
 ```bash
-git add tests/keel-test-lib.sh tests/test-context-watch.sh tests/test-keel-3.sh tests/test-keel-4.sh
+git add tests/keel-test-lib.sh tests/test-context-watch.sh tests/test-keel-3.sh tests/test-keel-4.sh \
+        tests/test-keel-fleet.sh
 git status --porcelain
 ```
 
