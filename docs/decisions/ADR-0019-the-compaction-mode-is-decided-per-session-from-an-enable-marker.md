@@ -60,3 +60,13 @@ developer. One developer's upgrade would switch the mode for a teammate still on
 2026-12-14, by Bernard, before any code: keel has no `upgrade` command and `keel doctor` had no
 `--fix`. The enabling commands are `keel init`, `keel new` and a new `keel doctor --fix`, which
 makes only this repair. Where the Decision above says `keel upgrade`, read `keel new`.
+
+2026-12-14, by Bernard, after the plan review and before any code: **the session's start is the
+Claude Code process's start, not the transcript's first timestamp.** A process started before the
+window was written keeps the 1M window it switched to (P22) across `/clear`, which starts a new
+transcript in the same process, and across a session left idle at its first prompt, whose transcript
+is created only then; keyed on the transcript, both would take the new mode and compact near 967K
+with no stop. Hooks receive `CLAUDE_PID`, the Claude Code process, whose start `ps -o lstart=` gives
+(probe P25). The mode is new when the marker's time is at or before that start; no `CLAUDE_PID`, or a
+start that cannot be read, decides the old mode. The marker is keyed on the project's real path
+(`pwd -P`, `os.path.realpath`), so a symlinked path or a session started in it reads the same marker.

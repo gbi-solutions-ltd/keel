@@ -16,7 +16,8 @@ The watchdog gains a second mode. A keel command (`init`, `new`, or `doctor --fi
 Claude Code 2.1.329 or later writes a 300000 `autoCompactWindow` into the developer's
 `.claude/settings.local.json` where they have no window of their own, and writes an **enable
 marker** with the time into keel's per-user state directory. Every hook then asks one question per
-session, once: does the marker exist, and did this session's transcript begin after it? If yes, the
+session, once: does the marker exist, and did this session's Claude Code process (`CLAUDE_PID`)
+start after it? (ADR-0019, Amended.) If yes, the
 session is in the new mode: one warning per compaction cycle on prompts and tool calls, no stop, no
 handoff, summary instructions at PreCompact and the plan's place restored after compaction. If no,
 the session behaves exactly as after PR #24. The plan in progress is found in the session's own
@@ -39,7 +40,7 @@ transcript.
 
 1. **Enable marker plus session start, chosen.** The command that writes the window already runs
    `claude --version`, so it records the result as a marker with the time; a hook compares the
-   session's first transcript timestamp with the marker's time. Cost: one state file per developer
+   Claude Code process's start (`CLAUDE_PID`) with the marker's time (ADR-0019, Amended; first written as the transcript's first timestamp). Cost: one state file per developer
    and repository, and one transcript line read per session. It forecloses a hook ever noticing a
    Claude Code upgrade on its own: a developer who upgrades gets the new mode at their next
    `keel doctor --fix`, not before. Wrong if sessions routinely outlive a Claude Code downgrade.
@@ -84,7 +85,7 @@ flowchart LR
 |---|---|---|---|
 | `bin/keel` auto-compact enable (in `init`, `new`, `doctor --fix`) | Check the version against 2.1.329; where the developer has no window (`compact-window` reports source `default` and no per-model line, and the variable is unset), add `autoCompactWindow: 300000` to `.claude/settings.local.json`, keeping every other key, refusing a file that is not a JSON object or not git-ignored; write the enable marker; print the restart notice | FR-01, FR-02, FR-12, FR-15, NFR-01 | doctor's version check, `compact-window` |
 | `bin/keel doctor` mode report | Report the mode, window, compaction point and who set it; remove the marker when the version has fallen below 2.1.329; name a leftover handoff once | FR-11, FR-12, FR-14 | the enable marker |
-| `_mode(session, transcript, cwd)` in `lib/context_watch.py` | `new` when the marker for `cwd` exists and the transcript's first timestamp is at or after its time, and `KEEL_CONTEXT_HANDOFF` is not `on`; otherwise `old`. Decided once per session and kept in the session's `mode` state file | FR-04, FR-06, FR-13, FR-15 | marker, transcript |
+| `_mode(session, transcript, cwd)` in `lib/context_watch.py` | `new` when the marker for `cwd` exists and the Claude Code process (`CLAUDE_PID`) started at or after its time, and `KEEL_CONTEXT_HANDOFF` is not `on`; otherwise `old`. Decided once per session and kept in the session's `mode` state file | FR-04, FR-06, FR-13, FR-15 | marker, transcript |
 | Warning, new mode | At 70% of the compaction point, one paragraph as `additionalContext` on `UserPromptSubmit` and `PreToolUse`, never a decision (PostToolUse is not registered: PreToolUse already runs on every tool call, and a second hook process per call costs more than it adds); the session's `warned` state file holds it once per cycle and is cleared when a measurement falls below the threshold again (after compaction) | FR-03, FR-04, NFR-02 | `_cached_measure` |
 | PreCompact, new mode | Print summary instructions, under 10,000 characters: the plan and its next step where one is found, decisions not yet in an ADR or artifact, the files being changed. Write no handoff | FR-05, FR-09 | plan finder |
 | SessionStart `compact`, new mode | `hooks/context-watch` gains a SessionStart registration with matcher `compact` in `hooks/hooks.json`, since `hooks/session-start` reads no stdin and runs no python by design. Add the plan file and `keel plan status <plan>` where one is found; name no handoff | FR-05, FR-10 | plan finder |
@@ -171,7 +172,7 @@ that fails or exceeds 5 seconds, drops that part and keeps the rest.
 
 | Failure | Detection | Behaviour | Recovery |
 |---|---|---|---|
-| A session started before the write | transcript start before marker time | old mode for that session (closed: it keeps the stop) | restart, as the command said |
+| A session started before the write | Claude Code process started before marker time | old mode for that session (closed: it keeps the stop) | restart, as the command said |
 | Claude Code downgraded below 2.1.329 after enabling | doctor's version check | new sessions keep the new mode until doctor runs; the window may be ignored, so compaction comes at the default with only a warning | doctor removes the marker and says so |
 | Folder not trusted, so Claude Code ignores the local file (CON-07) | not detectable by keel | new mode, warned at 70% of 267K while compaction comes at 367K: early, never late | none needed |
 | Developer edits or removes keel's window | `compact_window` reads what is there | the point follows the file; mode unchanged | doctor reports the source |
