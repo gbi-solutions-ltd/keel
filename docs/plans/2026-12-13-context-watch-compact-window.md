@@ -928,6 +928,10 @@ by Bernard.
    doctor` reports no plugins enabled from it; both bounded by a time limit, the writer released.
 7. Doctor's 1 MiB rule is pinned (mutant M10 survived). Example: a project `.claude/settings.json`
    over 1,048,576 bytes enabling a plugin: `keel doctor` does not count that plugin as enabled.
+8. Task 9's two untested guards are pinned (task 9 review, mutants survived). Example: a `compact`
+   state file `<inode> <size> -5` for the scanned transcript is ignored and the scan returns the
+   transcript's real largest; `_compaction_window(path)` with no session writes no `nosession.compact`
+   and returns the same result twice.
 
 **Done when:** `tests/test-context-watch.sh`, `tests/test-keel.sh`, `tests/test-keel-2.sh`,
 `tests/test-keel-3.sh`, `tests/test-keel-4.sh`, `tests/test-keel-5.sh` and
