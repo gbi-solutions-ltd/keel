@@ -533,7 +533,7 @@ Run: `tests/validate-citations.sh` and `tests/test-context-watch.sh`. Expected: 
 Run the profile's lint command. Run no `tests/run-tests.sh` (the coordinator runs the plan-end
 checkpoint after this task). Expected: PASS.
 
-- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
+- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; suite: red at tree c1b765c6c76972c15314978ea060c878353ff9e6, tests/test-keel-4.sh "bin/keel names no harness outside lib/harness/ and its comments" on task 5's `.claude/*)` doctor case arm; repaired by task 6a
 
 ```bash
 git add lib/context_watch.py bin/keel templates/profile.schema.json docs/profile-keys.md \
@@ -544,6 +544,50 @@ git status --porcelain
 
 Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
 `git commit -s -m "docs(context-watch): the thresholds are taken of the auto-compact window"`.
+Paste the `git status --porcelain` output into your report.
+
+### Task 6a: Name no harness path in the doctor's case arm
+
+**Task 6a added:** 2026-12-14, from the task-6 suite checkpoint (red at tree c1b765c), decided by
+the coordinator.
+**Story:** S-05
+**Files:**
+- Modify: `bin/keel` (the doctor's auto-compact source `case`, arm `.claude/*)`)
+
+**Docs searched:** none: the doctor's output does not change.
+
+**Interfaces:** none.
+
+**Depends on:** task 6
+
+**Behaviours:**
+
+1. `bin/keel` names no harness outside comments. Example: `tests/test-keel-4.sh` passes "bin/keel
+   names no harness outside lib/harness/ and its comments", which fails today on
+   `.claude/*) acwsrc="from autoCompactWindow in $acwsrc" ;;`. Match the two project settings
+   sources by their file names instead (`*settings.local.json|*settings.json)`), ahead of the
+   "user settings" and "CLAUDE_CONFIG_DIR settings" arms, which those patterns do not match.
+2. The doctor line is unchanged. Example: task 5's cases in `tests/test-keel-3.sh` still pass,
+   including the line naming ".claude/settings.json" for `autoCompactWindow` 300000.
+3. `bin/keel` keeps its line count, since records cite it by line.
+
+**Done when:** `tests/test-keel-4.sh` and `tests/test-keel-3.sh` pass.
+
+- [ ] **Step 6a.1: Repair it**
+
+Run `tests/test-keel-4.sh` and quote the failing case; change the arm; run both Done-when files,
+the profile's lint command and `tests/validate-citations.sh`. Run no `tests/run-tests.sh`.
+Expected: FAIL before, PASS after.
+
+- [ ] **Step 6a.2: Hand over**
+
+```bash
+git add bin/keel
+git status --porcelain
+```
+
+Stage exactly that path and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "fix(doctor): name no harness path in the auto-compact source case"`.
 Paste the `git status --porcelain` output into your report.
 
 ### Task 7: The review follow-ups from tasks 2 to 4
@@ -560,7 +604,7 @@ the coordinator.
 
 **Interfaces:** none new.
 
-**Depends on:** task 6
+**Depends on:** task 6a
 
 **Behaviours:**
 
@@ -581,8 +625,14 @@ the coordinator.
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW=1500000` and an event reporting 2000000: the cached window is
    1000000.
 7. `compact_window`'s docstring keeps the file's indentation and wraps at 100 columns, as
-   `docs/standards.md` requires. Example: no line of that docstring is longer than 100 characters or
-   starts at column 0.
+   `docs/standards.md` requires, and the file keeps its line count, since records cite
+   `lib/context_watch.py` by line (task 6 kept it line-neutral for the same reason). Example: no
+   line of that docstring is longer than 100 characters or starts at column 0, and
+   `tests/validate-citations.sh` prints OK.
+9. The module header's I/O sentence is complete (task 6 review, should fix): it also names the
+   handoff read and that the `.measure`, `.stop` and `.window` state files are both read and
+   written, still within the header's present line count. Example: the sentence names "handoff"
+   twice, as read and as written.
 8. `keel doctor` names the two user-level sources. Example: with `autoCompactWindow` 700000 in the
    user settings file under a scoped `HOME`, the doctor line contains "700000" and names the user
    settings file; with `CLAUDE_CONFIG_DIR=<dir>` set on that command alone and 800000 in
@@ -594,7 +644,7 @@ the coordinator.
 
 Follow `keel:tdd` for behaviours 1 to 6 and 8: each guard already exists, so each case is expected to pass
 on arrival; prove each can fail by breaking its guard once, watching the case go red, and restoring
-the file, and quote those runs. Then rewrap the docstring for behaviour 7.
+the file, and quote those runs. Then rewrap the docstring for behaviour 7 and complete the header sentence for behaviour 9.
 Run: `tests/test-context-watch.sh`
 Expected: PASS on arrival for behaviours 1 to 6, and FAIL under each guard's mutation. Expected
 after: PASS.
