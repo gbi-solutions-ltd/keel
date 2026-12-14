@@ -653,7 +653,7 @@ Run the profile's lint command and `tests/validate-citations.sh`, repairing any 
 by a phrase rather than a line and staging that file too. Run no `tests/run-tests.sh` (suite
 checkpoints). Expected: PASS.
 
-- [x] **Step 7.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
+- [x] **Step 7.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; suite: pass at tree 725ddbea3ce71238de4c81362b96f542508fd469
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh tests/test-keel-3.sh
