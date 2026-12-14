@@ -256,24 +256,143 @@ Scenario: the record is current
   Then its Unreleased section has one line for this change
 ```
 
+### S-07 Read each source as Claude Code reads it
+
+| | |
+|---|---|
+| Kind | fix |
+| Satisfies | FR-05 |
+| Size | S |
+| Depends on | S-02 |
+| Status of requirement | FR-05 inferred (revised 2026-12-14 from the PRD's section 14 probes) |
+
+**As a** developer whose settings hold a value Claude Code ignores
+**I want** the watchdog to ignore it too
+**So that** it measures against the window my session actually compacts at
+
+**Acceptance criteria**
+
+```gherkin
+Scenario: a string in a settings file is skipped
+  Given autoCompactWindow "300k" in .claude/settings.local.json and nothing else
+  Then the auto-compact window of a 1M session is the 400000 default
+
+Scenario: a whole float is read
+  Given autoCompactWindow 300000.0 in .claude/settings.local.json
+  Then the auto-compact window is 300000
+
+Scenario: a fraction or a value under the minimum is skipped
+  Given autoCompactWindow 300000.7, or 99999, in .claude/settings.local.json and 500000 in .claude/settings.json
+  Then the auto-compact window is 500000
+
+Scenario: the variable under the minimum is raised
+  Given CLAUDE_CODE_AUTO_COMPACT_WINDOW=50k
+  Then the auto-compact window is 100000
+```
+
+### S-08 Read the window saved per model
+
+| | |
+|---|---|
+| Kind | fix |
+| Satisfies | FR-04 (per-model values), FR-11, FR-12 (per-model values) |
+| Size | M |
+| Depends on | S-07 |
+| Status of requirement | FR-04 confirmed (per-model order inferred), FR-11 inferred, FR-12 inferred |
+
+**As a** developer who set `/autocompact`, which saves per model
+**I want** the watchdog to see that choice
+**So that** the stop comes before my compaction
+
+**Acceptance criteria**
+
+```gherkin
+Scenario: a per-model value in the user settings
+  Given modelSettings {"claude-opus-5-5": {"autoCompactWindow": 250000}} in the user settings file and a claude-opus-5-5 transcript
+  Then the auto-compact window is 250000
+
+Scenario: a file's per-model value beats its top-level one
+  Given modelSettings claude-opus-5-5 280000 and autoCompactWindow 300000 in .claude/settings.local.json
+  Then the auto-compact window is 280000
+
+Scenario: a nearer file's top-level value beats a farther per-model one
+  Given autoCompactWindow 300000 in .claude/settings.local.json and modelSettings claude-opus-5-5 250000 in the user settings file
+  Then the auto-compact window is 300000
+
+Scenario: keys match as Claude Code matches them
+  Given a per-model key "Claude-Opus-5-5", "claude-opus-5-5[1m]" or "opus"
+  Then it applies to a claude-opus-5-5 transcript
+  And a key "sonnet" does not
+
+Scenario: an unusable per-model value falls through
+  Given modelSettings claude-opus-5-5 90000 and autoCompactWindow 300000 in one file
+  Then the auto-compact window is 300000
+
+Scenario: doctor names a per-model value
+  Given modelSettings claude-opus-5-5 250000 in .claude/settings.json
+  When keel doctor runs
+  Then a line names claude-opus-5-5, 250000 and .claude/settings.json
+```
+
+### S-09 Take the thresholds of the point where compaction fires
+
+| | |
+|---|---|
+| Kind | fix |
+| Satisfies | FR-01 (revised), FR-10, FR-12 (compaction point), FR-09 |
+| Size | M |
+| Depends on | S-08 |
+| Status of requirement | FR-01 confirmed (revised 2026-12-14), FR-10 inferred, FR-12 inferred, FR-09 inferred |
+
+**As a** developer with a window under about 220K
+**I want** the stop to come before compaction
+**So that** the watchdog still has a chance to act
+
+**Acceptance criteria**
+
+```gherkin
+Scenario: a 1M session with no setting
+  Given a 1M session with no setting and no compaction
+  Then the measurement window is 367000, warned from 256900 and stopped from 311950
+
+Scenario: a small window
+  Given autoCompactWindow 200000
+  Then the measurement window is 167000 and a session at 145000 tokens is stopped
+
+Scenario: a recorded compaction is not reduced again
+  Given an automatic compaction recorded at preTokens 367000 and no setting
+  Then the measurement window is 367000
+
+Scenario: KEEL_CONTEXT_WINDOW is used as set
+  Given KEEL_CONTEXT_WINDOW=500000
+  Then the measurement window is 500000
+
+Scenario: doctor names the compaction point
+  When keel doctor runs with no setting
+  Then its auto-compact line names 400000 and the compaction point 367000
+```
+
 ## Coverage
 
 | Requirement | Status | Stories |
 |---|---|---|
-| FR-01 | confirmed | S-01 |
+| FR-01 | confirmed | S-01, S-09 |
 | FR-02 | inferred | S-04 |
 | FR-03 | inferred | S-04 |
-| FR-04 | confirmed | S-01, S-02, S-03 |
-| FR-05 | inferred | S-02 |
+| FR-04 | confirmed | S-01, S-02, S-03, S-08 |
+| FR-05 | inferred | S-02, S-07 |
 | FR-06 | confirmed | S-01 |
 | FR-07 | confirmed | S-01 |
 | FR-08 | inferred | S-05 |
-| FR-09 | inferred | S-06 |
+| FR-09 | inferred | S-06, S-09 |
+| FR-10 | inferred | S-09 |
+| FR-11 | inferred | S-08 |
+| FR-12 | inferred | S-08, S-09 |
 | NFR-01 | inferred | S-02, S-03 |
 | NFR-02 | inferred | S-01, S-04 |
 | NFR-03 | inferred | S-02 |
 | NFR-04 | author-added | S-01, S-02 |
 | NFR-05 | author-added | S-01 |
 
-Forward: 14 of 14 FR and NFR rows are covered. Backward: every story's `Satisfies` names a requirement in the PRD. No CON row
+Forward: 17 of 17 FR and NFR rows are covered (S-07 to S-09 and FR-10 to FR-12 added 2026-12-14). Backward: every story's `Satisfies` names a requirement in the PRD. No CON row
 needs a story: CON-01 to CON-03 are facts the design works within.
