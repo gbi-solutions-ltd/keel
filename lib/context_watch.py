@@ -211,6 +211,11 @@ def _positive_int(value):
     return None
 
 
+def _env_window():
+    """KEEL_CONTEXT_WINDOW as a positive int, or None where it is unset or not one."""
+    return _positive_int(os.environ.get("KEEL_CONTEXT_WINDOW", "").strip())
+
+
 def window_for(model, observed=0, configured=None):
     """The full context window, inferred where no tool event has reported one.
 
@@ -245,7 +250,7 @@ def window_for(model, observed=0, configured=None):
     The residual error is now the other way round: a configured window larger than the true one
     cannot be corrected downward, because occupancy proves a lower bound and never an upper one.
     """
-    env = _positive_int(os.environ.get("KEEL_CONTEXT_WINDOW", "").strip())
+    env = _env_window()
     if env is not None:
         return min(env, LONG_WINDOW)
 
@@ -264,8 +269,8 @@ def parse_window(value):
 
     These are the forms Claude Code reads for its auto-compact window, so a value it would use is
     used here too, and one it would ignore is ignored. `bool` is excluded because it is an `int`.
-    ASCII digits only: `str.isdigit` passes "²", which `int` then refuses with a traceback, and the
-    watchdog must stay silent on a bad value.
+    ASCII digits only: `isascii()` keeps out the non-ASCII digits `str.isdigit` passes and `int`
+    would accept, such as "١٢", which `int` reads as 12.
     """
     if isinstance(value, bool):
         return None
@@ -314,7 +319,7 @@ def _read_settings(path):
 
 
 def _settings_window(path):
-    """autoCompactWindow from one settings file, or None where _read_settings gives none."""
+    """One settings file's autoCompactWindow, read by parse_window, or None."""
     settings = _read_settings(path)
     return parse_window(settings.get("autoCompactWindow")) if settings else None
 
@@ -322,11 +327,11 @@ def _settings_window(path):
 def _compaction_window(path, session=None):
     """The largest preTokens of the main thread's automatic compactions, or None.
 
-    An automatic compaction fires where Claude Code's window is, so the context it started from is
-    that window. A manual one fires wherever the person chose, so it says nothing about the window.
-    The largest wins because compaction fires once the context passes the window, never before it.
-    Lines are checked for the substring before they are parsed, so a long transcript costs one pass
-    of string checks; this runs only where the measurement cache misses.
+    An automatic compaction fires at or below Claude Code's window, so the context it started from
+    is a lower bound on that window, and the largest seen is the closest one. A manual one fires
+    wherever the person chose, so it says nothing about the window. Lines are checked for the
+    substring before they are parsed, so a long transcript costs one pass of string checks; this
+    runs only where the measurement cache misses.
 
     With a session, the scan starts where the session's last one stopped. Its `compact` state file
     holds `<inode> <offset> <largest>`: the offset is the end of the last complete line, so a torn
@@ -366,7 +371,7 @@ def _compaction_window(path, session=None):
                     continue
                 pre = meta.get("preTokens")
                 # bool is an int, and True would read as a one token window.
-                if isinstance(pre, int) and not isinstance(pre, bool) and pre > 0:
+                if isinstance(pre, int) and not isinstance(pre, bool):
                     best = max(best, pre)
     except OSError:
         return None
@@ -640,7 +645,7 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
     if full is None and remember:
         full = _read_window(remember)
     window = window_for(model, observed=tokens, configured=configured)
-    if _positive_int(os.environ.get("KEEL_CONTEXT_WINDOW", "").strip()) is None:
+    if _env_window() is None:
         window = compact_window(full or window, path, cwd, session_id)[0]
     if cache:
         try:
@@ -945,9 +950,11 @@ def main(argv):
     # came back as 10% of 1M rather than 50% of 200k. The hook does not have this problem because
     # Claude Code hands it the session's own cwd.
     #
-    # With no project named, the window comes from the transcript alone. That is the conservative
-    # answer and the one observation corrects upward, so the failure mode is an early warning rather
-    # than a session that is never warned at all.
+    # With no project named, the full window comes from the transcript alone. That is the
+    # conservative answer and the one observation corrects upward, so the failure mode is an early
+    # warning rather than a session that is never warned at all. The thresholds are taken of the
+    # measurement window, as the hook's are: compact_window of the full window, reading no project
+    # settings where no project is named.
     project = None
     if cmd == "measure" and len(argv) > 3:
         project = argv[3]
@@ -957,6 +964,8 @@ def main(argv):
     if project:
         configured = (_profile(project).get("gates") or {}).get("context_window")
     window = window_for(model, observed=tokens, configured=configured)
+    if _env_window() is None:
+        window = compact_window(window, path, cwd=project)[0]
     if cmd == "measure":
         pct = int(100 * tokens / window) if window else 0
         print("%d %d %d %s" % (tokens, window, pct, model or "unknown"))

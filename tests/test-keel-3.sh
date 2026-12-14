@@ -215,6 +215,20 @@ line="$(acw_doctor KEEL_CONTEXT_WINDOW=500000)"
 case "$line" in *"auto-compact window 400000"*KEEL_CONTEXT_WINDOW*) ok "doctor says KEEL_CONTEXT_WINDOW overrides the auto-compact window" ;;
   *) bad "auto-compact window" "KEEL_CONTEXT_WINDOW not named on the line: '$line'" ;; esac
 
+# The line is worked out as for a 1M session, so it says so rather than overstate a 200K one.
+line="$(acw_doctor)"
+case "$line" in *"for a 1M session"*) ok "doctor's auto-compact line says it is for a 1M session" ;;
+  *) bad "auto-compact window" "the line does not say it is for a 1M session: '$line'" ;; esac
+
+# The watchdog reads a KEEL_CONTEXT_WINDOW that is not a positive number as unset, so doctor does too.
+for zero in 0 000; do
+    out="$( cd "$k" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$kw/home" \
+        KEEL_CONTEXT_WINDOW="$zero" "$KEEL" doctor 2>&1 )"
+    case "$out" in *"from KEEL_CONTEXT_WINDOW"*|*"KEEL_CONTEXT_WINDOW overrides"*)
+        bad "doctor window" "KEEL_CONTEXT_WINDOW=$zero named as an override: $(printf '%s\n' "$out" | grep KEEL_CONTEXT_WINDOW)" ;;
+      *) ok "doctor treats KEEL_CONTEXT_WINDOW=$zero as unset" ;; esac
+done
+
 # A malformed variable or settings file is passed over, never a traceback.
 printf '{' > "$k/.claude/settings.local.json"
 out="$( cd "$k" && env -u KEEL_CONTEXT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$kw/home" \

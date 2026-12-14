@@ -58,20 +58,31 @@ printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
 # under $HOME, whatever state the shared TMPDIR is in.
 export XDG_CACHE_HOME="$work/xdg/cache"
 
+# The measure and handoff commands read the auto-compact window from the variable and the settings
+# files, so they run as fire does: the person's own variable, config directory and home kept out.
+lib() {   # lib <command> <args...>: lib/context_watch.py, scoped like fire
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" python3 "$LIB" "$@"
+}
+
 # ---- the arithmetic --------------------------------------------------------
 
 transcript "$work/t50.jsonl" 100000
-read -r tok win pct _ < <("$LIB" measure "$work/t50.jsonl" 2>/dev/null || python3 "$LIB" measure "$work/t50.jsonl")
+read -r tok win pct _ < <(lib measure "$work/t50.jsonl")
 [ "$tok" = "100001" ] && ok "occupancy sums the cache fields, not input_tokens alone" \
   || bad "measure" "got $tok tokens, want 100001"
 [ "$win" = "200000" ] && ok "the default window is 200k" || bad "measure" "window $win"
 [ "$pct" = "50" ] && ok "50 percent of a 200k window is reported as 50" || bad "measure" "pct $pct"
 
 # A million-token session must not be told it is at 500%.
+#
+# Changed when measure moved to the measurement window, as the hook reports: a 1m full window is
+# measured against its 400k auto-compact window, so 1000000 and 10 percent became 400000 and 25. A
+# 200k full window would still give 200000, so 400000 still proves the 1m model was recognised.
 transcript "$work/t1m.jsonl" 100000 'claude-opus-5[1m]'
-read -r _ win1m pct1m _ < <(python3 "$LIB" measure "$work/t1m.jsonl")
-[ "$win1m" = "1000000" ] && ok "a 1m model is recognised from the transcript" || bad "measure" "window $win1m"
-[ "$pct1m" = "10" ] && ok "the same usage against a 1m window is 10 percent" || bad "measure" "pct $pct1m"
+read -r _ win1m pct1m _ < <(lib measure "$work/t1m.jsonl")
+[ "$win1m" = "400000" ] && ok "a 1m model is recognised from the transcript" || bad "measure" "window $win1m"
+[ "$pct1m" = "25" ] && ok "the same usage against a 1m session's 400k window is 25 percent" \
+  || bad "measure" "pct $pct1m"
 
 # The failure a real transcript found, and the one that mattered most. A genuine 1M session records
 # its model as plain `claude-opus-5`: no marker, and no field anywhere naming the window. Measured
@@ -80,20 +91,24 @@ read -r _ win1m pct1m _ < <(python3 "$LIB" measure "$work/t1m.jsonl")
 #
 # Occupancy above a tier is proof the window is larger, because the API would have refused the
 # request otherwise. The correction only ever goes upward, so it cannot invent room that is absent.
+#
+# Changed when measure moved to the measurement window: the inferred 1m full window is measured
+# against its 400k auto-compact window, so the window asserted is 400000 rather than 1000000. A 200k
+# full window would give 200000, so 400000 still proves the 1m inference.
 transcript "$work/unmarked1m.jsonl" 400000 'claude-opus-5'
-read -r utok uwin upct _ < <(python3 "$LIB" measure "$work/unmarked1m.jsonl")
+read -r utok uwin upct _ < <(lib measure "$work/unmarked1m.jsonl")
 [ "$upct" -le 100 ] && ok "occupancy is never reported above 100 percent" \
   || bad "measure" "reported $upct%, which would stop the session permanently"
-[ "$uwin" = "1000000" ] && ok "a 1m session with no marker is inferred from what it has already used" \
+[ "$uwin" = "400000" ] && ok "a 1m session with no marker is inferred from what it has already used" \
   || bad "measure" "window $uwin for $utok observed tokens"
 
 # The correction must not run the other way. A small session stays on the conservative window, or the
 # watchdog silently stops protecting the sessions it was written for.
-read -r _ swin _ _ < <(python3 "$LIB" measure "$work/t50.jsonl")
+read -r _ swin _ _ < <(lib measure "$work/t50.jsonl")
 [ "$swin" = "200000" ] && ok "a session inside the default window is not promoted" || bad "measure" "window $swin"
 
 # An explicit setting beats both, which is the only mechanism that is actually correct.
-read -r _ cwin cpct _ < <(KEEL_CONTEXT_WINDOW=500000 python3 "$LIB" measure "$work/t50.jsonl")
+read -r _ cwin cpct _ < <(KEEL_CONTEXT_WINDOW=500000 lib measure "$work/t50.jsonl")
 [ "$cwin" = "500000" ] && [ "$cpct" = "20" ] && ok "an explicit window setting wins over both" \
   || bad "measure" "window $cwin pct $cpct"
 
@@ -183,13 +198,16 @@ grep -q 'min(window, LONG_WINDOW)' "$ROOT/lib/context_watch.py" \
 # 50% of 200k. The project has to be passed, never guessed.
 mkdir -p "$work/onem/.keel"
 printf '{"docs_root":"docs","gates":{"context_window":1000000}}\n' > "$work/onem/.keel/profile.json"
-got="$( cd "$work/onem" && env -u KEEL_CONTEXT_WINDOW python3 "$LIB" measure "$work/t50.jsonl" | awk '{print $2}' )"
+got="$( cd "$work/onem" && unset KEEL_CONTEXT_WINDOW && lib measure "$work/t50.jsonl" | awk '{print $2}' )"
 [ "$got" = "200000" ] && ok "measure ignores the profile of whatever directory it is run from" \
   || bad "measure cwd" "got window $got from a 1m profile in the cwd; the transcript is not that project's"
 
-got="$( env -u KEEL_CONTEXT_WINDOW python3 "$LIB" measure "$work/t50.jsonl" "$work/onem" | awk '{print $2}' )"
-[ "$got" = "1000000" ] && ok "measure honours a project passed explicitly" \
-  || bad "measure cwd" "got window $got, want 1000000 when the project is named"
+# Changed when measure moved to the measurement window: the profile's floor still makes the full
+# window 1m, which is now measured against its 400k auto-compact window, so the window asserted is
+# 400000 rather than 1000000. Without the floor it would be 200000.
+got="$( unset KEEL_CONTEXT_WINDOW && lib measure "$work/t50.jsonl" "$work/onem" | awk '{print $2}' )"
+[ "$got" = "400000" ] && ok "measure honours a project passed explicitly" \
+  || bad "measure cwd" "got window $got, want 400000 when the project is named"
 
 # ---- the environment override ----------------------------------------------
 #
@@ -398,12 +416,51 @@ out="$(fire_cw PreToolUse "$work/cw150.jsonl" "../x" '{"context_window_size": 10
   || bad "event window" "a window file was written outside the state directory"
 rm -rf "$work/tev" "$work/ev.err"
 
-# measure is a diagnostic handed a transcript and no event, so it reports the full window.
-got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$work/home" \
-  python3 "$LIB" measure "$work/cw300.jsonl")"
-[ "$got" = "300001 1000000 30 claude-opus-5-5" ] \
-  && ok "the measure command still reports the full window" \
-  || bad "auto-compact window" "measure gave: $got"
+# measure and handoff report against the measurement window, as the hook does, or the same session
+# reads 30 percent from measure while the hook warns it at 75.
+#
+# Changed from "300001 1000000 30": measure used to report the full window, which the thresholds
+# are not taken of. The 1m session's 400k auto-compact window is the one the hook uses.
+got="$(unset KEEL_CONTEXT_WINDOW && lib measure "$work/cw300.jsonl")"
+[ "$got" = "300001 400000 75 claude-opus-5-5" ] \
+  && ok "the measure command reports the measurement window, not the full one" \
+  || bad "measure window" "measure gave: $got"
+got="$(KEEL_CONTEXT_WINDOW=500000 lib measure "$work/cw300.jsonl")"
+[ "$got" = "300001 500000 60 claude-opus-5-5" ] \
+  && ok "KEEL_CONTEXT_WINDOW still overrides the measure command's window" \
+  || bad "measure window" "measure with KEEL_CONTEXT_WINDOW=500000 gave: $got"
+# The project's settings are read only where the project is named; the current directory is not it.
+mwp="$work/mw-proj"
+mkdir -p "$mwp/.claude"
+printf '{"autoCompactWindow":350000}\n' > "$mwp/.claude/settings.json"
+got="$(unset KEEL_CONTEXT_WINDOW && lib measure "$work/cw300.jsonl" "$mwp" | awk '{print $2, $3}')"
+[ "$got" = "350000 85" ] && ok "measure takes the auto-compact window from the named project's settings" \
+  || bad "measure window" "with the project named, measure gave: $got"
+got="$(KEEL_CONTEXT_WINDOW=500000 lib measure "$work/cw300.jsonl" "$mwp" | awk '{print $2}')"
+[ "$got" = "500000" ] && ok "KEEL_CONTEXT_WINDOW overrides the named project's auto-compact window too" \
+  || bad "measure window" "with KEEL_CONTEXT_WINDOW=500000 and the project named, measure gave window $got"
+got="$(cd "$mwp" && unset KEEL_CONTEXT_WINDOW && lib measure "$work/cw300.jsonl" | awk '{print $2}')"
+[ "$got" = "400000" ] && ok "measure reads no settings from the directory it is run in" \
+  || bad "measure window" "with no project named, measure gave window $got"
+# And from the transcript's own automatic compactions.
+{
+  printf '{"type":"system","subtype":"compact_boundary","isSidechain":false,"compactMetadata":{"trigger":"auto","preTokens":350000}}\n'
+  cat "$work/cw300.jsonl"
+} > "$work/mw-compacted.jsonl"
+got="$(unset KEEL_CONTEXT_WINDOW && lib measure "$work/mw-compacted.jsonl" | awk '{print $2}')"
+[ "$got" = "350000" ] && ok "measure takes the auto-compact window from the transcript's compactions" \
+  || bad "measure window" "with an automatic compaction at 350000, measure gave window $got"
+# The handoff states the same window.
+mkdir -p "$work/mw-out"
+lib handoff "$work/cw300.jsonl" "$work/mw-out/h1.md" "mw-h1-$$" >/dev/null 2>&1
+case "$(cat "$work/mw-out/h1.md" 2>/dev/null)" in
+  *"300,001 of 400,000 tokens, 75.0%"*) ok "the handoff command renders against the measurement window" ;;
+  *) bad "measure window" "handoff: $(grep 'Context at handoff' "$work/mw-out/h1.md" 2>&1)" ;; esac
+lib handoff "$work/cw300.jsonl" "$work/mw-out/h2.md" "mw-h2-$$" "$mwp" >/dev/null 2>&1
+case "$(cat "$work/mw-out/h2.md" 2>/dev/null)" in
+  *"300,001 of 350,000 tokens, 85.7%"*) ok "the handoff command reads the named project's settings" ;;
+  *) bad "measure window" "handoff with a project: $(grep 'Context at handoff' "$work/mw-out/h2.md" 2>&1)" ;; esac
+rm -rf "$mwp" "$work/mw-out" "$work/mw-compacted.jsonl"
 
 # ---- the configured auto-compact window ------------------------------------
 #
@@ -445,6 +502,13 @@ got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome
 print(c.parse_window(-5), c.parse_window(0))' "$ROOT/lib" 2>&1)"
 [ "$got" = "None None" ] && ok "parse_window refuses the ints -5 and 0" \
   || bad "configured window" "parse_window of the ints -5 and 0: $got"
+# int() accepts non-ASCII digits, so Arabic-Indic twelve, U+0661 U+0662, would read as 12 without
+# isascii().
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+print(c.parse_window("\u0661\u0662"))' "$ROOT/lib" 2>&1)"
+[ "$got" = "None" ] && ok "parse_window refuses non-ASCII digits int() would accept" \
+  || bad "configured window" "parse_window of Arabic-Indic twelve: $got"
 
 # The variable is used first: 600k makes 500k of a 1m session 83 percent, where the 400k default
 # makes it 125 percent and denies.
@@ -931,14 +995,14 @@ cat > "$work/side.jsonl" <<'T'
 {"type":"assistant","isSidechain":false,"message":{"model":"claude-opus-5","content":[],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":20000,"output_tokens":0}}}
 {"type":"assistant","isSidechain":true,"message":{"model":"claude-opus-5","content":[],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":190000,"output_tokens":0}}}
 T
-read -r toks _ _ _ < <(python3 "$LIB" measure "$work/side.jsonl")
+read -r toks _ _ _ < <(lib measure "$work/side.jsonl")
 [ "$toks" = "20001" ] && ok "a subagent's usage is not counted against the main thread" \
   || bad "measure" "got $toks, want 20001"
 
 # A half-written last line is normal: the hook fires while the session is still appending.
 cp "$work/t50.jsonl" "$work/torn.jsonl"
 printf '{"type":"assistant","message":{"model":"claude' >> "$work/torn.jsonl"
-read -r tornt _ _ _ < <(python3 "$LIB" measure "$work/torn.jsonl")
+read -r tornt _ _ _ < <(lib measure "$work/torn.jsonl")
 [ "$tornt" = "100001" ] && ok "a torn final line is skipped rather than fatal" || bad "measure" "got $tornt"
 
 # ---- the thresholds --------------------------------------------------------
@@ -1391,7 +1455,7 @@ rm -f "$statedir/$sess.stop" "$statedir/$sess.measure"
   cat "$big"
   printf '{"type":"system","subtype":"compact_boundary","content":"Conversation compacted","isSidechain":false}\n'
 } > "$work/big-compacted.jsonl"
-read -r got _ _ _ < <(python3 "$LIB" measure "$work/big-compacted.jsonl")
+read -r got _ _ _ < <(lib measure "$work/big-compacted.jsonl")
 [ "$got" = 0 ] && ok "a compact_boundary in the tail of a large transcript measures 0 on both paths" \
   || bad "compaction" "got $got tokens past the boundary"
 

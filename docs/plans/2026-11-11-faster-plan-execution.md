@@ -232,7 +232,8 @@ passes, with `git commit -m "fix(done-guard): ignore edits outside the repositor
    threshold the prompt hook's output contains `execute-plan`, `keel plan status` and `carry on`.
 2. The ordinary path is unchanged. Example: the same output still contains `PAUSE`,
    `.keel/handoff.md`, `/clear` and `Stop.` (the existing case at
-   `tests/test-context-watch.sh:310` still passes).
+   `tests/test-context-watch.sh#past the stop threshold the prompt hook demands a handoff` still
+   passes).
 3. The release is unchanged: once the handoff is newer than the stop marker, a non-allowed tool is
    let through (`lib/context_watch.py:513-520`). Example: the existing release case at
    `tests/test-context-watch.sh:336-341` still passes; no new case.
@@ -738,7 +739,8 @@ the failed-removal line is not shown in a session.
    removal fails, PreCompact's stderr contains `keel context-watch` and `stop marker`, and its exit
    code is 0.
 3. The ordinary stop text and the existing cases are unchanged. Example: the existing cases at
-   `tests/test-context-watch.sh:310` and `:336-341` still pass.
+   `tests/test-context-watch.sh#past the stop threshold the prompt hook demands a handoff` and
+   `tests/test-context-watch.sh#with the handoff written, tool calls are allowed again` still pass.
 4. Any citation into `lib/context_watch.py` or `tests/test-context-watch.sh` the edit shifts is
    repaired, wherever it lives outside `docs/plans/`. Example: `tests/test-validate-citations.sh`
    and `tests/test-harness-claims.sh` pass.

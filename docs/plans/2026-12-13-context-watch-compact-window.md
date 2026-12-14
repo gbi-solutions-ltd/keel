@@ -822,14 +822,14 @@ of the handoff, which names no window.
 
 **Done when:** `tests/test-context-watch.sh` and `tests/test-keel-3.sh` pass.
 
-- [ ] **Step 10.1: Build it test first**
+- [x] **Step 10.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 4 (expected before: FAIL, `measure` prints a 1000000 or
 200000 window; the doctor names a 0 override; no "for a 1M session"), then the docstrings. Run the
 profile's lint command and `tests/validate-citations.sh` (repair any flagged citation by a phrase,
 records included). Run no `tests/run-tests.sh`.
 
-- [ ] **Step 10.2: Hand over**
+- [x] **Step 10.2: Hand over** Note: rounds: 1; routing: inherit; loop: full
 
 ```bash
 git add lib/context_watch.py bin/keel tests/test-context-watch.sh tests/test-keel-3.sh

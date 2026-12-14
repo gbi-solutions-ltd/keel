@@ -1733,11 +1733,12 @@ for k,v in d.items():
             #
             # A digit screen guards every numeric comparison. `[` overflows on a value wider than a
             # signed 64 bit integer and prints its complaint on stderr, so the width is capped before
-            # the value is ever compared.
+            # the value is ever compared. A KEEL_CONTEXT_WINDOW of zeros is not positive, and the
+            # watchdog reads it as unset, so it is no override here either.
             local cwnum=0 envnum=0
             local env_cw="${KEEL_CONTEXT_WINDOW:-}"
             case "$cw"     in ''|*[!0-9]*) ;; *) [ "${#cw}" -le 18 ] && cwnum=1 ;; esac
-            case "$env_cw" in ''|*[!0-9]*) ;; *) [ "${#env_cw}" -le 18 ] && envnum=1 ;; esac
+            case "$env_cw" in ''|*[!0-9]*) ;; *[1-9]*) [ "${#env_cw}" -le 18 ] && envnum=1 ;; esac
             case "$cwmax"  in ''|*[!0-9]*) cwmax="" ;; esac
             case "$cwdef"  in ''|*[!0-9]*) cwdef="" ;; esac
 
@@ -1773,7 +1774,7 @@ for k,v in d.items():
             [ "$envnum" = 1 ] && acwnote=" KEEL_CONTEXT_WINDOW overrides it in this shell."
             case "$acw" in
                 ''|*[!0-9]*) ;;
-                *) good "auto-compact window $acw ($acwsrc). The watchdog's thresholds are taken of it.$acwnote" ;;
+                *) good "auto-compact window $acw for a 1M session ($acwsrc). The watchdog's thresholds are taken of it.$acwnote" ;;
             esac
         fi
     fi

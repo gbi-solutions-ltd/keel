@@ -163,8 +163,8 @@ Scenario: the existing override case is unchanged
   And the reported occupancy is 20 percent
 ```
 
-**Notes:** the third scenario is `tests/test-context-watch.sh:86-88` unchanged, and it must keep
-passing without modification. The first scenario is the one that distinguishes this design from the
+**Notes:** the third scenario is `tests/test-context-watch.sh#an explicit window setting wins over both`
+unchanged, and it must keep passing without modification. The first scenario is the one that distinguishes this design from the
 alternative where both sources are floors: it is currently untested, and it is the behaviour the
 test suite itself depends on.
 
