@@ -573,13 +573,13 @@ the coordinator.
 
 **Done when:** `tests/test-keel-4.sh` and `tests/test-keel-3.sh` pass.
 
-- [ ] **Step 6a.1: Repair it**
+- [x] **Step 6a.1: Repair it**
 
 Run `tests/test-keel-4.sh` and quote the failing case; change the arm; run both Done-when files,
 the profile's lint command and `tests/validate-citations.sh`. Run no `tests/run-tests.sh`.
 Expected: FAIL before, PASS after.
 
-- [ ] **Step 6a.2: Hand over**
+- [x] **Step 6a.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add bin/keel

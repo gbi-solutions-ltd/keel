@@ -1765,7 +1765,7 @@ for k,v in d.items():
             case "$acwsrc" in
                 default) acwsrc="Claude Code's default. A session's own automatic compaction can lower it" ;;
                 CLAUDE_CODE_AUTO_COMPACT_WINDOW) acwsrc="from CLAUDE_CODE_AUTO_COMPACT_WINDOW in this shell" ;;
-                .claude/*) acwsrc="from autoCompactWindow in $acwsrc" ;;
+                *settings.local.json|*settings.json) acwsrc="from autoCompactWindow in $acwsrc" ;;
                 "user settings") acwsrc="from autoCompactWindow in the user settings file" ;;
                 "CLAUDE_CONFIG_DIR settings") acwsrc="from autoCompactWindow in settings.json under CLAUDE_CONFIG_DIR" ;;
                 *) acw="" ;;
