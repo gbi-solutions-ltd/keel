@@ -1032,7 +1032,7 @@ coordinator.
 Quote the failing line, find the case the citation meant (as behaviour 1 says), replace the line
 number with a phrase, and run both Done-when files. Run no `tests/run-tests.sh`.
 
-- [x] **Step 12a.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
+- [x] **Step 12a.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: pass at tree 9311a9500a6a18f8fc22a1f5e40a1c4befd83da0
 
 ```bash
 git add docs/stories/context-window-at-init.md
