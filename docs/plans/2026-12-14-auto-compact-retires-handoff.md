@@ -16,7 +16,7 @@
 **Suite checkpoints:** every 3 tasks (after tasks 3 and 6, and after task 8)
 **Commits that ask:** tasks 1, 2, 3, 5, 6 and 7 (`lib/context_watch.py`, `lib/harness`, or `hooks`, all `hard_block_paths` entries). Tasks 4 and 8 stage no sensitive path.
 **Delivery:** pull-request (stacked on PR #24)
-**Suite start:** not yet recorded
+**Suite start:** pass at a6ed142
 **Concurrent batches:** none. `keel plan batches` runs every task alone: each task depends on the one before.
 
 ## Global constraints
