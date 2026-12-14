@@ -897,6 +897,7 @@ by Bernard.
   sources it)
 - Modify: `tests/test-context-watch.sh` (`fire` and `fire_cw`; comments)
 - Modify: `tests/test-keel-3.sh` (the "built from parts" comment)
+- Modify: `tests/test-keel-4.sh` (behaviours 6 and 7, beside task 8's doctor case)
 
 **Docs searched:** "NFR-04", "real user". Hit not listed: the PRD's NFR-04, which this makes true.
 
@@ -921,6 +922,12 @@ by Bernard.
    the 20 second cache; the `test-keel-3.sh` comment says the path sits under the scoped home.
 5. Two cases the task 2 and 3 reviews named: `parse_window(" 400k ")` is 400000 (the strip), and a
    settings file nested 100000 deep is passed over silently (the RecursionError).
+6. The regular-file rule is pinned in both readers (task 8 review, mutants M6 and M8 survived). Example:
+   a project `.claude/settings.json` that is a FIFO a background writer fills with
+   `{"autoCompactWindow": 300000}` gives `(400000, "default")` from `compact_window`, and `keel
+   doctor` reports no plugins enabled from it; both bounded by a time limit, the writer released.
+7. Doctor's 1 MiB rule is pinned (mutant M10 survived). Example: a project `.claude/settings.json`
+   over 1,048,576 bytes enabling a plugin: `keel doctor` does not count that plugin as enabled.
 
 **Done when:** `tests/test-context-watch.sh`, `tests/test-keel.sh`, `tests/test-keel-2.sh`,
 `tests/test-keel-3.sh`, `tests/test-keel-4.sh`, `tests/test-keel-5.sh` and
@@ -936,7 +943,7 @@ profile's lint command and `tests/supply-chain-scan.sh`. Run no `tests/run-tests
 - [ ] **Step 12.2: Hand over**
 
 ```bash
-git add tests/keel-test-lib.sh tests/test-context-watch.sh tests/test-keel-3.sh
+git add tests/keel-test-lib.sh tests/test-context-watch.sh tests/test-keel-3.sh tests/test-keel-4.sh
 git status --porcelain
 ```
 
