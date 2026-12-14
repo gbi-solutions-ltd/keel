@@ -79,7 +79,7 @@
 
 **Behaviours:**
 
-1. New when the marker is at or before the process start. Example: `CLAUDE_PID=$$` (the test's own
+1. New when the marker is strictly before the process start. Example: `CLAUDE_PID=$$` (the test's own
    shell, started before the case runs) with a marker `1 2.1.346` gives `new`; with a marker whose
    epoch is now plus 3600 it gives `old`.
 2. Old without a usable marker: no file, an empty file, `abc 2.1.346`, or no state directory
