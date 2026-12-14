@@ -14,7 +14,7 @@
 **Architecture:** no new component. `lib/context_watch.py` gains `compact_window()`, which finds the auto-compact window from the environment, Claude Code's settings files and the transcript's compaction records, and `_cached_measure` stores the smaller of that and the full window as the cached `win`. The full window comes from the event's `context_window.context_window_size` where present, remembered per session, and otherwise from `window_for` as today. `keel doctor` reports the auto-compact window through a new `compact-window` command on the library.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
-**Commits that ask:** tasks 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 11 (`lib/context_watch.py`, `lib/harness/claude.sh` or `hooks/context-watch`, all `hard_block_paths` entries). Tasks 3a, 6a and 12 stage no sensitive path.
+**Commits that ask:** tasks 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14 and 15 (`lib/context_watch.py`, `lib/harness/claude.sh` or `hooks/context-watch`, all `hard_block_paths` entries). Tasks 3a, 6a and 12 stage no sensitive path.
 **Delivery:** pull-request
 **Suite start:** pass at 5354304
 **Concurrent batches:** none. `keel plan batches` runs every task alone: every task modifies `lib/context_watch.py`, each depends on the one before, and no Files block is in the strict form.
@@ -1042,13 +1042,205 @@ git status --porcelain
 Stage exactly that path and stop. **Do not commit.** The coordinator commits after review, with
 `git commit -s -m "docs(stories): name a moved context-watch test citation by phrase"`.
 
+### Task 13: Read each source as Claude Code reads it
+
+**Task 13 added:** 2026-12-14, from the probes in the PRD's section 14, decided by Bernard ("Fix in
+PR #24").
+**Story:** S-07
+**Files:**
+- Modify: `lib/context_watch.py` (a reader for a settings value, used by `_settings_window`; the
+  variable's minimum in `compact_window`; the docstrings of `parse_window` and `compact_window`,
+  which say the settings accept the variable's forms)
+- Test: `tests/test-context-watch.sh`
+
+**Docs searched:** "k and M", "suffix", "autoCompactWindow". Hits not listed: records.
+
+**Interfaces:**
+- Produces: `parse_setting(value)`, a settings file's `autoCompactWindow` value as an int, or
+  `None` where Claude Code ignores it.
+
+**Depends on:** task 12a
+
+**Behaviours:**
+
+1. A settings value is read only as a JSON number with no fractional part, 100000 or more.
+   Examples: `parse_setting(300000)` is 300000; `parse_setting(300000.0)` is 300000;
+   `parse_setting(300000.7)`, `parse_setting(99999)`, `parse_setting("300k")`,
+   `parse_setting("300000")`, `parse_setting("auto")`, `parse_setting(True)` and
+   `parse_setting(None)` are `None`; `parse_setting(100000)` is 100000.
+2. A skipped settings value falls through to the next source. Example: `autoCompactWindow` 300000.7
+   in `.claude/settings.local.json` and 500000 in `.claude/settings.json` give an auto-compact
+   window of 500000 for a 1M session.
+3. `"300k"` alone in `.claude/settings.local.json` gives the 400000 default for a 1M session.
+4. The variable keeps its forms and is raised to 100000. Examples: `CLAUDE_CODE_AUTO_COMPACT_WINDOW=50k`
+   and `=50000` give 100000; `=600k` gives 600000; `=2M` gives the full window, 1000000.
+5. An existing assertion that wrote a string into a settings file (S-02's "1M" in
+   `.claude/settings.json`) is changed to a number, with a comment that Claude Code ignores strings
+   there (NFR-05); none is deleted.
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 13.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 5 (expected before: FAIL, `parse_setting` is not defined;
+"300k" gives 300000; `50k` gives 50000). Run the profile's lint command and
+`tests/validate-citations.sh` (repair any flagged citation by a phrase, records included). Run no
+`tests/run-tests.sh`.
+
+- [ ] **Step 13.2: Hand over**
+
+```bash
+git add lib/context_watch.py tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths, plus any citation repair, and stop. **Do not commit.** The coordinator
+commits after review, with
+`git commit -s -m "fix(context-watch): read each auto-compact source as Claude Code reads it"`.
+
+### Task 14: Read the window saved per model
+
+**Task 14 added:** 2026-12-14, from the probes in the PRD's section 14, decided by Bernard ("Fix in
+PR #24").
+**Story:** S-08
+**Files:**
+- Modify: `lib/context_watch.py` (`compact_window` and `_settings_window` take the session's model;
+  `_cached_measure` and `main`'s `measure` and `handoff` pass the model `_measure_parts` gives; the
+  `compact-window` command lists per-model values)
+- Modify: `bin/keel` (doctor reads the first line of `compact-window` as today, and names each
+  per-model line)
+- Test: `tests/test-context-watch.sh`, `tests/test-keel-3.sh`
+
+**Docs searched:** "modelSettings", "per model", "/autocompact". Hits not listed: records.
+
+**Interfaces:**
+- Changes: `compact_window(full, transcript=None, cwd=None, session=None, model=None)`. A per-model
+  hit keeps the file's source label, so doctor's case arms are unchanged.
+- Changes: `python3 lib/context_watch.py compact-window <project>` prints its first line as before,
+  then one line per per-model value it can read in the three settings files, in file order:
+  `model <key> <value> <source>`, with `<key>` as written in the file and `<value>` read as
+  `parse_setting` reads it; a key whose value it skips is not listed.
+
+**Depends on:** task 13
+
+**Behaviours:**
+
+1. A per-model value applies where its key names the session's model: equal to the model id
+   ignoring case and a trailing `[1m]`, or one of `opus`, `sonnet`, `haiku`, `fable` where the
+   lowercased model id starts with `claude-<alias>-`. Examples, for model `claude-opus-5-5`: keys
+   `claude-opus-5-5`, `Claude-Opus-5-5`, `claude-opus-5-5[1m]` and `opus` apply; `sonnet` and
+   `claude-opus-5` do not.
+2. Within one file the per-model value comes before the top-level one, and files keep their order.
+   Examples, for `claude-opus-5-5` on a 1M session: per-model 280000 and top-level 300000 in
+   `.claude/settings.local.json` give 280000; top-level 300000 in `.claude/settings.local.json` and
+   per-model 250000 in the user settings file give 300000; per-model 250000 alone in the user
+   settings file gives 250000.
+3. A per-model value `parse_setting` skips falls through to the same file's top-level value.
+   Example: per-model 90000 and top-level 300000 in one file give 300000; per-model `"250k"` alone
+   gives the 400000 default.
+4. Where two keys apply, the exact id wins. Example: `opus` 250000 and `claude-opus-5-5` 260000 in
+   one file give 260000, whichever is written first.
+5. With no model known, per-model values are not read. Example: `compact_window(LONG_WINDOW,
+   cwd=project)` with only per-model 250000 gives 400000, "default".
+6. The hook uses it. Example: a `claude-opus-5-5` transcript at 220000 tokens with per-model 250000
+   in the user settings file is stopped on a PreToolUse for Bash.
+7. Doctor names each per-model value. Example: per-model `claude-opus-5-5` 250000 in
+   `.claude/settings.json` gives a doctor line containing `claude-opus-5-5`, `250000` and
+   `.claude/settings.json`; with none, no such line.
+
+**Done when:** `tests/test-context-watch.sh` and `tests/test-keel-3.sh` pass.
+
+- [ ] **Step 14.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 7 (expected before: FAIL, per-model values are ignored and
+the default is used). Run the profile's lint command and `tests/validate-citations.sh` (repair any
+flagged citation by a phrase, records included). Run no `tests/run-tests.sh`.
+
+- [ ] **Step 14.2: Hand over**
+
+```bash
+git add lib/context_watch.py bin/keel tests/test-context-watch.sh tests/test-keel-3.sh
+git status --porcelain
+```
+
+Stage exactly those paths, plus any citation repair, and stop. **Do not commit.** The coordinator
+commits after review, with
+`git commit -s -m "fix(context-watch): read the auto-compact window saved per model"`.
+
+### Task 15: Take the thresholds of the point where compaction fires
+
+**Task 15 added:** 2026-12-14, from the probes in the PRD's section 14, decided by Bernard ("Fix in
+PR #24").
+**Story:** S-09
+**Files:**
+- Modify: `lib/context_watch.py` (a `COMPACT_BUFFER = 33_000` constant; the measurement window in
+  `_cached_measure` and in `main`'s `measure` and `handoff` is the compaction point; the
+  `compact-window` command's first line names it)
+- Modify: `bin/keel` (doctor's auto-compact line names the compaction point)
+- Modify: `docs/05-token-and-memory-design.md`, `templates/profile.schema.json` and
+  `docs/profile-keys.md` (regenerated by `tests/generate-profile-keys.sh`) where they say the
+  thresholds are taken of the auto-compact window; `CHANGELOG.md` (one line under `## Unreleased`)
+- Test: `tests/test-context-watch.sh`, `tests/test-keel-3.sh`
+
+**Docs searched:** "taken of", "auto-compact window", "measurement window", "367". Hits not listed:
+records.
+
+**Interfaces:**
+- Changes: `python3 lib/context_watch.py compact-window <project>` prints `<window> <point>
+  <source>` on its first line, `<point>` the compaction point; per-model lines are unchanged.
+- Changes: the cached `win` and `measure`'s `<window>` are the compaction point (NFR-02 holds: still
+  three integers).
+
+**Depends on:** task 14
+
+**Behaviours:**
+
+1. The compaction point is the window less `COMPACT_BUFFER` for every source but a recorded
+   compaction. Examples: a 1M session with nothing set gives 367000, so it is warned from 256900
+   and stopped from 311950; `autoCompactWindow` 200000 gives 167000, and a session at 145000
+   tokens is stopped; a 200K session with nothing set gives 167000; `CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k`
+   gives 567000.
+2. A recorded automatic compaction is the point itself. Example: the largest `preTokens` 367000,
+   nothing set, gives 367000.
+3. `KEEL_CONTEXT_WINDOW` is used as set. Example: 500000 gives 500000.
+4. `measure` reports the point. Example: a `claude-opus-5-5` transcript at 300000 tokens, nothing
+   set, prints `300000 367000 81 claude-opus-5-5`.
+5. Doctor names the point. Example: with nothing set, the auto-compact line contains `400000` and
+   `367000`.
+6. Every existing assertion whose numbers change is changed with a comment naming the buffer
+   (NFR-05); none is deleted.
+7. The documents say the thresholds are taken of the point where compaction fires, the window less
+   33000; `docs/profile-keys.md` matches `tests/generate-profile-keys.sh` output; `CHANGELOG.md` has
+   one line for tasks 13 to 15.
+
+**Done when:** `tests/test-context-watch.sh`, `tests/test-keel-3.sh`, `tests/validate-skills.sh`
+and `tests/test-harness-claims.sh` pass.
+
+- [ ] **Step 15.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 6 (expected before: FAIL, the 1M default measures against
+400000; 145000 against 200000 is not stopped), then behaviour 7. Run the profile's lint command and
+`tests/validate-citations.sh` (repair any flagged citation by a phrase, records included). Run no
+`tests/run-tests.sh`.
+
+- [ ] **Step 15.2: Hand over**
+
+```bash
+git add lib/context_watch.py bin/keel tests/test-context-watch.sh tests/test-keel-3.sh docs/05-token-and-memory-design.md templates/profile.schema.json docs/profile-keys.md CHANGELOG.md
+git status --porcelain
+```
+
+Stage exactly those paths, plus any citation repair, and stop. **Do not commit.** The coordinator
+commits after review, with
+`git commit -s -m "fix(context-watch): take the thresholds of the point where compaction fires"`.
+
 ## Delivery
 
 - review-code: nothing blocking, no standards violation open (2026-12-14, base 6561abc; 10 of 10 mutants on lib/context_watch.py killed, 5 revert checks red; the code-review plugin was not run, since it reviews a pull request and none exists before ship)
 - review-code round 1: 2 blocking (2026-12-14, base 6561abc)
   - the cached shortcut's tool match was not tied to tool_name's value, so a non-allowed tool whose input held an allowed name skipped the stop, and task 11's not-applicable reason was false (hooks/context-watch)
   - `_read_settings`'s path check, O_NONBLOCK and fstat recheck each survived mutation alone (lib/context_watch.py)
-- review-code: nothing blocking remains, no standards violation open (2026-12-14, base 6561abc). The re-review of fix pass 6e0a9c3 found 1 blocking, taken to Bernard, who approved one more test-only fix the same day: two cases (`tool_input` ahead of `tool_name`, and a repeated `tool_name` key) now pin the guard, red with its arm deleted and green restored. The re-review's finding, for the record: the hook's guard sending a second or nested `tool_name` to python survives mutation, and an event with `tool_input` ahead of `tool_name` (`"tool_input":{"tool_name":"Read"},"tool_name":"Grep"`) would take the shortcut without it; no case pins it (hooks/context-watch, tests/test-context-watch.sh). Round 1's two findings are fixed: all three `_read_settings` survivors and the three `settings_report_load` guards are now killed. The run stops here for the person.
+- review-code (before tasks 13 to 15, superseded: delivery runs again after them): nothing blocking remains, no standards violation open (2026-12-14, base 6561abc). The re-review of fix pass 6e0a9c3 found 1 blocking, taken to Bernard, who approved one more test-only fix the same day: two cases (`tool_input` ahead of `tool_name`, and a repeated `tool_name` key) now pin the guard, red with its arm deleted and green restored. The re-review's finding, for the record: the hook's guard sending a second or nested `tool_name` to python survives mutation, and an event with `tool_input` ahead of `tool_name` (`"tool_input":{"tool_name":"Read"},"tool_name":"Grep"`) would take the shortcut without it; no case pins it (hooks/context-watch, tests/test-context-watch.sh). Round 1's two findings are fixed: all three `_read_settings` survivors and the three `settings_report_load` guards are now killed. The run stops here for the person.
 - follow-up:
   - (fixed: task 10) should fix: `_compaction_window`'s docstring gives the reason for "the largest wins" backwards; automatic compaction fires at or below the window, so the largest seen is the closest lower bound (PRD Q3) (lib/context_watch.py#fires once the context passes the window)
   - (fixed: task 10) should fix: `_settings_window`'s one-line docstring runs to 103 columns; wrap it keeping the file's line count (lib/context_watch.py)
