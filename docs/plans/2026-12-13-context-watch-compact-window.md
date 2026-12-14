@@ -663,3 +663,20 @@ git status --porcelain
 Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
 `git commit -s -m "test(context-watch): pin the guards the reviews found untested"`.
 Paste the `git status --porcelain` output into your report.
+
+## Delivery
+
+- review-code: nothing blocking, no standards violation open (2026-12-14, base 6561abc; 10 of 10 mutants on lib/context_watch.py killed, 5 revert checks red; the code-review plugin was not run, since it reviews a pull request and none exists before ship)
+- follow-up:
+  - should fix: `_compaction_window`'s docstring gives the reason for "the largest wins" backwards; automatic compaction fires at or below the window, so the largest seen is the closest lower bound (PRD Q3) (lib/context_watch.py#fires once the context passes the window)
+  - should fix: `_settings_window`'s one-line docstring runs to 103 columns; wrap it keeping the file's line count (lib/context_watch.py)
+  - should fix: about 130 existing `keel doctor` runs in `tests/test-keel*.sh` now start `compact-window` under the real HOME and environment, so they read the user settings file (NFR-04); no assertion depends on it; scope HOME and the two variables in the shared doctor helper, or record the exception in the PRD (tests/keel-test-lib.sh, bin/keel)
+  - should fix: pre-existing, not made more reachable here: a transcript line that is valid JSON but not an object raises AttributeError in `_compact_boundary`, called from `_measure_claude`; it wants its own fix (lib/context_watch.py)
+  - consider: the doctor line computes the window as for a 1M session; say "for a 1M session" so it does not overstate for 200K sessions (bin/keel)
+  - consider: `parse_window`'s docstring says `int` refuses "²" with a traceback; the try/except already catches it, so drop `isascii()` or correct the reason (lib/context_watch.py)
+  - consider: the `KEEL_CONTEXT_WINDOW` parse is duplicated between `_cached_measure` and the doctor; one `_env_window` helper (lib/context_watch.py)
+  - consider: `KEEL_CONTEXT_WINDOW=0` reads as an override in the doctor but is ignored by the watchdog (bin/keel)
+  - consider: a shrinking full window can go unnoticed for up to 20 seconds through the bash fast path's cached `win` (hooks/context-watch)
+  - consider: behaviour 4 of task 7 relies on two back-to-back runs inside the 20 second cache; a comment saying so would help whoever reads a failure (tests/test-context-watch.sh)
+  - consider: `fire_cw` does not unset `KEEL_CONTEXT_WINDOW` (tests/test-context-watch.sh)
+  - consider: the `measure` and `handoff` commands in `main()` still report against the full window, not the measurement window (lib/context_watch.py)
