@@ -951,7 +951,10 @@ by Bernard.
 
 **Behaviours:**
 
-1. No `keel doctor` run in the suite reads the real user settings or the real variable. Example:
+1. No `keel doctor` run in the suite reaches FR-04's user-level sources (the real user settings file
+   or the real variable), which is NFR-04's scope. The plugin reader in `lib/harness/claude.sh`
+   reads the user settings directory whatever `CLAUDE_CONFIG_DIR` says; that predates this branch
+   and is a follow-up (coordinator, on the task-12 spec review, 2026-12-14). Example:
    with `CLAUDE_CODE_AUTO_COMPACT_WINDOW=123k` exported and a user settings file under a temporary
    `CLAUDE_CONFIG_DIR` holding `autoCompactWindow` 456000 in the shell that starts
    `tests/test-keel-3.sh`, no doctor output in that run contains 123000 or 456000 outside the cases
