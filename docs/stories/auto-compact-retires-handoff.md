@@ -5,7 +5,7 @@
 | Derived from | `docs/prd/auto-compact-retires-handoff.md`, PRD status `approved` (Bernard, 2026-12-14) |
 | Date | 2026-12-14 |
 | Stories | 9 (build: 8, verify: 0, fix: 0, decide: 1) |
-| Coverage | 17 of 17 requirements covered. See the table at the end |
+| Coverage | 18 of 18 requirements covered. See the table at the end |
 
 > Story IDs are permanent. Plans trace to them. Retire rather than renumber.
 
@@ -15,8 +15,9 @@ one says so. The PRD's Q3, whether the author-added ones are wanted, was not ans
 S-07 (FR-13 and FR-14) can be cancelled alone if it is answered no.
 
 **Order and critical path.** S-01 is a `decide` story: the probes FR-08 requires before any build.
-Its results can change S-04 (A6 decides which event carries the warning) and S-05 (A3 decides
-whether the summary instructions reach automatic compaction). S-02 then decides the mode and S-03
+Its results, recorded 2026-12-14 in the PRD's section 14, confirm S-04's tool-event warning (A6) and
+S-05's summary instructions (A3), and added FR-15 to S-03 (A2: a running session drops to a 1m window
+when the file is written). S-02 then decides the mode and S-03
 writes the window; S-04 to S-07 change what each mode does; S-08 records the reversal and restates
 the documents. The critical path is **S-01 → S-02 → S-03 → S-04 → S-08**.
 
@@ -117,10 +118,10 @@ design question for `design-architecture`.
 | | |
 |---|---|
 | Kind | build |
-| Satisfies | FR-01, FR-02, NFR-01, NFR-03 |
+| Satisfies | FR-01, FR-02, FR-15, NFR-01, NFR-03 |
 | Size | M |
 | Depends on | S-02 |
-| Status of requirement | FR-01 and FR-02 confirmed; NFR-01 and NFR-03 author-added |
+| Status of requirement | FR-01, FR-02 and FR-15 confirmed; NFR-01 and NFR-03 author-added |
 
 **As a** developer on a supporting Claude Code
 **I want** keel init, keel upgrade and keel doctor --fix to set my window to 300000
@@ -148,6 +149,11 @@ Scenario: a file keel must not touch
   Given .claude/settings.local.json that is not a JSON object, or a project where it is not git-ignored
   When keel doctor --fix runs
   Then the file is unchanged and doctor reports why
+
+Scenario: sessions already running
+  Given a session that started before keel wrote the window, and the command run inside it (CLAUDECODE set)
+  Then the command says running sessions must be restarted, and this one now
+  And until it restarts that session keeps the older mode's warn, stop and handoff
 
 Scenario: no hook writes it
   When any keel hook runs
@@ -349,10 +355,11 @@ Scenario: the documents
 | FR-12 | confirmed (version), inferred (rule) | S-02 |
 | FR-13 | author-added | S-07 |
 | FR-14 | author-added | S-07 |
+| FR-15 | confirmed | S-03 |
 | NFR-01 | author-added | S-03 |
 | NFR-02 | inferred | S-04 |
 | NFR-03 | author-added | S-02 to S-07 |
 
-Forward: 17 of 17 FR and NFR rows are covered. Backward: every story's `Satisfies` names a
+Forward: 18 of 18 FR and NFR rows are covered (FR-15 added 2026-12-14 after S-01's probe P22). Backward: every story's `Satisfies` names a
 requirement in the PRD. No CON row needs a story: CON-01 to CON-05 are facts the design works
 within.

@@ -62,7 +62,7 @@ of which mode is in force.
 
 ## 5. Functional requirements
 
-Of 17 requirements below, 8 were stated by Bernard (`confirmed`), 5 are derived from Claude Code's
+Of 18 requirements below, 9 were stated by Bernard (`confirmed`), 5 are derived from Claude Code's
 documented hooks or the probes (`inferred`; FR-12's version was then chosen by Bernard), and 4 are `author-added`. The author-added ones are
 listed in Open questions as a single question: are they wanted at all?
 
@@ -82,6 +82,7 @@ listed in Open questions as a single question: are they wanted at all?
 | FR-12 | The new mode must be on only for a Claude Code version known to honour `autoCompactWindow` in `.claude/settings.local.json`; keel must decide it from the version, not assume it: 2.1.329 or later. | confirmed (version), inferred (rule) | 2.1.329 fixed pre-warmed sessions ignoring the project's `.claude/settings.json` value; keel's minimum is 2.1.302. Bernard chose 2.1.329 on 2026-12-14 over 2.1.345 and 2.1.346 (Q1) |
 | FR-13 | A developer must be able to keep the stop and handoff on a supporting version: one profile or environment switch returns FR-06's behaviour. | author-added | None asked for it. Cheap to delete: nothing else depends on it |
 | FR-14 | When the new mode is first in force in a project holding a non-empty `.keel/handoff.md`, `keel doctor` and the session-start hook must name it once, with the rule that its durable content moves to its real home before it is discarded. | author-added | docs/05: an ignored handoff without that rule "turns a scratch file into a shredder". Cheap to delete if handoffs are always emptied before upgrading |
+| FR-15 | After FR-01 writes the window, the command must tell the developer that sessions already running must be restarted, and, when it runs inside a Claude Code session (`CLAUDECODE` set), that this session must be restarted now. A session that started before the write must keep the older mode's warn, stop and handoff until it restarts, since it compacts near 967K (CON-06). | confirmed | Bernard, 2026-12-14, "Write, then say restart", after probe P22. How a hook tells such a session apart is a design question |
 
 ## 6. Non-functional requirements
 
@@ -100,6 +101,8 @@ listed in Open questions as a single question: are they wanted at all?
 | CON-03 | Compaction fires 33000 tokens below the window, so 300K compacts at 267000. | Probes P13 and P20; the 22 compaction records |
 | CON-04 | A top-level value in `.claude/settings.local.json` beats a per-model value in the user settings file. | Probe P7 |
 | CON-05 | PreCompact output over 10,000 characters is cut. | Claude Code 2.1.314 |
+| CON-06 | Writing `.claude/settings.local.json` while a session runs switches that session to a 1m auto-compact window until it restarts (A2). keel commands are often run by a session itself, so FR-01's write can disable compaction near 300K for the very session that ran it. | Claude Code 2.1.346; probe P22 |
+| CON-07 | Claude Code loads `.claude/settings.local.json` only in a folder the person has trusted (its trust prompt says so). | Claude Code 2.1.346 |
 
 ## 8. Observed but not required
 
@@ -129,10 +132,10 @@ stopped by keel; the share of compactions preceded by FR-03's warning, from tran
 
 | # | Assumption | Falsified if | Checked |
 |---|---|---|---|
-| A1 | A session started after keel writes `.claude/settings.local.json` uses the window, including a pre-warmed one | The value is ignored at startup on the gated version | Partly: yes on 2.1.346 in print mode (P2). The pre-warmed interactive case and the gated version are unprobed. 2.1.329 fixed pre-warmed sessions for `.claude/settings.json`. FR-08 |
-| A2 | A window written by a keel command while a session runs takes effect from that session's next start | A restarted session keeps compacting at 400K | No. FR-08. Since only commands write it (FR-01), a running session is not expected to pick it up |
-| A3 | PreCompact's instructions reach the summary on automatic compaction, not only on `/compact` | Automatic compaction ignores them | No. FR-08 |
-| A6 | A PreToolUse or PostToolUse hook can add non-blocking context the model reads, without denying or asking | Only `UserPromptSubmit` and SessionStart context reach the model | No. FR-08. Today's 70% warning is sent on `UserPromptSubmit` only |
+| A1 | A session started after keel writes `.claude/settings.local.json` uses the window, including a pre-warmed one | The value is ignored at startup on the gated version | Yes on 2.1.346 (P21 in section 14): a new interactive session showed `43.1k/300k`. Only in a folder the person has trusted (CON-07). 2.1.329 to 2.1.345 unprobed |
+| A2 | A window written by a keel command while a session runs takes effect from that session's next start | A restarted session keeps compacting at 400K | **Falsified in part**, 2.1.346 (P22, reproduced): the next start does use 300K, but the running session switched at once from its 400k default to a **1m** window and kept it, so it would compact near 967K until restarted. CON-06 |
+| A3 | PreCompact's instructions reach the summary on automatic compaction, not only on `/compact` | Automatic compaction ignores them | Yes, 2.1.346 (P23): the hook received `trigger: auto`, and all three automatic summaries carried its marker line |
+| A6 | A PreToolUse or PostToolUse hook can add non-blocking context the model reads, without denying or asking | Only `UserPromptSubmit` and SessionStart context reach the model | Yes, 2.1.346 (P24): `additionalContext` with no decision, from PreToolUse and from PostToolUse on Bash, both reached the model and the call ran |
 | A4 | Moving decisions at about 187K, with about 80K tokens of room, is enough for a session to write its ADRs | Sessions routinely run out of room | No |
 | A5 | `.claude/settings.local.json` is git-ignored in keel projects | A project commits it | Partly: `keel doctor` checks the harness's local config |
 
@@ -144,3 +147,15 @@ stopped by keel; the share of compactions preceded by FR-03's warning, from tran
 | Q2 | ~~When does keel write FR-01's line?~~ **Answered 2026-12-14: by `keel init`, `keel upgrade` and `keel doctor --fix`, never by a hook.** Now FR-01. The options not taken were the session-start hook and `doctor --fix` alone | Answered | Was: FR-01 |
 | Q3 | Are the four `author-added` requirements wanted at all: FR-13 (a switch back to the handoff), FR-14 (name a leftover handoff once), NFR-01 (preserve the file and require it ignored), NFR-03 (tests for both modes)? | Bernard | Nothing; each can be struck alone |
 | Q4 | ~~Does FR-03's warning repeat after each compaction, or fire once per session?~~ **Answered 2026-12-14: once per compaction cycle.** Now FR-03 | Answered | Was: FR-03 |
+
+## 14. Probes, 2026-12-14 (story S-01)
+
+Claude Code 2.1.346 with `--model haiku`, in throwaway git repositories under the session's
+scratch directory, with hook scripts in `.claude/settings.local.json`. No credentials were copied.
+
+| # | What | Result |
+|---|---|---|
+| P21 | Interactive session, driven through a pseudo-terminal, `/context` with nothing set; then a new session after `autoCompactWindow: 300000` was written to the local file | `43.1k/400k` with nothing set: the interactive default is 400k, where print mode showed 1m (`docs/prd/context-watch-compact-window.md` P1). The new session showed `43.1k/300k` |
+| P22 | The same running session, `/context` again after the file was written, then once more after 5 seconds; run twice | "Auto-compact window: 1m" both times, both runs. The running session was not restarted |
+| P23 | `autoCompactWindow: 100000` and a PreCompact hook printing "the summary must contain the exact line KEEL-MARKER-7731"; a print-mode session reading five 90 KB files | Three automatic compactions, `preTokens` 68717, 69424 and 69820 (the point is 67000: compaction fires on the first turn past it); the hook input carried `trigger: auto`; each `isCompactSummary` message contained the marker |
+| P24 | PreToolUse and PostToolUse hooks on Bash returning only `hookSpecificOutput.additionalContext` with code words; one `echo hi` | The command ran once, not denied or asked; the model reported both code words with the hook that sent each |
