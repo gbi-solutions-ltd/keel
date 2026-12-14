@@ -14,7 +14,7 @@
 **Architecture:** no new component. `lib/context_watch.py` gains `compact_window()`, which finds the auto-compact window from the environment, Claude Code's settings files and the transcript's compaction records, and `_cached_measure` stores the smaller of that and the full window as the cached `win`. The full window comes from the event's `context_window.context_window_size` where present, remembered per session, and otherwise from `window_for` as today. `keel doctor` reports the auto-compact window through a new `compact-window` command on the library.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
-**Commits that ask:** tasks 1, 2, 3, 4, 5, 6 and 7 (`lib/context_watch.py`, a `hard_block_paths` entry). Task 3a stages no sensitive path.
+**Commits that ask:** tasks 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 11 (`lib/context_watch.py`, `lib/harness/claude.sh` or `hooks/context-watch`, all `hard_block_paths` entries). Tasks 3a, 6a and 12 stage no sensitive path.
 **Delivery:** pull-request
 **Suite start:** pass at 5354304
 **Concurrent batches:** none. `keel plan batches` runs every task alone: every task modifies `lib/context_watch.py`, each depends on the one before, and no Files block is in the strict form.
@@ -663,6 +663,285 @@ git status --porcelain
 Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
 `git commit -s -m "test(context-watch): pin the guards the reviews found untested"`.
 Paste the `git status --porcelain` output into your report.
+
+### Task 8: No input stops or hangs a reader
+
+**Task 8 added:** 2026-12-14, from the PR #24 follow-up list (review-code and security-audit), decided
+by Bernard ("fix all the follow-ups").
+**Story:** S-02, S-03
+**Files:**
+- Modify: `lib/context_watch.py` (`_entries`, `_tail_entries`, `_settings_window`)
+- Modify: `lib/harness/claude.sh` (the settings loop in `settings_report_load`)
+- Test: `tests/test-context-watch.sh`, and `tests/test-keel-4.sh` beside its existing
+  `settings_report_load` cases
+
+**Docs searched:** "malformed", "regular file", "fails silently". Hit not listed: docs/05's "fails
+silently" sentences, still true.
+
+**Interfaces:**
+- Produces: `_read_settings(path)` in `lib/context_watch.py`, the parsed top-level object of a
+  settings file or `None`; it opens only a regular file (`os.stat` then `stat.S_ISREG`, the opened
+  descriptor re-checked with `os.fstat`) and reads at most `SETTINGS_MAX_BYTES = 1_048_576` bytes,
+  returning `None` for a larger file.
+
+**Depends on:** task 7
+
+**Behaviours:**
+
+1. A transcript line that is valid JSON but not an object is skipped. Example: a transcript whose
+   lines are `[1,2]`, `7`, `"x"`, then an assistant turn at 150000 tokens: the hook exits 0 with
+   empty stderr and measures 150000 (today it raises AttributeError in `_compact_boundary`).
+2. A settings file that is not a regular file is passed over. Example: `.claude/settings.json` as a
+   symlink to `/dev/zero`, and separately as a FIFO nothing writes to: `compact_window(1000000,
+   None, cwd)` returns `(400000, "default")` within 2 seconds, and the hook exits 0.
+3. A symlink to a regular settings file is still read. Example: `.claude/settings.json` linking to a
+   file holding `{"autoCompactWindow": 300000}` gives `(300000, ".claude/settings.json")`.
+4. A settings file over 1 MiB is passed over. Example: a valid JSON object padded past 1,048,576
+   bytes whose `autoCompactWindow` is 300000 gives `(400000, "default")`.
+5. `keel doctor`'s settings reader in `lib/harness/claude.sh` applies the same two rules. Example: a
+   project `.claude/settings.json` that is a FIFO: `keel doctor` finishes and reports the plugins it
+   reads from the other files, rather than hanging.
+
+**Done when:** `tests/test-context-watch.sh` and `tests/test-keel-4.sh` pass.
+
+- [ ] **Step 8.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 5; behaviour 1 is a bug, so its failing case comes first and
+must fail with the AttributeError. Run the Done-when files before and after; quote the failing
+output. Run the profile's lint command, `tests/validate-citations.sh` (repair any flagged citation
+by a phrase, records included, and stage that file too) and `tests/supply-chain-scan.sh`. Run no
+`tests/run-tests.sh`.
+
+- [ ] **Step 8.2: Hand over**
+
+```bash
+git add lib/context_watch.py lib/harness/claude.sh tests/test-context-watch.sh tests/test-keel-4.sh
+git status --porcelain
+```
+
+Stage exactly those paths, plus any file a citation repair touched, and stop. **Do not commit.**
+The coordinator commits after review, with
+`git commit -s -m "fix(context-watch): no transcript line or settings file stops or hangs a reader"`.
+
+### Task 9: The compaction scan reads only what it has not read
+
+**Task 9 added:** 2026-12-14, from the PR #24 follow-up list (security-audit lead), decided by
+Bernard.
+**Story:** S-03
+**Files:**
+- Modify: `lib/context_watch.py` (`_compaction_window`, its caller in `compact_window`, a per-session
+  `compact` state file through `_state_path`; PreCompact leaves it in place)
+- Modify: `docs/05-token-and-memory-design.md` (the paragraph naming the state files)
+- Test: `tests/test-context-watch.sh`
+
+**Docs searched:** "state files", "whole file". Hit not listed: `_measure_parts`'s docstring, which
+is about the usage scan, not this one.
+
+**Interfaces:**
+- Produces: a state file `_state_path(session, "compact")` holding one line, `<inode> <offset>
+  <largest>`: the transcript's inode, the byte offset scanned to (the end of the last complete line),
+  and the largest automatic compaction found so far, or 0. `_compaction_window(path, session=None)`
+  reads from that offset when the inode matches and the file is at least that long, otherwise from
+  0, and writes the new line. With no session, it scans the whole file as today.
+
+**Depends on:** task 8
+
+**Behaviours:**
+
+1. A second scan reads only the new lines. Example: a transcript with an automatic compaction at
+   367000 is scanned in session `s9-$$`; a line with an automatic compaction at 300000 is appended
+   and the scan runs again: the result is 367000, and the state file's offset equals the file's size.
+2. A larger compaction appended later wins. Example: as behaviour 1, but the appended compaction is
+   390000: the result is 390000.
+3. A replaced or shortened transcript is scanned from the start. Example: the transcript is rewritten
+   shorter, holding one compaction at 250000: the result is 250000.
+4. A torn last line is read again once complete. Example: the transcript ends mid-line; the offset
+   stops before that line, and after the line is completed with a compaction at 380000 the next scan
+   returns 380000.
+5. A malformed state file is ignored silently. Example: `compact` holding `x y z`, or a directory:
+   the scan runs from 0, the hook exits 0 with empty stderr.
+6. Docs: docs/05's state-file paragraph names `.compact` beside `.stop`, `.measure` and `.window`.
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 9.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 5, then edit docs/05 for behaviour 6. Expected before: FAIL,
+no `compact` state file is written. Run the profile's lint command and `tests/validate-citations.sh`
+(repair any flagged citation by a phrase, records included). Run no `tests/run-tests.sh`.
+
+- [ ] **Step 9.2: Hand over**
+
+```bash
+git add lib/context_watch.py docs/05-token-and-memory-design.md tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths, plus any citation repair, and stop. **Do not commit.** The coordinator
+commits after review, with
+`git commit -s -m "perf(context-watch): scan a transcript's compactions from where the last scan stopped"`.
+
+### Task 10: One reading of the measurement window everywhere
+
+**Task 10 added:** 2026-12-14, from the PR #24 follow-up list (task and review-code findings),
+decided by Bernard.
+**Story:** S-01, S-05, S-06
+**Files:**
+- Modify: `lib/context_watch.py` (an `_env_window()` helper used by both readers of
+  `KEEL_CONTEXT_WINDOW`; `main`'s `measure` and `handoff` commands; the docstrings of
+  `_compaction_window`, `_settings_window` and `parse_window`; the redundant `pre > 0` in
+  `_compaction_window`)
+- Modify: `bin/keel` (doctor: the auto-compact line and the `KEEL_CONTEXT_WINDOW` positivity test)
+- Test: `tests/test-context-watch.sh`, `tests/test-keel-3.sh`
+
+**Docs searched:** "measure", "handoff", "for a 1M session". Hits not listed: docs/05's description
+of the handoff, which names no window.
+
+**Interfaces:**
+- Produces: `_env_window()`, `KEEL_CONTEXT_WINDOW` as a positive int or `None`.
+- Changes: `python3 lib/context_watch.py measure <transcript> [project]` prints `<tokens> <window>
+  <pct> <model>` with `window` the measurement window (`compact_window` of the full window, with the
+  transcript and the project as cwd), and `handoff` renders against the same window.
+
+**Depends on:** task 9
+
+**Behaviours:**
+
+1. `measure` reports against the measurement window. Example: a `claude-opus-5-5` transcript at
+   300000 tokens with no compactions and no settings prints `300000 400000 75 claude-opus-5-5`.
+2. `KEEL_CONTEXT_WINDOW` still overrides it there. Example: the same with `KEEL_CONTEXT_WINDOW=500000`
+   prints `300000 500000 60 claude-opus-5-5`.
+3. The doctor treats `KEEL_CONTEXT_WINDOW=0` as unset, as the watchdog does. Example: with it set to
+   `0`, no doctor line says it overrides anything.
+4. The doctor's auto-compact line says it is for a 1M session. Example: the default line contains
+   "for a 1M session".
+5. The docstrings state the reasons truly. Example: `_compaction_window`'s says automatic compaction
+   fires at or below the window, so the largest seen is the closest lower bound; `parse_window`'s
+   says `isascii()` keeps out non-ASCII digits `int` would accept, such as "١٢"; no docstring line
+   is over 100 columns. A case asserts `parse_window("١٢")` is `None`.
+
+**Done when:** `tests/test-context-watch.sh` and `tests/test-keel-3.sh` pass.
+
+- [ ] **Step 10.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 4 (expected before: FAIL, `measure` prints a 1000000 or
+200000 window; the doctor names a 0 override; no "for a 1M session"), then the docstrings. Run the
+profile's lint command and `tests/validate-citations.sh` (repair any flagged citation by a phrase,
+records included). Run no `tests/run-tests.sh`.
+
+- [ ] **Step 10.2: Hand over**
+
+```bash
+git add lib/context_watch.py bin/keel tests/test-context-watch.sh tests/test-keel-3.sh
+git status --porcelain
+```
+
+Stage exactly those paths, plus any citation repair, and stop. **Do not commit.** The coordinator
+commits after review, with
+`git commit -s -m "fix(context-watch): measure and doctor read the measurement window as the hook does"`.
+
+### Task 11: The cached shortcut sees a changed window
+
+**Task 11 added:** 2026-12-14, from the PR #24 follow-up list (task-4 review), decided by Bernard.
+**Story:** S-04
+**Files:**
+- Modify: `hooks/context-watch` (the cached shortcut)
+- Test: `tests/test-context-watch.sh`
+
+**Docs searched:** "cached shortcut", "fast path". Hit not listed: docs/05's state-directory
+paragraph, still true.
+
+**Interfaces:** none new. The shortcut reads the event's `context_window_size` digits with a shell
+pattern, never `python3`, and the session's `window` state file as one integer.
+
+**Depends on:** task 10
+
+**Behaviours:**
+
+1. A reported window that differs from the remembered one skips the shortcut. Example: a session
+   whose `window` file holds 1000000 and whose fresh cache line reads 180000 tokens of a 400000
+   window; the next `PreToolUse` for `Bash`, within 20 seconds, reports
+   `"context_window_size": 200000` on a transcript at 180000 tokens: python runs and the call is
+   denied with "PAUSE" (90% of 200000), where today the shortcut allows it.
+2. A reported window equal to the remembered one keeps the shortcut. Example: the same with
+   `1000000` reported: allowed without starting python (the test's python3 stub on `PATH` is not
+   called).
+3. An event with no window, or one the pattern cannot read, keeps today's behaviour. Example: no
+   `context_window` field: the shortcut answers as before.
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 11.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 3; expected before: FAIL, behaviour 1 is allowed. Bash 3.2
+parsing; no new process on the shortcut beyond what it starts today. Run the profile's lint command.
+Run no `tests/run-tests.sh`.
+
+- [ ] **Step 11.2: Hand over**
+
+```bash
+git add hooks/context-watch tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "fix(context-watch): the cached shortcut steps aside when the window changes"`.
+
+### Task 12: The suite reads no real settings and writes no live state
+
+**Task 12 added:** 2026-12-14, from the PR #24 follow-up list and the task 1 to 7 reviews, decided
+by Bernard.
+**Story:** S-01 to S-05 (NFR-04)
+**Files:**
+- Modify: `tests/keel-test-lib.sh` (scope the doctor's user-level sources for every file that
+  sources it)
+- Modify: `tests/test-context-watch.sh` (`fire` and `fire_cw`; comments)
+- Modify: `tests/test-keel-3.sh` (the "built from parts" comment)
+
+**Docs searched:** "NFR-04", "real user". Hit not listed: the PRD's NFR-04, which this makes true.
+
+**Interfaces:** none.
+
+**Depends on:** task 11
+
+**Behaviours:**
+
+1. No `keel doctor` run in the suite reads the real user settings or the real variable. Example:
+   with `CLAUDE_CODE_AUTO_COMPACT_WINDOW=123k` exported and a user settings file under a temporary
+   `CLAUDE_CONFIG_DIR` holding `autoCompactWindow` 456000 in the shell that starts
+   `tests/test-keel-3.sh`, no doctor output in that run contains 123000 or 456000 outside the cases
+   that set them. The scoping must not change any other doctor assertion: every `tests/test-keel*.sh`
+   file passes unchanged.
+2. `fire` writes no state outside the test's work directory. Example: `fire` runs with `TMPDIR`
+   under `$work`, as `fire_cw` does; after the file runs, no `keel-context-watch-*` entry under the
+   real `TMPDIR` has a session id the suite made.
+3. `fire` and `fire_cw` unset `KEEL_CONTEXT_WINDOW` unless a case sets it. Example: running
+   `tests/test-context-watch.sh` with `KEEL_CONTEXT_WINDOW=999999` exported still passes.
+4. Comments state what is true: task 7's same-window cache case says it relies on two runs inside
+   the 20 second cache; the `test-keel-3.sh` comment says the path sits under the scoped home.
+5. Two cases the task 2 and 3 reviews named: `parse_window(" 400k ")` is 400000 (the strip), and a
+   settings file nested 100000 deep is passed over silently (the RecursionError).
+
+**Done when:** `tests/test-context-watch.sh`, `tests/test-keel.sh`, `tests/test-keel-2.sh`,
+`tests/test-keel-3.sh`, `tests/test-keel-4.sh`, `tests/test-keel-5.sh` and
+`tests/test-keel-fleet.sh` pass, and behaviour 1's and 3's runs pass as described.
+
+- [ ] **Step 12.1: Build it**
+
+Behaviours 1 to 3 change the harness of the tests, not a product behaviour: show each problem first
+(behaviour 1: the doctor line in a run with the sentinel exported names 123000; behaviour 3: the run
+with `KEEL_CONTEXT_WINDOW=999999` exported fails), then fix it and show the same runs pass. Run the
+profile's lint command and `tests/supply-chain-scan.sh`. Run no `tests/run-tests.sh`.
+
+- [ ] **Step 12.2: Hand over**
+
+```bash
+git add tests/keel-test-lib.sh tests/test-context-watch.sh tests/test-keel-3.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "test: no doctor run reads the real user settings, no case writes live state"`.
 
 ## Delivery
 
