@@ -17,7 +17,8 @@ files, which is the opposite of what delegation does.
 
 All I/O is here: it reads the transcript, profile, Claude Code's settings files, enable marker and
 handoff, writes the handoff, reads and writes the .measure, .stop, .window, .compact and .mode state
-files. No network; one command, `ps`, for the Claude Code process's start.
+files. The enable command writes the project's .claude/settings.local.json and the enable marker.
+No network; one command, `ps`, for the Claude Code process's start.
 """
 
 import json
@@ -25,6 +26,7 @@ import os
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 
 DEFAULT_WINDOW = 200_000
@@ -1074,6 +1076,119 @@ def _mode(session, cwd):
     return mode
 
 
+# The least Claude Code version that reads autoCompactWindow from a settings file (ADR-0019).
+ENABLE_VERSION = (2, 1, 329)
+# The window the enable command writes, below the 400K an unconfigured 1M session compacts at.
+ENABLE_WINDOW = 300_000
+
+
+def _version_at_least(version, least):
+    """True when `version` is dot-separated ASCII digits, compared as numbers, at least `least`."""
+    parts = (version or "").split(".")
+    if not all(p.isascii() and p.isdigit() for p in parts):
+        return False
+    return tuple(int(p) for p in parts) >= least
+
+
+def _umask():
+    """The process umask. os.umask only sets it, so it is set and put straight back."""
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
+def _write_marker(marker, version):
+    """True when the enable marker is there: written now as `<now> <version>`, or already present,
+    which is kept as it is so its epoch does not move. It is written to a temporary file beside it
+    and linked into place, so no failure leaves a partial marker; a link does not replace an entry,
+    a dangling symlink included, at the path."""
+    try:
+        os.makedirs(os.path.dirname(marker), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(marker), prefix=".marker.")
+    except OSError:
+        return False
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("%d %s\n" % (int(time.time()), version))
+        os.chmod(tmp, 0o644 & ~_umask())
+        os.link(tmp, marker)
+        return True
+    except FileExistsError:
+        return True
+    except OSError:
+        return False
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def enable(project, version):
+    """`wrote`, `kept <source>` or `refused <reason>`: the enable command's one line.
+
+    Below ENABLE_VERSION, or with no version, nothing is written: `refused version`. Where the
+    developer has a window, CLAUDE_CODE_AUTO_COMPACT_WINDOW that parse_window reads, or a settings
+    file compact_window reads holding an autoCompactWindow or a modelSettings entry parse_setting
+    reads, no settings file is touched: `kept <source>`. Otherwise ENABLE_WINDOW is added to the project's
+    .claude/settings.local.json, keeping every other key and the file's mode (a new file takes
+    the umask's), through a temporary file and a rename: `wrote`. A file or .claude that is a
+    symlink (`symlink`), a file that is not a JSON object (`malformed`), or one that cannot be
+    written (`unwritable`) is left byte-identical. Kept or written, the enable marker is then written; with no marker possible (`marker`), including an
+    entry at its path read_marker cannot read, which would hold the old mode for good, nothing is,
+    except that a marker that fails after the window is written leaves the window, which a second
+    run reports as kept and writes the marker for.
+    """
+    if not _version_at_least(version, ENABLE_VERSION):
+        return "refused version"
+    marker = marker_path(project)
+    if not marker or (os.path.lexists(marker) and read_marker(project) is None):
+        return "refused marker"
+    kept = None
+    if parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")):
+        kept = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+    else:
+        for path, source in _settings_files(project):
+            if _settings_window(path) or _model_settings(_read_settings(path)):
+                kept = source
+                break
+    if kept:
+        return "kept %s" % kept if _write_marker(marker, version) else "refused marker"
+    claude = os.path.join(project, ".claude")
+    path = os.path.join(claude, "settings.local.json")
+    if os.path.islink(claude) or os.path.islink(path):
+        return "refused symlink"
+    settings, mode = {}, None
+    if os.path.lexists(path):
+        settings = _read_settings(path)
+        if settings is None:
+            return "refused malformed"
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+    try:
+        os.makedirs(os.path.dirname(marker), exist_ok=True)
+    except OSError:
+        return "refused marker"
+    try:
+        if not os.path.isdir(claude):
+            os.mkdir(claude)
+        fd, tmp = tempfile.mkstemp(dir=claude, prefix=".settings.local.json.")
+    except OSError:
+        return "refused unwritable"
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(dict(settings, autoCompactWindow=ENABLE_WINDOW), fh, indent=2)
+            fh.write("\n")
+        os.chmod(tmp, 0o666 & ~_umask() if mode is None else mode)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return "refused unwritable"
+    return "wrote" if _write_marker(marker, version) else "refused marker"
+
+
 def _warn_text(pct, stop_at, handoff):
     return (
         "Context is at %d%% of the point where this session compacts. At %d%% keel will pause the "
@@ -1130,6 +1245,10 @@ def main(argv):
     if cmd == "mode":
         # `path` is a project; the session, where named, is the one whose mode is kept.
         print(_mode(argv[3] if len(argv) > 3 else "", path))
+        return 0
+    if cmd == "enable":
+        # `path` is a project; the version is Claude Code's, as `claude --version` reports it.
+        print(enable(path, argv[3] if len(argv) > 3 else ""))
         return 0
     if cmd == "compact-window":
         # For keel doctor: `path` is a project, not a transcript, and no session is named, so the

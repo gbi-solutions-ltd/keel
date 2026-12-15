@@ -2605,6 +2605,304 @@ got="$(CLAUDE_PID=$$ mode_of "$work/mlink")"
   || bad "mode" "the symlinked project gave: $got"
 rm -rf "$XDG_STATE_HOME/keel" "$work/mp" "$work/mreal" "$work/mlink"
 
+# ---- the enable command ------------------------------------------------------
+
+# `enable <project> <version>` adds a 300K auto-compact window to the project's
+# .claude/settings.local.json where the developer has none, and writes the enable marker _mode
+# reads. It prints one line, `wrote`, `kept <source>` or `refused <reason>`, and exits 0.
+#
+# enable_in <project> [version]: the enable command, with home, state, temp and config under $work.
+# The user settings file is $work/cfg/settings.json, through CLAUDE_CONFIG_DIR.
+enable_in() {
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW HOME="$work/home" TMPDIR="$work/tfire" \
+      CLAUDE_CONFIG_DIR="$work/cfg" python3 "$LIB" enable "$@" 2>&1
+}
+# marker_of <project>: the enable marker's line for <project>, or nothing.
+marker_of() {
+    cat "$XDG_STATE_HOME/keel/auto-compact/$(cd "$1" && pwd -P | tr / _)" 2>/dev/null
+}
+# json_of <file> <key>: the file's top-level <key> as JSON, or `none`.
+json_of() {
+    python3 -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+print(json.dumps(d[sys.argv[2]]) if sys.argv[2] in d else "none")' "$1" "$2" 2>&1
+}
+# fresh <name>: an empty project at $work/e/<name> with no marker, printed.
+fresh() {
+    rm -rf "$work/e/$1" "$XDG_STATE_HOME/keel"
+    mkdir -p "$work/e/$1" && printf '%s' "$work/e/$1"
+}
+rm -f "$work/cfg/settings.json"
+
+# Behaviour 1: nothing set, so the window is added and every other key kept.
+p="$(fresh b1)"; mkdir -p "$p/.claude"
+printf '{"permissions":{"allow":["Bash(ls:*)"]}}\n' > "$p/.claude/settings.local.json"
+before="$(date +%s)"; got="$(enable_in "$p" 2.1.346)"; rc=$?; after="$(date +%s)"
+read -r epoch ver <<< "$(marker_of "$p")"
+[ "$got" = "wrote" ] && [ "$rc" -eq 0 ] \
+  && [ "$(json_of "$p/.claude/settings.local.json" autoCompactWindow)" = "300000" ] \
+  && [ "$(json_of "$p/.claude/settings.local.json" permissions)" = '{"allow": ["Bash(ls:*)"]}' ] \
+  && ok "enable with nothing set adds the 300K window and keeps every other key" \
+  || bad "enable" "nothing set gave exit $rc, output $got, file $(cat "$p/.claude/settings.local.json")"
+[ "${ver:-}" = "2.1.346" ] && [ "${epoch:-0}" -ge "$before" ] && [ "${epoch:-0}" -le "$after" ] \
+  && ok "enable writes the marker with the current time and the version" \
+  || bad "enable" "marker $(marker_of "$p"), run between $before and $after"
+[ "$(ls -A "$p/.claude")" = "settings.local.json" ] \
+  && ok "enable leaves no temporary file beside the settings file" \
+  || bad "enable" ".claude holds: $(ls -A "$p/.claude")"
+
+# Written through a temporary file and a rename: a hard link to the old file keeps the old bytes.
+p="$(fresh b1r)"; mkdir -p "$p/.claude"
+printf '{}\n' > "$p/.claude/settings.local.json"; chmod 640 "$p/.claude/settings.local.json"
+ln "$p/.claude/settings.local.json" "$p/old"
+got="$(enable_in "$p" 2.1.346)"
+[ "$got" = "wrote" ] && [ "$(cat "$p/old")" = "{}" ] \
+  && [ "$(json_of "$p/.claude/settings.local.json" autoCompactWindow)" = "300000" ] \
+  && ok "enable replaces the settings file by a rename, not in place" \
+  || bad "enable" "rename case gave $got, old link holds $(cat "$p/old")"
+[ "$(python3 -c 'import os, sys; print("%o" % (os.stat(sys.argv[1]).st_mode & 0o777))' \
+    "$p/.claude/settings.local.json")" = 640 ] \
+  && ok "enable keeps the settings file's permission bits" \
+  || bad "enable" "the rewritten file lost mode 640"
+
+p="$(fresh b1n)"
+got="$(enable_in "$p" 2.1.346)"
+[ "$got" = "wrote" ] && [ "$(json_of "$p/.claude/settings.local.json" autoCompactWindow)" = "300000" ] \
+  && [ -n "$(marker_of "$p")" ] \
+  && ok "enable creates .claude and the settings file when absent" \
+  || bad "enable" "absent .claude gave $got"
+# A settings file enable creates takes the umask's mode, as any file the developer makes would.
+p="$(fresh b1u)"
+got="$( (umask 002; enable_in "$p" 2.1.346) )"
+mode="$(python3 -c 'import os, sys; print("%o" % (os.stat(sys.argv[1]).st_mode & 0o777))' \
+  "$p/.claude/settings.local.json" 2>&1)"
+[ "$got" = "wrote" ] && [ "$mode" = 664 ] \
+  && ok "enable creates the settings file with the umask's mode" \
+  || bad "enable" "umask 002 gave $got and mode $mode"
+# The marker takes 644 less the umask, though mkstemp makes it 0600. Under 077 the settings file is
+# created first, so a umask that creation left at 0 would show here as 644.
+for case in 022:644 077:600; do
+    p="$(fresh "marker${case%%:*}")"
+    got="$( (umask "${case%%:*}"; enable_in "$p" 2.1.346) )"
+    mode="$(python3 -c 'import os, sys; print("%o" % (os.stat(sys.argv[1]).st_mode & 0o777))' \
+      "$XDG_STATE_HOME/keel/auto-compact/$(cd "$p" && pwd -P | tr / _)" 2>&1)"
+    [ "$got" = "wrote" ] && [ "$mode" = "${case#*:}" ] \
+      && ok "enable writes the marker with mode ${case#*:} under umask ${case%%:*}" \
+      || bad "enable" "umask ${case%%:*} gave $got and marker mode $mode"
+done
+
+# A value parse_setting skips is no window of the developer's, so the window is written over it.
+p="$(fresh b1s)"; mkdir -p "$p/.claude"
+printf '{"autoCompactWindow":"300k","modelSettings":{"opus":{"autoCompactWindow":99999}}}\n' \
+  > "$p/.claude/settings.local.json"
+got="$(enable_in "$p" 2.1.346)"
+[ "$got" = "wrote" ] && [ "$(json_of "$p/.claude/settings.local.json" autoCompactWindow)" = "300000" ] \
+  && ok "enable writes over a window Claude Code would ignore" \
+  || bad "enable" "an ignored window gave $got"
+p="$(fresh b1v)"
+got="$(env CLAUDE_CODE_AUTO_COMPACT_WINDOW= HOME="$work/home" TMPDIR="$work/tfire" \
+  CLAUDE_CONFIG_DIR="$work/cfg" python3 "$LIB" enable "$p" 2.1.346 2>&1)"
+[ "$got" = "wrote" ] && ok "enable writes the window when the variable is empty" \
+  || bad "enable" "an empty CLAUDE_CODE_AUTO_COMPACT_WINDOW gave $got"
+
+# Behaviour 2: the developer has a window; the settings file is byte-identical, the marker written.
+# kept_case <name> <expected line> [VAR=value]: the project's settings were planted by the caller.
+kept_case() {
+    local name="$1" p="$work/e/$1" want="$2"; shift 2
+    [ -f "$p/.claude/settings.local.json" ] && cp "$p/.claude/settings.local.json" "$p/before"
+    got="$(env "$@" HOME="$work/home" TMPDIR="$work/tfire" CLAUDE_CONFIG_DIR="$work/cfg" \
+      python3 "$LIB" enable "$p" 2.1.346 2>&1)"
+    if [ -f "$p/before" ]; then cmp -s "$p/before" "$p/.claude/settings.local.json"; else
+      [ ! -e "$p/.claude/settings.local.json" ]; fi && same=yes || same=no
+    [ "$got" = "$want" ] && [ "$same" = yes ] && [ -n "$(marker_of "$p")" ] \
+      && ok "enable keeps a window set in $name: $want" \
+      || bad "enable" "$name gave $got, byte-identical $same, marker $(marker_of "$p")"
+}
+p="$(fresh variable)"
+kept_case variable "kept CLAUDE_CODE_AUTO_COMPACT_WINDOW" CLAUDE_CODE_AUTO_COMPACT_WINDOW=300k
+# The variable is the developer's only when parse_window reads it: Claude Code ignores a value it
+# cannot read, so the window is written then.
+p="$(fresh varauto)"
+got="$(env HOME="$work/home" TMPDIR="$work/tfire" CLAUDE_CONFIG_DIR="$work/cfg" \
+  CLAUDE_CODE_AUTO_COMPACT_WINDOW=auto python3 "$LIB" enable "$p" 2.1.346 2>&1)"
+[ "$got" = "wrote" ] && [ "$(json_of "$p/.claude/settings.local.json" autoCompactWindow)" = "300000" ] \
+  && [ -n "$(marker_of "$p")" ] \
+  && ok "enable writes the window when the variable is one Claude Code ignores" \
+  || bad "enable" "CLAUDE_CODE_AUTO_COMPACT_WINDOW=auto gave $got"
+p="$(fresh local)"; mkdir -p "$p/.claude"
+printf '{"autoCompactWindow": 500000, "x": 1}\n' > "$p/.claude/settings.local.json"
+kept_case local "kept .claude/settings.local.json" -u CLAUDE_CODE_AUTO_COMPACT_WINDOW
+p="$(fresh project)"; mkdir -p "$p/.claude"
+printf '{"autoCompactWindow": 250000}\n' > "$p/.claude/settings.json"
+kept_case project "kept .claude/settings.json" -u CLAUDE_CODE_AUTO_COMPACT_WINDOW
+p="$(fresh user)"
+printf '{"autoCompactWindow": 200000}\n' > "$work/cfg/settings.json"
+kept_case user "kept CLAUDE_CONFIG_DIR settings" -u CLAUDE_CODE_AUTO_COMPACT_WINDOW
+rm -f "$work/cfg/settings.json"
+p="$(fresh permodel)"; mkdir -p "$p/.claude"
+printf '{"modelSettings":{"opus":{"autoCompactWindow":300000}}}\n' > "$p/.claude/settings.local.json"
+kept_case permodel "kept .claude/settings.local.json" -u CLAUDE_CODE_AUTO_COMPACT_WINDOW
+p="$(fresh usermodel)"
+printf '{"modelSettings":{"claude-opus-5":{"autoCompactWindow":300000}}}\n' > "$work/cfg/settings.json"
+kept_case usermodel "kept CLAUDE_CONFIG_DIR settings" -u CLAUDE_CODE_AUTO_COMPACT_WINDOW
+rm -f "$work/cfg/settings.json"
+# With a window in two files, the one compact_window reads first is named.
+p="$(fresh twosources)"; mkdir -p "$p/.claude"
+printf '{"autoCompactWindow": 500000}\n' > "$p/.claude/settings.local.json"
+printf '{"autoCompactWindow": 250000}\n' > "$p/.claude/settings.json"
+kept_case twosources "kept .claude/settings.local.json" -u CLAUDE_CODE_AUTO_COMPACT_WINDOW
+# The developer's window is kept before the settings file is judged: one the variable sets wins
+# over a local file enable could not have written.
+p="$(fresh varmalformed)"; mkdir -p "$p/.claude"
+printf '{not json' > "$p/.claude/settings.local.json"
+kept_case varmalformed "kept CLAUDE_CODE_AUTO_COMPACT_WINDOW" CLAUDE_CODE_AUTO_COMPACT_WINDOW=300000
+
+# Behaviour 3: refusals leave the file byte-identical and write no marker.
+# refused_case <name> <reason>: the project's settings were planted by the caller.
+refused_case() {
+    local p="$work/e/$1" want="refused $2" before
+    before="$(ls -lAR "$p" 2>/dev/null; cat "$p/.claude/settings.local.json" 2>/dev/null)"
+    got="$(enable_in "$p" 2.1.346)"; rc=$?
+    [ "$got" = "$want" ] && [ "$rc" -eq 0 ] && [ -z "$(marker_of "$p")" ] \
+      && [ "$before" = "$(ls -lAR "$p" 2>/dev/null; cat "$p/.claude/settings.local.json" 2>/dev/null)" ] \
+      && ok "enable refuses $1, changing nothing: $want" \
+      || bad "enable" "$1 gave exit $rc, output $got, marker $(marker_of "$p")"
+}
+p="$(fresh array)"; mkdir -p "$p/.claude"; printf '[1,2]\n' > "$p/.claude/settings.local.json"
+refused_case array malformed
+p="$(fresh notjson)"; mkdir -p "$p/.claude"; printf '{not json' > "$p/.claude/settings.local.json"
+refused_case notjson malformed
+p="$(fresh filelink)"; mkdir -p "$p/.claude"; printf '{}\n' > "$p/real.json"
+ln -s "$p/real.json" "$p/.claude/settings.local.json"
+refused_case filelink symlink
+[ "$(cat "$p/real.json")" = "{}" ] && ok "enable writes nothing through a settings file symlink" \
+  || bad "enable" "the symlink's target changed: $(cat "$p/real.json")"
+p="$(fresh dirlink)"; mkdir -p "$p/real"; printf '{}\n' > "$p/real/settings.local.json"
+ln -s "$p/real" "$p/.claude"
+refused_case dirlink symlink
+p="$(fresh dangling)"; mkdir -p "$p/.claude"
+ln -s "$p/nowhere.json" "$p/.claude/settings.local.json"
+refused_case dangling symlink
+[ ! -e "$p/nowhere.json" ] && ok "enable creates nothing through a dangling settings file symlink" \
+  || bad "enable" "a dangling symlink's target was created"
+# Error paths: a directory where the settings file goes, a file where .claude goes, and a
+# marker directory that cannot be made. Each refuses before the settings file is touched.
+p="$(fresh setdir)"; mkdir -p "$p/.claude/settings.local.json"
+refused_case setdir malformed
+p="$(fresh claudefile)"; printf 'x' > "$p/.claude"
+refused_case claudefile unwritable
+got="$(enable_in "$work/e/absent-$$" 2.1.346)"
+[ "$got" = "refused unwritable" ] && [ ! -e "$work/e/absent-$$" ] \
+  && ok "enable refuses a project that does not exist and creates nothing" \
+  || bad "enable" "an absent project gave $got"
+p="$(fresh nostate)"; mkdir -p "$XDG_STATE_HOME"; printf 'x' > "$XDG_STATE_HOME/keel"
+refused_case nostate marker
+[ ! -e "$p/.claude" ] && ok "enable writes no window when the marker cannot be written" \
+  || bad "enable" "a window was written with no marker possible"
+rm -f "$XDG_STATE_HOME/keel"
+# An entry at the marker's path read_marker cannot read would keep the old mode for good, so it is
+# refused rather than kept, and left as it is.
+p="$(fresh markerdir)"; mkdir -p "$XDG_STATE_HOME/keel/auto-compact/$(cd "$p" && pwd -P | tr / _)"
+refused_case markerdir marker
+# O_EXCL and link refuse a dangling symlink too, which would leave a marker read_marker cannot read.
+p="$(fresh markerlink)"; mkdir -p "$XDG_STATE_HOME/keel/auto-compact"
+ln -s "$work/e/nowhere" "$XDG_STATE_HOME/keel/auto-compact/$(cd "$p" && pwd -P | tr / _)"
+refused_case markerlink marker
+[ -L "$XDG_STATE_HOME/keel/auto-compact/$(cd "$p" && pwd -P | tr / _)" ] && [ ! -e "$work/e/nowhere" ] \
+  && ok "enable leaves a dangling symlink at the marker's path as it is" \
+  || bad "enable" "a dangling marker symlink was replaced or its target created"
+p="$(fresh markerempty)"; marker "$p" ""
+before="$(od -c "$XDG_STATE_HOME/keel/auto-compact/$(cd "$p" && pwd -P | tr / _)")"
+got="$(enable_in "$p" 2.1.346)"
+[ "$got" = "refused marker" ] && [ ! -e "$p/.claude" ] \
+  && [ "$before" = "$(od -c "$XDG_STATE_HOME/keel/auto-compact/$(cd "$p" && pwd -P | tr / _)")" ] \
+  && ok "enable refuses an empty marker and leaves it as it is" \
+  || bad "enable" "an empty marker gave $got"
+p="$(fresh nohome)"
+got="$(cd "$work" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u XDG_STATE_HOME HOME=relative \
+  TMPDIR="$work/tfire" CLAUDE_CONFIG_DIR="$work/cfg" python3 "$LIB" enable "$p" 2.1.346 2>&1)"
+[ "$got" = "refused marker" ] && [ ! -e "$p/.claude" ] \
+  && ok "enable refuses when no state directory can be named" \
+  || bad "enable" "a relative HOME and no XDG_STATE_HOME gave $got"
+
+# Permission bits do not bind root, so these two run only for another user.
+if [ "$EUID" -ne 0 ]; then
+    p="$(fresh rodir)"; mkdir -p "$p/.claude"; printf '{"x": 1}\n' > "$p/.claude/settings.local.json"
+    chmod 500 "$p/.claude"
+    refused_case rodir unwritable
+    chmod 700 "$p/.claude"
+    # A marker that fails after the window is written leaves the window, and a second run keeps it.
+    p="$(fresh romarker)"; mkdir -p "$XDG_STATE_HOME/keel/auto-compact"
+    chmod 500 "$XDG_STATE_HOME/keel/auto-compact"
+    got="$(enable_in "$p" 2.1.346)"
+    chmod 700 "$XDG_STATE_HOME/keel/auto-compact"
+    again="$(enable_in "$p" 2.1.346)"
+    [ "$got|$again" = "refused marker|kept .claude/settings.local.json" ] && [ -n "$(marker_of "$p")" ] \
+      && ok "a marker that cannot be written after the window says so, and a second run writes it" \
+      || bad "enable" "an unwritable marker gave $got then $again, marker $(marker_of "$p")"
+fi
+
+# A write that fails leaves no temporary file and no partial marker. A file size limit of 0 makes
+# every write fail; the limit is set in a subshell so it stays there, and Python ignores the SIGXFSZ
+# the limit raises, so each write fails with an error the command reports.
+p="$(fresh failwrite)"; mkdir -p "$p/.claude"; printf '{"x": 1}\n' > "$p/.claude/settings.local.json"
+got="$( (ulimit -f 0; enable_in "$p" 2.1.346) )"
+[ "$got" = "refused unwritable" ] && [ "$(ls -A "$p/.claude")" = "settings.local.json" ] \
+  && [ "$(cat "$p/.claude/settings.local.json")" = '{"x": 1}' ] && [ -z "$(marker_of "$p")" ] \
+  && ok "a settings write that fails leaves the file as it was and no temporary file" \
+  || bad "enable" "a failed settings write gave $got, .claude holds $(ls -A "$p/.claude")"
+p="$(fresh failmarker)"
+got="$( (ulimit -f 0; env HOME="$work/home" TMPDIR="$work/tfire" CLAUDE_CONFIG_DIR="$work/cfg" \
+  CLAUDE_CODE_AUTO_COMPACT_WINDOW=300000 python3 "$LIB" enable "$p" 2.1.346 2>&1) )"
+[ "$got" = "refused marker" ] \
+  && [ ! -e "$XDG_STATE_HOME/keel/auto-compact/$(cd "$p" && pwd -P | tr / _)" ] \
+  && ok "a marker write that fails leaves no marker" \
+  || bad "enable" "a failed marker write gave $got, marker '$(marker_of "$p")'"
+[ -z "$(ls -A "$XDG_STATE_HOME/keel/auto-compact")" ] \
+  && ok "a marker write that fails leaves no temporary file beside the marker" \
+  || bad "enable" "the marker directory holds $(ls -A "$XDG_STATE_HOME/keel/auto-compact")"
+got="$(env HOME="$work/home" TMPDIR="$work/tfire" CLAUDE_CONFIG_DIR="$work/cfg" \
+  CLAUDE_CODE_AUTO_COMPACT_WINDOW=300000 python3 "$LIB" enable "$p" 2.1.346 2>&1)"
+[ "$got" = "kept CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] && [ -n "$(marker_of "$p")" ] \
+  && ok "after a failed marker write, a second run writes the marker" \
+  || bad "enable" "the run after a failed marker write gave $got"
+
+# Behaviour 4: a version below 2.1.329, or none, writes nothing. Versions compare as numbers.
+# Full-width digits, which int() reads, are refused: Claude Code prints ASCII.
+for v in 2.1.328 2.0.999 1.9.400 "" 2.1.x "2.1.346 beta" 2.1.329-rc "$(printf '\357\274\222.1.329')"; do
+    p="$(fresh ver)"
+    got="$(enable_in "$p" "$v")"
+    [ "$got" = "refused version" ] && [ ! -e "$p/.claude" ] && [ -z "$(marker_of "$p")" ] \
+      && ok "enable refuses version '$v' and writes nothing" \
+      || bad "enable" "version '$v' gave $got"
+done
+p="$(fresh nover)"
+got="$(enable_in "$p")"
+[ "$got" = "refused version" ] && [ ! -e "$p/.claude" ] \
+  && ok "enable with no version refuses and writes nothing" || bad "enable" "no version gave $got"
+for v in 2.1.329 2.1.1000 2.2.0 3; do
+    p="$(fresh ver)"
+    got="$(enable_in "$p" "$v")"
+    [ "$got" = "wrote" ] && [ "$(marker_of "$p" | cut -d' ' -f2)" = "$v" ] \
+      && ok "enable takes version $v" || bad "enable" "version $v gave $got"
+done
+
+# Behaviour 5: run twice, the second keeps the first's window and marker.
+p="$(fresh twice)"
+first="$(enable_in "$p" 2.1.346)"; m1="$(marker_of "$p")"
+again="$(enable_in "$p" 2.1.350)"
+[ "$first|$again" = "wrote|kept .claude/settings.local.json" ] && [ "$(marker_of "$p")" = "$m1" ] \
+  && ok "enable run twice keeps the window and the first run's marker" \
+  || bad "enable" "twice gave $first then $again, marker $m1 then $(marker_of "$p")"
+# A marker already present is kept as it is, its epoch not moved, even when the window is written.
+p="$(fresh planted)"
+marker "$p" "1 2.1.346"
+got="$(enable_in "$p" 2.1.350)"
+[ "$got" = "wrote" ] && [ "$(marker_of "$p")" = "1 2.1.346" ] \
+  && ok "enable keeps a marker already present unchanged" \
+  || bad "enable" "a planted marker gave $got, marker now $(marker_of "$p")"
+rm -rf "$XDG_STATE_HOME/keel" "$work/e"
+
 rm -rf "$work"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

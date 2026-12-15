@@ -207,13 +207,13 @@ commits after review, with `git commit -s -m "feat(doctor): report the compactio
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 3.1: Build it test first**
+- [x] **Step 3.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5 (expected before: FAIL, no `enable` command). Run the lint
 command, `python3 -m py_compile lib/context_watch.py` and `tests/validate-citations.sh`. Run no
 `tests/run-tests.sh`.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 4; routing: inherit; loop: full; round 4 was a test-only pass (marker mode cases) after the second quality block, spot-checked by the coordinator (a removed marker chmod fails `enable: umask 022 gave wrote and marker mode 600`) without a further review round, as DECISIONS.md records; equivalent survivors: lexists to exists on the settings path, os.replace to os.rename, the trailing newline; consider: os.link on a filesystem without hard links refuses the marker on every run; suite: pass at tree 7210155
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh
