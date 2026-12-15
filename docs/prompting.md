@@ -109,13 +109,21 @@ have switches instead.
 
 | Gate | How to pass it deliberately |
 | --- | --- |
-| The context pause at 85% | Write the handoff it asks for, which lifts the block. To turn it off for a shell, `KEEL_CONTEXT_WATCH=off`. For the project, `gates.context_watch: false` in `.keel/profile.json`. To move the thresholds, `gates.context_warn_pct` and `gates.context_stop_pct` |
+| The context pause at 85% | Only in the stop and handoff mode, below. Write the handoff it asks for, which lifts the block. To keep a shell in that mode, `KEEL_CONTEXT_HANDOFF=on`. To turn it off for a shell, `KEEL_CONTEXT_WATCH=off`. For the project, `gates.context_watch: false` in `.keel/profile.json`. To move the thresholds, `gates.context_warn_pct` and `gates.context_stop_pct` |
 | The pre-push supply chain scan | `git push --no-verify` for one push. For a line the scan is wrong about, append `supply-chain-scan: allow <reason>` to it; the suppression prints on every run afterwards. `keel guard uninstall` removes the hook |
 
 ## When the session pauses at 85%
 
-You will see a message saying the context is nearly full and asking for a handoff. What is
-worth knowing:
+Only the stop and handoff mode pauses: Claude Code before 2.1.329, a session started before keel
+enabled the new mode, or `KEEL_CONTEXT_HANDOFF=on`. `keel init`, `keel new` and `keel doctor --fix`
+enable the new mode on Claude Code 2.1.329 or later, and a session already running keeps the stop
+and handoff until restarted. In the new mode Claude Code compacts under the window keel sets,
+300000 unless you set your own, and at 70% of that point one message asks the session to move
+decisions to ADRs and the rest to its artifacts; nothing pauses and no handoff is written.
+`keel doctor` says which mode the project is in.
+
+In the stop and handoff mode you will see a message saying the context is nearly full and asking
+for a handoff. What is worth knowing:
 
 - It is not an error and nothing is lost. `Write`, `Edit` and `Read` still work.
 - Let it write `.keel/handoff.md` first, then read what it wrote. The last section is

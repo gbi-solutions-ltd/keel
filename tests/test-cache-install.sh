@@ -20,6 +20,20 @@ bad() { printf '  FAIL  %s (%s)\n' "$1" "$2"; fail=$((fail+1)); }
 tmp="$(mktemp -d)"; [ -d "$tmp" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 trap 'rm -rf "$tmp"' EXIT
 
+# keel init enables the 300K auto-compact window, which writes an enable marker under the user's
+# state and asks the installed Claude Code for its version. This runs without the test library, so
+# it isolates the same things here: everything per-user names a directory under $tmp, and the Claude
+# Code found is a stub printing the ledger's version for local_auto_compact_window, so init takes the
+# enable path from the copy too. The person's own locations are kept to check nothing reached them.
+real_state="${XDG_STATE_HOME:-}"; case "$real_state" in /*) ;; *) real_state="$HOME/.local/state" ;; esac
+mkdir -p "$tmp/home" "$tmp/state" "$tmp/config" "$tmp/tmp" "$tmp/stub"
+printf '#!/bin/sh\necho "%s (Claude Code)"\n' \
+  "$(bash -c ". '$ROOT/lib/harness/resolve.sh'; harness_capability_version local_auto_compact_window")" > "$tmp/stub/claude"
+chmod +x "$tmp/stub/claude"
+export HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CLAUDE_CONFIG_DIR="$tmp/config" TMPDIR="$tmp/tmp"
+export KEEL_CLAUDE="$tmp/stub/claude"
+unset CLAUDE_CODE_AUTO_COMPACT_WINDOW KEEL_CONTEXT_WINDOW KEEL_CONTEXT_HANDOFF CLAUDECODE CLAUDE_PID
+
 if ! git -C "$ROOT" archive HEAD | tar -x -C "$tmp"; then
     printf 'could not archive HEAD; is this a git checkout?\n' >&2
     exit 1
@@ -46,6 +60,12 @@ if [ -f "$proj/.keel/profile.json" ]; then
     ok "init writes a profile, from that copy"
 else
     bad "init writes a profile, from that copy" "${out:0:160}"
+fi
+key="$(cd "$proj" && pwd -P)"; key="${key//\//_}"
+if [ -e "$real_state/keel/auto-compact/$key" ]; then
+    bad "init writes no enable marker into the person's state" "found $real_state/keel/auto-compact/$key"
+else
+    ok "init writes no enable marker into the person's state"
 fi
 
 # The claim these documents used to carry, guarded so it cannot come back by copy and paste. A

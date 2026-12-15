@@ -191,7 +191,8 @@ $2
 on_failure=""
 harness_provides "$harness" pretooluse_on_failure_block && on_failure=block
 
-add_event SessionStart     "$(join_groups "$(group session-start   session-start   30 'startup|clear|compact')")"
+add_event SessionStart     "$(join_groups "$(group session-start   session-start   30 'startup|clear|compact')" \
+                                          "$(group context-watch   context-watch   10 'compact')")"
 add_event UserPromptSubmit "$(join_groups "$(group context-watch   context-watch   10)")"
 add_event PreToolUse       "$(join_groups "$(group context-watch   context-watch   10)" \
                                           "$(group sensitive-guard sensitive-guard 10 'Bash' "$on_failure")" \

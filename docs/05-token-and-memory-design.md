@@ -233,14 +233,33 @@ session nobody is: the context fills, compaction runs, and the reasoning that pr
 state is summarised into a paragraph. The work continues on a worse foundation and the cost lands on
 whoever picks it up next.
 
-<!-- keel:claim gate=context-watch harness=claude -->
-`hooks/context-watch` measures it instead. Registered on three events:
+**Two compaction modes, decided once per session** (`docs/architecture/auto-compact-retires-handoff.md`,
+ADR-0018, ADR-0019). In the **new mode**, Claude Code compacts under a 300000 auto-compact window keel
+set and the watchdog warns once per compaction cycle and never stops the session. `keel init`,
+`keel new` and `keel doctor --fix` enable it on Claude Code 2.1.329 or later: each writes
+`autoCompactWindow: 300000` to the project's `.claude/settings.local.json` (unless the developer
+already sets a window) and the enable marker described under the state directory below. A session
+is in the new mode when that marker exists, the session's Claude Code process (`CLAUDE_PID`)
+started in a later second than the marker was written, and `KEEL_CONTEXT_HANDOFF` is not `on`.
+Every other session is in the **stop and handoff mode**: Claude Code before 2.1.329, a project
+never enabled, a process started before enabling (a resumed or `/clear`ed session in that process
+included, since `/clear` keeps the process and its window), a start or marker that cannot be read,
+and `KEEL_CONTEXT_HANDOFF=on`. A running session reaches the new mode only by restarting Claude
+Code. `keel doctor` reports the mode and why.
 
-| Event | What it does |
-| --- | --- |
-| `UserPromptSubmit` | Silent below 70% of the measurement window. Between 70 and 85, one short warning naming the number. Past 85, the stop instruction |
-| `PreToolUse` | Nothing below 85% of the measurement window. Past it, denies tool calls until a handoff is written |
-| `PreCompact` | Writes a mechanical handoff before the session's own memory is rewritten, unless the session wrote one since the stop fired carrying its `session:` line |
+<!-- keel:claim gate=context-watch harness=claude -->
+`hooks/context-watch` measures it instead. Registered on four events:
+
+| Event | Stop and handoff mode | New mode |
+| --- | --- | --- |
+| `UserPromptSubmit` | Silent below 70% of the measurement window. Between 70 and 85, one short warning naming the number. Past 85, the stop instruction | Silent below 70% of the measurement window. Past it, one warning per compaction cycle to move decisions to ADRs and everything else to its artifact before compaction |
+| `PreToolUse` | Nothing below 85% of the measurement window. Past it, denies tool calls until a handoff is written | The same once-per-cycle warning as `additionalContext`, never a denial |
+| `PreCompact` | Writes a mechanical handoff before the session's own memory is rewritten, unless the session wrote one since the stop fired carrying its `session:` line | Prints instructions for Claude Code's summary to keep the plan being run and its `next:` step, decisions not yet in an ADR or artifact, and the files being changed. Writes no handoff |
+| `SessionStart` (`compact`) | Nothing | Names the plan the session was running and `keel plan status <plan>`, which gives its place again. Names no handoff |
+
+The `warned` state file holds a cycle's warning and goes when a measurement falls below the
+threshold again, as it does after compaction. `PreToolUse` never warns or denies on `Write`,
+`Edit`, `NotebookEdit`, `Read`, `TodoWrite`, `TaskCreate` or `TaskUpdate`.
 
 **The thresholds are taken of the point where compaction fires.** Claude Code compacts 33000 tokens
 below its auto-compact window, at every window probed on 2.1.346, so the measurement window is the
@@ -260,8 +279,11 @@ with no fractional part and 100000 or more, any string ignored, and where, withi
 `modelSettings` entry for the session's model (its id, ignoring case and a trailing `[1m]`, or the
 `opus`, `sonnet`, `haiku` or `fable` family it names) comes before the file's own value; the largest
 automatic compaction recorded in the session's transcript; 400000 when the full window is 1,000,000
-or more; otherwise the full window. `KEEL_CONTEXT_WINDOW`, where set, is the measurement window, used
-as set, and overrides all of these. `keel doctor` names the auto-compact window it can see, its
+or more; otherwise the full window. In the new mode, a window the variable or a settings file sets
+is capped at 1,000,000 rather than at a full window only inferred, since the developer or keel set
+it and a guess is no evidence against it. `KEEL_CONTEXT_WINDOW`, where set, is the measurement
+window, used as set, and overrides all of these. `keel doctor` names the auto-compact window it can
+see, its
 source and the point where compaction fires, and each per-model value with its file.
 
 **Occupancy is read, not estimated.** Claude Code's transcript records the usage the API reported for
@@ -291,27 +313,32 @@ document recommends.
 `agent_id` comes from a subagent, told apart as `hooks/review-guard` tells one, and the watchdog
 answers it with nothing and writes no state for it. Its context is its own and is discarded when
 it returns, and no field on its event is known to name its own transcript, so the transcript the
-event names measures its coordinator. Either field alone is the main session, held to the stop as
-before: one started with `--agent` carries `agent_type` and no `agent_id`.
+event names measures its coordinator. Either field alone is the main session, watched as any main
+session is: one started with `--agent` carries `agent_type` and no `agent_id`.
 
 **It does not violate rule 1.** The hook is silent below the warn threshold, so an ordinary session
 emits nothing. What it does emit is appended after the conversation rather than into the prefix, so
 no cached bytes move either way. This is the one place a volatile value is acceptable, and only
 because of where it lands.
 
-**The stop is a pause, not a wall.** `Write`, `Edit` and `Read` stay available past the threshold,
-because a session told to write a handoff while writing is refused cannot comply. The block lifts as
+**The stop is a pause, not a wall.** It exists only in the stop and handoff mode, where `Write`,
+`Edit` and `Read` stay available past the threshold, because a session told to write a handoff
+while writing is refused cannot comply. The block lifts as
 soon as the handoff is refreshed. A wall would be turned off permanently after the first time it cost
 somebody an hour, and then nothing would be watching at all.
 
 **Escape hatches**, per decision 3: `KEEL_CONTEXT_WATCH=off` for a shell, `gates.context_watch: false`
-for a project, `gates.context_warn_pct` and `gates.context_stop_pct` to move the thresholds, and
-`KEEL_CONTEXT_WINDOW` to set the measurement window when the point keel works out is not the one a
-session compacts at. 85 is a judgement, not a fact about any model.
+for a project, `gates.context_warn_pct` and `gates.context_stop_pct` to move the thresholds (only
+the first has an effect in the new mode, which has no stop), `KEEL_CONTEXT_WINDOW` to set the measurement window
+when the point keel works out is not the one a session compacts at, and `KEEL_CONTEXT_HANDOFF=on`
+to keep every session started from that environment in the stop and handoff mode whatever keel
+enabled. 85 is a judgement, not a fact about any model.
 
-**The handoff lands in `.keel/handoff.md`, git-ignored, and not in the docs tree.** It is session
-state rather than project knowledge: it is stale the moment work resumes, and a file the tooling
-writes into a committed tree is swept into the next commit by `git add -A`, which happened twice
+**The handoff lands in `.keel/handoff.md`, git-ignored, and not in the docs tree.** Only the stop
+and handoff mode writes one; in a project enabled for the new mode, `keel doctor` names a leftover
+handoff once, so its durable content is moved before it is discarded. It is session state rather
+than project knowledge: it is stale the moment work resumes, and a file the tooling writes into a
+committed tree is swept into the next commit by `git add -A`, which happened twice
 before this moved. `.keel/` is where keel's own state already lives, beside `profile.json`, and
 `keel doctor` fails if the file is committable.
 
@@ -333,7 +360,8 @@ onward every session in that repository was told the previous context had been c
 sent to a summary of a conversation it never had. The marker is written when the file is named and
 compared by modification time, so a handoff is announced once and a new compaction is announced
 again. An empty handoff is not named at all, which is what makes `context-budget` step 7 emptying it
-the way to clear the pointer rather than a no-op.
+the way to clear the pointer rather than a no-op. The pointer does not depend on the mode, so a
+handoff left from the stop and handoff mode is named once in a new-mode session too.
 
 The marker sits in the per-user state directory, `$XDG_STATE_HOME/keel/handoff-seen` when that
 variable is an absolute path and `~/.local/state/keel/handoff-seen` otherwise, keyed on the
@@ -344,8 +372,10 @@ weeks-old handoff to a new session as new. With no usable state directory, or on
 no marker and the handoff is named every time, the safe direction. The marker under `$TMPDIR` is not
 read, so every existing handoff is named once more after upgrading.
 
-**A plan run carries on past the stop.** The stop instruction keeps its four steps for an ordinary
-session, which ends with telling the person to `/clear`. When coordinating a `keel:execute-plan`
+**A plan run carries on past the stop.** This is the stop and handoff mode; in the new mode there
+is no stop, and the summary instructions and `SessionStart` in the table above carry a plan run's
+place through compaction. The stop instruction keeps its four steps for an ordinary session, which
+ends with telling the person to `/clear`. When coordinating a `keel:execute-plan`
 run, the session is told to write the handoff naming the plan file and the `next:` line of
 `keel plan status <plan>`, and then to carry on with the run, because compaction is safe when the
 plan file holds the place. After compaction the run resumes from `keel plan status <plan>`, since
@@ -365,10 +395,12 @@ marker cannot be removed, `PreCompact` sets its mtime to now, so the kept handof
 and the next stop blocks until a new one is written. Only when that touch fails as well is a line
 naming the marker written to the library's stderr, and compaction still goes ahead; the hook sends
 that stderr to `/dev/null`, so the line is not shown in a session. The `.stop`, `.measure`,
-`.window` and `.compact` state files, `.window` holding the full window a tool event reported and
-`.compact` the transcript's inode, the byte offset the last compaction scan reached and the largest
-automatic compaction it found, so the next scan reads only what was appended since, are named from
-the session id, and an id holding `/`, `\`, `..` or a NUL is read as `nosession`, so no id names a
+`.window`, `.compact`, `.mode` and `.warned` state files, `.window` holding the full window a tool
+event reported, `.compact` the transcript's inode, the byte offset the last compaction scan reached
+and the largest automatic compaction it found, so the next scan reads only what was appended since,
+`.mode` the session's compaction mode, decided at its first event and kept until it ends, and
+`.warned` the new mode's warning for the current compaction cycle, are named from the session id,
+and an id holding `/`, `\`, `..` or a NUL is read as `nosession`, so no id names a
 file outside the state directory.
 
 <!-- keel:claim gate=context-watch harness=claude -->
@@ -389,6 +421,16 @@ path, as for a user with no entry there, is skipped. Only when both directories 
 watchdog run without state files. The cached shortcut in bash reads only the `$TMPDIR` location,
 and only when it is a real directory this user owns (`-d`, not `-L`, and `-O`) and the cache file in
 it is a regular file this user owns, held to the same test; anything else falls through to python.
+
+**The enable marker is per developer and per project, outside the tree.** `keel init`, `keel new`
+and `keel doctor --fix` write it, on Claude Code 2.1.329 or later, at
+`$XDG_STATE_HOME/keel/auto-compact/<key>` when that variable is an absolute path and under
+`~/.local/state` otherwise, `<key>` being the project's real path (`pwd -P`) with every `/` replaced
+by `_`, so a symlinked path reads the same marker. Its one line is `<epoch> <claude version>`, and a
+marker already there is kept, so its time does not move. It is outside the tree because the Claude
+Code version, and so the mode, is each developer's own. `keel doctor` removes it when Claude Code
+is older than 2.1.329, so sessions started after a downgrade keep the stop and handoff. With no
+usable state directory there is no marker and every session is in the stop and handoff mode.
 
 ## Session hygiene, the part skills cannot enforce
 

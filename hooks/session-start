@@ -40,8 +40,8 @@
 # was nineteen characters and six are left. The fail threshold in tests/validate-skills.sh is 1,286
 # and not 1,285, because 1285*10/36 truncates to 356 and 356 is not over 356.
 #
-# Nothing further goes in this output without taking words out first. The dated handoff sentence
-# holds to it: it has fewer words than the undated sentence 0.31.0 printed.
+# Nothing further goes in this output without taking words out first. The handoff pointer, printed
+# only after a compaction, is bounded apart, against the 400 ceiling, by tests/test-session-start.sh.
 #
 # NO python3 HERE. This runs before every session, so it must not depend on an interpreter being
 # present or pay its startup. The profile is matched with a builtin `case`, which also means the
@@ -194,7 +194,9 @@ ROOT="${CLAUDE_PLUGIN_ROOT:-}"
 # and by anyone running it by hand, and `$(</dev/stdin)` on a terminal blocks forever. A hook that
 # hangs is worse than a hook that repeats itself. So the question asked is the one that can be
 # answered from the filesystem, and it is the same question: is this handoff newer than the last one
-# this repository was told about.
+# this repository was told about. What needs the source, the plan's place after compaction in the
+# new mode, is done by hooks/context-watch, registered on SessionStart with matcher `compact`
+# beside this hook, which reads the event and runs python.
 #
 # `-nt` is a bash builtin and is true when the marker does not exist, so the first mention needs no
 # special case. Both sides are best-effort: a read-only state directory cannot take the marker and
@@ -223,7 +225,7 @@ if [ -s .keel/handoff.md ] && { [ -z "$seen" ] || [ .keel/handoff.md -nt "$seen"
     # `date -r <file> +%F` works in GNU and BSD date alike; a failure drops the date, not the hook.
     when="$(date -r .keel/handoff.md +%F 2>/dev/null)" || when=""
     CONTEXT="$CONTEXT
-Read .keel/handoff.md first, written ${when:+$when }when context was compacted."
+Read .keel/handoff.md first, written ${when:+$when }when context was compacted. Move its durable content to its real home before discarding it."
     # Best-effort marker write: mkdir and the touch can each fail (e.g. a read-only state dir), and
     # `|| true` covering either is the point, never fail the hook over this marker. `2>/dev/null`
     # comes first because redirections apply in order: after `> "$seen"` it would be too late to

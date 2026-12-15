@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The session context watchdog. Registered on UserPromptSubmit, PreToolUse and PreCompact.
+# The session context watchdog. Registered on UserPromptSubmit, PreToolUse, PreCompact, and
+# SessionStart with matcher `compact`.
 #
 # It answers one question the session cannot answer for itself: how close is this context to full,
 # and is it close enough that the work should be written down before it is compacted away. A session
@@ -19,8 +20,9 @@
 # of those tools, this wrapper reads the measurement lib/context_watch.py itself cached on the last
 # call and, when it is fresh and clearly nowhere near the warn threshold, answers with silence here
 # and never starts python. Anything less certain, a stale or missing cache, or a percentage close to
-# or past a threshold, falls through to python exactly as before. UserPromptSubmit and PreCompact are
-# never shortcut: they are once-per-turn events, not once-per-tool, so there is nothing to save there.
+# or past a threshold, falls through to python exactly as before. UserPromptSubmit, PreCompact and
+# SessionStart are never shortcut: they are once-per-turn events, not once-per-tool, so there is
+# nothing to save there.
 #
 # NO PYTHON, NO WATCHDOG, NO NOISE. This is advisory infrastructure, not a correctness gate, so when
 # python3 is absent it does nothing at all rather than printing an apology on every prompt. That
@@ -99,10 +101,10 @@ if [ "$fast" = 1 ]; then
                 pct=$(( (100 * tok) / win ))
                 warn_at="${KEEL_CONTEXT_WARN:-70}"
                 is_digits "$warn_at" || warn_at=70
-                # "Clearly below" rather than merely below: PreToolUse only ever acts at or past the
-                # stop threshold, which defaults higher than warn and cannot be configured under it
-                # without the profile contradicting itself, so a percentage below warn is nowhere near
-                # deny territory either way this call could have been decided.
+                # Only the tools in ALWAYS_ALLOWED reach this line, and python returns silently for
+                # them before it measures, in either mode, so exiting here says what python would.
+                # It exits only when the cached percentage is below the warn threshold,
+                # KEEL_CONTEXT_WARN or 70; any other percentage goes to python.
                 [ "$pct" -lt "$warn_at" ] && exit 0
             fi
         fi

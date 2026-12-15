@@ -82,12 +82,14 @@ project. The artifact chain means nothing is lost by clearing.
 
 ## Step 7: Empty the handoff before it is discarded
 
-`.keel/handoff.md` is session state and it is git-ignored, so it is thrown away rather than kept.
-Before that happens, move anything durable in it to its real home: a decision to an ADR under
-`<docs_root>/decisions/`, everything else to the artifact it belongs to.
+Only the stop and handoff mode writes `.keel/handoff.md`: Claude Code before 2.1.329, a session
+started before `keel init`, `keel new` or `keel doctor --fix` enabled the new mode, or
+`KEEL_CONTEXT_HANDOFF=on`. It is session state, git-ignored and discarded. First move anything
+durable to its real home: a decision to an ADR under `<docs_root>/decisions/`, everything else to
+its artifact.
 
-Skipping this is how a decision recorded nowhere else is lost. Read the handoff and ask, per
-paragraph, whether it is state or knowledge. State goes; knowledge moves first.
+Skipping this loses decisions recorded nowhere else. Per paragraph, ask: state or knowledge? State
+goes; knowledge moves first.
 
 ## Common mistakes
 

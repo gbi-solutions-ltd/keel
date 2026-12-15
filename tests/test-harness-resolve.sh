@@ -225,7 +225,8 @@ if command -v harness_active_gates >/dev/null 2>&1; then
     harness_known claude >/dev/null
     for call in "harness_provides claude pretooluse_ask" "harness_known claude" \
                 "harness_gate_active claude done-guard" "harness_active_gates claude" \
-                "harness_gate_version done-guard" "harness_min_version"; do
+                "harness_gate_version done-guard" "harness_min_version" \
+                "harness_capability_version local_auto_compact_window"; do
         # shellcheck disable=SC2086
         # Word splitting is the point: each entry is a function and its arguments.
         KEEL_CAPABILITIES="" $call >/dev/null \
@@ -553,6 +554,43 @@ got="$(min_of "${mv_base}provides|ghost|p2|src|2.1.400|2026-01-01\n")"
 [ "$got" = 2.1.296 ] \
   && ok "the minimum is derived from the ledger: only claude rows count" \
   || bad "the minimum is derived from the ledger: only claude rows count" "got: ${got:-<empty>}"
+
+# A capability's own version, for a check that needs one primitive and no gate: doctor reads the
+# Claude Code version the compaction mode needs from it. The minimum stays where the gates put it,
+# because no gate requires local_auto_compact_window.
+got="$(harness_min_version)"
+[ "$got" = 2.1.302 ] \
+  && ok "harness_min_version still prints 2.1.302 with the local_auto_compact_window row" \
+  || bad "harness_min_version still prints 2.1.302 with the local_auto_compact_window row" "got: ${got:-<empty>}"
+got="$(harness_capability_version local_auto_compact_window)"
+[ "$got" = 2.1.329 ] \
+  && ok "harness_capability_version local_auto_compact_window prints 2.1.329" \
+  || bad "harness_capability_version local_auto_compact_window prints 2.1.329" "got: ${got:-<empty>}"
+got="$(harness_capability_version no_such_capability)"; rc=$?
+[ "$rc" != 0 ] && [ -z "$got" ] \
+  && ok "a capability with no provides row has no version" \
+  || bad "a capability with no provides row has no version" "rc=$rc got: ${got:-<empty>}"
+# Against a ledger of its own, as min_of: a row that is not evidence for Claude Code comes first,
+# and a good row for the same capability after it, so the good row's version is the only right
+# answer and also shows the ledger given was the one read.
+cv_of() {   # cv_of <printf-escaped manifest>; echoes harness_capability_version cv against it
+    local f
+    f="$(mktemp)"
+    printf '%b' "$1" > "$f"
+    KEEL_CAPABILITIES="$f" harness_capability_version cv
+    rm -f "$f"
+}
+cv_good='provides|claude|cv|src|2.1.200|2026-01-01\n'
+for c in "provides|codex|cv|src|2.1.500|2026-01-01|a codex row" \
+         "provides|claude|cv|src|2.1.500|2026-01-01|extra|a seven-field row" \
+         "provides|claude|cv| |2.1.500|2026-01-01|a row with no source" \
+         "provides|claude|cv|src| |2026-01-01|a row with no version" \
+         "provides|claude|cv|src|2.1.500| |a row with no date"; do
+    got="$(cv_of "${c%|*}\n$cv_good")"
+    [ "$got" = 2.1.200 ] \
+      && ok "a capability's version passes over ${c##*|}" \
+      || bad "a capability's version passes over ${c##*|}" "got: '${got}'"
+done
 
 got="$(harness_gate_version review-guard)"
 [ "$got" = 2.1.302 ] \

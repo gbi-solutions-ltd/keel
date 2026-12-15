@@ -337,7 +337,7 @@ Scenario: no documented site still claims a configured value simply wins
 ```
 
 **Notes:** the four sites are `templates/profile.schema.json:290`, lines 1602 and 1307 of `bin/keel`
-as they stood, and `lib/context_watch.py:130-140`. All four currently state that an explicit setting
+as they stood, and `lib/context_watch.py#So, in order:`. All four currently state that an explicit setting
 wins outright, which is why this is `fix`. The second scenario is not redundant: line 1307 of
 `bin/keel` remains reachable for every profile written before S-05.
 

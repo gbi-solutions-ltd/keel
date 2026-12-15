@@ -303,6 +303,360 @@ line="$(acw_doctor)"
   || bad "auto-compact window" "a line with the watchdog off: '$line'"
 rm -rf "$k" "$kw"
 
+# The compaction mode (ADR-0019, Amended). Doctor names it beside the window: new where Claude Code
+# is at the ledger's local_auto_compact_window version or later and keel's enable marker exists,
+# else the stop and handoff, saying why. Every run has HOME, XDG_STATE_HOME, TMPDIR and
+# CLAUDE_CONFIG_DIR under the case's own directory and the variables that choose the mode removed,
+# so the person's own state, settings and session never reach it; a case adds back what it tests.
+mw="$(mktemp -d)"; [ -d "$mw" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+mkdir -p "$mw/home" "$mw/state" "$mw/tmp" "$mw/conf" "$mw/bin"
+m="$(fixture node-ts)"
+( cd "$m" && "$KEEL" init -y >/dev/null 2>&1 )
+# The marker is keyed on the project's real path, so through the macOS /var symlink too.
+m_real="$(cd "$m" && pwd -P)"
+m_marker="$mw/state/keel/auto-compact/${m_real//\//_}"
+# Doctor's own handoff-seen marker is keyed as session-start keys handoff-seen, on PWD.
+m_seen="$mw/state/keel/handoff-seen-doctor/${m//\//_}"
+mode_run() {   # mode_run <claude version, or empty for none> [NAME=VALUE...]: doctor, streams apart
+    local v="$1"; shift
+    printf '#!/bin/sh\necho "%s (Claude Code)"\n' "$v" > "$mw/bin/claude"
+    chmod +x "$mw/bin/claude"
+    ( cd "$m" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u KEEL_CONTEXT_HANDOFF \
+        -u CLAUDECODE -u CLAUDE_PID HOME="$mw/home" XDG_STATE_HOME="$mw/state" TMPDIR="$mw/tmp" \
+        CLAUDE_CONFIG_DIR="$mw/conf" KEEL_CLAUDE="$mw/bin/claude" "$@" "$KEEL" doctor --fast )
+}
+mode_doctor() { mode_run "$@" 2>&1; }   # the same, as one stream
+mode_line() { printf '%s\n' "$1" | grep 'compaction mode:'; }
+set_marker() { mkdir -p "$(dirname "$m_marker")"; printf '%s %s\n' "$1" "$2" > "$m_marker"; }
+
+set_marker 1000000000 2.1.346
+line="$(mode_line "$(mode_doctor 2.1.346)")"
+case "$line" in
+  "ok    compaction mode: new"*400000*367000*"Claude Code's default"*) ok "doctor's mode line: 2.1.346 and a marker is new, with the window, the point and who set it" ;;
+  *) bad "doctor's mode line: 2.1.346 and a marker is new, with the window, the point and who set it" "line: ${line:-<none>}" ;;
+esac
+printf '%s\n' "$line" | grep -qE '^(ok|WARN) +Claude Code [0-9]' \
+  && bad "doctor's mode line never reads as the version line" "line: $line" \
+  || ok "doctor's mode line never reads as the version line"
+
+rm -f "$m_marker"
+line="$(mode_line "$(mode_doctor 2.1.346)")"
+case "$line" in
+  "WARN  compaction mode: "*"not enabled"*"keel doctor --fix"*) ok "doctor's mode line: 2.1.346 with no marker warns it is not enabled, naming keel doctor --fix" ;;
+  *) bad "doctor's mode line: 2.1.346 with no marker warns it is not enabled, naming keel doctor --fix" "line: ${line:-<none>}" ;;
+esac
+
+line="$(mode_line "$(mode_doctor 2.1.328)")"
+case "$line" in
+  "ok    compaction mode: stop and handoff"*2.1.328*2.1.329*) ok "doctor's mode line: 2.1.328 is stop and handoff, saying why" ;;
+  *) bad "doctor's mode line: 2.1.328 is stop and handoff, saying why" "line: ${line:-<none>}" ;;
+esac
+line="$(mode_line "$(mode_doctor "")")"
+case "$line" in
+  "ok    compaction mode: stop and handoff"*"version is unknown"*) ok "doctor's mode line: no version is stop and handoff, saying why" ;;
+  *) bad "doctor's mode line: no version is stop and handoff, saying why" "line: ${line:-<none>}" ;;
+esac
+
+# Inside a session: this test's own shell stands for the Claude Code process. Its start, to the
+# second, as the watchdog reads it; a marker in that same second is not strictly before it.
+m_start="$(LC_ALL=C ps -o lstart= -p $$ | python3 -c 'import sys,time; print(int(time.mktime(time.strptime(" ".join(sys.stdin.read().split()), "%a %b %d %H:%M:%S %Y"))))')"
+m_keeps="this session keeps the stop and handoff until it is restarted"
+for c in "9999999999 a marker after the session started" "$m_start a marker in the session's start second"; do
+    set_marker "${c%% *}" 2.1.346
+    line="$(mode_line "$(mode_doctor 2.1.346 CLAUDE_PID=$$)")"
+    case "$line" in
+      "ok    compaction mode: new"*"$m_keeps"*) ok "inside a session started before the marker, the mode line says it keeps the stop and handoff: ${c#* }" ;;
+      *) bad "inside a session started before the marker, the mode line says it keeps the stop and handoff: ${c#* }" "line: ${line:-<none>}" ;;
+    esac
+done
+set_marker 1000000000 2.1.346
+line="$(mode_line "$(mode_doctor 2.1.346 CLAUDE_PID=$$)")"
+case "$line" in
+  *"$m_keeps"*) bad "inside a session started after the marker, the mode line adds nothing" "line: $line" ;;
+  "ok    compaction mode: new"*) ok "inside a session started after the marker, the mode line adds nothing" ;;
+  *) bad "inside a session started after the marker, the mode line adds nothing" "line: ${line:-<none>}" ;;
+esac
+
+# The marker is read as lib/context_watch.py's read_marker reads it: the whole file split on
+# whitespace, exactly two fields, the first all digits. Each marker here is put to read_marker too,
+# so doctor's answer is checked against the watchdog's and not only against this list: outside a
+# session, a marker read_marker returns is new and one it refuses is not enabled. A 20-digit epoch
+# is a marker to it, int() takes any length, though one test's integers cannot hold.
+py_marker() {   # py_marker: "yes" when read_marker finds the case's marker, else "no"
+    ( cd "$m" && env HOME="$mw/home" XDG_STATE_HOME="$mw/state" python3 -c '
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import context_watch
+print("no" if context_watch.read_marker(os.getcwd()) is None else "yes")' "$ROOT/lib" )
+}
+for c in "abc 2.1.346|no|an epoch that is not digits" "1000000000 2.1.346 extra|no|three fields" \
+         "1000000000|no|one field" "1000000000\n2.1.346|yes|two fields on two lines" \
+         "1000000000 2.1.346\nextra|no|a third field on a second line" \
+         "99999999999999999999 2.1.346|yes|a 20-digit epoch"; do
+    want="${c#*|}"; what="${want#*|}"; want="${want%%|*}"
+    mkdir -p "$(dirname "$m_marker")"; printf '%b\n' "${c%%|*}" > "$m_marker"
+    py="$(py_marker)"
+    line="$(mode_line "$(mode_doctor 2.1.346)")"
+    case "$want:$py:$line" in
+      "yes:yes:ok    compaction mode: new"*|"no:no:WARN  compaction mode: "*"not enabled"*) ok "doctor reads the marker as read_marker does: $what" ;;
+      *) bad "doctor reads the marker as read_marker does: $what" "want $want, read_marker $py, line: ${line:-<none>}" ;;
+    esac
+done
+# Inside a session that 20-digit epoch is after the start, as _mode has it, and says so without an
+# error from comparing it.
+line="$(mode_line "$(mode_run 2.1.346 CLAUDE_PID=$$ 2>"$mw/err")")"
+case "$line" in
+  "ok    compaction mode: new"*"$m_keeps"*) [ -s "$mw/err" ] \
+      && bad "inside a session, a 20-digit epoch is after its start, with nothing on stderr" "stderr: $(cat "$mw/err")" \
+      || ok "inside a session, a 20-digit epoch is after its start, with nothing on stderr" ;;
+  *) bad "inside a session, a 20-digit epoch is after its start, with nothing on stderr" "line: ${line:-<none>}" ;;
+esac
+
+# A CLAUDE_PID whose start cannot be read (99999999 is above any pid macOS or Linux hands out, and
+# a pid that is not digits names no process) is a session the watchdog treats as old, as _mode
+# has it, so the line says this session keeps the stop and handoff, and nothing reaches stderr.
+m_unread="This session keeps the stop and handoff because its start cannot be read"
+set_marker 1000000000 2.1.346
+for c in "99999999|a pid ps cannot give" "abc|a pid that is not digits"; do
+    line="$(mode_line "$(mode_run 2.1.346 CLAUDE_PID="${c%%|*}" 2>"$mw/err")")"
+    case "$line" in
+      "ok    compaction mode: new"*"$m_unread"*) [ -s "$mw/err" ] \
+          && bad "a session whose start cannot be read keeps the stop and handoff, with nothing on stderr: ${c#*|}" "stderr: $(cat "$mw/err")" \
+          || ok "a session whose start cannot be read keeps the stop and handoff, with nothing on stderr: ${c#*|}" ;;
+      *) bad "a session whose start cannot be read keeps the stop and handoff, with nothing on stderr: ${c#*|}" "line: ${line:-<none>}" ;;
+    esac
+done
+
+# A relative XDG_STATE_HOME names no fixed place, so the marker is the one under HOME, as
+# marker_path has it, and never one under the project's own directory.
+m_home_marker="$mw/home/.local/state/keel/auto-compact/${m_real//\//_}"
+rm -f "$m_marker"; mkdir -p "$(dirname "$m_home_marker")"; printf '1000000000 2.1.346\n' > "$m_home_marker"
+line="$(mode_line "$(mode_doctor 2.1.346 XDG_STATE_HOME=state)")"
+case "$line" in
+  "ok    compaction mode: new"*) ok "a relative XDG_STATE_HOME reads the marker under HOME" ;;
+  *) bad "a relative XDG_STATE_HOME reads the marker under HOME" "line: ${line:-<none>}" ;;
+esac
+rm -rf "$mw/home/.local" "$m/state"
+
+# KEEL_CONTEXT_HANDOFF=on keeps the stop and handoff whatever the marker says, as _mode has it.
+set_marker 1000000000 2.1.346
+line="$(mode_line "$(mode_doctor 2.1.346 KEEL_CONTEXT_HANDOFF=on)")"
+case "$line" in
+  "ok    compaction mode: stop and handoff, forced on by KEEL_CONTEXT_HANDOFF=on"*) ok "KEEL_CONTEXT_HANDOFF=on: the mode line says the variable forces the stop and handoff" ;;
+  *) bad "KEEL_CONTEXT_HANDOFF=on: the mode line says the variable forces the stop and handoff" "line: ${line:-<none>}" ;;
+esac
+
+# A marker below the gate is removed and said so, once; an unknown version never removes it.
+out="$(mode_doctor "")"
+[ -f "$m_marker" ] && ok "an unknown version leaves the marker in place" \
+  || bad "an unknown version leaves the marker in place" "removed: $(printf '%s\n' "$out" | grep -i removed)"
+out="$(mode_doctor 2.1.328)"
+if [ -e "$m_marker" ]; then
+    bad "2.1.328 with a marker: doctor removes it and says so" "the marker is still there"
+else
+    case "$out" in
+      *"removed the enable marker"*2.1.328*) ok "2.1.328 with a marker: doctor removes it and says so" ;;
+      *) bad "2.1.328 with a marker: doctor removes it and says so" "removed it silently" ;;
+    esac
+fi
+out="$(mode_doctor 2.1.328)"
+case "$out" in
+  *"removed the enable marker"*) bad "2.1.328, the next run says nothing about removing" "$(printf '%s\n' "$out" | grep 'removed the enable marker')" ;;
+  *) ok "2.1.328, the next run says nothing about removing" ;;
+esac
+
+# A leftover handoff is named once in the new mode, never in the old.
+printf '# Session handoff\nA decision recorded nowhere else.\n' > "$m/.keel/handoff.md"
+out="$(mode_doctor 2.1.328)"
+case "$out" in
+  *"left over"*) bad "in the stop and handoff mode, doctor does not name the handoff as left over" "$(printf '%s\n' "$out" | grep 'left over')" ;;
+  *) ok "in the stop and handoff mode, doctor does not name the handoff as left over" ;;
+esac
+set_marker 1000000000 2.1.346
+out="$(mode_doctor 2.1.346)"
+case "$out" in
+  *".keel/handoff.md is left over"*"real home"*"before discarding it"*) ok "a leftover handoff in the new mode is named with the rule to move its durable content first" ;;
+  *) bad "a leftover handoff in the new mode is named with the rule to move its durable content first" "$(printf '%s\n' "$out" | grep handoff)" ;;
+esac
+out="$(mode_doctor 2.1.346)"
+case "$out" in
+  *"left over"*) bad "the next run, the handoff unchanged, does not name it again" "$(printf '%s\n' "$out" | grep 'left over')" ;;
+  *) ok "the next run, the handoff unchanged, does not name it again" ;;
+esac
+[ -e "$m_seen" ] && [ ! -e "$mw/state/keel/handoff-seen/${m//\//_}" ] \
+  && ok "doctor keeps its own seen marker, handoff-seen-doctor, and leaves session start's alone" \
+  || bad "doctor keeps its own seen marker, handoff-seen-doctor, and leaves session start's alone" "$(find "$mw/state" -type f)"
+
+# --json carries the new lines, and the new mode costs no python3 start beyond tests/test-keel.sh's
+# limit of ten.
+out="$( cd "$m" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u KEEL_CONTEXT_HANDOFF \
+    -u CLAUDECODE HOME="$mw/home" XDG_STATE_HOME="$mw/state" TMPDIR="$mw/tmp" CLAUDE_CONFIG_DIR="$mw/conf" \
+    KEEL_CLAUDE="$mw/bin/claude" CLAUDE_PID=$$ "$KEEL" doctor --fast --json 2>/dev/null )"
+printf '%s' "$out" | python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+sys.exit(0 if any(f["message"].startswith("compaction mode: new") for f in d["findings"]) else 1)' \
+  && ok "doctor --json carries the compaction mode line" \
+  || bad "doctor --json carries the compaction mode line" "${out:0:200}"
+cat > "$mw/bin/python3" <<SHIM
+#!/bin/sh
+printf 'x\n' >> "$mw/count"
+exec "$(command -v python3)" "\$@"
+SHIM
+chmod +x "$mw/bin/python3"; : > "$mw/count"
+mode_doctor 2.1.346 CLAUDE_PID=$$ PATH="$mw/bin:$PATH" >/dev/null
+spawns="$(grep -c x "$mw/count" 2>/dev/null || true)"
+[ "${spawns:-99}" -ge 1 ] && [ "${spawns:-99}" -le 10 ] \
+  && ok "doctor in the new mode, inside a session, starts python3 at most 10 times ($spawns)" \
+  || bad "doctor in the new mode, inside a session, starts python3 at most 10 times" "started it ${spawns:-0} times"
+rm -rf "$m" "$mw"
+
+# Enabling the mode (FR-01, FR-15, NFR-01): keel doctor --fix, keel init and keel new, on a Claude
+# Code at the ledger's local_auto_compact_window version or later, run lib/context_watch.py enable
+# and print its line; after `wrote` they say running sessions must restart, and this one too when
+# CLAUDECODE is set. Every run is isolated as the mode cases above are; the fixtures are inited by
+# the suite's stub, whose version is below the gate, so each starts with no window and no marker.
+fw="$(mktemp -d)"; [ -d "$fw" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+mkdir -p "$fw/home" "$fw/state" "$fw/tmp" "$fw/conf" "$fw/bin"
+fx_run() {   # fx_run <claude version> <dir> [NAME=VALUE...] <command...>: isolated, streams together
+    local v="$1" dir="$2"; shift 2
+    printf '#!/bin/sh\necho "%s (Claude Code)"\n' "$v" > "$fw/bin/claude"
+    chmod +x "$fw/bin/claude"
+    ( cd "$dir" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u KEEL_CONTEXT_HANDOFF \
+        -u CLAUDECODE -u CLAUDE_PID HOME="$fw/home" XDG_STATE_HOME="$fw/state" TMPDIR="$fw/tmp" \
+        CLAUDE_CONFIG_DIR="$fw/conf" KEEL_CLAUDE="$fw/bin/claude" "$@" 2>&1 )
+}
+fx_marker() { printf '%s/state/keel/auto-compact/%s' "$fw" "$(cd "$1" && pwd -P | tr / _)"; }
+fx_window() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("autoCompactWindow"))' "$1/.claude/settings.local.json" 2>/dev/null; }
+fx_inited() { local d; d="$(fixture node-ts)"; ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 ); printf '%s' "$d"; }
+fx_restart="Restart any Claude Code session already running in this project"
+fx_this="This session keeps a 1M window and the stop until you restart it"
+
+f="$(fx_inited)"
+out="$(fx_run 2.1.346 "$f" "$KEEL" doctor --fast --fix)"
+first="$(printf '%s\n' "$out" | head -n1)"
+case "$first" in
+  *"auto-compact window"*": wrote") [ "$(fx_window "$f")" = 300000 ] && [ -f "$(fx_marker "$f")" ] \
+      && ok "doctor --fix on 2.1.346, the file ignored: enable writes the window and the marker, and its line comes first" \
+      || bad "doctor --fix on 2.1.346, the file ignored: enable writes the window and the marker, and its line comes first" "window $(fx_window "$f"), marker $(ls "$fw/state/keel/auto-compact" 2>&1)" ;;
+  *) bad "doctor --fix on 2.1.346, the file ignored: enable writes the window and the marker, and its line comes first" "first line: $first" ;;
+esac
+case "$out" in
+  *"ok    compaction mode: new"*"keel doctor: "*) ok "doctor --fix then runs doctor as usual, which reports the new mode" ;;
+  *) bad "doctor --fix then runs doctor as usual, which reports the new mode" "$(printf '%s\n' "$out" | grep -E 'compaction mode|keel doctor:')" ;;
+esac
+case "$out" in
+  *"$fx_this"*) bad "after wrote, outside a session: the restart notice, and nothing about this session" "$out" ;;
+  *"$fx_restart"*) ok "after wrote, outside a session: the restart notice, and nothing about this session" ;;
+  *) bad "after wrote, outside a session: the restart notice, and nothing about this session" "no notice" ;;
+esac
+out="$(fx_run 2.1.346 "$f" "$KEEL" doctor --fast --fix)"
+first="$(printf '%s\n' "$out" | head -n1)"
+case "$first:$out" in
+  *"$fx_restart"*) bad "doctor --fix again prints enable's kept line and no restart notice" "$first" ;;
+  *"auto-compact window"*": kept "*) ok "doctor --fix again prints enable's kept line and no restart notice" ;;
+  *) bad "doctor --fix again prints enable's kept line and no restart notice" "first line: $first" ;;
+esac
+rm -rf "$f"
+
+f="$(fx_inited)"
+out="$(fx_run 2.1.346 "$f" CLAUDECODE=1 "$KEEL" doctor --fast --fix)"
+case "$out" in
+  *"$fx_restart"*"$fx_this"*) ok "after wrote, inside a session (CLAUDECODE=1): the restart notice, and this session's" ;;
+  *) bad "after wrote, inside a session (CLAUDECODE=1): the restart notice, and this session's" "$(printf '%s\n' "$out" | head -n3)" ;;
+esac
+rm -rf "$f"
+
+# Not ignored in a git repository: refused before enable runs, so neither the file nor the marker
+# changes; doctor runs after it. Outside a git repository there is nothing to commit it, and it
+# proceeds.
+f="$(fx_inited)"
+grep -vxF .claude/settings.local.json "$f/.gitignore" > "$fw/gi"; cp "$fw/gi" "$f/.gitignore"
+cp "$f/.claude/settings.local.json" "$fw/before"
+out="$(fx_run 2.1.346 "$f" "$KEEL" doctor --fast --fix)"
+case "$out" in
+  *"$fx_restart"*) bad "not git-ignored: --fix refuses, saying it must be git-ignored first, and changes nothing" "$out" ;;
+  *"must be git-ignored first"*"keel doctor: "*) cmp -s "$fw/before" "$f/.claude/settings.local.json" && [ ! -e "$(fx_marker "$f")" ] \
+      && ok "not git-ignored: --fix refuses, saying it must be git-ignored first, and changes nothing" \
+      || bad "not git-ignored: --fix refuses, saying it must be git-ignored first, and changes nothing" "window $(fx_window "$f"), marker $(ls "$fw/state/keel/auto-compact" 2>&1)" ;;
+  *) bad "not git-ignored: --fix refuses, saying it must be git-ignored first, and changes nothing" "$(printf '%s\n' "$out" | head -n3)" ;;
+esac
+rm -rf "$f/.git"
+out="$(fx_run 2.1.346 "$f" "$KEEL" doctor --fast --fix)"
+case "$out" in
+  *"auto-compact window"*": wrote"*) [ "$(fx_window "$f")" = 300000 ] \
+      && ok "outside a git repository, --fix proceeds and writes the window" \
+      || bad "outside a git repository, --fix proceeds and writes the window" "window $(fx_window "$f")" ;;
+  *) bad "outside a git repository, --fix proceeds and writes the window" "$(printf '%s\n' "$out" | head -n3)" ;;
+esac
+rm -rf "$f"
+
+# --json keeps stdout one document: --fix's lines go to stderr there.
+f="$(fx_inited)"
+printf '#!/bin/sh\necho "2.1.346 (Claude Code)"\n' > "$fw/bin/claude"; chmod +x "$fw/bin/claude"
+out="$( cd "$f" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u KEEL_CONTEXT_HANDOFF \
+    -u CLAUDECODE -u CLAUDE_PID HOME="$fw/home" XDG_STATE_HOME="$fw/state" TMPDIR="$fw/tmp" \
+    CLAUDE_CONFIG_DIR="$fw/conf" KEEL_CLAUDE="$fw/bin/claude" "$KEEL" doctor --fast --fix --json 2>"$fw/err" )"
+printf '%s' "$out" | python3 -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null && grep -q ': wrote' "$fw/err" \
+  && ok "doctor --fix --json: stdout is one JSON document, enable's line on stderr" \
+  || bad "doctor --fix --json: stdout is one JSON document, enable's line on stderr" "stdout: ${out:0:120}; stderr: $(head -n2 "$fw/err")"
+rm -rf "$f"
+
+# keel doctor without --fix writes neither the window nor the marker.
+f="$(fx_inited)"
+out="$(fx_run 2.1.346 "$f" "$KEEL" doctor --fast)"
+[ "$(fx_window "$f")" = None ] && [ ! -e "$(fx_marker "$f")" ] \
+  && ok "keel doctor without --fix writes neither the window nor the marker" \
+  || bad "keel doctor without --fix writes neither the window nor the marker" "window $(fx_window "$f"), marker $(ls "$fw/state/keel/auto-compact" 2>&1)"
+rm -rf "$f"
+
+# keel init and keel new enable a fresh project as --fix does, with the notice; on 2.1.328, or
+# without python3 (a Store-alias python3 that exits 49, which have_python reads as absent), they
+# say nothing about it.
+f="$(fixture node-ts)"
+out="$(fx_run 2.1.346 "$f" "$KEEL" init -y)"
+case "$out" in
+  *"auto-compact window"*": wrote"*"$fx_restart"*) [ "$(fx_window "$f")" = 300000 ] && [ -f "$(fx_marker "$f")" ] \
+      && ok "keel init on 2.1.346 writes the window and the marker, with the restart notice" \
+      || bad "keel init on 2.1.346 writes the window and the marker, with the restart notice" "window $(fx_window "$f")" ;;
+  *) bad "keel init on 2.1.346 writes the window and the marker, with the restart notice" "$(printf '%s\n' "$out" | grep -iE 'auto-compact|restart')" ;;
+esac
+rm -rf "$f"
+nd="$(mktemp -d)"; [ -d "$nd" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+out="$(fx_run 2.1.346 "$nd" "$KEEL" new proj --stack minimal)"
+case "$out" in
+  *"auto-compact window"*": wrote"*"$fx_restart"*) [ "$(fx_window "$nd/proj")" = 300000 ] && [ -f "$(fx_marker "$nd/proj")" ] \
+      && [ -z "$(git -C "$nd/proj" ls-files .claude/settings.local.json)" ] \
+      && ok "keel new on 2.1.346 writes the window and the marker, with the restart notice, and commits neither" \
+      || bad "keel new on 2.1.346 writes the window and the marker, with the restart notice, and commits neither" "window $(fx_window "$nd/proj"), tracked: $(git -C "$nd/proj" ls-files .claude)" ;;
+  *) bad "keel new on 2.1.346 writes the window and the marker, with the restart notice, and commits neither" "$(printf '%s\n' "$out" | grep -iE 'auto-compact|restart')" ;;
+esac
+rm -rf "$nd"
+mkdir -p "$fw/nopy"
+printf '#!/bin/sh\nexit 49\n' > "$fw/nopy/python3"; chmod +x "$fw/nopy/python3"
+for c in "2.1.328|on 2.1.328|" "2.1.346|without python3|PATH=$fw/nopy:$PATH"; do
+    v="${c%%|*}"; what="${c#*|}"; pathset="${what#*|}"; what="${what%%|*}"
+    f="$(fixture node-ts)"
+    out="$(fx_run "$v" "$f" ${pathset:+"$pathset"} "$KEEL" init -y)"
+    case "$out" in
+      *auto-compact*|*"$fx_restart"*) bad "keel init $what says nothing about the window and writes no marker" "$(printf '%s\n' "$out" | grep -iE 'auto-compact|restart')" ;;
+      *) [ ! -e "$(fx_marker "$f")" ] && ! grep -q autoCompactWindow "$f/.claude/settings.local.json" 2>/dev/null \
+          && ok "keel init $what says nothing about the window and writes no marker" \
+          || bad "keel init $what says nothing about the window and writes no marker" "a marker or a window was written" ;;
+    esac
+    rm -rf "$f"
+    nd="$(mktemp -d)"; [ -d "$nd" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+    out="$(fx_run "$v" "$nd" ${pathset:+"$pathset"} "$KEEL" new proj --stack minimal)"
+    case "$out" in
+      *auto-compact*|*"$fx_restart"*) bad "keel new $what says nothing about the window and writes no marker" "$(printf '%s\n' "$out" | grep -iE 'auto-compact|restart')" ;;
+      *) [ -d "$nd/proj/.keel" ] && [ ! -e "$(fx_marker "$nd/proj")" ] && ! grep -q autoCompactWindow "$nd/proj/.claude/settings.local.json" 2>/dev/null \
+          && ok "keel new $what says nothing about the window and writes no marker" \
+          || bad "keel new $what says nothing about the window and writes no marker" "no project, or a marker or a window was written" ;;
+    esac
+    rm -rf "$nd"
+done
+rm -rf "$fw"
+
 # The enabledPlugins entry stays. That is the part that is true of the project: this is the plugin
 # set the repository expects, and a teammate running /plugin sees it already listed.
 case "$(plugins_of "$d")" in *"keel@gbi"*) ok "init still records that the project expects keel@gbi" ;;

@@ -197,3 +197,26 @@ harness_min_version() {
     [ -n "$best" ] || return 1
     printf '%s\n' "$best"
 }
+
+# harness_capability_version CAPABILITY: the version of the evidenced provides|claude row for
+# CAPABILITY, for a check that rests on one primitive rather than a gate. keel doctor reads the
+# Claude Code version the compaction mode needs from it, so the number lives in the ledger alone.
+# Evidenced is harness_provides' test, field for field; no row, no version and status 1.
+harness_capability_version() {
+    [ $# -eq 1 ] || return 1
+    local cap f1 f2 f3 f4 f5 f6 f7
+    _harness_cap || return 1; cap="$_HARNESS_CAP"
+    [ -r "$cap" ] || return 1
+    while IFS='|' read -r f1 f2 f3 f4 f5 f6 f7 || [ -n "$f1" ]; do
+        [ "$f1" = "provides" ] || continue
+        [ "$f2" = "claude" ] || continue
+        [ "$f3" = "$1" ] || continue
+        [ -z "$f7" ] || continue
+        _harness_present "$f4" || continue
+        _harness_present "$f5" || continue
+        _harness_present "$f6" || continue
+        printf '%s\n' "$f5"
+        return 0
+    done < "$cap"
+    return 1
+}

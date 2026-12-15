@@ -1957,6 +1957,15 @@ case "$out" in
       bad "help" "--help implies profile sync takes a dotted path, which it does not" ;;
   *)  ok "--help does not imply profile sync takes arguments" ;;
 esac
+# The usage text names doctor's --fix, which enables the 300K auto-compact window, in --help and
+# in the comment at the top of bin/keel.
+case "$out" in
+  *"doctor ["*"--fix"*) ok "keel --help names doctor --fix" ;;
+  *) bad "keel --help names doctor --fix" "$(printf '%s\n' "$out" | grep doctor)" ;;
+esac
+grep -qE '^#   keel doctor .*--fix' "$KEEL" \
+  && ok "the usage comment at the top of bin/keel names doctor --fix" \
+  || bad "the usage comment at the top of bin/keel names doctor --fix" "$(grep -n '^#   keel doctor' "$KEEL")"
 
 # ---- formatters, and the check against write split ------------------------
 # A gate needs a command that reports without rewriting, which is what verify.format now holds;

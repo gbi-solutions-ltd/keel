@@ -5,7 +5,7 @@
 # honestly rather than silently: doctor reports what it could not check.
 #
 #   keel init [-y] [--team] [--force]   configure this project
-#   keel doctor [--fast] [--json]       check this project, non-zero on any problem
+#   keel doctor [--fast] [--json] [--fix]   check this project, non-zero on any problem
 #                                       --fast: check the verify commands are set, do not run them
 #   keel version
 
@@ -629,6 +629,7 @@ cmd_init() {
     harness_write_config "$root"
     harness_write_local_config "$root"
     ignore_local_state
+    enable_auto_compact
     merge_ts_strict
     # Only where nothing declares a CI platform yet. deploy.ci is already filled by write_profile,
     # from .gitlab-ci.yml, a Jenkinsfile, a non-empty .github/workflows/ and the rest, so a project
@@ -1086,6 +1087,7 @@ cmd_new() {
     harness_write_config "$root"
     harness_write_local_config "$root"
     ignore_local_state
+    enable_auto_compact
     write_ci
 
     cat > "$root/NEXT-STEPS.md" <<'N'
@@ -1125,13 +1127,138 @@ N
 
 # ---------------------------------------------------------------- doctor
 
+# cc_kept WORD: 0 when WORD is a version the parser keeps, digits and dots holding a dot, with
+# none at either end, no two together and no field longer than nine digits, which
+# harness_version_ge refuses since $(( )) wraps it: nine is far above any real version field,
+# and below where bash's 64-bit arithmetic wraps. The file's version goes through it too.
+cc_kept() {
+    case "$1" in .*|*.|*..*|*[!0-9.]*|*[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*) return 1 ;;
+        *.*) return 0 ;; *) return 1 ;; esac
+}
+
+# KEEL_CLAUDE names the command and defaults to `claude`. Set but empty is an error and not a
+# fallback, the rule KEEL_CAPABILITIES follows in lib/harness/resolve.sh, so it names no command
+# and doctor cannot tell. The command runs in the background and is polled, then killed after
+# five seconds: a claude stopped at a login or an update prompt must not stop doctor, neither
+# `timeout` nor `gtimeout` can be assumed, and bash 3.2 has no `wait -n`. The kill is SIGKILL,
+# because a claude that ignores SIGTERM held an unbounded `wait`, and a --version run has
+# nothing to clean up. Its output goes to a file rather than a $( ), where a child it left
+# behind would hold the pipe open past the kill. Parsed in bash, because doctor's python3
+# starts are budgeted (tests/test-keel.sh): the first line whose first word, less a leading v,
+# starts with a dotted number, so `v2.1.312`, `2.1.303-beta.1` and a warning line before the
+# version all read. Ten polls a tenth of a second apart, which is when a working claude
+# answers, then four a second apart: five seconds in fourteen sleeps rather than fifty, since
+# each is a process start and fifty of them added half a second to a hung run. `sleep 0.1`
+# takes a fraction on macOS, GNU and BusyBox. Each warning names its cause, since the fix for a
+# missing command, a hung one and one printing something else differs.
+# KEEL_CLAUDE_VERSION_FILE naming a file that holds a line, `<version>|<reason>` with one side
+# empty, makes that line the answer and the command is not run; naming an empty file, the answer
+# is written there. keel-fleet sets it, so a fleet asks once per run rather than once per
+# repository, where each ask can take the five seconds above. Its version side counts only when
+# the parser would keep it, because harness_version_ge does arithmetic on it. Any other line,
+# one with both sides empty, or a file doctor cannot read, is no answer, and doctor asks. The
+# answer is written back only to a file that is doctor's own, empty, absent or holding a line
+# with a `|`, and never through a symlink: a path set by hand to the wrong file, or a symlink
+# another local user planted in a shared directory, must not have its target overwritten. The
+# read and the write print no shell error, since doctor asks instead and a bash error naming a
+# line of this script tells the reader nothing about their Claude Code. The answer goes to a
+# temporary file beside the path and is renamed onto it, so a symlink planted there after the
+# check is not written through: where the rename is refused, as over another user's symlink in
+# a sticky directory, the temporary file is removed and nothing is written, and a symlink to a
+# directory receives the temporary file under its random name. A directory another user can
+# write without the sticky bit is not covered, since they can swap the temporary file too. No
+# temporary file, no write.
+# The answer is cc_ver, empty when there is none, and cc_why, the reason there is none; both are
+# assigned in the caller's scope. Asked once per run: doctor --fix and the doctor after it share
+# the answer, rather than spending a second five seconds on a claude that hangs.
+claude_version_ask() {
+    if [ -n "${CC_ASKED:-}" ]; then cc_ver="$CC_ASKED_VER"; cc_why="$CC_ASKED_WHY"; return 0; fi
+    local cc_cmd="${KEEL_CLAUDE-claude}" cc_out cc_pid cc_n=0 cc_w
+    local cc_vf="${KEEL_CLAUDE_VERSION_FILE-}" cc_vl="" cc_l="" cc_own="" cc_t
+    cc_ver=""; cc_why=""
+    if [ -n "$cc_vf" ] && [ -s "$cc_vf" ]; then
+        { IFS= read -r cc_l < "$cc_vf"; } 2>/dev/null
+        cc_ver="${cc_l%%|*}"
+        case "$cc_l" in *'|'*) cc_why="${cc_l#*|}"; cc_own=1 ;; esac
+        if [ -n "$cc_own" ] && { cc_kept "$cc_ver" || { [ -z "$cc_ver" ] && [ -n "$cc_why" ]; }; }; then
+            cc_vl=1
+        else
+            cc_ver=""; cc_why=""
+        fi
+    elif [ -n "$cc_vf" ] && { [ -f "$cc_vf" ] || [ ! -e "$cc_vf" ]; }; then
+        cc_own=1
+    fi
+    if [ -n "$cc_vl" ]; then
+        :
+    elif ! command -v "$cc_cmd" >/dev/null 2>&1; then
+        cc_why="'$cc_cmd' was not found"
+    elif ! cc_out="$(mktemp)"; then
+        cc_why="no temporary file for the output of '$cc_cmd --version'"
+    else
+        "$cc_cmd" --version </dev/null >"$cc_out" 2>/dev/null &
+        cc_pid=$!
+        while kill -0 "$cc_pid" 2>/dev/null && [ "$cc_n" -lt 14 ]; do
+            if [ "$cc_n" -lt 10 ]; then sleep 0.1; else sleep 1; fi
+            cc_n=$((cc_n+1))
+        done
+        if kill -0 "$cc_pid" 2>/dev/null; then
+            kill -KILL "$cc_pid" 2>/dev/null
+            cc_why="'$cc_cmd --version' was stopped after 5 seconds without answering"
+        else
+            while read -r cc_w _ || [ -n "$cc_w" ]; do
+                cc_w="${cc_w#v}"; cc_w="${cc_w%%[!0-9.]*}"
+                cc_kept "$cc_w" && { cc_ver="$cc_w"; break; }
+            done < "$cc_out"
+            [ -n "$cc_ver" ] || cc_why="'$cc_cmd --version' ran, but its output named no version"
+        fi
+        wait "$cc_pid" 2>/dev/null
+        rm -f "$cc_out"
+    fi
+    [ -n "$cc_own" ] && [ ! -L "$cc_vf" ] && [ -z "$cc_vl" ] \
+      && cc_t="$(mktemp "$cc_vf.XXXXXX" 2>/dev/null)" \
+      && { { printf '%s|%s\n' "$cc_ver" "$cc_why" > "$cc_t" && mv -f "$cc_t" "$cc_vf"; } || rm -f "$cc_t"; } 2>/dev/null
+    CC_ASKED=1; CC_ASKED_VER="$cc_ver"; CC_ASKED_WHY="$cc_why"
+    return 0
+}
+
+# The 300K auto-compact window (ADR-0019, Amended), for keel init, keel new and keel doctor --fix,
+# and at no other time. Silent where it cannot apply: no python3, no ledger version for
+# local_auto_compact_window, or a Claude Code that is older or unknown, which doctor's mode line
+# then explains. In a git repository the local settings file must be git-ignored before anything
+# writes it (NFR-01), since it holds the developer's own settings; outside one nothing can commit
+# it. Otherwise lib/context_watch.py enable decides, and its one line is printed. After `wrote`,
+# sessions already running compact at the wrong window until restarted (CON-06), so it says so.
+enable_auto_compact() {
+    local cmv cc_ver cc_why r lc
+    have_python || return 0
+    cmv="$(harness_capability_version local_auto_compact_window)" || return 0
+    claude_version_ask
+    [ -n "$cc_ver" ] && harness_version_ge "$cc_ver" "$cmv" || return 0
+    lc="$(harness_config_paths | sed -n 's/^local|//p')"
+    if git rev-parse --git-dir >/dev/null 2>&1 && ! repo_ignores "$lc"; then
+        say "keel: auto-compact window 300000: refused, $lc must be git-ignored first. Add it to .gitignore, then run keel doctor --fix."
+        return 0
+    fi
+    r="$(python3 "$HERE/lib/context_watch.py" enable "$PWD" "$cc_ver" 2>/dev/null)"
+    say "keel: auto-compact window 300000: $r"
+    [ "$r" = wrote ] || return 0
+    say "  Restart any Claude Code session already running in this project: until then it keeps the stop and handoff."
+    [ -n "${CLAUDECODE:-}" ] && say "  This session keeps a 1M window and the stop until you restart it."
+    return 0
+}
+
 # Dispatches to the real checker. --json captures its human-readable stdout (the FAIL/WARN/ok
 # lines already used throughout, and nothing else prints to fd 1 there) and reshapes it into one
 # JSON document, so `doctor --fast` in a fleet script has something a machine can read without a
 # fleet's worth of scraping.
 cmd_doctor() {
-    local a json=0
-    for a in "$@"; do case "$a" in --json) json=1 ;; esac; done
+    local a json=0 fix=0
+    for a in "$@"; do case "$a" in --json) json=1 ;; --fix) fix=1 ;; esac; done
+    # --fix makes one repair, the auto-compact window, and then doctor runs as usual. Its lines go
+    # to stderr under --json, so stdout stays one document.
+    if [ "$fix" -eq 1 ]; then
+        if [ "$json" -eq 1 ]; then enable_auto_compact >&2; else enable_auto_compact; fi
+    fi
     if [ "$json" -eq 0 ]; then
         cmd_doctor_text "$@"
         return $?
@@ -1284,92 +1411,11 @@ PY
     # The installed Claude Code against keel's minimum, the highest version a gate's primitive was
     # verified on, which lib/harness/resolve.sh derives from the ledger. No minimum is a warning of
     # its own and never a pass: harness_version_ge counts every version at or above nothing.
-    # KEEL_CLAUDE names the command and defaults to `claude`. Set but empty is an error and not a
-    # fallback, the rule KEEL_CAPABILITIES follows in lib/harness/resolve.sh, so it names no command
-    # and doctor cannot tell. The command runs in the background and is polled, then killed after
-    # five seconds: a claude stopped at a login or an update prompt must not stop doctor, neither
-    # `timeout` nor `gtimeout` can be assumed, and bash 3.2 has no `wait -n`. The kill is SIGKILL,
-    # because a claude that ignores SIGTERM held an unbounded `wait`, and a --version run has
-    # nothing to clean up. Its output goes to a file rather than a $( ), where a child it left
-    # behind would hold the pipe open past the kill. Parsed in bash, because doctor's python3
-    # starts are budgeted (tests/test-keel.sh): the first line whose first word, less a leading v,
-    # starts with a dotted number, so `v2.1.312`, `2.1.303-beta.1` and a warning line before the
-    # version all read. Ten polls a tenth of a second apart, which is when a working claude
-    # answers, then four a second apart: five seconds in fourteen sleeps rather than fifty, since
-    # each is a process start and fifty of them added half a second to a hung run. `sleep 0.1`
-    # takes a fraction on macOS, GNU and BusyBox. Each warning names its cause, since the fix for a
-    # missing command, a hung one and one printing something else differs.
-    # KEEL_CLAUDE_VERSION_FILE naming a file that holds a line, `<version>|<reason>` with one side
-    # empty, makes that line the answer and the command is not run; naming an empty file, the answer
-    # is written there. keel-fleet sets it, so a fleet asks once per run rather than once per
-    # repository, where each ask can take the five seconds above. Its version side counts only when
-    # the parser would keep it, because harness_version_ge does arithmetic on it. Any other line,
-    # one with both sides empty, or a file doctor cannot read, is no answer, and doctor asks. The
-    # answer is written back only to a file that is doctor's own, empty, absent or holding a line
-    # with a `|`, and never through a symlink: a path set by hand to the wrong file, or a symlink
-    # another local user planted in a shared directory, must not have its target overwritten. The
-    # read and the write print no shell error, since doctor asks instead and a bash error naming a
-    # line of this script tells the reader nothing about their Claude Code. The answer goes to a
-    # temporary file beside the path and is renamed onto it, so a symlink planted there after the
-    # check is not written through: where the rename is refused, as over another user's symlink in
-    # a sticky directory, the temporary file is removed and nothing is written, and a symlink to a
-    # directory receives the temporary file under its random name. A directory another user can
-    # write without the sticky bit is not covered, since they can swap the temporary file too. No
-    # temporary file, no write.
-    local cc_cmd="${KEEL_CLAUDE-claude}" cc_min cc_out cc_pid cc_n=0 cc_ver="" cc_why="" cc_w
-    local cc_late="" cc_gv cc_vf="${KEEL_CLAUDE_VERSION_FILE-}" cc_vl="" cc_l="" cc_own="" cc_t
-    # cc_kept WORD: 0 when WORD is a version the parser keeps, digits and dots holding a dot, with
-    # none at either end, no two together and no field longer than nine digits, which
-    # harness_version_ge refuses since $(( )) wraps it: nine is far above any real version field,
-    # and below where bash's 64-bit arithmetic wraps. The file's version goes through it too.
-    cc_kept() {
-        case "$1" in .*|*.|*..*|*[!0-9.]*|*[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*) return 1 ;;
-            *.*) return 0 ;; *) return 1 ;; esac
-    }
+    local cc_min cc_ver="" cc_why="" cc_late="" cc_gv
     if ! cc_min="$(harness_min_version)"; then
         warn "cannot read keel's minimum Claude Code version from the capability ledger, so this Claude Code is not checked against it"
     else
-        if [ -n "$cc_vf" ] && [ -s "$cc_vf" ]; then
-            { IFS= read -r cc_l < "$cc_vf"; } 2>/dev/null
-            cc_ver="${cc_l%%|*}"
-            case "$cc_l" in *'|'*) cc_why="${cc_l#*|}"; cc_own=1 ;; esac
-            if [ -n "$cc_own" ] && { cc_kept "$cc_ver" || { [ -z "$cc_ver" ] && [ -n "$cc_why" ]; }; }; then
-                cc_vl=1
-            else
-                cc_ver=""; cc_why=""
-            fi
-        elif [ -n "$cc_vf" ] && { [ -f "$cc_vf" ] || [ ! -e "$cc_vf" ]; }; then
-            cc_own=1
-        fi
-        if [ -n "$cc_vl" ]; then
-            :
-        elif ! command -v "$cc_cmd" >/dev/null 2>&1; then
-            cc_why="'$cc_cmd' was not found"
-        elif ! cc_out="$(mktemp)"; then
-            cc_why="no temporary file for the output of '$cc_cmd --version'"
-        else
-            "$cc_cmd" --version </dev/null >"$cc_out" 2>/dev/null &
-            cc_pid=$!
-            while kill -0 "$cc_pid" 2>/dev/null && [ "$cc_n" -lt 14 ]; do
-                if [ "$cc_n" -lt 10 ]; then sleep 0.1; else sleep 1; fi
-                cc_n=$((cc_n+1))
-            done
-            if kill -0 "$cc_pid" 2>/dev/null; then
-                kill -KILL "$cc_pid" 2>/dev/null
-                cc_why="'$cc_cmd --version' was stopped after 5 seconds without answering"
-            else
-                while read -r cc_w _ || [ -n "$cc_w" ]; do
-                    cc_w="${cc_w#v}"; cc_w="${cc_w%%[!0-9.]*}"
-                    cc_kept "$cc_w" && { cc_ver="$cc_w"; break; }
-                done < "$cc_out"
-                [ -n "$cc_ver" ] || cc_why="'$cc_cmd --version' ran, but its output named no version"
-            fi
-            wait "$cc_pid" 2>/dev/null
-            rm -f "$cc_out"
-        fi
-        [ -n "$cc_own" ] && [ ! -L "$cc_vf" ] && [ -z "$cc_vl" ] \
-          && cc_t="$(mktemp "$cc_vf.XXXXXX" 2>/dev/null)" \
-          && { { printf '%s|%s\n' "$cc_ver" "$cc_why" > "$cc_t" && mv -f "$cc_t" "$cc_vf"; } || rm -f "$cc_t"; } 2>/dev/null
+        claude_version_ask
         if [ -z "$cc_ver" ]; then
             warn "cannot tell whether this Claude Code runs keel's gates: $cc_why. keel needs Claude Code $cc_min or later."
         elif harness_version_ge "$cc_ver" "$cc_min"; then
@@ -1709,7 +1755,7 @@ for k,v in d.items():
         elif [ "$watch_gate" = "false" ]; then
             good "context watchdog disabled for this project (gates.context_watch)"
         elif ! have_python; then
-            warn "python3 is absent, so the context watchdog is inert. Sessions here run to their context limit with no warning and no handoff. Everything else still works."
+            warn "python3 is absent, so the context watchdog is inert. Sessions here get no warning, and in the stop and handoff mode no stop and no handoff, before Claude Code compacts them. Everything else still works."
         else
             # Tool events report the full window where Claude Code sends context_window_size, but
             # doctor has no event, so it reports the inferred window: a 1M session records its model
@@ -1792,6 +1838,88 @@ for k,v in d.items():
                     *) good "per-model autoCompactWindow $acwval for $acwkey in $acwfile. It is the auto-compact window for a session on that model, unless a source Claude Code reads first is set." ;;
                 esac
             done <<< "$acwout"
+
+            # The compaction mode (ADR-0019, Amended): new where Claude Code is at the version the
+            # ledger gives local_auto_compact_window or later and keel's enable marker for this
+            # project exists, else the stop and handoff. All in bash: doctor's python3 starts are
+            # budgeted (tests/test-keel.sh). The marker is keyed as lib/context_watch.py's
+            # marker_path keys it, on the project's real path, and is read as `<epoch> <version>`;
+            # anything else there reads as no marker. A version known to be below the gate removes
+            # it, since sessions started after a downgrade would otherwise take the new mode on a
+            # Claude Code that may ignore the window. An unknown version removes nothing: a hung or
+            # missing claude says nothing about what is installed.
+            local cmv cmstate="" cmmark="" cmepoch="" cmmver="" cmextra="" cmnote="" cmstart="" cmw cmseen
+            cmv="$(harness_capability_version local_auto_compact_window)" || cmv=""
+            case "${XDG_STATE_HOME:-}" in
+                /*) cmstate="$XDG_STATE_HOME" ;;
+                *)  case "${HOME:-}" in /*) cmstate="$HOME/.local/state" ;; esac ;;
+            esac
+            if [ -n "$cmstate" ] && cmw="$(pwd -P)"; then
+                cmmark="$cmstate/keel/auto-compact/${cmw//\//_}"
+            fi
+            # read_marker's reading: the whole file split on whitespace (read -d '' reads to the end,
+            # newlines included), exactly two fields with an all-digit epoch. Its leading zeros go,
+            # so its length says whether it fits test's integers; one longer than 18 digits is a
+            # marker still, written after any process started.
+            [ -n "$cmmark" ] && [ -f "$cmmark" ] \
+              && { IFS=$' \t\n\r\v\f' read -r -d '' cmepoch cmmver cmextra < "$cmmark" || :; } 2>/dev/null
+            case "$cmepoch" in ''|*[!0-9]*) cmepoch="" ;; esac
+            { [ -z "$cmmver" ] || [ -n "$cmextra" ]; } && cmepoch=""
+            [ -n "$cmepoch" ] && { cmepoch="${cmepoch#"${cmepoch%%[!0]*}"}"; cmepoch="${cmepoch:-0}"; }
+            if [ -z "$cmv" ]; then
+                good "compaction mode: stop and handoff, because the capability ledger gives no Claude Code version for local_auto_compact_window"
+            elif [ -z "$cc_ver" ]; then
+                good "compaction mode: stop and handoff, because Claude Code's version is unknown, and the new mode needs $cmv or later"
+            elif ! harness_version_ge "$cc_ver" "$cmv"; then
+                good "compaction mode: stop and handoff, because Claude Code $cc_ver is older than $cmv, which the new mode needs"
+                [ -n "$cmmark" ] && [ -f "$cmmark" ] && rm -f "$cmmark" 2>/dev/null \
+                  && good "removed the enable marker keel wrote${cmmver:+ for Claude Code $cmmver}: Claude Code $cc_ver is older than $cmv, so new sessions here keep the stop and handoff"
+            elif [ "${KEEL_CONTEXT_HANDOFF:-}" = on ]; then
+                good "compaction mode: stop and handoff, forced on by KEEL_CONTEXT_HANDOFF=on in this environment, which keeps every session started from it in the stop and handoff whatever keel enabled"
+            elif [ -z "$cmepoch" ]; then
+                warn "compaction mode: stop and handoff, not enabled. Claude Code $cc_ver can compact at a window keel sets, with a warning in place of the stop. Run keel doctor --fix to enable it, then restart running sessions."
+            else
+                # Inside a session, its Claude Code process must have started strictly after the
+                # marker's second, the rule _mode applies: ps gives whole seconds, so a process
+                # started in the marker's own second may predate the write. A start that cannot be
+                # read leaves the session old, as _mode has it, so that is said too; CLAUDE_PID
+                # unset is no session, and adds nothing. An epoch longer than 18
+                # digits is after any start, and test cannot compare it. lstart pads a one-digit
+                # day, so its words are rejoined with single spaces; date -j -f is BSD's parse and
+                # date -d GNU's.
+                if [ -n "${CLAUDE_PID:-}" ]; then
+                    case "$CLAUDE_PID" in
+                        *[!0-9]*) ;;
+                        *)  cmw="$(LC_ALL=C ps -o lstart= -p "$CLAUDE_PID" 2>/dev/null)"
+                            # shellcheck disable=SC2086
+                            # Splitting is the point: it drops the padding.
+                            cmw="$(printf '%s ' $cmw)"; cmw="${cmw% }"
+                            [ -n "$cmw" ] && cmstart="$(LC_ALL=C date -j -f '%a %b %d %T %Y' "$cmw" +%s 2>/dev/null \
+                              || LC_ALL=C date -d "$cmw" +%s 2>/dev/null)" ;;
+                    esac
+                    case "$cmstart" in ''|*[!0-9]*) cmstart="" ;; esac
+                    if [ -z "$cmstart" ]; then
+                        cmnote=" This session keeps the stop and handoff because its start cannot be read."
+                    elif [ "${#cmepoch}" -gt 18 ] || ! [ "$cmepoch" -lt "$cmstart" ]; then
+                        cmnote=" This session started before keel enabled it, so this session keeps the stop and handoff until it is restarted."
+                    fi
+                fi
+                if [ -n "$acw" ] && [ -n "$acwpt" ]; then
+                    good "compaction mode: new, enabled by keel for Claude Code $cmmver. Window $acw, so compaction fires at $acwpt tokens; the window is $acwsrc. keel warns once per compaction cycle and never stops the session.$cmnote"
+                else
+                    good "compaction mode: new, enabled by keel for Claude Code $cmmver. keel warns once per compaction cycle and never stops the session.$cmnote"
+                fi
+                # A handoff the old mode wrote is named once: its durable content belongs somewhere
+                # that outlives it. Doctor's own seen marker sits beside session start's, keyed the
+                # same way, so neither run suppresses the other's mention. The -nt and the
+                # best-effort write are session start's, for its reasons.
+                cmseen="${cmstate:+$cmstate/keel/handoff-seen-doctor/${PWD//\//_}}"
+                if [ -s .keel/handoff.md ] && { [ -z "$cmseen" ] || [ .keel/handoff.md -nt "$cmseen" ]; }; then
+                    warn ".keel/handoff.md is left over from the stop and handoff mode. Move its durable content, a decision or a next step, to its real home (an ADR, the plan, the docs) before discarding it."
+                    # shellcheck disable=SC2015
+                    [ -n "$cmseen" ] && mkdir -p "$(dirname "$cmseen")" 2>/dev/null && : 2>/dev/null > "$cmseen" || true
+                fi
+            fi
         fi
     fi
 
@@ -5155,7 +5283,7 @@ case "${1:-}" in
         say "keel <command>"; say ""
         say "  init [-y] [--team]   configure an existing project for keel"
         say "  new <name> [--stack node|python|go|minimal]   create a new project"
-        say "  doctor [--fast] [--json]      check this project; non-zero on any problem. --fast checks that the verify commands are set without running them, or --json for one parseable document instead of the printed lines"
+        say "  doctor [--fast] [--json] [--fix]   check this project; non-zero on any problem. --fast checks that the verify commands are set without running them, or --json for one parseable document instead of the printed lines. --fix first enables the 300K auto-compact window where this Claude Code supports it"
         say "  profile get|set <dotted.path> [value]   read or correct one profile field"
         say "  profile sync         record where this project's documents already are"
         say "  apex-export --app <id>   export an Oracle APEX application for porting"

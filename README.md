@@ -41,6 +41,7 @@ keel new <name> --stack node     # new project: scaffold, git init, CI, a passin
 keel doctor                      # check either, non-zero on any problem
 keel doctor --fast               # same checks minus executing the verify commands
 keel doctor --json --fast         # machine-readable, for a fleet script to consume
+keel doctor --fix                # first enable the 300K auto-compact window, then check
 ```
 
 `init` is idempotent and never overwrites a value you have corrected by hand; detection is a

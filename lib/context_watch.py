@@ -15,15 +15,20 @@ Sidechain entries are excluded. A subagent runs in its own context that is disca
 returns, so counting its usage would report the main thread as full because a subagent read twenty
 files, which is the opposite of what delegation does.
 
-All I/O is here: it reads the transcript, profile, Claude Code's settings files and handoff, writes
-the handoff, reads and writes the .measure, .stop, .window and .compact state files. No network; no
-command.
+All I/O is here: it reads the transcript, profile, Claude Code's settings files, enable marker and
+handoff, writes the handoff, reads and writes the .measure, .stop, .window, .compact, .mode and
+.warned state files. The enable command writes the project's .claude/settings.local.json and the enable marker.
+No network; two commands, `ps` for the process's start and `bin/keel plan status` at PreCompact and SessionStart.
 """
 
 import json
 import os
+import re
+import shlex
 import stat
+import subprocess
 import sys
+import tempfile
 import time
 
 DEFAULT_WINDOW = 200_000
@@ -460,7 +465,8 @@ def _compaction_window(path, session=None):
     return best or None
 
 
-def compact_window(full, transcript=None, cwd=None, session=None, model=None, guessed=False):
+def compact_window(full, transcript=None, cwd=None, session=None, model=None, guessed=False,
+                   new_mode=False):
     """(window, source): the auto-compact window of a session whose full window is `full`.
 
     The thresholds are taken of compaction_point of this, not of `full`. Claude Code compacts a 1M
@@ -481,17 +487,20 @@ def compact_window(full, transcript=None, cwd=None, session=None, model=None, gu
     source, except for a compaction above `full`. Where `full` is known, the compaction was not made
     within it, so it gives `full`, "full window", and compaction_point takes the buffer off. Where
     `full` is `guessed`, by window_for, a compaction above it proves the window is larger, so it
-    keeps "transcript", capped at LONG_WINDOW instead.
+    keeps "transcript", capped at LONG_WINDOW instead. In the new mode (`new_mode`), a window the
+    variable or a settings file sets is likewise capped at LONG_WINDOW and not at a `guessed` `full`:
+    the developer or keel set it, and a guess is no evidence against it.
     `transcript` and `cwd` name the session's transcript and project, and None for either means
     nothing is read from it: the current directory is never guessed in its place.
     """
+    cap = LONG_WINDOW if new_mode and guessed else full
     found = parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"))
     if found:
-        return min(max(found, MIN_COMPACT_WINDOW), full), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+        return min(max(found, MIN_COMPACT_WINDOW), cap), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
     for path, source in _settings_files(cwd):
         found = _settings_window(path, model)
         if found:
-            return min(found, full), source
+            return min(found, cap), source
     found = _compaction_window(transcript, session) if transcript else None
     if found:
         if guessed:
@@ -696,7 +705,7 @@ def _read_window(path):
     return min(found, LONG_WINDOW) if found else None
 
 
-def _cached_measure(path, session_id, configured=None, cwd=None, event_window=None):
+def _cached_measure(path, session_id, configured=None, cwd=None, event_window=None, new_mode=False):
     """(tokens, window, pct), from a recent cache where one exists.
 
     The window is the point where compaction fires, compaction_point of compact_window's answer,
@@ -708,6 +717,9 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
     carrying none uses the last one reported; with neither, window_for gives it. An event window
     that differs from the remembered one is measured afresh, so a cached window from before it is
     not used.
+
+    `new_mode` is the session's compaction mode being new, passed to compact_window. A session's mode
+    is fixed, so a cached window is always one worked out in its own mode.
     """
     # _state_path keeps a session id from naming a file outside the state directory.
     cache = _state_path(session_id, "measure")
@@ -737,7 +749,7 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
     window = window_for(model, observed=tokens, configured=configured)
     if _env_window() is None:
         window = compaction_point(*compact_window(full or window, path, cwd, session_id, model,
-                                                  guessed=not full))
+                                                  guessed=not full, new_mode=new_mode))
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
@@ -745,6 +757,112 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
         except OSError:
             pass
     return tokens, window, (int(100 * tokens / window) if window else 0)
+
+
+def find_plan(transcript, cwd):
+    """(plan_path, next_line) for the plan the session last ran `keel plan` on, or None.
+
+    The plan is the `.md` path of the last main-thread Bash call running `keel plan <subcommand>
+    <path>`, kept only when it resolves to a regular file under the project's real path, so a path or
+    symlink leading out of the project names nothing, and named relative to that path. A relative
+    path that is not plain text (_printable) names nothing, so a file name cannot carry instructions
+    into the texts that print it. Lines are checked for the text before they are parsed, as
+    _compaction_window does. `next_line` is the `next:` line of
+    `keel plan status`, or None when that cannot run, reads no step, or exceeds 5 seconds. A plan
+    with no step open is finished, and is None.
+    """
+    found = None
+    try:
+        with open(transcript, "rb") as fh:
+            for raw in fh:
+                if b"keel plan" not in raw:
+                    continue
+                try:
+                    d = json.loads(raw.decode("utf-8", "replace"))
+                except (ValueError, RecursionError):
+                    continue
+                if not isinstance(d, dict) or d.get("isSidechain") is True:
+                    continue
+                msg = d.get("message")
+                content = msg.get("content") if isinstance(msg, dict) else None
+                if not isinstance(content, list):
+                    continue
+                for item in content:
+                    if not isinstance(item, dict) or item.get("type") != "tool_use" \
+                            or item.get("name") != "Bash":
+                        continue
+                    inp = item.get("input")
+                    command = inp.get("command") if isinstance(inp, dict) else None
+                    if not isinstance(command, str):
+                        continue
+                    try:
+                        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+                        lex.whitespace_split = True
+                        words = list(lex)
+                    except ValueError:  # an unbalanced quote
+                        continue
+                    for i in range(len(words) - 3):
+                        if os.path.basename(words[i]) == "keel" and words[i + 1] == "plan" \
+                                and words[i + 3].endswith(".md"):
+                            found = words[i + 3]
+    except OSError:
+        return None
+    if not found:
+        return None
+    path = os.path.join(cwd, found)
+    real = os.path.realpath(path)
+    if not real.startswith(os.path.realpath(cwd) + os.sep) or not os.path.isfile(real):
+        return None
+    rel = os.path.relpath(real, os.path.realpath(cwd))
+    if not _printable(rel):
+        return None
+    keel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "keel")
+    next_line = None
+    try:
+        out = subprocess.run([keel, "plan", "status", real], cwd=cwd, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             universal_newlines=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError, ValueError):
+        out = ""
+    for line in out.splitlines():
+        if line.startswith("next: "):
+            next_line = line
+            break
+    if next_line == "next: none":
+        return None
+    if next_line is not None and not re.fullmatch(r"next: [0-9]+[a-z]*\.[0-9]+", next_line):
+        next_line = None  # not a step id, so text a plan or a fake keel could carry
+    return rel, next_line
+
+
+_PLAIN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/+@-")
+
+
+def _printable(path):
+    """Whether a plan path may be printed into the session: letters, digits and `._/+@-` only,
+    so no space, newline, quote, backtick or `$(`, and a name cannot spell a sentence; at most 200
+    characters, and no leading `-` that `keel plan status` would read as an option."""
+    return 0 < len(path) <= 200 and set(path) <= _PLAIN and not path.startswith("-")
+
+
+def _summary_text(plan):
+    """What the compaction summary is told to keep, under the 10000 characters FR-09 allows: the
+    path and the next line are cut to 2000 characters each, and the fixed text is short."""
+    lines = ["Keel's instructions for this summary. Keep, in the summary:"]
+    if plan:
+        path, next_line = plan[0][:2000], plan[1][:2000]
+        lines.append(
+            "- The plan being run, %s, and its place, `%s`. After compaction, "
+            "`keel plan status %s` gives the place again." % (path, next_line, shlex.quote(path)))
+    lines.append("- Each decision made in this session and not yet written to an ADR or another "
+                 "artifact, with its reason.")
+    lines.append("- The files being changed, and what is left to do in each.")
+    return "\n".join(lines)
+
+
+def _resume_text(path):
+    return ("Context was compacted during a run of the plan %s. The plan file holds its place: run "
+            "`keel plan status %s` and resume from its `next:` line." % (path, shlex.quote(path)))
 
 
 def _emit(payload):
@@ -791,6 +909,9 @@ def hook():
     # this is what covers the rest, a stale or missing cache, without paying for either read.
     if event == "PreToolUse" and (ev.get("tool_name") or "") in ALWAYS_ALLOWED:
         return 0
+    # SessionStart has work only after compaction; any other source decides no mode and runs no ps.
+    if event == "SessionStart" and ev.get("source") != "compact":
+        return 0
 
     profile = _profile(cwd)
     if (profile.get("gates") or {}).get("context_watch") is False:
@@ -813,17 +934,51 @@ def hook():
             "keel context-watch: transcript format not recognised, watchdog inactive\n")
         return 0
 
+    # Decided here, below the shortcuts above, so a Read never runs ps; and before measuring, since
+    # the mode decides the window. The event's own cwd only: a guessed directory picks no marker.
+    new_mode = _mode(session, ev.get("cwd") or None) == "new"
+
+    if event == "SessionStart":
+        # After compaction in the new mode, the plan run's place, which the summary may have lost,
+        # comes back from the plan file: its additionalContext is added to the compacted context.
+        # Above the measurement, since a transcript ending in a compact_boundary row measures 0.
+        # A plan whose place cannot be read is left out, as at PreCompact. No handoff is named.
+        plan = find_plan(transcript, cwd) if new_mode else None
+        if plan and plan[1]:
+            _emit({"hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": _resume_text(plan[0]),
+            }})
+        return 0
+
     cw = ev.get("context_window")
     tokens, window, pct = _cached_measure(
         transcript, session, configured=(profile.get("gates") or {}).get("context_window"),
         cwd=ev.get("cwd") or None,
-        event_window=cw.get("context_window_size") if isinstance(cw, dict) else None)
+        event_window=cw.get("context_window_size") if isinstance(cw, dict) else None,
+        new_mode=new_mode)
     if not tokens:
         return 0
 
+    if event == "PreCompact" and new_mode:
+        # The new mode writes no handoff: Claude Code's own summary carries the session, and
+        # PreCompact's stdout reaches it (probe A3), so this tells it what to keep. A plan whose
+        # place cannot be read is left out rather than named without one. The cached measurement
+        # describes the context compaction is about to end, so it goes. No stop marker exists here.
+        plan = find_plan(transcript, cwd)
+        print(_summary_text(plan if plan and plan[1] else None))
+        measure = _state_path(session, "measure")
+        if measure:
+            try:
+                os.remove(measure)
+            except OSError:
+                pass
+        return 0
+
     if event == "PreCompact":
-        # Compaction is the one moment the session's own memory is about to be rewritten, so capture
-        # what is still readable first. Cheap, silent, and it costs nothing if never used.
+        # The old mode. Compaction is the one moment the session's own memory is about to be
+        # rewritten, so capture what is still readable first. Cheap, silent, and it costs nothing if
+        # never used.
         #
         # A handoff written since the stop fired is the session's own, naming what comes next (for a
         # plan run, the plan file and its `next:` line), and the render would replace it with less.
@@ -880,6 +1035,35 @@ def hook():
         #
         # The next session finds the handoff through hooks/session-start, which already runs on
         # compact and whose additionalContext genuinely reaches the model.
+        return 0
+
+    if new_mode and event in ("UserPromptSubmit", "PreToolUse"):
+        # The new mode never stops and never decides: Claude Code compacts at the window keel set,
+        # so a session is told once per compaction cycle, as additionalContext on a prompt or a tool
+        # call, to move what matters out of its context. The `warned` state file holds the cycle and
+        # goes when a measurement falls below the threshold, as it does after compaction. Above the
+        # stop marker, so a session never stopped leaves none for PreCompact to read. A state file
+        # that cannot be written or read as one warns again, rather than never.
+        warned = _state_path(session, "warned")
+        if pct < warn_at:
+            if warned:
+                try:
+                    os.remove(warned)
+                except OSError:
+                    pass
+            return 0
+        if warned and os.path.isfile(warned):
+            return 0
+        if warned:
+            try:
+                with open(warned, "w", encoding="utf-8") as fh:
+                    fh.write("warned\n")
+            except OSError:
+                pass
+        _emit({"hookSpecificOutput": {
+            "hookEventName": event,
+            "additionalContext": _move_text(pct, tokens, window),
+        }})
         return 0
 
     stopped = _stop_marker(session, pct >= stop_at)
@@ -977,6 +1161,216 @@ def _stop_marker(session, active):
     return p if os.path.exists(p) else None
 
 
+def marker_path(cwd):
+    """The enable marker's path for the project at `cwd`, or None.
+
+    `$XDG_STATE_HOME/keel/auto-compact/<key>` where XDG_STATE_HOME is absolute, else under
+    `$HOME/.local/state`; the key is the project's real path with every `/` as `_`, so a project
+    reached through a symlink reads the marker its real path was given (ADR-0019). HOME is read and
+    not `~`: with HOME unset `~` is the user database's home, and a relative path names no fixed
+    place, so with neither absolute there is no marker.
+    """
+    if not cwd:
+        return None
+    base = os.environ.get("XDG_STATE_HOME") or ""
+    if not os.path.isabs(base):
+        home = os.environ.get("HOME") or ""
+        if not os.path.isabs(home):
+            return None
+        base = os.path.join(home, ".local", "state")
+    key = os.path.realpath(cwd).replace("/", "_")
+    return os.path.join(base, "keel", "auto-compact", key)
+
+
+def read_marker(cwd):
+    """(epoch, version) from the project's enable marker, `<epoch> <claude version>`, or None.
+
+    None for a marker absent, unreadable, not a regular file or not those two fields with an
+    ASCII-digit epoch. Only a regular file is opened, so a FIFO at the path cannot stall the hook.
+    """
+    path = marker_path(cwd)
+    if not path or not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            fields = fh.read().split()
+        if len(fields) != 2 or not (fields[0].isascii() and fields[0].isdigit()):
+            return None
+        return int(fields[0]), fields[1]
+    except (OSError, ValueError):  # ValueError: undecodable, or more digits than int() converts
+        return None
+
+
+def _process_start(pid):
+    """The start of process `pid` in epoch seconds, or None.
+
+    `ps -o lstart=` prints it as `Mon Dec 14 17:33:18 2026` in local time; LC_ALL=C keeps the day
+    and month names in that form whatever the person's locale. A pid that is not digits is refused
+    before anything runs, and ps's own errors are discarded, since the watchdog fails silently. A ps
+    that has not answered in 2 seconds is given up on, so it cannot hold up the hook.
+    """
+    if not (isinstance(pid, str) and pid.isascii() and pid.isdigit()):
+        return None
+    try:
+        out = subprocess.run(["ps", "-o", "lstart=", "-p", pid], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, env=dict(os.environ, LC_ALL="C"),
+                             check=True, timeout=2).stdout.decode("ascii", "replace")
+        return int(time.mktime(time.strptime(out.strip(), "%a %b %d %H:%M:%S %Y")))
+    except (OSError, subprocess.SubprocessError, ValueError, OverflowError):
+        return None
+
+
+def _mode(session, cwd):
+    """"new" or "old": the session's compaction mode (ADR-0019, Amended).
+
+    New when the project's enable marker was written strictly before the Claude Code process named
+    by CLAUDE_PID started, and KEEL_CONTEXT_HANDOFF is not `on`. Old otherwise, including whenever
+    any of these cannot be read: old keeps the stop, the safe direction. A process started before
+    the marker may hold the 1M window it switched to when the window was written, so it keeps the
+    stop; both are whole seconds, so a marker in the start's own second counts as after it.
+
+    Decided once and kept in the session's `mode` state file, since a session's real window is fixed
+    when its process starts. With no session id, or one _state_path does not name a file for, there
+    is no file of its own, so nothing is stored and it is decided each time.
+    """
+    if os.environ.get("KEEL_CONTEXT_HANDOFF") == "on":
+        return "old"
+    state = _state_path(session, "mode") if session else None
+    if state and os.path.basename(state) != "%s.mode" % session:
+        state = None
+    if state:
+        try:
+            with open(state, encoding="utf-8") as fh:
+                stored = fh.read().strip()
+            if stored in ("new", "old"):
+                return stored
+        except (OSError, ValueError):
+            pass
+    marker = read_marker(cwd)
+    start = _process_start(os.environ.get("CLAUDE_PID")) if marker else None
+    mode = "new" if marker and start is not None and marker[0] < start else "old"
+    if state:
+        try:
+            with open(state, "w", encoding="utf-8") as fh:
+                fh.write(mode)
+        except OSError:
+            pass
+    return mode
+
+
+# The least Claude Code version that reads autoCompactWindow from a settings file (ADR-0019).
+ENABLE_VERSION = (2, 1, 329)
+# The window the enable command writes, below the 400K an unconfigured 1M session compacts at.
+ENABLE_WINDOW = 300_000
+
+
+def _version_at_least(version, least):
+    """True when `version` is dot-separated ASCII digits, compared as numbers, at least `least`."""
+    parts = (version or "").split(".")
+    if not all(p.isascii() and p.isdigit() for p in parts):
+        return False
+    return tuple(int(p) for p in parts) >= least
+
+
+def _umask():
+    """The process umask. os.umask only sets it, so it is set and put straight back."""
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
+def _write_marker(marker, version):
+    """True when the enable marker is there: written now as `<now> <version>`, or already present,
+    which is kept as it is so its epoch does not move. It is written to a temporary file beside it
+    and linked into place, so no failure leaves a partial marker; a link does not replace an entry,
+    a dangling symlink included, at the path."""
+    try:
+        os.makedirs(os.path.dirname(marker), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(marker), prefix=".marker.")
+    except OSError:
+        return False
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("%d %s\n" % (int(time.time()), version))
+        os.chmod(tmp, 0o644 & ~_umask())
+        os.link(tmp, marker)
+        return True
+    except FileExistsError:
+        return True
+    except OSError:
+        return False
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def enable(project, version):
+    """`wrote`, `kept <source>` or `refused <reason>`: the enable command's one line.
+
+    Below ENABLE_VERSION, or with no version, nothing is written: `refused version`. Where the
+    developer has a window, CLAUDE_CODE_AUTO_COMPACT_WINDOW that parse_window reads, or a settings
+    file compact_window reads holding an autoCompactWindow or a modelSettings entry parse_setting
+    reads, no settings file is touched: `kept <source>`. Otherwise ENABLE_WINDOW is added to the project's
+    .claude/settings.local.json, keeping every other key and the file's mode (a new file takes
+    the umask's), through a temporary file and a rename: `wrote`. A file or .claude that is a
+    symlink (`symlink`), a file that is not a JSON object (`malformed`), or one that cannot be
+    written (`unwritable`) is left byte-identical. Kept or written, the enable marker is then written; with no marker possible (`marker`), including an
+    entry at its path read_marker cannot read, which would hold the old mode for good, nothing is,
+    except that a marker that fails after the window is written leaves the window, which a second
+    run reports as kept and writes the marker for.
+    """
+    if not _version_at_least(version, ENABLE_VERSION):
+        return "refused version"
+    marker = marker_path(project)
+    if not marker or (os.path.lexists(marker) and read_marker(project) is None):
+        return "refused marker"
+    kept = None
+    if parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")):
+        kept = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+    else:
+        for path, source in _settings_files(project):
+            if _settings_window(path) or _model_settings(_read_settings(path)):
+                kept = source
+                break
+    if kept:
+        return "kept %s" % kept if _write_marker(marker, version) else "refused marker"
+    claude = os.path.join(project, ".claude")
+    path = os.path.join(claude, "settings.local.json")
+    if os.path.islink(claude) or os.path.islink(path):
+        return "refused symlink"
+    settings, mode = {}, None
+    if os.path.lexists(path):
+        settings = _read_settings(path)
+        if settings is None:
+            return "refused malformed"
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+    try:
+        os.makedirs(os.path.dirname(marker), exist_ok=True)
+    except OSError:
+        return "refused marker"
+    try:
+        if not os.path.isdir(claude):
+            os.mkdir(claude)
+        fd, tmp = tempfile.mkstemp(dir=claude, prefix=".settings.local.json.")
+    except OSError:
+        return "refused unwritable"
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(dict(settings, autoCompactWindow=ENABLE_WINDOW), fh, indent=2)
+            fh.write("\n")
+        os.chmod(tmp, 0o666 & ~_umask() if mode is None else mode)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return "refused unwritable"
+    return "wrote" if _write_marker(marker, version) else "refused marker"
+
+
 def _warn_text(pct, stop_at, handoff):
     return (
         "Context is at %d%% of the point where this session compacts. At %d%% keel will pause the "
@@ -985,6 +1379,16 @@ def _warn_text(pct, stop_at, handoff):
         "subagent so its tokens land in a context that is discarded rather than this one.\n"
         "Nothing is required yet. The handoff, when it is needed, goes to %s."
         % (pct, stop_at, handoff)
+    )
+
+
+def _move_text(pct, tokens, point):
+    return (
+        "Context is at %d%% (%s of %s tokens, the point where this session compacts). Before "
+        "compaction, move each decision taken in this session to an ADR under decisions/ and "
+        "everything else worth keeping to the artifact it belongs to, so nothing that matters "
+        "lives only in this context when it is summarised."
+        % (pct, f"{tokens:,}", f"{point:,}")
     )
 
 
@@ -1030,6 +1434,14 @@ def main(argv):
     if len(argv) < 3:
         return 2
     cmd, path = argv[1], argv[2]
+    if cmd == "mode":
+        # `path` is a project; the session, where named, is the one whose mode is kept.
+        print(_mode(argv[3] if len(argv) > 3 else "", path))
+        return 0
+    if cmd == "enable":
+        # `path` is a project; the version is Claude Code's, as `claude --version` reports it.
+        print(enable(path, argv[3] if len(argv) > 3 else ""))
+        return 0
     if cmd == "compact-window":
         # For keel doctor: `path` is a project, not a transcript, and no session is named, so the
         # window is the one a 1M session would compact at before its own compactions are seen. The

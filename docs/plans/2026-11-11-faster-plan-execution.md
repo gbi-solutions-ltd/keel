@@ -77,7 +77,7 @@ wrong, behaviours without examples, path comparison) and three to consider. All 
 - **Notifications are the coordinator's largest context item.** Session `07cd31ed`: 186,525
   characters in 42 task notifications, 62,385 in Bash results, 46,522 in dispatch prompts.
 - **The stop already lets a session go once the handoff is written.**
-  `lib/context_watch.py:513-520` returns allow once the handoff is newer than the stop marker; only
+  `lib/context_watch.py#if os.path.getmtime(handoff) >= os.path.getmtime(stopped)` returns allow once the handoff is newer than the stop marker; only
   the text (`lib/context_watch.py#def _stop_text`) tells the session to have the person `/clear`.
 - **Premature review, twice in one run.** Session `07cd31ed`, 2026-11-09: task 7 implementer
   notified finished 12:07:31, spec review dispatched 12:07:45, implementer finished again 12:15:45,
@@ -235,7 +235,7 @@ passes, with `git commit -m "fix(done-guard): ignore edits outside the repositor
    `tests/test-context-watch.sh#past the stop threshold the prompt hook demands a handoff` still
    passes).
 3. The release is unchanged: once the handoff is newer than the stop marker, a non-allowed tool is
-   let through (`lib/context_watch.py:513-520`). Example: the existing release case at
+   let through (`lib/context_watch.py#if os.path.getmtime(handoff) >= os.path.getmtime(stopped)`). Example: the existing release case at
    `tests/test-context-watch.sh#with the handoff written, tool calls are allowed again` still
    passes; no new case.
 4. PreCompact keeps a handoff the session wrote: when the stop marker exists and the handoff is

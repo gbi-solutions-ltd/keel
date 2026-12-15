@@ -21,9 +21,22 @@ trap 'rm -rf "$work"' EXIT
 # One init, about a second. The key set it writes is the same for every stack, checked against
 # empty, node and go fixtures on 2026-08-18, so an empty fixture is enough and is the least
 # arbitrary choice.
-( cd "$work" && git init -q -b main . && "$ROOT/bin/keel" init -y >/dev/null 2>&1 )
+#
+# init also asks the installed Claude Code for its version and may write an enable marker under the
+# user's state, so it runs isolated: everything per-user names a directory under $work, and the
+# Claude Code found is a stub printing the ledger's minimum. Neither reaches the profile, whose key
+# set is what this reads, so the page is the same either way and nothing here reads the person's.
+mkdir -p "$work/fx" "$work/home" "$work/state" "$work/config" "$work/tmp" "$work/stub"
+printf '#!/bin/sh\necho "%s (Claude Code)"\n' \
+  "$(bash -c ". '$ROOT/lib/harness/resolve.sh'; harness_min_version")" > "$work/stub/claude"
+chmod +x "$work/stub/claude"
+( cd "$work/fx" && git init -q -b main . \
+    && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u KEEL_CONTEXT_HANDOFF \
+         -u CLAUDECODE -u CLAUDE_PID HOME="$work/home" XDG_STATE_HOME="$work/state" \
+         CLAUDE_CONFIG_DIR="$work/config" TMPDIR="$work/tmp" KEEL_CLAUDE="$work/stub/claude" \
+         "$ROOT/bin/keel" init -y >/dev/null 2>&1 )
 
-SCHEMA="$ROOT/templates/profile.schema.json" PROFILE="$work/.keel/profile.json" python3 - <<'PY'
+SCHEMA="$ROOT/templates/profile.schema.json" PROFILE="$work/fx/.keel/profile.json" python3 - <<'PY'
 import json, os
 
 schema = json.load(open(os.environ["SCHEMA"]))
