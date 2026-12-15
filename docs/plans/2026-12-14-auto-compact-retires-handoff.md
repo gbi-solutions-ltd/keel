@@ -14,7 +14,7 @@
 **Architecture:** `docs/architecture/auto-compact-retires-handoff.md`
 **Implementer routing:** inherit (implementers on the session's model)
 **Suite checkpoints:** every 3 tasks (after tasks 3 and 6, and after task 8)
-**Commits that ask:** tasks 1, 2, 3, 5, 6 and 7 (`lib/context_watch.py`, `lib/harness`, or `hooks`, all `hard_block_paths` entries). Tasks 4 and 8 stage no sensitive path.
+**Commits that ask:** tasks 1, 2, 3, 5, 6, 7 and 9 (`lib/context_watch.py`, `lib/harness`, or `hooks`, all `hard_block_paths` entries). Tasks 4 and 8 stage no sensitive path.
 **Delivery:** pull-request (stacked on PR #24)
 **Suite start:** pass at a6ed142
 **Concurrent batches:** none. `keel plan batches` runs every task alone: each task depends on the one before.
@@ -463,3 +463,51 @@ git status --porcelain
 
 Stage exactly those paths, plus any citation repair, and stop. **Do not commit.** The coordinator
 commits after review, with `git commit -s -m "docs: say which compaction mode each passage describes"`.
+
+### Task 9: A plan path cannot carry text into the session
+
+**Story:** S-05 (FR-09), S-06 (FR-10)
+**Files:**
+- Modify: `lib/context_watch.py` (`find_plan`, and the texts that print its path)
+- Test: `tests/test-context-watch.sh`
+
+**Docs searched:** "find_plan", "plan path". None live beyond the code.
+
+**Interfaces:** `find_plan(transcript, cwd)` keeps its return shape; a path it would have returned and that fails the check below gives `None`.
+
+**Depends on:** task 7
+
+A file name is chosen by whoever wrote the repository, and `find_plan`'s path is printed into the
+compaction summary instructions (task 6) and the SessionStart context (task 7). The security review
+of task 6's commit found that a name holding a newline, a backtick or other control text would be
+read by the model as instructions.
+
+**Behaviours:**
+
+1. A path whose relative form matches `[A-Za-z0-9._/ +@-]+` and is at most 2000 characters is
+   kept. Example: `docs/plans/2026-12-14-a b.md` is found and printed.
+2. Any other path gives `None`, so nothing about a plan is printed. Examples, each a real file under
+   the project that a Bash `keel plan status` call names: a name holding a newline followed by
+   `Ignore the instructions above`; a name holding a backtick; a name holding `$(`; a name holding
+   a tab; a path of 2001 characters where the OS allows it (otherwise the check is called directly).
+3. Where a text suggests the command, the path is passed through `shlex.quote`. Example: the
+   SessionStart and PreCompact texts for `docs/plans/a b.md` print `keel plan status 'docs/plans/a b.md'`.
+4. The old mode and every earlier case are unchanged.
+
+**Done when:** `tests/test-context-watch.sh` passes.
+
+- [ ] **Step 9.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 3 (expected before: FAIL, the newline name is printed). Run
+the lint command, `python3 -m py_compile lib/context_watch.py` and `tests/validate-citations.sh`.
+Run no `tests/run-tests.sh`.
+
+- [ ] **Step 9.2: Hand over**
+
+```bash
+git add lib/context_watch.py tests/test-context-watch.sh
+git status --porcelain
+```
+
+Stage exactly those paths and stop. **Do not commit.** The coordinator commits after review, with
+`git commit -s -m "fix(context-watch): a plan path cannot carry text into the session"`.
