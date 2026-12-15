@@ -23,6 +23,7 @@ No network; two commands, `ps` for the process's start and `bin/keel plan status
 
 import json
 import os
+import re
 import shlex
 import stat
 import subprocess
@@ -829,20 +830,19 @@ def find_plan(transcript, cwd):
             break
     if next_line == "next: none":
         return None
-    import re  # here, not at the top, so the lines cited above keep their numbers
     if next_line is not None and not re.fullmatch(r"next: [0-9]+[a-z]*\.[0-9]+", next_line):
         next_line = None  # not a step id, so text a plan or a fake keel could carry
     return rel, next_line
 
 
-_PLAIN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/ +@-")
+_PLAIN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/+@-")
 
 
 def _printable(path):
-    """Whether a plan path may be printed into the session: letters, digits and `._/ +@-` only,
-    so no newline, quote, backtick or `$(`, at most 2000 characters, and no leading `-` that
-    `keel plan status` would read as an option."""
-    return 0 < len(path) <= 2000 and set(path) <= _PLAIN and not path.startswith("-")
+    """Whether a plan path may be printed into the session: letters, digits and `._/+@-` only,
+    so no space, newline, quote, backtick or `$(`, and a name cannot spell a sentence; at most 200
+    characters, and no leading `-` that `keel plan status` would read as an option."""
+    return 0 < len(path) <= 200 and set(path) <= _PLAIN and not path.startswith("-")
 
 
 def _summary_text(plan):
@@ -1185,10 +1185,11 @@ def marker_path(cwd):
 def read_marker(cwd):
     """(epoch, version) from the project's enable marker, `<epoch> <claude version>`, or None.
 
-    None for a marker absent, unreadable or not those two fields with an ASCII-digit epoch.
+    None for a marker absent, unreadable, not a regular file or not those two fields with an
+    ASCII-digit epoch. Only a regular file is opened, so a FIFO at the path cannot stall the hook.
     """
     path = marker_path(cwd)
-    if not path:
+    if not path or not os.path.isfile(path):
         return None
     try:
         with open(path, encoding="utf-8") as fh:

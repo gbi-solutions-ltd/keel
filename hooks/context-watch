@@ -101,11 +101,10 @@ if [ "$fast" = 1 ]; then
                 pct=$(( (100 * tok) / win ))
                 warn_at="${KEEL_CONTEXT_WARN:-70}"
                 is_digits "$warn_at" || warn_at=70
-                # "Clearly below" rather than merely below: PreToolUse acts at or past the warn
-                # threshold in the new mode, where it warns once per compaction cycle, and at or past
-                # the stop threshold in the old mode, which defaults higher than warn and cannot be
-                # configured under it without the profile contradicting itself. A percentage below
-                # warn is past neither, whichever mode the session is in.
+                # Only the tools in ALWAYS_ALLOWED reach this line, and python returns silently for
+                # them before it measures, in either mode, so exiting here says what python would.
+                # It exits only when the cached percentage is below the warn threshold,
+                # KEEL_CONTEXT_WARN or 70; any other percentage goes to python.
                 [ "$pct" -lt "$warn_at" ] && exit 0
             fi
         fi
