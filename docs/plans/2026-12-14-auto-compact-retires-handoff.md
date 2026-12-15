@@ -492,8 +492,9 @@ read by the model as instructions.
    the project that a Bash `keel plan status` call names: a name holding a newline followed by
    `Ignore the instructions above`; a name holding a backtick; a name holding `$(`; a name holding
    a tab; a path of 2001 characters where the OS allows it (otherwise the check is called directly).
-3. Where a text suggests the command, the path is passed through `shlex.quote`. Example: the
-   SessionStart and PreCompact texts for `docs/plans/a b.md` print `keel plan status 'docs/plans/a b.md'`.
+3. Where a text suggests the command, the path is passed through `shlex.quote`. Every allowed path is
+   one `shlex.quote` leaves bare, so the quoting is defence in depth. Example: the SessionStart and
+   PreCompact texts for `docs/plans/a-b.md` print `keel plan status docs/plans/a-b.md`.
 4. The old mode and every earlier case are unchanged.
 
 **Done when:** `tests/test-context-watch.sh` passes.
