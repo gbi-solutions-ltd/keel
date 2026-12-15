@@ -229,6 +229,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 **Files:**
 - Modify: `bin/keel` (`--fix` on doctor; `cmd_init` and `cmd_new` call the step after `harness_write_local_config` and `ignore_local_state`; the Claude Code version ask factored into one function doctor and the step both use, its behaviour unchanged; the usage text at the top of the file and in its help output names `--fix`)
 - Modify: `README.md` (the doctor lines name `--fix`)
+- Modify: `tests/test-cache-install.sh`, `tests/generate-profile-keys.sh` (each runs `keel init` without the test library, so each isolates `HOME`, `XDG_STATE_HOME` and the Claude Code it finds, and no run writes an enable marker into the real user's state)
 - Test: `tests/test-keel-3.sh`, `tests/test-keel.sh`, `tests/test-keel-4.sh`
 
 **Docs searched:** "--fix", "doctor", "usage". Hits not listed: records.
@@ -261,7 +262,7 @@ command and `tests/validate-citations.sh`. Run no `tests/run-tests.sh`.
 - [ ] **Step 4.2: Hand over**
 
 ```bash
-git add bin/keel README.md tests/test-keel-3.sh tests/test-keel.sh tests/test-keel-4.sh
+git add bin/keel README.md tests/test-cache-install.sh tests/generate-profile-keys.sh tests/test-keel-3.sh tests/test-keel.sh tests/test-keel-4.sh
 git status --porcelain
 ```
 
