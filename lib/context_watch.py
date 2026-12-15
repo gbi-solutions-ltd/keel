@@ -18,11 +18,12 @@ files, which is the opposite of what delegation does.
 All I/O is here: it reads the transcript, profile, Claude Code's settings files, enable marker and
 handoff, writes the handoff, reads and writes the .measure, .stop, .window, .compact, .mode and
 .warned state files. The enable command writes the project's .claude/settings.local.json and the enable marker.
-No network; one command, `ps`, for the Claude Code process's start.
+No network; two commands, `ps` for the process's start and `bin/keel plan status` at PreCompact.
 """
 
 import json
 import os
+import shlex
 import stat
 import subprocess
 import sys
@@ -757,6 +758,90 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
     return tokens, window, (int(100 * tokens / window) if window else 0)
 
 
+def find_plan(transcript, cwd):
+    """(plan_path, next_line) for the plan the session last ran `keel plan` on, or None.
+
+    The plan is the `.md` path of the last main-thread Bash call running `keel plan <subcommand>
+    <path>`, kept only when it resolves to a regular file under the project's real path, so a path or
+    symlink leading out of the project names nothing, and named relative to that path. Lines are checked for the text
+    before they are parsed, as _compaction_window does. `next_line` is the `next:` line of
+    `keel plan status`, or None when that cannot run, reads no step, or exceeds 5 seconds. A plan
+    with no step open is finished, and is None.
+    """
+    found = None
+    try:
+        with open(transcript, "rb") as fh:
+            for raw in fh:
+                if b"keel plan" not in raw:
+                    continue
+                try:
+                    d = json.loads(raw.decode("utf-8", "replace"))
+                except (ValueError, RecursionError):
+                    continue
+                if not isinstance(d, dict) or d.get("isSidechain") is True:
+                    continue
+                msg = d.get("message")
+                content = msg.get("content") if isinstance(msg, dict) else None
+                if not isinstance(content, list):
+                    continue
+                for item in content:
+                    if not isinstance(item, dict) or item.get("type") != "tool_use" \
+                            or item.get("name") != "Bash":
+                        continue
+                    inp = item.get("input")
+                    command = inp.get("command") if isinstance(inp, dict) else None
+                    if not isinstance(command, str):
+                        continue
+                    try:
+                        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+                        lex.whitespace_split = True
+                        words = list(lex)
+                    except ValueError:  # an unbalanced quote
+                        continue
+                    for i in range(len(words) - 3):
+                        if os.path.basename(words[i]) == "keel" and words[i + 1] == "plan" \
+                                and words[i + 3].endswith(".md"):
+                            found = words[i + 3]
+    except OSError:
+        return None
+    if not found:
+        return None
+    path = os.path.join(cwd, found)
+    real = os.path.realpath(path)
+    if not real.startswith(os.path.realpath(cwd) + os.sep) or not os.path.isfile(real):
+        return None
+    keel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "keel")
+    next_line = None
+    try:
+        out = subprocess.run([keel, "plan", "status", real], cwd=cwd, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             universal_newlines=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError, ValueError):
+        out = ""
+    for line in out.splitlines():
+        if line.startswith("next: "):
+            next_line = line
+            break
+    if next_line == "next: none":
+        return None
+    return os.path.relpath(real, os.path.realpath(cwd)), next_line
+
+
+def _summary_text(plan):
+    """What the compaction summary is told to keep, under the 10000 characters FR-09 allows: the
+    path and the next line are cut to 2000 characters each, and the fixed text is short."""
+    lines = ["Keel's instructions for this summary. Keep, in the summary:"]
+    if plan:
+        path, next_line = plan[0][:2000], plan[1][:2000]
+        lines.append(
+            "- The plan being run, %s, and its place, `%s`. After compaction, "
+            "`keel plan status %s` gives the place again." % (path, next_line, path))
+    lines.append("- Each decision made in this session and not yet written to an ADR or another "
+                 "artifact, with its reason.")
+    lines.append("- The files being changed, and what is left to do in each.")
+    return "\n".join(lines)
+
+
 def _emit(payload):
     print(json.dumps(payload))
 
@@ -835,9 +920,25 @@ def hook():
     if not tokens:
         return 0
 
+    if event == "PreCompact" and new_mode:
+        # The new mode writes no handoff: Claude Code's own summary carries the session, and
+        # PreCompact's stdout reaches it (probe A3), so this tells it what to keep. A plan whose
+        # place cannot be read is left out rather than named without one. The cached measurement
+        # describes the context compaction is about to end, so it goes. No stop marker exists here.
+        plan = find_plan(transcript, cwd)
+        print(_summary_text(plan if plan and plan[1] else None))
+        measure = _state_path(session, "measure")
+        if measure:
+            try:
+                os.remove(measure)
+            except OSError:
+                pass
+        return 0
+
     if event == "PreCompact":
-        # Compaction is the one moment the session's own memory is about to be rewritten, so capture
-        # what is still readable first. Cheap, silent, and it costs nothing if never used.
+        # The old mode. Compaction is the one moment the session's own memory is about to be
+        # rewritten, so capture what is still readable first. Cheap, silent, and it costs nothing if
+        # never used.
         #
         # A handoff written since the stop fired is the session's own, naming what comes next (for a
         # plan run, the plan file and its `next:` line), and the render would replace it with less.

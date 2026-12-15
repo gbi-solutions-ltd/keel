@@ -357,13 +357,13 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 6.1: Build it test first**
+- [x] **Step 6.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5 (expected before: FAIL, the new mode writes a handoff). Run
 the lint command, `python3 -m py_compile lib/context_watch.py` and `tests/validate-citations.sh`.
 Run no `tests/run-tests.sh`.
 
-- [ ] **Step 6.2: Hand over**
+- [x] **Step 6.2: Hand over** Note: rounds: 3; routing: inherit; loop: full; round 3 was a test-only pass for the two 2000-character cuts after the second quality block, verified by the coordinator (a removed next-line cut fails two cases) with no further review round, as DECISIONS.md records; equivalent survivors: the isfile check, startswith next; suite: pass at tree 666f20c
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh

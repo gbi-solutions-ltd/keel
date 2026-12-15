@@ -3113,6 +3113,171 @@ out="$(nm_fire PreToolUse "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"
   || bad "new mode off" "a switched-off project gave '$out', state $(cd "$nmstate" && echo "$sess".*)"
 rm -rf "$XDG_STATE_HOME/keel" "$nmp"
 
+# ---- the new mode at compaction: instructions for the summary, no handoff -------
+
+# PreCompact in the new mode prints plain text telling the summary what to keep: the plan the
+# session last ran `keel plan` on, with its `next:` line, the decisions not yet written down, and the
+# files being changed. The plan is found in the transcript's main-thread Bash calls and kept only as
+# a regular file under the project with an open step.
+pc="$work/pc"
+mkdir -p "$pc/.claude" "$pc/.keel" "$pc/docs/plans"
+printf '{"docs_root":"docs/keel"}\n' > "$pc/.keel/profile.json"
+printf '{"autoCompactWindow": 300000}\n' > "$pc/.claude/settings.local.json"
+marker "$pc" "1 2.1.346"
+open_plan() { printf '# Plan\n\n### Task 3\n\n- [x] **Step 3.1: a**\n- [ ] **Step 3.2: b**\n' > "$1"; }
+open_plan "$pc/docs/plans/a.md"
+open_plan "$pc/docs/plans/b.md"
+open_plan "$work/x.md"
+ln -s "$work/x.md" "$pc/docs/plans/out.md"
+printf '# Plan\n\n- [x] **Step 1.1: a**\n' > "$pc/docs/plans/done.md"
+printf '# Plan\n\nno step ids\n' > "$pc/docs/plans/nosteps.md"
+# bash_row <command> [true]: an assistant row calling Bash with the command; true makes it sidechain.
+bash_row() {
+    printf '{"type":"assistant","isSidechain":%s,"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"%s"}}]}}' \
+      "${2:-false}" "$1"
+}
+# pc_tr <file> <row...>: the rows, then a main-thread turn at 100000 tokens, so PreCompact measures.
+pc_tr() {
+    local f="$1"; shift
+    { [ $# -gt 0 ] && printf '%s\n' "$@"
+      printf '{"type":"assistant","isSidechain":false,"message":{"model":"claude-opus-5","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":99999,"output_tokens":0}}}\n'
+    } > "$f"
+}
+# The instructions with no plan named: the decisions and the files, and no path or next line.
+no_plan() {
+    printf '%s' "$1" | grep -q "decision" && printf '%s' "$1" | grep -q "files being changed" \
+      && ! printf '%s' "$1" | grep -q -e '\.md' -e 'next:'
+}
+
+# Behaviour 1: the last call names the plan, and its next line comes from `keel plan status`. Rows
+# after it that are malformed, or name a plan in an unreadable command, change nothing.
+pc_tr "$work/pc1.jsonl" "$(bash_row 'bin/keel plan status docs/plans/a.md')" \
+  "$(bash_row 'cd . && keel plan tick docs/plans/b.md 3.1')" \
+  '{"type":"assistant","message":{"content":"keel plan status docs/plans/a.md"}}' \
+  '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","note":"keel plan"}]}}' \
+  '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":7,"d":"keel plan"}}]}}' \
+  '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"command":"keel plan status docs/plans/a.md"}}]}}' \
+  '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"keel plan status docs/pl' \
+  "$(bash_row 'keel plan status \"docs/plans/a.md')" \
+  "$(bash_row 'keel-fleet plan status docs/plans/a.md')"
+sess="pc-b1-$$"
+out="$(nm_fire PreCompact "$pc" "$work/pc1.jsonl" "$sess" Bash "$full")"; rc=$?
+printf '%s' "$out" | grep -q "docs/plans/b.md" && printf '%s' "$out" | grep -q "next: 3.2" \
+  && ! printf '%s' "$out" | grep -q "a.md" \
+  && ok "new mode PreCompact: the last keel plan call names the plan and its next line" \
+  || bad "new mode PreCompact plan" "gave exit $rc: $out"
+
+# Behaviour 3: plain text under 10000 characters, no handoff, the measurement cache removed, exit 0,
+# nothing on stderr.
+[ "$rc" -eq 0 ] && [ "${out:0:1}" != "{" ] && [ "$(printf '%s' "$out" | wc -c)" -lt 10000 ] \
+  && printf '%s' "$out" | grep -q "ADR" && printf '%s' "$out" | grep -q "files being changed" \
+  && [ ! -e "$pc/.keel/handoff.md" ] && [ ! -e "$nmstate/$sess.measure" ] && [ ! -s "$work/nm.err" ] \
+  && ok "new mode PreCompact: plain text under 10000 characters, no handoff, no measurement cache" \
+  || bad "new mode PreCompact" "exit $rc, handoff $(ls "$pc/.keel"), err $(cat "$work/nm.err"), output: $out"
+
+# Behaviour 2: each of these names no plan, and the instructions come without one.
+pc_none() {   # pc_none <name> <row...>
+    local name="$1" out rc; shift
+    pc_tr "$work/pcn.jsonl" "$@"
+    out="$(nm_fire PreCompact "$pc" "$work/pcn.jsonl" "pc-$name-$$" Bash "$full")"; rc=$?
+    [ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && no_plan "$out" && [ ! -e "$pc/.keel/handoff.md" ] \
+      && ok "new mode PreCompact: $name gives the instructions without a plan" \
+      || bad "new mode PreCompact $name" "exit $rc, err $(cat "$work/nm.err"), output: $out"
+}
+pc_none "no keel plan call"
+pc_none "a path outside the project" "$(bash_row 'keel plan status ../x.md')"
+pc_none "a symlink pointing outside" "$(bash_row 'keel plan status docs/plans/out.md')"
+pc_none "a missing plan file" "$(bash_row 'keel plan status docs/plans/gone.md')"
+mkdir -p "$pc/docs/plans/dir.md"
+pc_none "a directory named .md" "$(bash_row 'keel plan status docs/plans/dir.md')"
+pc_none "a plan whose next is none" "$(bash_row 'keel plan status docs/plans/done.md')"
+pc_none "a call only in a sidechain row" "$(bash_row 'keel plan status docs/plans/b.md' true)"
+pc_none "a later call to a missing plan" "$(bash_row 'keel plan status docs/plans/b.md')" \
+  "$(bash_row 'keel plan status docs/plans/gone.md')"
+
+# Behaviour 4: a plan `keel plan status` cannot read gives the instructions without the plan.
+pc_none "a plan keel plan status cannot read" "$(bash_row 'keel plan status docs/plans/nosteps.md')"
+
+# Only `keel plan <subcommand> <path ending .md>` names a plan: another command, another
+# subcommand, or a path not ending .md names nothing (the comment carries the text past the
+# pre-filter), and nor does a sibling of the project that shares its name as a prefix.
+open_plan "$pc/docs/plans/b.txt"
+mkdir -p "$pc-x"
+open_plan "$pc-x/plan.md"
+pc_none "another command named like keel" "$(bash_row 'notkeel plan status docs/plans/b.md')"
+pc_none "a keel subcommand other than plan" "$(bash_row 'keel notplan status docs/plans/b.md # keel plan')"
+pc_none "a path not ending .md" "$(bash_row 'keel plan status docs/plans/b.txt')"
+pc_none "a sibling directory sharing the prefix" "$(bash_row "keel plan status $pc-x/plan.md")"
+rm -rf "$pc-x"
+
+# A command ending in the plan path, the common form, names it.
+pc_tr "$work/pc4.jsonl" "$(bash_row 'keel plan status docs/plans/a.md')"
+out="$(nm_fire PreCompact "$pc" "$work/pc4.jsonl" "pc-end-$$" Bash "$full")"; rc=$?
+printf '%s' "$out" | grep -q "docs/plans/a.md" && printf '%s' "$out" | grep -q "next: 3.2" \
+  && ok "new mode PreCompact: a command ending in the plan path names it" \
+  || bad "new mode PreCompact path last" "gave exit $rc: $out"
+
+# The plan is named by its normalised path relative to the project, and the instructions stay under
+# 10000 characters however long the path is written.
+open_plan "$pc/docs/b.md"
+long="$(printf '%04000d' 0 | sed 's|0|./|g')docs/b.md"
+pc_tr "$work/pc5.jsonl" "$(bash_row "keel plan status $long")"
+out="$(nm_fire PreCompact "$pc" "$work/pc5.jsonl" "pc-long-$$" Bash "$full")"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(printf '%s' "$out" | wc -c)" -lt 10000 ] \
+  && printf '%s' "$out" | grep -q "being run, docs/b.md," && printf '%s' "$out" | grep -q "next: 3.2" \
+  && ok "new mode PreCompact: a long-written path is named normalised, under 10000 characters" \
+  || bad "new mode PreCompact long path" "exit $rc, $(printf '%s' "$out" | wc -c) characters"
+rm -f "$pc/docs/b.md"
+
+# The same when bin/keel is absent beside the library, and when it runs past 5 seconds.
+mkdir -p "$work/pcx/lib" "$work/pcx/bin"
+cp "$LIB" "$work/pcx/lib/context_watch.py"
+pc_tr "$work/pcx.jsonl" "$(bash_row 'keel plan status docs/plans/b.md')"
+out="$(LIB="$work/pcx/lib/context_watch.py" nm_fire PreCompact "$pc" "$work/pcx.jsonl" "pc-nokeel-$$" Bash "$full")"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && no_plan "$out" \
+  && ok "new mode PreCompact: no bin/keel gives the instructions without a plan, silently" \
+  || bad "new mode PreCompact no keel" "exit $rc, err $(cat "$work/nm.err"), output: $out"
+printf '#!/bin/sh\nexec sleep 30\n' > "$work/pcx/bin/keel"
+chmod +x "$work/pcx/bin/keel"
+start=$SECONDS
+out="$(LIB="$work/pcx/lib/context_watch.py" nm_fire PreCompact "$pc" "$work/pcx.jsonl" "pc-slow-$$" Bash "$full")"; rc=$?
+took=$((SECONDS - start))
+[ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && no_plan "$out" && [ "$took" -lt 8 ] \
+  && ok "new mode PreCompact: a keel plan status past 5 seconds is dropped, silently" \
+  || bad "new mode PreCompact slow keel" "took ${took}s, exit $rc, err $(cat "$work/nm.err"), output: $out"
+
+# A next: line over 10000 characters, from a plan step title that long, is cut so the instructions
+# stay under 10000 characters.
+printf '#!/bin/sh\nprintf "next: "\nprintf "%%012000d\\n" 0\n' > "$work/pcx/bin/keel"
+out="$(LIB="$work/pcx/lib/context_watch.py" nm_fire PreCompact "$pc" "$work/pcx.jsonl" "pc-longnext-$$" Bash "$full")"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && [ "$(printf '%s' "$out" | wc -c)" -lt 10000 ] \
+  && printf '%s' "$out" | grep -q "being run, docs/plans/b.md, and its place, \`next: 0000" \
+  && ok "new mode PreCompact: a next line of 12000 characters is cut, under 10000 characters" \
+  || bad "new mode PreCompact long next" "exit $rc, err $(cat "$work/nm.err"), $(printf '%s' "$out" | wc -c) characters"
+rm -rf "$work/pcx"
+
+# A resolved path of 4096 characters, Linux's PATH_MAX, printed twice beside a long next: line, is
+# cut too. Called directly: macOS refuses a path over 1024 characters, so find_plan cannot resolve
+# one this long there.
+got="$(python3 -c "
+import sys
+sys.path.insert(0, '$ROOT/lib')
+import context_watch
+t = context_watch._summary_text(('d/' * 2046 + 'b.md', 'next: ' + 'x' * 12000))
+print(len(t) < 10000 and t.count('d/' * 1000) == 2 and ('d/' * 1001) not in t, len(t))
+")"
+[ "${got%% *}" = "True" ] \
+  && ok "new mode PreCompact: a 4096-character path is cut to 2000, under 10000 characters" \
+  || bad "new mode PreCompact long path cut" "got '$got'"
+
+# Behaviour 5: the same project with no marker is in the old mode and writes the handoff, silently.
+rm -rf "$XDG_STATE_HOME/keel"
+out="$(nm_fire PreCompact "$pc" "$work/pc1.jsonl" "pc-old-$$" Bash "$full")"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$out" ] && grep -q "# Session handoff" "$pc/.keel/handoff.md" \
+  && ok "old mode PreCompact: the mechanical handoff is written and nothing is printed" \
+  || bad "old mode PreCompact" "exit $rc, output '$out', handoff $(ls "$pc/.keel")"
+rm -rf "$XDG_STATE_HOME/keel" "$pc" "$work/x.md"
+
 rm -rf "$work"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
