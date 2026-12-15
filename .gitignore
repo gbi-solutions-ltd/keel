@@ -68,3 +68,6 @@ lib/mockup-engine/browsers/
 # A mockup engine test fixture: a library's build output, which vendor-library.mjs must be able to
 # copy when asked (dist/ above would drop it from every clone).
 !lib/mockup-engine/scripts/test/fixtures/vendor-library/lib/dist/
+
+# Coordinator decision log from autonomous runs; local only.
+DECISIONS.md
