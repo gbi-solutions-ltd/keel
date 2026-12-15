@@ -254,12 +254,12 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 
 **Done when:** `tests/test-keel-3.sh`, `tests/test-keel.sh` and `tests/test-keel-4.sh` pass.
 
-- [ ] **Step 4.1: Build it test first**
+- [x] **Step 4.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 6 (expected before: FAIL, `--fix` is ignored). Run the lint
 command and `tests/validate-citations.sh`. Run no `tests/run-tests.sh`.
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; round 2 isolated tests/test-cache-install.sh and tests/generate-profile-keys.sh before review (plan repair 7cc6ade); light loop, so review-code is its quality review; spec reviewer noted the new test-keel-4 ask-once case leaves HOME and TMPDIR unset (harmless: the library stubs 2.1.302, below the gate)
 
 ```bash
 git add bin/keel README.md tests/test-cache-install.sh tests/generate-profile-keys.sh tests/test-keel-3.sh tests/test-keel.sh tests/test-keel-4.sh

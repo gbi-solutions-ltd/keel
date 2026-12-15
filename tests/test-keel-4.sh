@@ -1695,6 +1695,13 @@ n="$(grep -c . "$cv_stub/count")"; line="$(cv_line "$(cat "$cv_stub/out")")"
   && ok "doctor uses a version from the file only when its parser would keep it: the minimum is used and nothing is asked" \
   || bad "doctor uses a version from the file only when its parser would keep it: the minimum is used and nothing is asked" "$n asks, line: ${line:-<none>}"
 
+# doctor --fix asks Claude Code for the enable step and doctor reuses that answer: one ask, not two.
+: > "$cv_stub/count"
+( cd "$vf_fx" && env -u KEEL_CLAUDE_VERSION_FILE KEEL_CLAUDE="$cv_stub/counted" "$KEEL" doctor --fast --fix >/dev/null 2>&1 )
+n="$(grep -c . "$cv_stub/count")"
+[ "$n" = 1 ] && ok "doctor --fix asks Claude Code once, for the enable step and doctor alike" \
+  || bad "doctor --fix asks Claude Code once, for the enable step and doctor alike" "$n asks"
+
 # A line with no `|` is not doctor's own, so it is no answer, whatever it holds: doctor asks, and
 # leaves the file as it was. Used as the answer, a file set by hand to the wrong path decided the
 # version doctor reported.

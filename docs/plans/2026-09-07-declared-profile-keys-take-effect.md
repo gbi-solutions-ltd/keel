@@ -1038,7 +1038,7 @@ and neither repaired comment contains a `bin/keel` line number any more.
 **Reported and not run, deliberately.** The loop at `:1399-1421` runs each command it reads.
 `verify.e2e` needs a running system by its own description and `verify.security` is a scanner that
 reaches the network, so running either in doctor would make the check cost what a deployment costs,
-and `bin/keel:1268-1270` already records that a check nobody can afford to run is one they stop
+and `bin/keel#a check nobody can afford to run` already records that a check nobody can afford to run is one they stop
 running. Reporting still satisfies the brief's definition of wiring: behaviour differs between two
 values of the key, and a test proves it.
 

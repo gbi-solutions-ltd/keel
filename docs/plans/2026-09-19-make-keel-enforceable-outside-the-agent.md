@@ -137,7 +137,7 @@ re-litigated: task 0's `Done when` holds, so the task proceeds as done.
 **Idea:** `docs/ideas/write-ci-does-not-match-ship.md`
 
 **Files:**
-- Modify: `bin/keel` (`write_ci` at `bin/keel:987-1046`; its call site in `cmd_new` at
+- Modify: `bin/keel` (`write_ci` at `bin/keel#write_ci() {`; its call site in `cmd_new` at
   `bin/keel:1206`; a new call site in `cmd_init` after `bin/keel:611`)
 - Test: `tests/test-keel.sh`
 
@@ -222,7 +222,7 @@ writes the file at all; they exist to stay green once step 3 lands.
 
 - [x] **Step 3: Write the minimal implementation** (not witnessed this session; see provenance note above)
 
-Replace `write_ci` (`bin/keel:987-1046`):
+Replace `write_ci` (`bin/keel#write_ci() {`):
 
 ```bash
 write_ci() {
@@ -387,7 +387,7 @@ task can make.
 
 **Interfaces:**
 - Consumes: nothing new. Reads `.keel/profile.json`'s `keel_version` field with `sed`, the same
-  technique the pre-push hook already uses for `default_branch` (`bin/keel:1987`), because this
+  technique the pre-push hook already uses for `default_branch` (`bin/keel#"protect_default_branch": *\([a-z]*\)`), because this
   hook needs exactly one scalar field and the pre-commit hook's own comment explains why `python3`
   is reserved for cases needing more than one. Writes the trailer with `git interpret-trailers
   --in-place` (git 2.13 and later), which is what `git commit --trailer` itself uses: it puts the
@@ -920,7 +920,7 @@ value this plan cannot source from the tree. See open question 5.
 **Idea:** `docs/ideas/fleet-view-for-doctor.md`
 
 **Files:**
-- Modify: `bin/keel` (`cmd_doctor` at `bin/keel:1268-1789`, renamed to `cmd_doctor_text` with a
+- Modify: `bin/keel` (`cmd_doctor` at `bin/keel#cmd_doctor_text() {`, renamed to `cmd_doctor_text` with a
   thin `cmd_doctor` wrapper in front of it; the two usage lines at `bin/keel:8` and
   `bin/keel#say "  doctor [--fast] [--json]`)
 - Modify: `README.md` (the `keel doctor --fast` usage line, near line 41)
@@ -993,7 +993,7 @@ on the same text. Not `unknown flag`: `cmd_doctor` ignores flags it does not kno
 
 - [x] **Step 3: Write the minimal implementation**
 
-Rename `cmd_doctor` (`bin/keel:1268`) to `cmd_doctor_text`, leaving its entire body unchanged (this
+Rename `cmd_doctor` (`bin/keel#cmd_doctor() {`) to `cmd_doctor_text`, leaving its entire body unchanged (this
 is a pure rename: every `fail()`/`warn()`/`good()` call, every check, every early `return`, stays
 exactly as it is, so the existing text-mode behaviour and its test coverage are untouched). Add a
 new, thin `cmd_doctor` above it:

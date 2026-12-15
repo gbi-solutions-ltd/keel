@@ -16,7 +16,7 @@ answers that today; someone would have to run `doctor` six times and read six sc
 
 ## What it costs
 
-**Evidence.** `cmd_doctor` (`bin/keel:1268`, ~430 lines) is entirely printf-driven: three closures
+**Evidence.** `cmd_doctor` (`bin/keel#cmd_doctor_text() {`, ~430 lines) is entirely printf-driven: three closures
 `fail()`/`warn()`/`good()` (`bin/keel:1253-1255`) print a line immediately and only increment
 counters; nothing accumulates findings as data. Every check funnels through these three, including
 the harness-plugin sections via `harness_section`, which itself reads lines already tagged

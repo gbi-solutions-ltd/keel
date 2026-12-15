@@ -27,7 +27,7 @@ from a terminal, outside any Claude Code or Codex session.**
    and refusing on a short allow-list of loosening moves (`hard_block_paths` shrinking, a
    `gates.*` value moving toward `off`, a `verify.*` command becoming null or a non-string) is a
    natural, cheap extension of a hook that already parses the inputs it needs.
-2. **`keel doctor`** (`bin/keel:1268`) runs inside a session or CI, after the fact. It can warn, not
+2. **`keel doctor`** (`bin/keel#cmd_doctor() {`) runs inside a session or CI, after the fact. It can warn, not
    block, and today has no git-diff-based check against `.keel/profile.json` anywhere (confirmed:
    no `git diff`/`git show` against that path exists in `bin/keel` or `lib/`). Advisory only.
 3. **Claude Code hooks** (`session-start`, `done-guard`, `sensitive-guard`, `context-watch`) only
