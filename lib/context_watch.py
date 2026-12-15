@@ -763,8 +763,10 @@ def find_plan(transcript, cwd):
 
     The plan is the `.md` path of the last main-thread Bash call running `keel plan <subcommand>
     <path>`, kept only when it resolves to a regular file under the project's real path, so a path or
-    symlink leading out of the project names nothing, and named relative to that path. Lines are checked for the text
-    before they are parsed, as _compaction_window does. `next_line` is the `next:` line of
+    symlink leading out of the project names nothing, and named relative to that path. A relative
+    path that is not plain text (_printable) names nothing, so a file name cannot carry instructions
+    into the texts that print it. Lines are checked for the text before they are parsed, as
+    _compaction_window does. `next_line` is the `next:` line of
     `keel plan status`, or None when that cannot run, reads no step, or exceeds 5 seconds. A plan
     with no step open is finished, and is None.
     """
@@ -810,6 +812,9 @@ def find_plan(transcript, cwd):
     real = os.path.realpath(path)
     if not real.startswith(os.path.realpath(cwd) + os.sep) or not os.path.isfile(real):
         return None
+    rel = os.path.relpath(real, os.path.realpath(cwd))
+    if not _printable(rel):
+        return None
     keel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "keel")
     next_line = None
     try:
@@ -824,7 +829,20 @@ def find_plan(transcript, cwd):
             break
     if next_line == "next: none":
         return None
-    return os.path.relpath(real, os.path.realpath(cwd)), next_line
+    import re  # here, not at the top, so the lines cited above keep their numbers
+    if next_line is not None and not re.fullmatch(r"next: [0-9]+[a-z]*\.[0-9]+", next_line):
+        next_line = None  # not a step id, so text a plan or a fake keel could carry
+    return rel, next_line
+
+
+_PLAIN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/ +@-")
+
+
+def _printable(path):
+    """Whether a plan path may be printed into the session: letters, digits and `._/ +@-` only,
+    so no newline, quote, backtick or `$(`, at most 2000 characters, and no leading `-` that
+    `keel plan status` would read as an option."""
+    return 0 < len(path) <= 2000 and set(path) <= _PLAIN and not path.startswith("-")
 
 
 def _summary_text(plan):
@@ -835,7 +853,7 @@ def _summary_text(plan):
         path, next_line = plan[0][:2000], plan[1][:2000]
         lines.append(
             "- The plan being run, %s, and its place, `%s`. After compaction, "
-            "`keel plan status %s` gives the place again." % (path, next_line, path))
+            "`keel plan status %s` gives the place again." % (path, next_line, shlex.quote(path)))
     lines.append("- Each decision made in this session and not yet written to an ADR or another "
                  "artifact, with its reason.")
     lines.append("- The files being changed, and what is left to do in each.")
@@ -844,7 +862,7 @@ def _summary_text(plan):
 
 def _resume_text(path):
     return ("Context was compacted during a run of the plan %s. The plan file holds its place: run "
-            "`keel plan status %s` and resume from its `next:` line." % (path, path))
+            "`keel plan status %s` and resume from its `next:` line." % (path, shlex.quote(path)))
 
 
 def _emit(payload):

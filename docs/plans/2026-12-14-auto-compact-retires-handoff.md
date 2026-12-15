@@ -496,13 +496,13 @@ read by the model as instructions.
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 9.1: Build it test first**
+- [x] **Step 9.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 3 (expected before: FAIL, the newline name is printed). Run
 the lint command, `python3 -m py_compile lib/context_watch.py` and `tests/validate-citations.sh`.
 Run no `tests/run-tests.sh`.
 
-- [ ] **Step 9.2: Hand over**
+- [x] **Step 9.2: Hand over** Note: rounds: 3; routing: inherit; loop: full; round 2 also refused a leading - and checked the next value is a step id (DECISIONS.md); round 3 was a test-only pass for the step-id pattern, verified by the coordinator (dropping [a-z]* fails the lettered case) with no further review round; suite: pass at tree 1bbc321
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh
