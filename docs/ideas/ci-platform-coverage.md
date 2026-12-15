@@ -87,6 +87,13 @@ the same reason it withheld the other five rows there: a decision before it is w
 
 ## Open questions
 
+**Note, 2026-12-15.** The macOS job now reports as two checks, `Tests on macOS (bash default)` and
+`Tests on macOS (bash 3.2)`, one per bash, run side by side. A check named `Tests on macOS` no
+longer reports, so adding that name to branch protection would leave every pull request waiting
+on it. Row (a) now means requiring both new names, and the week of green runs counts from the
+first run under them, not from PR #72.
+
+
 1. Has `Tests on macOS` had seven consecutive green runs, counting from PR #72 (2026-09-26)
    onward? A yes converts row (a) from "wait" to "the maintainer adds it to branch protection,"
    with no further shaping needed.

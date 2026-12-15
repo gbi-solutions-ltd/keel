@@ -43,14 +43,13 @@ jobs:
           eval "$LINT"
 
   # A separate job rather than a matrix on `validate`, so that job's required-check name does not
-  # change. Advisory until it has a week of green runs, by decision on 2026-09-25: branch
+  # change; this job is itself a matrix, by bash. Advisory until it has a week of green runs, by decision on 2026-09-25: branch
   # protection does not list it yet. macOS is the maintainer's platform and had never run in CI.
   # Stock macOS ships neither `timeout` nor `gtimeout`, so doctor runs verify commands unbounded
   # there; the first step records which one this runner has, because a runner image with coreutils
   # would not take that path. Tests only: shellcheck is not preinstalled on macOS runners, so the
   # lint step in run-tests.sh reports SKIP here, and lint results do not depend on the platform.
-  # Two legs that run side by side, one per bash, because the suite takes about 9 minutes on this
-  # runner and running it twice in one job made this the slowest job by 12 minutes.
+  # Two legs side by side, one per bash, because the suite takes about 9 minutes on this runner.
   test-macos:
     name: Tests on macOS (bash ${{ matrix.bash }})
     runs-on: macos-latest
