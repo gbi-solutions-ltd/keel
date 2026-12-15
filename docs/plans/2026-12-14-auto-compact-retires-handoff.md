@@ -157,13 +157,13 @@ commits after review, with `git commit -s -m "feat(context-watch): decide the co
 **Done when:** `tests/test-keel-3.sh`, `tests/test-keel-4.sh`, `tests/test-keel.sh`,
 `tests/test-harness-resolve.sh` and `tests/test-harness-claims.sh` pass.
 
-- [ ] **Step 2.1: Build it test first**
+- [x] **Step 2.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 7 (expected before: FAIL, no mode line, no function). Run the
 lint command, `tests/generate-harness-artifacts.sh` to regenerate `docs/harness-support.md`, and
 `tests/validate-citations.sh`. Run no `tests/run-tests.sh`.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 3; routing: inherit; loop: full; round 3 was a narrow fix the person approved after the round 2 spec deviation (from the coordinator brief); final review by one reviewer, spec then quality; equivalent survivors: the non-digit pid guard, the cmstart digit check; consider: CLAUDE_PID set but empty adds no note while _mode gives old
 
 ```bash
 git add lib/harness/capabilities lib/harness/resolve.sh docs/harness-support.md bin/keel tests/keel-test-lib.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-harness-resolve.sh

@@ -58,6 +58,14 @@ CLAUDE_CONFIG_DIR="$(dirname "$KEEL_CLAUDE")/config"
 mkdir -p "$CLAUDE_CONFIG_DIR"
 export CLAUDE_CONFIG_DIR
 
+# keel doctor reads keel's per-user state, the auto-compact enable marker and its own handoff-seen
+# marker, under XDG_STATE_HOME, so that names a directory beside the stub too and no doctor run in
+# these files reads or writes the person's state. The variables that decide the compaction mode go
+# for the same reason: run inside a Claude Code session, CLAUDE_PID names that session's process.
+unset CLAUDE_PID CLAUDECODE KEEL_CONTEXT_HANDOFF
+XDG_STATE_HOME="$(dirname "$KEEL_CLAUDE")/state"
+export XDG_STATE_HOME
+
 # Every stack is built once, committed once, and copied per case. The content and the commit are
 # identical every time and no test asserts on commit identity, so the git work is shared as well as
 # the files. fixture() hands out a copy and never the template, so nothing a case does can reach it.

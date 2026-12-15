@@ -1198,7 +1198,11 @@ if git -C "$ROOT" worktree add -q --detach "$base/repo" "$BASELINE_REF" 2>/dev/n
     # did not print before, which is in the harness section's place. With tests/keel-test-lib.sh's
     # stub it is always the ok line, and the cases under "keel's minimum Claude Code version" below
     # assert it and its two warnings.
-    HSECTION='^(ok    running under |WARN  cannot determine which harness is running|WARN  codex is installed on this machine|ok    claude gates active:|WARN  claude does not get |WARN  this repository declares hard_block_paths|ok    AGENTS\.md markers intact$|ok    Claude Code [0-9.]+ meets keel|keel doctor: )'
+    #
+    # The compaction mode line is a line doctor did not print before either, added beside the
+    # auto-compact window line (ADR-0019). With the stub's version, below the mode's own, it is
+    # always the stop and handoff ok line; tests/test-keel-3.sh asserts it and its other forms.
+    HSECTION='^(ok    running under |WARN  cannot determine which harness is running|WARN  codex is installed on this machine|ok    claude gates active:|WARN  claude does not get |WARN  this repository declares hard_block_paths|ok    AGENTS\.md markers intact$|ok    Claude Code [0-9.]+ meets keel|ok    compaction mode: stop and handoff, |keel doctor: )'
     ( cd "$base" && "$base/repo/bin/keel" doctor 2>&1 \
         | sed -E 's/schema version [0-9]+/schema version N/g' | grep -vE "$HSECTION" > "$base/doctor.txt" )
     ( cd "$after" && "$ROOT/bin/keel" doctor 2>&1 \

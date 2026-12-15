@@ -1792,6 +1792,88 @@ for k,v in d.items():
                     *) good "per-model autoCompactWindow $acwval for $acwkey in $acwfile. It is the auto-compact window for a session on that model, unless a source Claude Code reads first is set." ;;
                 esac
             done <<< "$acwout"
+
+            # The compaction mode (ADR-0019, Amended): new where Claude Code is at the version the
+            # ledger gives local_auto_compact_window or later and keel's enable marker for this
+            # project exists, else the stop and handoff. All in bash: doctor's python3 starts are
+            # budgeted (tests/test-keel.sh). The marker is keyed as lib/context_watch.py's
+            # marker_path keys it, on the project's real path, and is read as `<epoch> <version>`;
+            # anything else there reads as no marker. A version known to be below the gate removes
+            # it, since sessions started after a downgrade would otherwise take the new mode on a
+            # Claude Code that may ignore the window. An unknown version removes nothing: a hung or
+            # missing claude says nothing about what is installed.
+            local cmv cmstate="" cmmark="" cmepoch="" cmmver="" cmextra="" cmnote="" cmstart="" cmw cmseen
+            cmv="$(harness_capability_version local_auto_compact_window)" || cmv=""
+            case "${XDG_STATE_HOME:-}" in
+                /*) cmstate="$XDG_STATE_HOME" ;;
+                *)  case "${HOME:-}" in /*) cmstate="$HOME/.local/state" ;; esac ;;
+            esac
+            if [ -n "$cmstate" ] && cmw="$(pwd -P)"; then
+                cmmark="$cmstate/keel/auto-compact/${cmw//\//_}"
+            fi
+            # read_marker's reading: the whole file split on whitespace (read -d '' reads to the end,
+            # newlines included), exactly two fields with an all-digit epoch. Its leading zeros go,
+            # so its length says whether it fits test's integers; one longer than 18 digits is a
+            # marker still, written after any process started.
+            [ -n "$cmmark" ] && [ -f "$cmmark" ] \
+              && { IFS=$' \t\n\r\v\f' read -r -d '' cmepoch cmmver cmextra < "$cmmark" || :; } 2>/dev/null
+            case "$cmepoch" in ''|*[!0-9]*) cmepoch="" ;; esac
+            { [ -z "$cmmver" ] || [ -n "$cmextra" ]; } && cmepoch=""
+            [ -n "$cmepoch" ] && { cmepoch="${cmepoch#"${cmepoch%%[!0]*}"}"; cmepoch="${cmepoch:-0}"; }
+            if [ -z "$cmv" ]; then
+                good "compaction mode: stop and handoff, because the capability ledger gives no Claude Code version for local_auto_compact_window"
+            elif [ -z "$cc_ver" ]; then
+                good "compaction mode: stop and handoff, because Claude Code's version is unknown, and the new mode needs $cmv or later"
+            elif ! harness_version_ge "$cc_ver" "$cmv"; then
+                good "compaction mode: stop and handoff, because Claude Code $cc_ver is older than $cmv, which the new mode needs"
+                [ -n "$cmmark" ] && [ -f "$cmmark" ] && rm -f "$cmmark" 2>/dev/null \
+                  && good "removed the enable marker keel wrote${cmmver:+ for Claude Code $cmmver}: Claude Code $cc_ver is older than $cmv, so new sessions here keep the stop and handoff"
+            elif [ "${KEEL_CONTEXT_HANDOFF:-}" = on ]; then
+                good "compaction mode: stop and handoff, forced on by KEEL_CONTEXT_HANDOFF=on in this environment, which keeps every session started from it in the stop and handoff whatever keel enabled"
+            elif [ -z "$cmepoch" ]; then
+                warn "compaction mode: stop and handoff, not enabled. Claude Code $cc_ver can compact at a window keel sets, with a warning in place of the stop. Run keel doctor --fix to enable it, then restart running sessions."
+            else
+                # Inside a session, its Claude Code process must have started strictly after the
+                # marker's second, the rule _mode applies: ps gives whole seconds, so a process
+                # started in the marker's own second may predate the write. A start that cannot be
+                # read leaves the session old, as _mode has it, so that is said too; CLAUDE_PID
+                # unset is no session, and adds nothing. An epoch longer than 18
+                # digits is after any start, and test cannot compare it. lstart pads a one-digit
+                # day, so its words are rejoined with single spaces; date -j -f is BSD's parse and
+                # date -d GNU's.
+                if [ -n "${CLAUDE_PID:-}" ]; then
+                    case "$CLAUDE_PID" in
+                        *[!0-9]*) ;;
+                        *)  cmw="$(LC_ALL=C ps -o lstart= -p "$CLAUDE_PID" 2>/dev/null)"
+                            # shellcheck disable=SC2086
+                            # Splitting is the point: it drops the padding.
+                            cmw="$(printf '%s ' $cmw)"; cmw="${cmw% }"
+                            [ -n "$cmw" ] && cmstart="$(LC_ALL=C date -j -f '%a %b %d %T %Y' "$cmw" +%s 2>/dev/null \
+                              || LC_ALL=C date -d "$cmw" +%s 2>/dev/null)" ;;
+                    esac
+                    case "$cmstart" in ''|*[!0-9]*) cmstart="" ;; esac
+                    if [ -z "$cmstart" ]; then
+                        cmnote=" This session keeps the stop and handoff because its start cannot be read."
+                    elif [ "${#cmepoch}" -gt 18 ] || ! [ "$cmepoch" -lt "$cmstart" ]; then
+                        cmnote=" This session started before keel enabled it, so this session keeps the stop and handoff until it is restarted."
+                    fi
+                fi
+                if [ -n "$acw" ] && [ -n "$acwpt" ]; then
+                    good "compaction mode: new, enabled by keel for Claude Code $cmmver. Window $acw, so compaction fires at $acwpt tokens; the window is $acwsrc. keel warns once per compaction cycle and never stops the session.$cmnote"
+                else
+                    good "compaction mode: new, enabled by keel for Claude Code $cmmver. keel warns once per compaction cycle and never stops the session.$cmnote"
+                fi
+                # A handoff the old mode wrote is named once: its durable content belongs somewhere
+                # that outlives it. Doctor's own seen marker sits beside session start's, keyed the
+                # same way, so neither run suppresses the other's mention. The -nt and the
+                # best-effort write are session start's, for its reasons.
+                cmseen="${cmstate:+$cmstate/keel/handoff-seen-doctor/${PWD//\//_}}"
+                if [ -s .keel/handoff.md ] && { [ -z "$cmseen" ] || [ .keel/handoff.md -nt "$cmseen" ]; }; then
+                    warn ".keel/handoff.md is left over from the stop and handoff mode. Move its durable content, a decision or a next step, to its real home (an ADR, the plan, the docs) before discarding it."
+                    # shellcheck disable=SC2015
+                    [ -n "$cmseen" ] && mkdir -p "$(dirname "$cmseen")" 2>/dev/null && : 2>/dev/null > "$cmseen" || true
+                fi
+            fi
         fi
     fi
 
