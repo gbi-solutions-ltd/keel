@@ -16,8 +16,8 @@ returns, so counting its usage would report the main thread as full because a su
 files, which is the opposite of what delegation does.
 
 All I/O is here: it reads the transcript, profile, Claude Code's settings files, enable marker and
-handoff, writes the handoff, reads and writes the .measure, .stop, .window, .compact and .mode state
-files. The enable command writes the project's .claude/settings.local.json and the enable marker.
+handoff, writes the handoff, reads and writes the .measure, .stop, .window, .compact, .mode and
+.warned state files. The enable command writes the project's .claude/settings.local.json and the enable marker.
 No network; one command, `ps`, for the Claude Code process's start.
 """
 
@@ -463,7 +463,8 @@ def _compaction_window(path, session=None):
     return best or None
 
 
-def compact_window(full, transcript=None, cwd=None, session=None, model=None, guessed=False):
+def compact_window(full, transcript=None, cwd=None, session=None, model=None, guessed=False,
+                   new_mode=False):
     """(window, source): the auto-compact window of a session whose full window is `full`.
 
     The thresholds are taken of compaction_point of this, not of `full`. Claude Code compacts a 1M
@@ -484,17 +485,20 @@ def compact_window(full, transcript=None, cwd=None, session=None, model=None, gu
     source, except for a compaction above `full`. Where `full` is known, the compaction was not made
     within it, so it gives `full`, "full window", and compaction_point takes the buffer off. Where
     `full` is `guessed`, by window_for, a compaction above it proves the window is larger, so it
-    keeps "transcript", capped at LONG_WINDOW instead.
+    keeps "transcript", capped at LONG_WINDOW instead. In the new mode (`new_mode`), a window the
+    variable or a settings file sets is likewise capped at LONG_WINDOW and not at a `guessed` `full`:
+    the developer or keel set it, and a guess is no evidence against it.
     `transcript` and `cwd` name the session's transcript and project, and None for either means
     nothing is read from it: the current directory is never guessed in its place.
     """
+    cap = LONG_WINDOW if new_mode and guessed else full
     found = parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"))
     if found:
-        return min(max(found, MIN_COMPACT_WINDOW), full), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+        return min(max(found, MIN_COMPACT_WINDOW), cap), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
     for path, source in _settings_files(cwd):
         found = _settings_window(path, model)
         if found:
-            return min(found, full), source
+            return min(found, cap), source
     found = _compaction_window(transcript, session) if transcript else None
     if found:
         if guessed:
@@ -699,7 +703,7 @@ def _read_window(path):
     return min(found, LONG_WINDOW) if found else None
 
 
-def _cached_measure(path, session_id, configured=None, cwd=None, event_window=None):
+def _cached_measure(path, session_id, configured=None, cwd=None, event_window=None, new_mode=False):
     """(tokens, window, pct), from a recent cache where one exists.
 
     The window is the point where compaction fires, compaction_point of compact_window's answer,
@@ -711,6 +715,9 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
     carrying none uses the last one reported; with neither, window_for gives it. An event window
     that differs from the remembered one is measured afresh, so a cached window from before it is
     not used.
+
+    `new_mode` is the session's compaction mode being new, passed to compact_window. A session's mode
+    is fixed, so a cached window is always one worked out in its own mode.
     """
     # _state_path keeps a session id from naming a file outside the state directory.
     cache = _state_path(session_id, "measure")
@@ -740,7 +747,7 @@ def _cached_measure(path, session_id, configured=None, cwd=None, event_window=No
     window = window_for(model, observed=tokens, configured=configured)
     if _env_window() is None:
         window = compaction_point(*compact_window(full or window, path, cwd, session_id, model,
-                                                  guessed=not full))
+                                                  guessed=not full, new_mode=new_mode))
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
@@ -816,11 +823,15 @@ def hook():
             "keel context-watch: transcript format not recognised, watchdog inactive\n")
         return 0
 
+    # Decided here, below the shortcuts above, so a Read never runs ps; and before measuring, since
+    # the mode decides the window. The event's own cwd only: a guessed directory picks no marker.
+    new_mode = _mode(session, ev.get("cwd") or None) == "new"
     cw = ev.get("context_window")
     tokens, window, pct = _cached_measure(
         transcript, session, configured=(profile.get("gates") or {}).get("context_window"),
         cwd=ev.get("cwd") or None,
-        event_window=cw.get("context_window_size") if isinstance(cw, dict) else None)
+        event_window=cw.get("context_window_size") if isinstance(cw, dict) else None,
+        new_mode=new_mode)
     if not tokens:
         return 0
 
@@ -883,6 +894,35 @@ def hook():
         #
         # The next session finds the handoff through hooks/session-start, which already runs on
         # compact and whose additionalContext genuinely reaches the model.
+        return 0
+
+    if new_mode and event in ("UserPromptSubmit", "PreToolUse"):
+        # The new mode never stops and never decides: Claude Code compacts at the window keel set,
+        # so a session is told once per compaction cycle, as additionalContext on a prompt or a tool
+        # call, to move what matters out of its context. The `warned` state file holds the cycle and
+        # goes when a measurement falls below the threshold, as it does after compaction. Above the
+        # stop marker, so a session never stopped leaves none for PreCompact to read. A state file
+        # that cannot be written or read as one warns again, rather than never.
+        warned = _state_path(session, "warned")
+        if pct < warn_at:
+            if warned:
+                try:
+                    os.remove(warned)
+                except OSError:
+                    pass
+            return 0
+        if warned and os.path.isfile(warned):
+            return 0
+        if warned:
+            try:
+                with open(warned, "w", encoding="utf-8") as fh:
+                    fh.write("warned\n")
+            except OSError:
+                pass
+        _emit({"hookSpecificOutput": {
+            "hookEventName": event,
+            "additionalContext": _move_text(pct, tokens, window),
+        }})
         return 0
 
     stopped = _stop_marker(session, pct >= stop_at)
@@ -1197,6 +1237,16 @@ def _warn_text(pct, stop_at, handoff):
         "subagent so its tokens land in a context that is discarded rather than this one.\n"
         "Nothing is required yet. The handoff, when it is needed, goes to %s."
         % (pct, stop_at, handoff)
+    )
+
+
+def _move_text(pct, tokens, point):
+    return (
+        "Context is at %d%% (%s of %s tokens, the point where this session compacts). Before "
+        "compaction, move each decision taken in this session to an ADR under decisions/ and "
+        "everything else worth keeping to the artifact it belongs to, so nothing that matters "
+        "lives only in this context when it is summarised."
+        % (pct, f"{tokens:,}", f"{point:,}")
     )
 
 

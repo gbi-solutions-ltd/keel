@@ -306,13 +306,13 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 
 **Done when:** `tests/test-context-watch.sh` passes.
 
-- [ ] **Step 5.1: Build it test first**
+- [x] **Step 5.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 6 (expected before: FAIL, the new mode is denied past 85%).
 Run the lint command, `python3 -m py_compile lib/context_watch.py` and `tests/validate-citations.sh`.
 Run no `tests/run-tests.sh`.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 2; routing: inherit; loop: full; round 2 added the one case pinning the mode check after the context_watch gate, verified by the coordinator (398 passed, code byte-identical), no further review round; equivalent survivor: the .warned content; follow-up: .warned shared by ids mapped to nosession
 
 ```bash
 git add lib/context_watch.py tests/test-context-watch.sh

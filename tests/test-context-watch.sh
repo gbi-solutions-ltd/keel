@@ -2903,6 +2903,216 @@ got="$(enable_in "$p" 2.1.350)"
   || bad "enable" "a planted marker gave $got, marker now $(marker_of "$p")"
 rm -rf "$XDG_STATE_HOME/keel" "$work/e"
 
+# ---- the new mode: a warning once per cycle, never a stop ------------------------
+
+# A new-mode session is warned once at 70% of the compaction point, on a prompt or a tool call, as
+# additionalContext and never a decision, and is never stopped. The project sets autoCompactWindow
+# 300000, so with a full window of 1000000 the point is 267000. The transcript helper adds one input
+# token, so a cache read of 186999 is 187000 tokens and 186899 is 186900, exactly 70%.
+#
+# nm_fire <event> <project> <transcript> <session> [tool] [context_window json] [VAR=value...]:
+# lib/context_watch.py's hook, run directly so its own stderr can be read, with home, state, temp and
+# config under $work and CLAUDE_PID this shell, so a marker at epoch 1 gives the new mode. Its stderr
+# goes to $work/nm.err.
+nmt="$work/nmt"
+mkdir -p "$nmt" "$work/cfg"
+nmstate="$nmt/keel-context-watch-$EUID"
+nm_fire() {
+    local event="$1" p="$2" tr="$3" sess="$4" tool="${5:-Bash}" fields=""
+    [ -n "${6:-}" ] && fields=",\"context_window\":$6"
+    shift 6 2>/dev/null || shift $#
+    printf '{"hook_event_name":"%s","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"%s"%s}' \
+      "$event" "$tr" "$p" "$sess" "$tool" "$fields" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW HOME="$work/home" TMPDIR="$nmt" \
+          CLAUDE_CONFIG_DIR="$work/cfg" CLAUDE_PID=$$ "$@" python3 "$LIB" hook 2>"$work/nm.err"
+}
+nmwin() { read -r _ _ w < "$nmstate/$1.measure" 2>/dev/null; printf '%s' "${w:-}"; }
+# ctx <json>: the hookSpecificOutput's additionalContext, or nothing.
+ctx() {
+    printf '%s' "$1" | python3 -c 'import json, sys
+try:
+    print(json.load(sys.stdin)["hookSpecificOutput"].get("additionalContext", ""))
+except Exception:
+    pass'
+}
+nmp="$work/nmp"
+mkdir -p "$nmp/.claude" "$nmp/.keel"
+printf '{"docs_root":"docs/keel"}\n' > "$nmp/.keel/profile.json"
+printf '{"autoCompactWindow": 300000}\n' > "$nmp/.claude/settings.local.json"
+marker "$nmp" "1 2.1.346"
+full='{"context_window_size": 1000000}'
+transcript "$work/nm187.jsonl" 186999
+transcript "$work/nm200.jsonl" 199999
+transcript "$work/nm50.jsonl" 49999
+transcript "$work/nm1869.jsonl" 186899
+transcript "$work/nm266.jsonl" 265999
+
+# Behaviour 1: a prompt at 70% gets one paragraph naming the percentage and where things go.
+sess="nm-b1-$$"
+out="$(nm_fire UserPromptSubmit "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"; rc=$?
+text="$(ctx "$out")"
+[ "$rc" -eq 0 ] && [ "$(nmwin "$sess")" = 267000 ] && [ ! -s "$work/nm.err" ] \
+  && printf '%s' "$text" | grep -q "70%" && printf '%s' "$text" | grep -q "ADR under decisions/" \
+  && printf '%s' "$text" | grep -q "the artifact it belongs to" \
+  && printf '%s' "$text" | grep -qi "before compaction" && [ "$(printf '%s\n' "$text" | wc -l)" -eq 1 ] \
+  && ! printf '%s' "$out" | grep -q permissionDecision \
+  && ok "new mode: a prompt at 70% of the 267000 point gets the move-decisions paragraph" \
+  || bad "new mode warn" "prompt at 187000 gave exit $rc, window $(nmwin "$sess"), output: $out"
+
+# Behaviour 2: a Bash call is warned the same way and never decided.
+sess="nm-b2-$$"
+out="$(nm_fire PreToolUse "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"
+text="$(ctx "$out")"
+printf '%s' "$text" | grep -q "70%" && printf '%s' "$out" | grep -q '"hookEventName": "PreToolUse"' \
+  && ! printf '%s' "$out" | grep -q permissionDecision \
+  && ok "new mode: a Bash call at 70% carries the paragraph and no permission decision" \
+  || bad "new mode warn" "Bash at 187000 gave: $out"
+# A tool warned on holds the warning for the prompt that follows.
+out="$(nm_fire UserPromptSubmit "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"
+[ -z "$out" ] && ok "new mode: a warning on a tool call is not repeated on the next prompt" \
+  || bad "new mode warn" "the prompt after a warned Bash call gave: $out"
+# Read and the other always-allowed tools return before measuring, and carry no warning.
+sess="nm-b2r-$$"
+out="$(nm_fire PreToolUse "$nmp" "$work/nm187.jsonl" "$sess" Read "$full")"
+[ -z "$out" ] && [ ! -e "$nmstate/$sess.measure" ] && [ ! -e "$nmstate/$sess.mode" ] \
+  && [ ! -e "$nmstate/$sess.warned" ] \
+  && ok "new mode: a Read at 70% returns before measuring and carries no warning" \
+  || bad "new mode warn" "Read at 187000 gave: $out; state $(cd "$nmstate" && echo "$sess".*)"
+out="$(nm_fire PreToolUse "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"
+printf '%s' "$(ctx "$out")" | grep -q "70%" \
+  && ok "new mode: a Bash call after an unwarned Read is still warned" \
+  || bad "new mode warn" "Bash after Read gave: $out"
+
+# Behaviour 3: once per cycle. After the warning, a prompt and a Bash call at 200000 are silent; a
+# measurement below 70% clears the warned state, and the next at 186900 warns again. Each step
+# removes the cached measurement, which would otherwise answer for 20 seconds.
+sess="nm-b3-$$"
+first="$(nm_fire UserPromptSubmit "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"
+again="$(nm_fire UserPromptSubmit "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"
+rm -f "$nmstate/$sess.measure"
+p200="$(nm_fire UserPromptSubmit "$nmp" "$work/nm200.jsonl" "$sess" Bash "$full")"
+b200="$(nm_fire PreToolUse "$nmp" "$work/nm200.jsonl" "$sess" Bash "$full")"
+[ -n "$first" ] && [ -z "$again" ] && [ -z "$p200" ] && [ -z "$b200" ] && [ -e "$nmstate/$sess.warned" ] \
+  && ok "new mode: after the warning, prompts and tool calls past 70% are silent" \
+  || bad "new mode once" "first '$first', again '$again', 200000 prompt '$p200', Bash '$b200'"
+rm -f "$nmstate/$sess.measure"
+low="$(nm_fire PreToolUse "$nmp" "$work/nm50.jsonl" "$sess" Bash "$full")"
+[ -z "$low" ] && [ ! -e "$nmstate/$sess.warned" ] \
+  && ok "new mode: a measurement below 70% of the point clears the warned state" \
+  || bad "new mode once" "50000 gave '$low', warned left: $(cd "$nmstate" && echo "$sess".*)"
+rm -f "$nmstate/$sess.measure"
+out="$(nm_fire UserPromptSubmit "$nmp" "$work/nm1869.jsonl" "$sess" Bash "$full")"
+printf '%s' "$(ctx "$out")" | grep -q "70%" \
+  && ok "new mode: the next event at 186900, exactly 70%, warns again" \
+  || bad "new mode once" "186900 after the clear gave: $out"
+out="$(nm_fire PreToolUse "$nmp" "$work/nm1869.jsonl" "$sess" Bash "$full")"
+[ -z "$out" ] && ok "new mode: a second event at exactly 70% after the warning is silent" \
+  || bad "new mode once" "a second 186900 event gave: $out"
+
+# Behaviour 4: no stop. At 266000, 99% of the point, a Bash call is not denied, a prompt gets no
+# stop text, and no stop marker is written.
+sess="nm-b4-$$"
+bash_out="$(nm_fire PreToolUse "$nmp" "$work/nm266.jsonl" "$sess" Bash "$full")"
+prompt_out="$(nm_fire UserPromptSubmit "$nmp" "$work/nm266.jsonl" "$sess" Bash "$full")"
+again="$(nm_fire PreToolUse "$nmp" "$work/nm266.jsonl" "$sess" Bash "$full")"
+! printf '%s%s%s' "$bash_out" "$prompt_out" "$again" | grep -q -e permissionDecision -e PAUSE \
+  && [ -z "$again" ] && [ ! -e "$nmstate/$sess.stop" ] \
+  && ok "new mode: at 266000 a Bash call is not denied, a prompt gets no stop, no stop marker" \
+  || bad "new mode stop" "266000 gave Bash '$bash_out', prompt '$prompt_out', again '$again'"
+
+# Behaviour 6: the same session with no marker is in the old mode and denied as today.
+rm -rf "$XDG_STATE_HOME/keel"
+sess="nm-b6-$$"
+out="$(nm_fire PreToolUse "$nmp" "$work/nm266.jsonl" "$sess" Bash "$full")"
+printf '%s' "$out" | grep -q '"permissionDecision": "deny"' \
+  && ok "old mode: the same 266000 session with no marker is denied" \
+  || bad "old mode stop" "no marker at 266000 gave: $out"
+marker "$nmp" "1 2.1.346"
+
+# Behaviour 5: the window the new mode set is not capped by a guessed full window. No event window
+# and a model with no 1m marker guess 200000; 200000 tokens or fewer keep that guess.
+nm5() {   # nm5 <session> [VAR=value...]: a Bash call at 187000 with no event window
+    local s="$1"; shift
+    nm_fire PreToolUse "$nmp" "$work/nm187.jsonl" "$s" Bash "" "$@" >/dev/null
+}
+sess="nm-b5-$$"; nm5 "$sess"
+[ "$(nmwin "$sess")" = 267000 ] \
+  && ok "new mode: autoCompactWindow 300000 over a guessed 200000 window compacts at 267000" \
+  || bad "new mode cap" "guessed full window gave $(nmwin "$sess")"
+sess="nm-b5e-$$"
+nm_fire PreToolUse "$nmp" "$work/nm187.jsonl" "$sess" Bash '{"context_window_size": 200000}' >/dev/null
+[ "$(nmwin "$sess")" = 167000 ] \
+  && ok "new mode: a full window the event reports still caps the setting at 167000" \
+  || bad "new mode cap" "event window 200000 gave $(nmwin "$sess")"
+mv "$nmp/.claude/settings.local.json" "$nmp/.claude/off.json"
+sess="nm-b5v-$$"; nm5 "$sess" CLAUDE_CODE_AUTO_COMPACT_WINDOW=300000
+[ "$(nmwin "$sess")" = 267000 ] \
+  && ok "new mode: CLAUDE_CODE_AUTO_COMPACT_WINDOW 300000 over a guessed window compacts at 267000" \
+  || bad "new mode cap" "the variable over a guessed window gave $(nmwin "$sess")"
+rm -rf "$XDG_STATE_HOME/keel"
+sess="nm-b5vo-$$"; nm5 "$sess" CLAUDE_CODE_AUTO_COMPACT_WINDOW=300000
+[ "$(nmwin "$sess")" = 167000 ] \
+  && ok "old mode: CLAUDE_CODE_AUTO_COMPACT_WINDOW 300000 is capped by the guessed window at 167000" \
+  || bad "old mode cap" "the variable in the old mode gave $(nmwin "$sess")"
+mv "$nmp/.claude/off.json" "$nmp/.claude/settings.local.json"
+sess="nm-b5o-$$"; nm5 "$sess"
+[ "$(nmwin "$sess")" = 167000 ] \
+  && ok "old mode: autoCompactWindow 300000 is capped by the guessed window at 167000" \
+  || bad "old mode cap" "guessed full window in the old mode gave $(nmwin "$sess")"
+marker "$nmp" "1 2.1.346"
+
+# A warned state that cannot be written or removed (a directory at its path) still warns, silently.
+sess="nm-err-$$"
+mkdir -p "$nmstate/$sess.warned"
+out="$(nm_fire UserPromptSubmit "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"; rc=$?
+rmdir "$nmstate/$sess.warned"
+mkdir -p "$nmstate/$sess.warned"
+rm -f "$nmstate/$sess.measure"
+low="$(nm_fire PreToolUse "$nmp" "$work/nm50.jsonl" "$sess" Bash "$full")"; lrc=$?
+printf '%s' "$(ctx "$out")" | grep -q "70%" && [ "$rc" -eq 0 ] && [ -z "$low" ] && [ "$lrc" -eq 0 ] \
+  && [ ! -s "$work/nm.err" ] \
+  && ok "new mode: a warned state that cannot be written or removed warns anyway, silently" \
+  || bad "new mode warn" "a directory at the warned path gave exit $rc '$out', then $lrc '$low', err $(cat "$work/nm.err")"
+rmdir "$nmstate/$sess.warned"
+# With no state directory at all, a TMPDIR and an XDG_CACHE_HOME that are files, there is no warned
+# state, so the warning comes each time past 70% and nothing is said below it, silently.
+printf 'x' > "$work/nmfile"
+sess="nm-nostate-$$"
+out="$(nm_fire UserPromptSubmit "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full" \
+  TMPDIR="$work/nmfile" XDG_CACHE_HOME="$work/nmfile")"; rc=$?; err="$(cat "$work/nm.err")"
+low="$(nm_fire PreToolUse "$nmp" "$work/nm50.jsonl" "$sess" Bash "$full" \
+  TMPDIR="$work/nmfile" XDG_CACHE_HOME="$work/nmfile")"; lrc=$?
+printf '%s' "$(ctx "$out")" | grep -q "70%" && [ "$rc" -eq 0 ] && [ -z "$err" ] \
+  && [ -z "$low" ] && [ "$lrc" -eq 0 ] && [ ! -s "$work/nm.err" ] \
+  && ok "new mode: with no state directory the warning still comes, and nothing below it, silently" \
+  || bad "new mode warn" "no state directory gave exit $rc '$out' err '$err', then $lrc '$low' err $(cat "$work/nm.err")"
+rm -f "$work/nmfile"
+# Only a prompt and a tool call are warned: another event past 70% says nothing and marks nothing.
+sess="nm-post-$$"
+out="$(nm_fire PostToolUse "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"
+[ -z "$out" ] && [ ! -e "$nmstate/$sess.warned" ] \
+  && ok "new mode: an event other than a prompt or a tool call is not warned" \
+  || bad "new mode warn" "PostToolUse at 187000 gave: $out"
+# The mode is read for the event's own project only: an event with no cwd, run from inside a project
+# whose marker gives new, is in the old mode, so with no settings read its 111% is denied.
+sess="nm-nocwd-$$"
+out="$(cd "$nmp" && printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/nm187.jsonl" "$sess" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW HOME="$work/home" TMPDIR="$nmt" \
+      CLAUDE_CONFIG_DIR="$work/cfg" CLAUDE_PID=$$ python3 "$LIB" hook 2>/dev/null)"
+printf '%s' "$out" | grep -q '"permissionDecision": "deny"' \
+  && ok "an event with no cwd reads no marker from the current directory, and stays in the old mode" \
+  || bad "new mode warn" "an event with no cwd gave: $out"
+# A project with the watchdog switched off decides no mode: a Bash call past 70% runs no ps, says
+# nothing and leaves no mode file, even with a marker that would give new.
+printf '{"docs_root":"docs/keel","gates":{"context_watch":false}}\n' > "$nmp/.keel/profile.json"
+sess="nm-off-$$"
+out="$(nm_fire PreToolUse "$nmp" "$work/nm187.jsonl" "$sess" Bash "$full")"
+[ -z "$out" ] && [ ! -e "$nmstate/$sess.mode" ] && [ ! -s "$work/nm.err" ] \
+  && ok "new mode: gates.context_watch false decides no mode, says nothing and writes no mode file" \
+  || bad "new mode off" "a switched-off project gave '$out', state $(cd "$nmstate" && echo "$sess".*)"
+rm -rf "$XDG_STATE_HOME/keel" "$nmp"
+
 rm -rf "$work"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
