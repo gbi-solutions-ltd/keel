@@ -355,7 +355,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100,
-          "description": "Percentage of the measurement window, the point where compaction fires (the smaller of the full context window and Claude Code's auto-compact window, less the 33000 tokens Claude Code compacts below it, or a compaction recorded in the transcript as it is, unless it is above a full window a tool event reported), at which the watchdog blocks tool calls until a handoff is written. Default 85.",
+          "description": "Percentage of the measurement window, the point where compaction fires (the smaller of the full context window and Claude Code's auto-compact window, less the 33000 tokens Claude Code compacts below it, or a compaction recorded in the transcript as it is, unless it is above a full window a tool event reported), at which the watchdog, in the stop and handoff mode, blocks tool calls until a handoff is written. That mode is Claude Code before 2.1.329, a session whose process started before keel init, keel new or keel doctor --fix enabled the new mode, or KEEL_CONTEXT_HANDOFF=on; the new mode never blocks, so this key has no effect there. Default 85.",
           "x-keel-read-by": "code:lib/context_watch.py#pick(\"KEEL_CONTEXT_STOP\", \"context_stop_pct\", STOP_PCT)"
         },
         "suite_warn_seconds": {

@@ -1755,7 +1755,7 @@ for k,v in d.items():
         elif [ "$watch_gate" = "false" ]; then
             good "context watchdog disabled for this project (gates.context_watch)"
         elif ! have_python; then
-            warn "python3 is absent, so the context watchdog is inert. Sessions here run to their context limit with no warning and no handoff. Everything else still works."
+            warn "python3 is absent, so the context watchdog is inert. Sessions here get no warning, and in the stop and handoff mode no stop and no handoff, before Claude Code compacts them. Everything else still works."
         else
             # Tool events report the full window where Claude Code sends context_window_size, but
             # doctor has no event, so it reports the inferred window: a 1M session records its model

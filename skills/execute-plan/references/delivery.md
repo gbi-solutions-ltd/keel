@@ -52,10 +52,13 @@ decision the run makes alone.
 - A `hooks/sensitive-guard` ask the person declines or does not answer, after the
   `PushNotification` that precedes the commit where the tool exists, as "Running the loop" in
   [subagent-prompts.md](subagent-prompts.md) says. An ask that gets no answer is not a yes.
-- A context-watch block outside a plan run. The session writes down where it is and stops; the
-  record below is what the next one resumes from. A session coordinating this run is told instead
-  to write the handoff naming the plan and its `next:` line and carry on, since the plan file
-  holds the place.
+- A context-watch block outside a plan run, in the stop and handoff mode (Claude Code before
+  2.1.329, a session started before `keel init`, `keel new` or `keel doctor --fix` enabled the new
+  mode, or `KEEL_CONTEXT_HANDOFF=on`). The session writes down where it is and stops; the record
+  below is what the next one resumes from. A session coordinating this run is told instead to write
+  the handoff naming the plan and its `next:` line and carry on, since the plan file holds the
+  place. The new mode never blocks: the run carries on, and after compaction the session is told
+  the plan and `keel plan status <plan>`.
 
 ## The run
 
@@ -142,8 +145,9 @@ review's; the round 1 line stays. `ship` gets no record line of its own: the pla
 before the pull request opens, so a line added after would never be pushed, and the pull request
 URL in the report is the record.
 
-**Why:** a resumed session has lost what the first one saw. After a compaction or a context-watch
-block it reads the plan's `**Delivery:**` line, `keel plan status` and this section. It re-runs
+**Why:** a resumed session has lost what the first one saw. After a compaction, in either mode, or
+a context-watch block in the stop and handoff mode, it reads the plan's `**Delivery:**` line,
+`keel plan status` and this section. It re-runs
 `review-code` unless the section holds both a `- review-code:` line with its standards state and
 the `- follow-up:` list, because a review that ran and left only half its result is not evidence
 that it did, and without the list the pull request body would be written from memory the session

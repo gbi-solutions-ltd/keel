@@ -9,6 +9,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- On Claude Code 2.1.329 or later, `keel init`, `keel new` and `keel doctor --fix` set a 300000
+  auto-compact window, unless the developer sets one, and enable the new compaction mode: sessions
+  started afterwards get one warning per compaction cycle, no stop and no handoff, and summary
+  instructions that keep the plan's place. Other sessions, and any with `KEEL_CONTEXT_HANDOFF=on`, keep the stop and handoff.
 - `hooks/session-start` keeps its handoff marker in `~/.local/state/keel/handoff-seen` (or an
   absolute `$XDG_STATE_HOME`) instead of `$TMPDIR`, which macOS clears after about three days, so a
   weeks-old handoff is no longer named again as new. Every existing handoff is named once more after

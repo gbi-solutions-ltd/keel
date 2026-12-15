@@ -599,6 +599,8 @@ always-loaded prefix, flags anything volatile that breaks the prompt cache, chec
 bodies against the word budget, finds `@` links that force-load, and proposes moving
 detail from `CLAUDE.md` into on-demand skills or `<docs_root>/`. Also empties `.keel/handoff.md`
 before it is discarded, since that file is git-ignored and anything durable left in it is lost.
+Only the stop and handoff mode writes it: Claude Code before 2.1.329, a session started before
+`keel init`, `keel new` or `keel doctor --fix` enabled the new mode, or `KEEL_CONTEXT_HANDOFF=on`.
 
 **Plugin call, Claude Code only:** `claude-md-management` for its CLAUDE.md quality rubric.
 

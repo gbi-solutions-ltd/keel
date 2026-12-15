@@ -449,12 +449,12 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 **Done when:** `tests/validate-skills.sh`, `tests/test-doc-claims.sh`, `tests/test-harness-claims.sh`
 and `tests/validate-citations.sh` pass.
 
-- [ ] **Step 8.1: Restate the documents**
+- [x] **Step 8.1: Restate the documents**
 
 Edit each file, then run the four Done-when commands and the lint command. Run no
 `tests/run-tests.sh`.
 
-- [ ] **Step 8.2: Hand over**
+- [x] **Step 8.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; tool-choices.md and incident-response/SKILL.md left unchanged (their "handoff" is a different handoff); consider: docs/05 does not say enabling refuses an un-ignored local settings file; context-budget at 699 of its 700-word ceiling
 
 ```bash
 git add docs/05-token-and-memory-design.md templates/profile.schema.json docs/profile-keys.md bin/keel skills/context-budget/SKILL.md skills/keel/references/tool-choices.md skills/execute-plan/references/delivery.md skills/incident-response/SKILL.md docs/prompting.md templates/prompting-cheatsheet.md docs/02-skill-catalog.md CHANGELOG.md
