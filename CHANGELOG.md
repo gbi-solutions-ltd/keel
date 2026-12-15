@@ -7,6 +7,14 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- CI runs the macOS suite under the default bash and under bash 3.2 as two jobs side by side,
+  `Tests on macOS (bash default)` and `Tests on macOS (bash 3.2)`, instead of one after the other
+  in one job, which was the slowest job at a median of 17 minutes. A new push to a pull request
+  cancels that pull request's run in progress; a push to `main` is never cancelled.
+- `.keel/profile.json` records `artifacts.snapshot` as `docs/snapshot.md`.
+
 ## 0.32.0 - 2026-12-15
 
 - Release gate 2026-12-15 against `adf36f8`, owed because `skills/` and `tests/evals/` changed

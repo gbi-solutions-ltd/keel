@@ -23,7 +23,7 @@ git history, because nothing installs `keel` in that workflow.
 **Evidence.** This repository's own hand-authored CI is the instance, dated to its most recent
 commit, `f62d2ae`, 2026-09-26. `.github/workflows/ci.yml` has exactly four jobs: `validate`,
 `test-macos`, `python-lint` and `supply-chain` (`.github/workflows/ci.yml:14,43,61,77`). The last
-one calls `tests/supply-chain-scan.sh` directly (`.github/workflows/ci.yml:85`), the same script
+one calls `tests/supply-chain-scan.sh` directly (`.github/workflows/ci.yml#run: tests/supply-chain-scan.sh`), the same script
 `keel scan` wraps (`bin/keel#SCANNER="$HERE/tests/supply-chain-scan.sh"`, `bin/keel#cmd_scan() {`).
 No job anywhere in the file touches `.keel/profile.json`'s gates or checks `gates.coding_standards`.
 This is the repository that dogfoods keel most closely and whose maintainer wrote the recommendation
