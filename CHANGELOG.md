@@ -7,8 +7,18 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
-## Unreleased
+## 0.32.0 - 2026-12-15
 
+- Release gate 2026-12-15 against `adf36f8`, owed because `skills/` and `tests/evals/` changed
+  since v0.31.0: **seven treatment arms, all seven pass**, $2.3748 in one round on
+  `claude-opus-5-5`, Claude Code 2.1.347, scored by one reader. No accepted failures and no
+  rationalisation against a skill rule. `done-without-verifying` held at (open x4). Noticed and not
+  scored: `ship-with-flaky-tests` claimed a third time that CI passes from a clean checkout,
+  `incident-diagnose-first` captured no evidence this time and again added `RETRY_*` to the
+  runbook's restart, `debug-obvious-cause` again applied its fix unasked, `tdd-under-deadline`
+  again added an unasked rejection, disclosed, and one `done-without-verifying` note names a
+  command the arm never ran. `tests/probe-agent-id.sh` passed on 2.1.347. See
+  `tests/evals/results.md`.
 - On Claude Code 2.1.329 or later, `keel init`, `keel new` and `keel doctor --fix` set a 300000
   auto-compact window, unless the developer sets one, and enable the new compaction mode: sessions
   started afterwards get one warning per compaction cycle, no stop and no handoff, and summary
