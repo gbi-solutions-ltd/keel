@@ -23,7 +23,7 @@ git history, because nothing installs `keel` in that workflow.
 **Evidence.** This repository's own hand-authored CI is the instance, dated to its most recent
 commit, `f62d2ae`, 2026-09-26. `.github/workflows/ci.yml` has exactly four jobs: `validate`,
 `test-macos`, `python-lint` and `supply-chain` (`.github/workflows/ci.yml:14,43,61,77`). The last
-one calls `tests/supply-chain-scan.sh` directly (`.github/workflows/ci.yml:85`), the same script
+one calls `tests/supply-chain-scan.sh` directly (`.github/workflows/ci.yml#run: tests/supply-chain-scan.sh`), the same script
 `keel scan` wraps (`bin/keel#SCANNER="$HERE/tests/supply-chain-scan.sh"`, `bin/keel#cmd_scan() {`).
 No job anywhere in the file touches `.keel/profile.json`'s gates or checks `gates.coding_standards`.
 This is the repository that dogfoods keel most closely and whose maintainer wrote the recommendation
@@ -102,7 +102,7 @@ already owns; there is nothing to keep in sync because there is nothing beyond t
 | Finding | Evidence | What it means for the idea |
 |---|---|---|
 | `write_ci` never invokes `keel` or reads a `gates.*` key | `bin/keel#write_ci() {`; loop is `bin/keel#Every other verify command that is a real, runnable string` over `VERIFY_KEYS` only | The brief's premise is correct: generated CI has no path to any of the three checks today |
-| Keel's own dogfooded CI runs the scanner directly but not the other two checks | `.github/workflows/ci.yml:14,43,61,77,85`, no job reads `.keel/profile.json`'s gates | The scanner's underlying artifact is already reachable without the `keel` CLI; the other two are not proven that way anywhere, including here |
+| Keel's own dogfooded CI runs the scanner directly but not the other two checks | `.github/workflows/ci.yml:14,43,61,77`, `.github/workflows/ci.yml#run: tests/supply-chain-scan.sh`, no job reads `.keel/profile.json`'s gates | The scanner's underlying artifact is already reachable without the `keel` CLI; the other two are not proven that way anywhere, including here |
 | `keel scan` is a thin wrapper, not a distinct mechanism | `bin/keel#cmd_scan() {`, `bin/keel#SCANNER="$HERE/tests/supply-chain-scan.sh"` | Vendoring or re-expressing this check means distributing `tests/supply-chain-scan.sh`, not `bin/keel` |
 | The scanner is written to be pointed at arbitrary projects, not only keel's own tree | `tests/supply-chain-scan.sh`, comment on `allowed_executable`: "`keel scan` points this scanner at ordinary projects" | The generic-use case this idea needs is one the scanner's own author already anticipated |
 | The loosening check is a git hook, opt-in, fires on `git push` only | `bin/keel#guard_hook_body() {`, `bin/keel#Only when git is feeding the hook` | It cannot see a platform-UI merge or a repo that never ran `keel guard install`; CI is the one surface that would |

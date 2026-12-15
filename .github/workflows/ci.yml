@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels that pull request's run still in progress, which tested a
+# commit nobody will merge. A push to main is never cancelled: its group is its own commit.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate:
     name: Validate skills and templates
@@ -63,16 +69,15 @@ jobs:
           locale || true
           locale -a | grep -i -E 'utf-?8' | sed -n 1,20p || true
 
-      - name: Run tests
-        run: tests/run-tests.sh
-
-      # The same suite again under the bash macOS ships, 3.2, which is what a user's Mac runs.
-      # tests/run-tests.sh starts with `#!/usr/bin/env bash`, and on this runner that may resolve to
-      # a newer bash than /bin/bash, so the step puts a symlink to /bin/bash first on PATH and runs
-      # the suite with /bin/bash itself. It prints the version it runs under, so a log shows whether
-      # the step covered 3.2 or only another bash.
+      # The suite once, under the bash macOS ships, 3.2, which is what a user's Mac runs. Linux's
+      # `validate` covers a current bash. tests/run-tests.sh starts with `#!/usr/bin/env bash`, so
+      # the step puts a symlink to /bin/bash first on PATH and runs the suite with /bin/bash itself,
+      # in case an image ever puts a newer bash first. The first line prints the bash that
+      # `/usr/bin/env bash` finds unaided, the second the one the suite runs under, so a log shows
+      # both.
       - name: Run tests under the bash macOS ships (3.2)
         run: |
+          bash --version | sed -n 1p
           mkdir -p "$RUNNER_TEMP/bash32" && ln -s /bin/bash "$RUNNER_TEMP/bash32/bash"
           PATH="$RUNNER_TEMP/bash32:$PATH" bash --version | sed -n 1p
           PATH="$RUNNER_TEMP/bash32:$PATH" /bin/bash tests/run-tests.sh

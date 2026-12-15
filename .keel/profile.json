@@ -76,7 +76,7 @@
   },
   "artifacts": {
     "_note": "Set any of these to a path when the artifact already exists elsewhere. Skills read the mapped path instead of the default under docs_root, so a repo with its own naming convention is not duplicated.",
-    "snapshot": null,
+    "snapshot": "docs/snapshot.md",
     "prd": null,
     "stories": null,
     "architecture": null,
