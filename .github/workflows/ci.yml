@@ -43,20 +43,15 @@ jobs:
           eval "$LINT"
 
   # A separate job rather than a matrix on `validate`, so that job's required-check name does not
-  # change; this job is itself a matrix, by bash. Advisory until it has a week of green runs, by decision on 2026-09-25: branch
+  # change. Advisory until it has a week of green runs, by decision on 2026-09-25: branch
   # protection does not list it yet. macOS is the maintainer's platform and had never run in CI.
   # Stock macOS ships neither `timeout` nor `gtimeout`, so doctor runs verify commands unbounded
   # there; the first step records which one this runner has, because a runner image with coreutils
   # would not take that path. Tests only: shellcheck is not preinstalled on macOS runners, so the
   # lint step in run-tests.sh reports SKIP here, and lint results do not depend on the platform.
-  # Two legs side by side, one per bash, because the suite takes about 9 minutes on this runner.
   test-macos:
-    name: Tests on macOS (bash ${{ matrix.bash }})
+    name: Tests on macOS
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        bash: ['default', '3.2']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -74,22 +69,15 @@ jobs:
           locale || true
           locale -a | grep -i -E 'utf-?8' | sed -n 1,20p || true
 
-      # It prints the bash that `#!/usr/bin/env bash` resolves to, so a log shows whether this leg
-      # covers a bash other than the 3.2 leg's.
-      - name: Run tests
-        if: matrix.bash == 'default'
+      # The suite once, under the bash macOS ships, 3.2, which is what a user's Mac runs. Linux's
+      # `validate` covers a current bash. tests/run-tests.sh starts with `#!/usr/bin/env bash`, so
+      # the step puts a symlink to /bin/bash first on PATH and runs the suite with /bin/bash itself,
+      # in case an image ever puts a newer bash first. The first line prints the bash that
+      # `/usr/bin/env bash` finds unaided, the second the one the suite runs under, so a log shows
+      # both.
+      - name: Run tests under the bash macOS ships (3.2)
         run: |
           bash --version | sed -n 1p
-          tests/run-tests.sh
-
-      # The same suite under the bash macOS ships, 3.2, which is what a user's Mac runs.
-      # tests/run-tests.sh starts with `#!/usr/bin/env bash`, and on this runner that may resolve to
-      # a newer bash than /bin/bash, so the step puts a symlink to /bin/bash first on PATH and runs
-      # the suite with /bin/bash itself. It prints the version it runs under, so a log shows whether
-      # the step covered 3.2 or only another bash.
-      - name: Run tests under the bash macOS ships (3.2)
-        if: matrix.bash == '3.2'
-        run: |
           mkdir -p "$RUNNER_TEMP/bash32" && ln -s /bin/bash "$RUNNER_TEMP/bash32/bash"
           PATH="$RUNNER_TEMP/bash32:$PATH" bash --version | sed -n 1p
           PATH="$RUNNER_TEMP/bash32:$PATH" /bin/bash tests/run-tests.sh
