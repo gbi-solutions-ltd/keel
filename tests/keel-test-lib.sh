@@ -47,6 +47,17 @@ printf '#!/bin/sh\necho "%s (Claude Code)"\n' \
 chmod +x "$KEEL_CLAUDE"
 export KEEL_CLAUDE
 
+# keel doctor names the auto-compact window from CLAUDE_CODE_AUTO_COMPACT_WINDOW, else from the
+# user settings file: settings.json in CLAUDE_CONFIG_DIR where that is set, otherwise the one under
+# HOME. The person's own variable is removed here, once, and CLAUDE_CONFIG_DIR names an empty
+# directory beside the stub above, so no doctor line in these files names the person's variable or
+# either of their settings files. HOME is left alone. A case that tests a source sets it, or unsets
+# CLAUDE_CONFIG_DIR, on that command alone, which this leaves in force.
+unset CLAUDE_CODE_AUTO_COMPACT_WINDOW
+CLAUDE_CONFIG_DIR="$(dirname "$KEEL_CLAUDE")/config"
+mkdir -p "$CLAUDE_CONFIG_DIR"
+export CLAUDE_CONFIG_DIR
+
 # Every stack is built once, committed once, and copied per case. The content and the commit are
 # identical every time and no test asserts on commit identity, so the git work is shared as well as
 # the files. fixture() hands out a copy and never the template, so nothing a case does can reach it.

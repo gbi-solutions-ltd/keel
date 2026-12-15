@@ -38,34 +38,67 @@ transcript() {   # transcript <file> <cache_read_tokens> [model]
 }
 
 # Fire the hook with one event. Prints whatever the hook printed.
+#
+# Tests never read the real user's settings or environment, and tests/run-tests.sh's header has
+# every override scoped to one command, so the hook runs without the person's own auto-compact
+# variable, config directory or home: a case that needs one sets it on that command alone. HOME
+# points at an empty directory under $work. KEEL_CONTEXT_WINDOW is unset for the whole file below,
+# so the one fire sees is a case's own.
+#
+# The state goes under $work too, as fire_cw's does, so no case writes to the live state directory
+# a real session reads. A case's own TMPDIR, one under $work or the empty one, is kept; any other,
+# the person's own, becomes $work/tfire, which statedir names further down.
 fire() {   # fire <event> <transcript> <cwd> [tool_name] [session]
-    local event="$1" tr="$2" cwd="$3" tool="${4:-Bash}" sess="${5:-s-$RANDOM}"
+    local event="$1" tr="$2" cwd="$3" tool="${4:-Bash}" sess="${5:-s-$RANDOM}" tmp="$work/tfire"
+    case "${TMPDIR+set}:${TMPDIR:-}" in set:|set:"$work"/*) tmp="$TMPDIR" ;; esac
     printf '{"hook_event_name":"%s","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"%s"}' \
-      "$event" "$tr" "$cwd" "$sess" "$tool" | "$HOOK" 2>/dev/null
+      "$event" "$tr" "$cwd" "$sess" "$tool" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" \
+          TMPDIR="$tmp" "$HOOK" 2>/dev/null
 }
 
 work="$(mktemp -d)"; [ -d "$work" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
-mkdir -p "$work/.keel"
+mkdir -p "$work/.keel" "$work/home" "$work/tfire"
 printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
 # The watchdog falls back to a state directory under XDG_CACHE_HOME when its TMPDIR one fails the
 # ownership check. Pointing that at a nested directory here means no case can reach the real cache
 # under $HOME, whatever state the shared TMPDIR is in.
 export XDG_CACHE_HOME="$work/xdg/cache"
+# KEEL_CONTEXT_WINDOW overrides every window asserted here, so the person's own is removed, once:
+# fire, fire_cw, cs_event, lib and every direct run of the hook then see it only where a case sets
+# it on that command. A helper cannot tell such a setting from an exported one, so it cannot unset
+# the variable itself without undoing the cases that test it.
+unset KEEL_CONTEXT_WINDOW
+
+# The measure and handoff commands read the auto-compact window from the variable and the settings
+# files, so they run as fire does: the person's own variable, config directory and home kept out.
+lib() {   # lib <command> <args...>: lib/context_watch.py, scoped like fire
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" python3 "$LIB" "$@"
+}
 
 # ---- the arithmetic --------------------------------------------------------
 
+# Changed when the thresholds moved to the compaction point: a 200k session compacts 33000 tokens
+# (COMPACT_BUFFER) below its window, so 200000 and 50 percent became 167000 and 59.
 transcript "$work/t50.jsonl" 100000
-read -r tok win pct _ < <("$LIB" measure "$work/t50.jsonl" 2>/dev/null || python3 "$LIB" measure "$work/t50.jsonl")
+read -r tok win pct _ < <(lib measure "$work/t50.jsonl")
 [ "$tok" = "100001" ] && ok "occupancy sums the cache fields, not input_tokens alone" \
   || bad "measure" "got $tok tokens, want 100001"
-[ "$win" = "200000" ] && ok "the default window is 200k" || bad "measure" "window $win"
-[ "$pct" = "50" ] && ok "50 percent of a 200k window is reported as 50" || bad "measure" "pct $pct"
+[ "$win" = "167000" ] && ok "the default 200k window compacts at 167000" || bad "measure" "window $win"
+[ "$pct" = "59" ] && ok "100001 tokens of a 200k session's 167000 is reported as 59" || bad "measure" "pct $pct"
 
 # A million-token session must not be told it is at 500%.
+#
+# Changed when measure moved to the measurement window, as the hook reports: a 1m full window is
+# measured against its 400k auto-compact window, so 1000000 and 10 percent became 400000 and 25. A
+# 200k full window would still give 200000, so 400000 still proves the 1m model was recognised.
+# Changed again when the thresholds moved to the compaction point, 33000 tokens (COMPACT_BUFFER)
+# below the window: 400000 and 25 percent became 367000 and 27. A 200k session would give 167000.
 transcript "$work/t1m.jsonl" 100000 'claude-opus-5[1m]'
-read -r _ win1m pct1m _ < <(python3 "$LIB" measure "$work/t1m.jsonl")
-[ "$win1m" = "1000000" ] && ok "a 1m model is recognised from the transcript" || bad "measure" "window $win1m"
-[ "$pct1m" = "10" ] && ok "the same usage against a 1m window is 10 percent" || bad "measure" "pct $pct1m"
+read -r _ win1m pct1m _ < <(lib measure "$work/t1m.jsonl")
+[ "$win1m" = "367000" ] && ok "a 1m model is recognised from the transcript" || bad "measure" "window $win1m"
+[ "$pct1m" = "27" ] && ok "the same usage against a 1m session's 367000 compaction point is 27 percent" \
+  || bad "measure" "pct $pct1m"
 
 # The failure a real transcript found, and the one that mattered most. A genuine 1M session records
 # its model as plain `claude-opus-5`: no marker, and no field anywhere naming the window. Measured
@@ -74,28 +107,41 @@ read -r _ win1m pct1m _ < <(python3 "$LIB" measure "$work/t1m.jsonl")
 #
 # Occupancy above a tier is proof the window is larger, because the API would have refused the
 # request otherwise. The correction only ever goes upward, so it cannot invent room that is absent.
-transcript "$work/unmarked1m.jsonl" 400000 'claude-opus-5'
-read -r utok uwin upct _ < <(python3 "$LIB" measure "$work/unmarked1m.jsonl")
+#
+# Changed when measure moved to the measurement window: the inferred 1m full window is measured
+# against its 400k auto-compact window, so the window asserted is 400000 rather than 1000000. A 200k
+# full window would give 200000, so 400000 still proves the 1m inference.
+# Changed again when the thresholds moved to the compaction point, 33000 tokens (COMPACT_BUFFER)
+# below the window: the window asserted is 367000, and the fixture is 300000 tokens rather than
+# 400000, which is past 367000. 300000 is still above the 200k tier, so it still proves the
+# inference.
+transcript "$work/unmarked1m.jsonl" 300000 'claude-opus-5'
+read -r utok uwin upct _ < <(lib measure "$work/unmarked1m.jsonl")
 [ "$upct" -le 100 ] && ok "occupancy is never reported above 100 percent" \
   || bad "measure" "reported $upct%, which would stop the session permanently"
-[ "$uwin" = "1000000" ] && ok "a 1m session with no marker is inferred from what it has already used" \
+[ "$uwin" = "367000" ] && ok "a 1m session with no marker is inferred from what it has already used" \
   || bad "measure" "window $uwin for $utok observed tokens"
 
 # The correction must not run the other way. A small session stays on the conservative window, or the
 # watchdog silently stops protecting the sessions it was written for.
-read -r _ swin _ _ < <(python3 "$LIB" measure "$work/t50.jsonl")
-[ "$swin" = "200000" ] && ok "a session inside the default window is not promoted" || bad "measure" "window $swin"
+# Changed to 167000: the 200k window less the 33000 token COMPACT_BUFFER.
+read -r _ swin _ _ < <(lib measure "$work/t50.jsonl")
+[ "$swin" = "167000" ] && ok "a session inside the default window is not promoted" || bad "measure" "window $swin"
 
 # An explicit setting beats both, which is the only mechanism that is actually correct.
-read -r _ cwin cpct _ < <(KEEL_CONTEXT_WINDOW=500000 python3 "$LIB" measure "$work/t50.jsonl")
+read -r _ cwin cpct _ < <(KEEL_CONTEXT_WINDOW=500000 lib measure "$work/t50.jsonl")
 [ "$cwin" = "500000" ] && [ "$cpct" = "20" ] && ok "an explicit window setting wins over both" \
   || bad "measure" "window $cwin pct $cpct"
 
 # And per project, since the setting belongs with the project rather than with a shell.
+#
+# Reworded when the thresholds moved to the auto-compact window: the floor still makes the full
+# window 1m, and a 1m session is now measured against its 400k auto-compact window, so the 100k
+# fixture is 25 percent rather than 10. Still silent, which is what the floor is asserted by.
 printf '{"docs_root":"docs/keel","gates":{"context_window":1000000}}\n' > "$work/.keel/profile.json"
 out="$(fire UserPromptSubmit "$work/t50.jsonl" "$work")"
-[ -z "$out" ] && ok "gates.context_window is honoured, so 50 percent of 200k is 10 percent of 1m" \
-  || bad "measure" "expected silence at 10 percent, got: $out"
+[ -z "$out" ] && ok "gates.context_window is honoured, so 100k in a 1m session is 25 percent of its 400k auto-compact window" \
+  || bad "measure" "expected silence at 25 percent, got: $out"
 printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
 
 # ---- the floor -------------------------------------------------------------
@@ -173,13 +219,18 @@ grep -q 'min(window, LONG_WINDOW)' "$ROOT/lib/context_watch.py" \
 # 50% of 200k. The project has to be passed, never guessed.
 mkdir -p "$work/onem/.keel"
 printf '{"docs_root":"docs","gates":{"context_window":1000000}}\n' > "$work/onem/.keel/profile.json"
-got="$( cd "$work/onem" && env -u KEEL_CONTEXT_WINDOW python3 "$LIB" measure "$work/t50.jsonl" | awk '{print $2}' )"
-[ "$got" = "200000" ] && ok "measure ignores the profile of whatever directory it is run from" \
+# Changed to 167000: the 200k window less the 33000 token COMPACT_BUFFER.
+got="$( cd "$work/onem" && unset KEEL_CONTEXT_WINDOW && lib measure "$work/t50.jsonl" | awk '{print $2}' )"
+[ "$got" = "167000" ] && ok "measure ignores the profile of whatever directory it is run from" \
   || bad "measure cwd" "got window $got from a 1m profile in the cwd; the transcript is not that project's"
 
-got="$( env -u KEEL_CONTEXT_WINDOW python3 "$LIB" measure "$work/t50.jsonl" "$work/onem" | awk '{print $2}' )"
-[ "$got" = "1000000" ] && ok "measure honours a project passed explicitly" \
-  || bad "measure cwd" "got window $got, want 1000000 when the project is named"
+# Changed when measure moved to the measurement window: the profile's floor still makes the full
+# window 1m, which is now measured against its 400k auto-compact window, so the window asserted is
+# 400000 rather than 1000000. Without the floor it would be 200000.
+# Changed again to 367000, the 400k window less the 33000 token COMPACT_BUFFER; 167000 without it.
+got="$( unset KEEL_CONTEXT_WINDOW && lib measure "$work/t50.jsonl" "$work/onem" | awk '{print $2}' )"
+[ "$got" = "367000" ] && ok "measure honours a project passed explicitly" \
+  || bad "measure cwd" "got window $got, want 367000 when the project is named"
 
 # ---- the environment override ----------------------------------------------
 #
@@ -223,28 +274,1115 @@ sys.exit(1 if hits else 0)
 
 # ---- end to end ------------------------------------------------------------
 #
-# The whole plan in one assertion. A profile written by keel init says 200000. The session has used
-# 400000 tokens, which is 200% of the written window and 40% of the real one. Before the floor, the
-# hook stopped this session on its first tool call and never lifted. It must now be silent.
+# A profile written by keel init says 200000. The session has used 400001 tokens, which is 200% of
+# the written window. Before the floor, the hook measured it against 200000. The floor raises the
+# full window to 1m, so it is no longer measured against the written value.
+#
+# This asserted silence, at 40 percent of 1m, until the thresholds moved to the auto-compact window.
+# A 1m session compacts near 400k, so 400001 tokens is past that window and the stop is right: the
+# stop text names 400,000, not 200,000, which is what shows the floor still applies.
+#
+# Changed when the thresholds moved to the compaction point: the stop text names 367,000, the 400k
+# window less the 33000 token COMPACT_BUFFER, where a 200k session's would name 167,000.
 transcript "$work/e2e.jsonl" 400000 'claude-opus-5'
 printf '{"docs_root":"docs/keel","gates":{"context_window":200000}}\n' > "$work/.keel/profile.json"
 out="$(fire UserPromptSubmit "$work/e2e.jsonl" "$work")"
-[ -z "$out" ] && ok "a 400k session in a project written with 200000 is silent" \
-  || bad "e2e" "expected silence at 40 percent of a raised window, got: $out"
+case "$out" in *PAUSE*'of 367,000 tokens'*)
+    ok "a 400k session in a project written with 200000 is stopped against the 1m session's 367000 compaction point" ;;
+  *) bad "e2e" "expected the stop text against a 367,000 point, got: $out" ;; esac
 
 # And the warning still fires for a session that really is filling a 200000 window.
-transcript "$work/warn.jsonl" 150000 'claude-opus-5'
+#
+# Changed from 150000 tokens: a 200k session compacts at 167000, 33000 tokens (COMPACT_BUFFER)
+# below its window, so 150001 is 89 percent and stopped; 125251 is the 75 percent the case warns at.
+transcript "$work/warn.jsonl" 125250 'claude-opus-5'
 out="$(fire UserPromptSubmit "$work/warn.jsonl" "$work")"
 case "$out" in *"75%"*) ok "the warn still fires at 75 percent of a genuine 200000 window" ;;
   *) bad "e2e" "the floor silenced a warning that should have fired: $out" ;; esac
 printf '{"docs_root":"docs/keel"}\n' > "$work/.keel/profile.json"
+
+# ---- the auto-compact window -----------------------------------------------
+#
+# Claude Code compacts a 1m session near 400k, not at 1m, so thresholds taken of the full window
+# warn at 700k and stop at 850k, long after the session has compacted. The thresholds are taken of
+# the point where compaction fires instead: the auto-compact window less COMPACT_BUFFER, 33000
+# tokens, so 367000 for a 1m session with nothing set (PRD section 14). Under a nested TMPDIR, with
+# session ids ending in this shell's pid, so neither a live session's state nor a rerun's can
+# satisfy these cases.
+tcw="$work/tcw"
+mkdir -p "$tcw"
+cwstate="$tcw/keel-context-watch-$EUID"
+transcript "$work/cw300.jsonl" 300000 'claude-opus-5-5'
+transcript "$work/cw345.jsonl" 345000 'claude-opus-5-5'
+transcript "$work/cw150.jsonl" 150000 'claude-opus-5-5'
+# 125251 tokens: 75 percent of a 200k session's 167000 compaction point, the 200000 window less the
+# 33000 token COMPACT_BUFFER, as cw150 was of 200000 before the buffer.
+transcript "$work/cw125.jsonl" 125250 'claude-opus-5-5'
+
+# Changed from 75 percent of 400000 to 81 percent of 367000, the 1m session's 400k window less the
+# 33000 token COMPACT_BUFFER; still warned, not stopped.
+sess="cw-warn-$$"
+out="$(TMPDIR="$tcw" fire UserPromptSubmit "$work/cw300.jsonl" "$work" Bash "$sess")"
+case "$out" in *"Context is at 81%"*) ok "a 1m session past 70 percent of 367000 is warned" ;;
+  *) bad "auto-compact window" "no warning at 300k of a 1m session: $out" ;; esac
+
+# Changed to 367000: the 400k window less the 33000 token COMPACT_BUFFER.
+read -r _ _ cwin _ < "$cwstate/$sess.measure" 2>/dev/null
+[ "$(wc -w < "$cwstate/$sess.measure" 2>/dev/null | tr -d ' ')" = 3 ] && [ "${cwin:-}" = 367000 ] \
+  && ok "the measurement cache keeps three integers, the third the 367000 compaction point" \
+  || bad "auto-compact window" "cache holds: $(cat "$cwstate/$sess.measure" 2>/dev/null)"
+
+out="$(TMPDIR="$tcw" fire PreToolUse "$work/cw345.jsonl" "$work" Bash "cw-stop-$$")"
+case "$out" in *'"permissionDecision": "deny"'*PAUSE*) ok "a 1m session past 85 percent of 367000 is stopped" ;;
+  *) bad "auto-compact window" "a Bash call at 345k of a 1m session was not denied: $out" ;; esac
+
+# Changed from cw150 to cw125: a 200k session compacts 33000 tokens (COMPACT_BUFFER) below its
+# window, so 150001 tokens is now 89 percent and stopped, and 125251 is the 75 percent asserted.
+out="$(TMPDIR="$tcw" fire UserPromptSubmit "$work/cw125.jsonl" "$work" Bash "cw-full-$$")"
+case "$out" in *"Context is at 75%"*) ok "a session under a 1m full window measures against its own window less the buffer" ;;
+  *) bad "auto-compact window" "125k of a 200000 window was not warned at 75 percent of 167000: $out" ;; esac
+
+out="$(TMPDIR="$tcw" KEEL_CONTEXT_WINDOW=1000000 fire PreToolUse "$work/cw345.jsonl" "$work" Bash "cw-env-$$")"
+[ -z "$out" ] && ok "KEEL_CONTEXT_WINDOW overrides the auto-compact window" \
+  || bad "auto-compact window" "KEEL_CONTEXT_WINDOW=1000000 still stopped 345k: $out"
+
+# A 1m session with nothing set compacts at 367000, so it is warned from 256900, 70 percent, and
+# stopped from 311950, 85 percent; against 400000 they were 64 and 77 percent.
+transcript "$work/cw256.jsonl" 256899 'claude-opus-5-5'
+transcript "$work/cw311.jsonl" 311949 'claude-opus-5-5'
+out="$(TMPDIR="$tcw" fire UserPromptSubmit "$work/cw256.jsonl" "$work" Bash "cw-p70-$$")"
+case "$out" in *"Context is at 70%"*) ok "a 1m session with nothing set is warned from 256900 tokens" ;;
+  *) bad "compaction point" "256900 tokens of a 1m session was not warned at 70 percent: $out" ;; esac
+# The warning names the number it is a percentage of: where the session compacts, not its window.
+case "$out" in *"Context is at 70% of the point where this session compacts."*)
+    ok "the warning says its percentage is of the point where the session compacts" ;;
+  *) bad "compaction point" "warning wording: $out" ;; esac
+out="$(TMPDIR="$tcw" fire PreToolUse "$work/cw311.jsonl" "$work" Bash "cw-p85-$$")"
+case "$out" in *'"permissionDecision": "deny"'*PAUSE*'of 367,000 tokens'*)
+    ok "a 1m session with nothing set is stopped from 311950 tokens" ;;
+  *) bad "compaction point" "a Bash call at 311950 tokens of a 1m session was not denied: $out" ;; esac
+case "$out" in *'of 367,000 tokens, the point where this session compacts)'*)
+    ok "the stop text names 367,000 the point where the session compacts" ;;
+  *) bad "compaction point" "stop wording: $out" ;; esac
+# autoCompactWindow 200000 compacts at 167000, so a session at 145000 is stopped; against 200000 it
+# was 72 percent and only warned.
+mkdir -p "$work/cw-p200/.claude"
+printf '{"autoCompactWindow":200000}\n' > "$work/cw-p200/.claude/settings.json"
+transcript "$work/cw145.jsonl" 144999 'claude-opus-5-5'
+out="$(TMPDIR="$tcw" fire PreToolUse "$work/cw145.jsonl" "$work/cw-p200" Bash "cw-p200-$$")"
+case "$out" in *'"permissionDecision": "deny"'*PAUSE*'of 167,000 tokens'*)
+    ok "autoCompactWindow 200000 stops a session at 145000 tokens" ;;
+  *) bad "compaction point" "145000 tokens with autoCompactWindow 200000 was not denied: $out" ;; esac
+rm -rf "$work/cw-p200" "$work/cw256.jsonl" "$work/cw311.jsonl" "$work/cw145.jsonl"
+rm -rf "$cwstate"
+
+# ---- the full window the event reports -------------------------------------
+#
+# Claude Code's events carry context_window.context_window_size, the full window. It is used where
+# present and remembered per session in a `window` state file, so a prompt, whose event may carry
+# no such field, measures against the same window. fire() sends no context_window, so these cases
+# use fire_cw, which runs the library directly to see its exit status and stderr: the watchdog
+# fails silently on any malformed field or state file.
+tev="$work/tev/a/b"
+mkdir -p "$tev"
+evstate="$tev/keel-context-watch-$EUID"
+transcript "$work/ev175.jsonl" 175000 'claude-opus-5-5'
+fire_cw() {   # fire_cw <event> <transcript> <session> [context_window json]
+    local fields=""
+    [ -n "${4:-}" ] && fields=",\"context_window\":$4"
+    printf '{"hook_event_name":"%s","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"%s}' \
+      "$1" "$2" "$work" "$3" "$fields" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tev" \
+          python3 "$LIB" hook 2>"$work/ev.err"
+}
+evwin() { read -r _ _ w < "$evstate/$1.measure" 2>/dev/null; printf '%s' "${w:-}"; }
+# Every cached window of 367000 below was 400000: the 1m session's 400k auto-compact window, less
+# the 33000 token COMPACT_BUFFER. Every default-window case moved from cw150 to cw125 for the same
+# buffer: a 200k session compacts at 167000, so 150001 tokens is 89 percent and stopped.
+
+sess="ev-s1-$$"
+out="$(fire_cw PreToolUse "$work/cw150.jsonl" "$sess" '{"context_window_size": 1000000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$out" ] && [ "$(evwin "$sess")" = 367000 ] \
+  && ok "the event's full window of 1000000 gives the 367000 compaction point" \
+  || bad "event window" "exit $rc, cached window $(evwin "$sess"), printed: $out"
+[ "$(cat "$evstate/$sess.window" 2>/dev/null)" = 1000000 ] \
+  && ok "the event's full window is remembered as one integer" \
+  || bad "event window" "window file holds: $(cat "$evstate/$sess.window" 2>/dev/null)"
+
+rm -f "$evstate/$sess.measure"
+out="$(fire_cw UserPromptSubmit "$work/cw150.jsonl" "$sess")"
+[ -z "$out" ] && [ "$(evwin "$sess")" = 367000 ] \
+  && ok "a prompt with no context_window uses the remembered full window" \
+  || bad "event window" "cached window $(evwin "$sess"), printed: $out"
+
+fire_cw PreCompact "$work/cw150.jsonl" "$sess" >/dev/null
+[ "$(cat "$evstate/$sess.window" 2>/dev/null)" = 1000000 ] \
+  && ok "PreCompact leaves the remembered full window in place" \
+  || bad "event window" "window file after PreCompact holds: $(cat "$evstate/$sess.window" 2>/dev/null)"
+rm -f "$work/.keel/handoff.md"
+
+sess="ev-fresh-$$"
+out="$(fire_cw UserPromptSubmit "$work/cw125.jsonl" "$sess")"
+case "$out" in *"Context is at 75%"*) ok "with no event window and none remembered, window_for gives the full window" ;;
+  *) bad "event window" "125k on a fresh claude-opus-5-5 session was not warned at 75 percent: $out" ;; esac
+
+for cw in '{"context_window_size": "big"}' '{"context_window_size": 0}' '{"context_window_size": -1}' '5' \
+          '[1000000]' '"1000000"' 'true' '{"context_window_size": true}' '{"context_window_size": 1000000.0}' \
+          'null' '{"context_window_size": null}'; do
+  sess="ev-bad-$RANDOM-$$"
+  out="$(fire_cw UserPromptSubmit "$work/cw125.jsonl" "$sess" "$cw")"; rc=$?
+  case "$out" in *"Context is at 75%"*) good=1 ;; *) good=0 ;; esac
+  [ "$good" = 1 ] && [ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ ! -e "$evstate/$sess.window" ] \
+    && ok "an unusable context_window $cw is ignored, silently, and nothing is remembered" \
+    || bad "event window" "$cw: exit $rc, stderr $(cat "$work/ev.err"), printed: $out"
+done
+
+sess="ev-huge-$$"
+out="$(fire_cw PreToolUse "$work/cw150.jsonl" "$sess" '{"context_window_size": 1000000000000000000000000000000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ -z "$out" ] \
+  && ok "a huge context_window_size is survived silently" \
+  || bad "event window" "exit $rc, stderr $(cat "$work/ev.err"), printed: $out"
+
+# A full window of COMPACT_BUFFER or less is used as it is: taking 33000 off it would leave a
+# window of zero or below, against which no session is ever warned.
+transcript "$work/ev20.jsonl" 20000 'claude-opus-5-5'
+sess="ev-small-$$"
+out="$(fire_cw PreToolUse "$work/ev20.jsonl" "$sess" '{"context_window_size": 30000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ -z "$out" ] && [ "$(evwin "$sess")" = 30000 ] \
+  && ok "an event window of 30000, under the buffer, is measured as it is" \
+  || bad "compaction point" "exit $rc, cached window $(evwin "$sess"), printed: $out"
+# At exactly COMPACT_BUFFER the window is still used as it is: less the buffer it would be zero.
+sess="ev-buf-$$"
+out="$(fire_cw PreToolUse "$work/ev20.jsonl" "$sess" '{"context_window_size": 33000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ "$(evwin "$sess")" = 33000 ] \
+  && ok "an event window of 33000, the buffer exactly, is measured as it is" \
+  || bad "compaction point" "exit $rc, cached window $(evwin "$sess"), printed: $out"
+
+# A cached 200000 window must not deny a call whose event reports 1000000: 175k is 104% of the one's
+# compaction point and 47% of the other's, each its window less the 33000 token COMPACT_BUFFER.
+sess="ev-change-$$"
+out="$(fire_cw UserPromptSubmit "$work/ev175.jsonl" "$sess")"
+case "$out" in *PAUSE*) ;; *) bad "event window" "the fixture did not stop 175k of 200000: $out" ;; esac
+out="$(fire_cw PreToolUse "$work/ev175.jsonl" "$sess" '{"context_window_size": 1000000}')"
+[ -z "$out" ] && [ "$(evwin "$sess")" = 367000 ] \
+  && ok "an event window that differs from the remembered one is measured afresh, past the cache" \
+  || bad "event window" "cached window $(evwin "$sess"), printed: $out"
+rm -f "$evstate/$sess.stop"
+
+sess="ev-env-$$"
+out="$(KEEL_CONTEXT_WINDOW=200000 fire_cw UserPromptSubmit "$work/cw150.jsonl" "$sess" '{"context_window_size": 1000000}')"
+case "$out" in *"Context is at 75%"*) ok "KEEL_CONTEXT_WINDOW overrides the event's full window" ;;
+  *) bad "event window" "KEEL_CONTEXT_WINDOW=200000 did not warn 150k at 75 percent: $out" ;; esac
+
+for kind in empty text dir unreadable bytes; do
+  sess="ev-state-$kind-$$"
+  case "$kind" in
+    empty) : > "$evstate/$sess.window" ;;
+    bytes) printf '\377\376' > "$evstate/$sess.window" ;;
+    text) printf 'lots\n' > "$evstate/$sess.window" ;;
+    dir) mkdir "$evstate/$sess.window" ;;
+    unreadable) printf '1000000\n' > "$evstate/$sess.window"; chmod 000 "$evstate/$sess.window" ;;
+  esac
+  out="$(fire_cw UserPromptSubmit "$work/cw125.jsonl" "$sess")"; rc=$?
+  case "$out" in *"Context is at 75%"*) good=1 ;; *) good=0 ;; esac
+  [ "$good" = 1 ] && [ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] \
+    && ok "a $kind window state file is ignored, silently" \
+    || bad "event window" "$kind window file: exit $rc, stderr $(cat "$work/ev.err"), printed: $out"
+done
+sess="ev-state-dir-$$"
+out="$(fire_cw PreToolUse "$work/cw150.jsonl" "$sess" '{"context_window_size": 1000000}')"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$work/ev.err" ] && [ -z "$out" ] && [ "$(evwin "$sess")" = 367000 ] \
+  && ok "a window state file that cannot be written still leaves the event's window in use" \
+  || bad "event window" "exit $rc, stderr $(cat "$work/ev.err"), cached window $(evwin "$sess"), printed: $out"
+chmod 600 "$evstate/ev-state-unreadable-$$.window" 2>/dev/null
+
+out="$(fire_cw PreToolUse "$work/cw150.jsonl" "../x" '{"context_window_size": 1000000}')"
+[ ! -e "$tev/x.window" ] && [ ! -e "$work/tev/a/x.window" ] && [ -e "$evstate/nosession.window" ] \
+  && ok "a session id naming a path writes its window inside the state directory" \
+  || bad "event window" "a window file was written outside the state directory"
+rm -rf "$work/tev" "$work/ev.err"
+
+# measure and handoff report against the measurement window, as the hook does, or the same session
+# reads 30 percent from measure while the hook warns it at 75.
+#
+# Changed from "300001 1000000 30": measure used to report the full window, which the thresholds
+# are not taken of. The 1m session's 400k auto-compact window is the one the hook uses.
+# Changed again from "300001 400000 75": the hook now takes the thresholds of the compaction point,
+# the 400k window less the 33000 token COMPACT_BUFFER, and measure reports the same.
+got="$(unset KEEL_CONTEXT_WINDOW && lib measure "$work/cw300.jsonl")"
+[ "$got" = "300001 367000 81 claude-opus-5-5" ] \
+  && ok "the measure command reports the measurement window, not the full one" \
+  || bad "measure window" "measure gave: $got"
+got="$(KEEL_CONTEXT_WINDOW=500000 lib measure "$work/cw300.jsonl")"
+[ "$got" = "300001 500000 60 claude-opus-5-5" ] \
+  && ok "KEEL_CONTEXT_WINDOW still overrides the measure command's window" \
+  || bad "measure window" "measure with KEEL_CONTEXT_WINDOW=500000 gave: $got"
+# CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k compacts at 567000, the window less the 33000 token buffer.
+got="$(env -u CLAUDE_CONFIG_DIR HOME="$work/home" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k \
+  python3 "$LIB" measure "$work/cw300.jsonl")"
+[ "$got" = "300001 567000 52 claude-opus-5-5" ] \
+  && ok "CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k is measured against 567000" \
+  || bad "compaction point" "measure with the variable at 600k gave: $got"
+# The project's settings are read only where the project is named; the current directory is not it.
+mwp="$work/mw-proj"
+mkdir -p "$mwp/.claude"
+printf '{"autoCompactWindow":350000}\n' > "$mwp/.claude/settings.json"
+# Changed from "350000 85": the settings' 350000 less the 33000 token COMPACT_BUFFER.
+got="$(unset KEEL_CONTEXT_WINDOW && lib measure "$work/cw300.jsonl" "$mwp" | awk '{print $2, $3}')"
+[ "$got" = "317000 94" ] && ok "measure takes the auto-compact window from the named project's settings" \
+  || bad "measure window" "with the project named, measure gave: $got"
+got="$(KEEL_CONTEXT_WINDOW=500000 lib measure "$work/cw300.jsonl" "$mwp" | awk '{print $2}')"
+[ "$got" = "500000" ] && ok "KEEL_CONTEXT_WINDOW overrides the named project's auto-compact window too" \
+  || bad "measure window" "with KEEL_CONTEXT_WINDOW=500000 and the project named, measure gave window $got"
+# Changed to 367000: the 400k default less the 33000 token COMPACT_BUFFER.
+got="$(cd "$mwp" && unset KEEL_CONTEXT_WINDOW && lib measure "$work/cw300.jsonl" | awk '{print $2}')"
+[ "$got" = "367000" ] && ok "measure reads no settings from the directory it is run in" \
+  || bad "measure window" "with no project named, measure gave window $got"
+# And from the transcript's own automatic compactions, whose preTokens is already the point where
+# compaction fired, so no buffer is taken off it.
+{
+  printf '{"type":"system","subtype":"compact_boundary","isSidechain":false,"compactMetadata":{"trigger":"auto","preTokens":350000}}\n'
+  cat "$work/cw300.jsonl"
+} > "$work/mw-compacted.jsonl"
+got="$(unset KEEL_CONTEXT_WINDOW && lib measure "$work/mw-compacted.jsonl" | awk '{print $2}')"
+[ "$got" = "350000" ] && ok "measure takes the auto-compact window from the transcript's compactions" \
+  || bad "measure window" "with an automatic compaction at 350000, measure gave window $got"
+{
+  printf '{"type":"system","subtype":"compact_boundary","isSidechain":false,"compactMetadata":{"trigger":"auto","preTokens":367000}}\n'
+  cat "$work/cw300.jsonl"
+} > "$work/mw-compacted.jsonl"
+got="$(unset KEEL_CONTEXT_WINDOW && lib measure "$work/mw-compacted.jsonl" | awk '{print $2}')"
+[ "$got" = "367000" ] && ok "a recorded compaction at 367000 is the compaction point itself" \
+  || bad "compaction point" "with an automatic compaction at 367000, measure gave window $got"
+# The handoff states the same window. Changed from 400,000 and 350,000 to 367,000 and 317,000, each
+# window less the 33000 token COMPACT_BUFFER.
+mkdir -p "$work/mw-out"
+lib handoff "$work/cw300.jsonl" "$work/mw-out/h1.md" "mw-h1-$$" >/dev/null 2>&1
+case "$(cat "$work/mw-out/h1.md" 2>/dev/null)" in
+  *"300,001 of 367,000 tokens, 81.7%"*) ok "the handoff command renders against the measurement window" ;;
+  *) bad "measure window" "handoff: $(grep 'Context at handoff' "$work/mw-out/h1.md" 2>&1)" ;; esac
+# The number is where the session compacts, not its window, and the row says so.
+grep -q '81.7% of the point where the session compacts |' "$work/mw-out/h1.md" 2>/dev/null \
+  && ok "the handoff names its number the point where the session compacts" \
+  || bad "measure window" "handoff wording: $(grep 'Context at handoff' "$work/mw-out/h1.md" 2>&1)"
+lib handoff "$work/cw300.jsonl" "$work/mw-out/h2.md" "mw-h2-$$" "$mwp" >/dev/null 2>&1
+case "$(cat "$work/mw-out/h2.md" 2>/dev/null)" in
+  *"300,001 of 317,000 tokens, 94.6%"*) ok "the handoff command reads the named project's settings" ;;
+  *) bad "measure window" "handoff with a project: $(grep 'Context at handoff' "$work/mw-out/h2.md" 2>&1)" ;; esac
+rm -rf "$mwp" "$work/mw-out" "$work/mw-compacted.jsonl"
+
+# ---- the configured auto-compact window ------------------------------------
+#
+# Claude Code takes its auto-compact window from CLAUDE_CODE_AUTO_COMPACT_WINDOW, then from
+# autoCompactWindow in the project's local and shared settings, then in the user settings file. A
+# watchdog that ignored them would warn too early, or too late, in a session that set one. The
+# project and the homes here are their own directories, because every other case fires with cwd
+# $work and HOME $work/home, and a settings file in either would move their windows.
+cwp="$work/cw-proj"
+cwhome="$work/cw-home"
+cwconf="$work/cw-conf"
+tcs="$work/tcs"
+mkdir -p "$cwp/.claude" "$cwhome/.claude" "$cwconf" "$tcs"
+cwstate="$tcs/keel-context-watch-$EUID"
+
+# compact <full> <cwd> [NAME=value ...]: compact_window's answer as "<window> <source>", with the
+# person's own variable, config directory and home kept out and any override on this command alone.
+compact() {
+    local full="$1" dir="$2"; shift 2
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" "$@" \
+      python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(int(sys.argv[2]), None, sys.argv[3] or None); print(w, s)' \
+      "$ROOT/lib" "$full" "$dir" 2>&1
+}
+
+# parse_window reads the values Claude Code reads, suffixes included, and nothing else.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+cases = [("400k", 400000), ("400K", 400000), ("1M", 1000000), ("1m", 1000000), ("250000", 250000),
+         (450000, 450000), ("lots", None), ("0", None), ("-5", None), ("", None), (None, None),
+         (True, None), ("1.5M", None)]
+print(" ".join("%r->%r" % (v, c.parse_window(v)) for v, want in cases if c.parse_window(v) != want))' \
+  "$ROOT/lib" 2>&1)"
+[ -z "$got" ] && ok "parse_window reads k and M suffixes and plain counts, and rejects the rest" \
+  || bad "configured window" "parse_window: $got"
+# The cases above reach the string branch only; an int setting takes its own branch.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+print(c.parse_window(-5), c.parse_window(0))' "$ROOT/lib" 2>&1)"
+[ "$got" = "None None" ] && ok "parse_window refuses the ints -5 and 0" \
+  || bad "configured window" "parse_window of the ints -5 and 0: $got"
+# int() accepts non-ASCII digits, so Arabic-Indic twelve, U+0661 U+0662, would read as 12 without
+# isascii().
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+print(c.parse_window("\u0661\u0662"))' "$ROOT/lib" 2>&1)"
+[ "$got" = "None" ] && ok "parse_window refuses non-ASCII digits int() would accept" \
+  || bad "configured window" "parse_window of Arabic-Indic twelve: $got"
+# Spaces round a value are stripped before the suffix is read.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+print(c.parse_window(" 400k "))' "$ROOT/lib" 2>&1)"
+[ "$got" = "400000" ] && ok "parse_window strips the spaces round \" 400k \"" \
+  || bad "configured window" "parse_window of \" 400k \": $got"
+
+# A settings file's autoCompactWindow is read as Claude Code 2.1.346 reads it (PRD section 14, P2
+# to P9): a JSON number with no fractional part, 100000 or more. Strings of any form are ignored.
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+cases = [(300000, 300000), (300000.0, 300000), (100000, 100000), (300000.7, None), (99999, None),
+         ("300k", None), ("300000", None), ("auto", None), (True, None), (None, None)]
+print(" ".join("%r->%r" % (v, c.parse_setting(v)) for v, want in cases
+               if c.parse_setting(v) != want or type(c.parse_setting(v)) is float))' \
+  "$ROOT/lib" 2>&1)"
+[ -z "$got" ] && ok "parse_setting reads whole numbers of 100000 or more, and no string" \
+  || bad "configured window" "parse_setting: $(printf '%s' "$got" | tail -n 1)"
+# A skipped settings value falls through to the next file, and a skipped one alone to the default.
+printf '{"autoCompactWindow":300000.7}\n' > "$cwp/.claude/settings.local.json"
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "500000 .claude/settings.json" ] && ok "a fractional local value falls through to the shared settings" \
+  || bad "configured window" "local 300000.7, shared 500000: $got"
+rm -f "$cwp/.claude/settings.json"
+printf '{"autoCompactWindow":"300k"}\n' > "$cwp/.claude/settings.local.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "a \"300k\" string in the local settings is ignored" \
+  || bad "configured window" "local \"300k\" alone: $got"
+rm -f "$cwp/.claude/settings.local.json"
+
+# A per-model value, modelSettings.<key>.autoCompactWindow, is read where its key names the
+# session's model, as Claude Code 2.1.346 reads it (PRD FR-11; section 14, P7 and P14 to P19).
+# compact_m <model> <full> <cwd> [NAME=value ...]: compact's answer for a session on <model>.
+compact_m() {
+    local model="$1" full="$2" dir="$3"; shift 3
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" "$@" \
+      python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(int(sys.argv[2]), None, sys.argv[3] or None, None, sys.argv[4]); print(w, s)' \
+      "$ROOT/lib" "$full" "$dir" "$model" 2>&1
+}
+permodel() {   # permodel <file> <key> <value> [top-level value]: a settings file with one per-model value
+    if [ -n "${4:-}" ]; then
+        printf '{"modelSettings":{"%s":{"autoCompactWindow":%s}},"autoCompactWindow":%s}\n' "$2" "$3" "$4" > "$1"
+    else
+        printf '{"modelSettings":{"%s":{"autoCompactWindow":%s}}}\n' "$2" "$3" > "$1"
+    fi
+}
+pmlocal="$cwp/.claude/settings.local.json"
+pmuser="$cwhome/.claude/settings.json"
+# The key names the model ignoring case and a trailing [1m], or is the family alias (P17, P18).
+got=""
+for key in claude-opus-5-5 Claude-Opus-5-5 'claude-opus-5-5[1m]' opus; do
+    permodel "$pmlocal" "$key" 250000
+    got="$got $key=$(compact_m claude-opus-5-5 1000000 "$cwp")"
+done
+[ "$got" = " claude-opus-5-5=250000 .claude/settings.local.json Claude-Opus-5-5=250000 .claude/settings.local.json claude-opus-5-5[1m]=250000 .claude/settings.local.json opus=250000 .claude/settings.local.json" ] \
+  && ok "a per-model key matching the id, any case, a [1m] tag or the alias applies" \
+  || bad "per-model window" "matching keys:$got"
+got=""
+for key in sonnet claude-opus-5; do
+    permodel "$pmlocal" "$key" 250000
+    got="$got $key=$(compact_m claude-opus-5-5 1000000 "$cwp")"
+done
+[ "$got" = " sonnet=400000 default claude-opus-5=400000 default" ] \
+  && ok "a per-model key naming another model or family does not apply" \
+  || bad "per-model window" "keys that do not match:$got"
+# The alias names a family only where the id has `claude-<alias>-`, so opus does not name opusx.
+permodel "$pmlocal" opus 250000
+got="$(compact_m claude-opusx-5 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "an alias key does not apply to a model whose family only starts with it" \
+  || bad "per-model window" "opus 250000 for claude-opusx-5: $got"
+# Within one file the per-model value comes first (P16); files keep their order (P7, P15).
+permodel "$pmlocal" claude-opus-5-5 280000 300000
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "280000 .claude/settings.local.json" ] && ok "a file's per-model value comes before its top-level one" \
+  || bad "per-model window" "local per-model 280000, top-level 300000: $got"
+printf '{"autoCompactWindow":300000}\n' > "$pmlocal"
+permodel "$pmuser" claude-opus-5-5 250000
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "300000 .claude/settings.local.json" ] && ok "a local top-level value beats a per-model one in the user settings file" \
+  || bad "per-model window" "local top-level 300000, user per-model 250000: $got"
+rm -f "$pmlocal"
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "250000 user settings" ] && ok "a per-model value in the user settings file is read" \
+  || bad "per-model window" "user per-model 250000 alone: $got"
+rm -f "$pmuser"
+# A per-model value Claude Code skips falls through to the same file's top-level one (P19).
+permodel "$pmlocal" claude-opus-5-5 90000 300000
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "300000 .claude/settings.local.json" ] && ok "a skipped per-model value falls through to the top-level one" \
+  || bad "per-model window" "per-model 90000, top-level 300000: $got"
+permodel "$pmlocal" claude-opus-5-5 '"250k"'
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "a per-model \"250k\" alone is skipped" \
+  || bad "per-model window" "per-model \"250k\" alone: $got"
+# Where the alias and the exact id both apply, the exact id wins, in either order.
+printf '{"modelSettings":{"opus":{"autoCompactWindow":250000},"claude-opus-5-5":{"autoCompactWindow":260000}}}\n' > "$pmlocal"
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+printf '{"modelSettings":{"claude-opus-5-5":{"autoCompactWindow":260000},"opus":{"autoCompactWindow":250000}}}\n' > "$pmlocal"
+got="$got / $(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "260000 .claude/settings.local.json / 260000 .claude/settings.local.json" ] \
+  && ok "the exact model id beats the family alias, whichever is written first" \
+  || bad "per-model window" "opus 250000 and claude-opus-5-5 260000: $got"
+# Of two keys that both name the exact id, the first in the file wins, in either order.
+printf '{"modelSettings":{"claude-opus-5-5":{"autoCompactWindow":260000},"Claude-Opus-5-5":{"autoCompactWindow":270000}}}\n' > "$pmlocal"
+got="$(compact_m claude-opus-5-5 1000000 "$cwp")"
+printf '{"modelSettings":{"Claude-Opus-5-5":{"autoCompactWindow":270000},"claude-opus-5-5":{"autoCompactWindow":260000}}}\n' > "$pmlocal"
+got="$got / $(compact_m claude-opus-5-5 1000000 "$cwp")"
+[ "$got" = "260000 .claude/settings.local.json / 270000 .claude/settings.local.json" ] \
+  && ok "of two keys naming the exact id, the first in the file wins" \
+  || bad "per-model window" "claude-opus-5-5 260000 and Claude-Opus-5-5 270000, both orders: $got"
+# With no model known, per-model values are not read.
+permodel "$pmlocal" claude-opus-5-5 250000
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "with no model, a per-model value is not read" \
+  || bad "per-model window" "no model, per-model 250000: $got"
+# The measure command passes the transcript's model.
+transcript "$work/pm220.jsonl" 220000 'claude-opus-5-5'
+# Changed to 217000: the per-model 250000 less the 33000 token COMPACT_BUFFER.
+read -r _ win _ _ < <(lib measure "$work/pm220.jsonl" "$cwp")
+[ "$win" = 217000 ] && ok "the measure command reads the per-model value for the transcript's model" \
+  || bad "per-model window" "measure with per-model 250000: window $win"
+# compact-window lists each per-model value it can read, in file order, after its first line.
+# Changed: the first line names the compaction point after the window, 400000 less the 33000 token
+# COMPACT_BUFFER; the per-model lines name the window alone, as before.
+printf '{"modelSettings":{"opus":{"autoCompactWindow":250000},"sonnet":{"autoCompactWindow":"250k"},"bad key":{"autoCompactWindow":250000},"claude-opus-5-5[1m]":{"autoCompactWindow":260000}}}\n' > "$pmlocal"
+permodel "$pmuser" haiku 300000.0
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" \
+  python3 "$LIB" compact-window "$cwp" 2>&1)"
+want="400000 367000 default
+model opus 250000 .claude/settings.local.json
+model claude-opus-5-5[1m] 260000 .claude/settings.local.json
+model haiku 300000 user settings"
+[ "$got" = "$want" ] && ok "compact-window lists the per-model values it can read, in file order" \
+  || bad "per-model window" "compact-window: $(printf '%s' "$got" | tr '\n' '|')"
+rm -f "$pmlocal" "$pmuser"
+# The hook reads it: 220000 tokens against a per-model 250000, which compacts at 217000, is 101
+# percent and stops a Bash call, where the 400000 default, compacting at 367000, would make it 60
+# percent. HOME is its own, so no other case sees the file. Changed to name 217,000 rather than
+# 250,000: the per-model value less the 33000 token COMPACT_BUFFER.
+mkdir -p "$work/pm-home/.claude"
+permodel "$work/pm-home/.claude/settings.json" claude-opus-5-5 250000
+out="$(printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/pm220.jsonl" "$work" "pm-hook-$$" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$work/pm-home" \
+    TMPDIR="$tcs" "$HOOK" 2>/dev/null)"
+case "$out" in *'"permissionDecision": "deny"'*'of 217,000 tokens'*)
+    ok "the hook stops a Bash call at 220000 against a per-model 250000" ;;
+  *) bad "per-model window" "220000 against a per-model 250000 was not denied: $out" ;; esac
+rm -rf "$work/pm-home"
+# The variable keeps its suffixes, is raised to 100000 (P10) and capped at the full window (P11).
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=50k) / $(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=50000)"
+[ "$got" = "100000 CLAUDE_CODE_AUTO_COMPACT_WINDOW / 100000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] \
+  && ok "the variable at 50k or 50000 is raised to 100000" \
+  || bad "configured window" "variable 50k / 50000: $got"
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k) / $(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=2M)"
+[ "$got" = "600000 CLAUDE_CODE_AUTO_COMPACT_WINDOW / 1000000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] \
+  && ok "the variable at 600k is 600000, and at 2M the full window" \
+  || bad "configured window" "variable 600k / 2M: $got"
+
+# The variable is used first: 600k compacts at 567000, 33000 tokens (COMPACT_BUFFER) below it, so
+# 450k of a 1m session is 79 percent and allowed, where the default's 367000 makes it 122 percent
+# and denies, and 482k is 85 percent and denied. Changed from 500k and 515k for the buffer.
+transcript "$work/cs450.jsonl" 450000 'claude-opus-5-5'
+transcript "$work/cs500.jsonl" 500000 'claude-opus-5-5'   # for the cases further on
+transcript "$work/cs482.jsonl" 482000 'claude-opus-5-5'
+out="$(printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cs450.jsonl" "$work" "cs-var-allow-$$" \
+  | env -u CLAUDE_CONFIG_DIR HOME="$work/home" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k TMPDIR="$tcs" "$HOOK" 2>/dev/null)"
+[ -z "$out" ] && ok "CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k lets a Bash call at 450k through, at 79 percent of 567000" \
+  || bad "configured window" "450k against a 600k window was not allowed: $out"
+out="$(printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cs482.jsonl" "$work" "cs-var-deny-$$" \
+  | env -u CLAUDE_CONFIG_DIR HOME="$work/home" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k TMPDIR="$tcs" "$HOOK" 2>/dev/null)"
+case "$out" in *'"permissionDecision": "deny"'*'of 567,000 tokens'*)
+    ok "CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k denies a Bash call at 482k, at 85 percent of 567000" ;;
+  *) bad "configured window" "482k against a 600k window was not denied: $out" ;; esac
+
+# The settings files are read in Claude Code's order: project local, project shared, then the user
+# settings file, which CLAUDE_CONFIG_DIR relocates.
+printf '{"autoCompactWindow":300000}\n' > "$cwp/.claude/settings.local.json"
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+printf '{"autoCompactWindow":700000}\n' > "$cwhome/.claude/settings.json"
+printf '{"autoCompactWindow":800000}\n' > "$cwconf/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "300000 .claude/settings.local.json" ] && ok "the project's local settings come first" \
+  || bad "configured window" "with all three files: $got"
+rm -f "$cwp/.claude/settings.local.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "500000 .claude/settings.json" ] && ok "the project's shared settings come next" \
+  || bad "configured window" "without the local file: $got"
+rm -f "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] && ok "the user settings file under HOME comes last" \
+  || bad "configured window" "with only the user settings file: $got"
+got="$(compact 1000000 "$cwp" CLAUDE_CONFIG_DIR="$cwconf")"
+[ "$got" = "800000 CLAUDE_CONFIG_DIR settings" ] \
+  && ok "CLAUDE_CONFIG_DIR names the directory of the user settings file" \
+  || bad "configured window" "with CLAUDE_CONFIG_DIR set: $got"
+rm -f "$cwhome/.claude/settings.json" "$cwconf/settings.json"
+
+# The variable beats the settings.
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000)"
+[ "$got" = "250000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] && ok "the variable beats the settings files" \
+  || bad "configured window" "variable and settings: $got"
+
+# An unusable value is skipped, not read as nothing configured.
+# A number, not "1M": Claude Code ignores a string in a settings file (NFR-05; PRD section 14, P3).
+printf '{"autoCompactWindow":1000000}\n' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=lots)"
+[ "$got" = "1000000 .claude/settings.json" ] && ok "an unusable variable is passed over for the settings" \
+  || bad "configured window" "variable lots, settings 1M: $got"
+
+# A value above the full window is capped by it, and still names where it came from.
+printf '{"autoCompactWindow":600000}\n' > "$cwp/.claude/settings.json"
+got="$(compact 200000 "$cwp")"
+[ "$got" = "200000 .claude/settings.json" ] && ok "a capped value keeps its source" \
+  || bad "configured window" "600000 against a 200000 full window: $got"
+
+# With no cwd named, the current directory is never read in its place, even when it has settings.
+printf '{"autoCompactWindow":300000}\n' > "$cwp/.claude/settings.json"
+got="$(cd "$cwp" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+  HOME="$cwhome" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(1000000, None, None); print(w, s)' "$ROOT/lib" 2>&1)"
+[ "$got" = "400000 default" ] && ok "compact_window with no cwd reads no project settings" \
+  || bad "configured window" "run from a project with 300000, cwd None: $got"
+
+# The watchdog is advisory: a settings file that does not parse is passed over without a word, run
+# directly rather than through fire, whose wrapper discards stderr.
+printf '{not json' > "$cwp/.claude/settings.json"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cw300.jsonl" "$cwp" "cs-malformed-$$" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tcs" \
+    python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "a malformed settings file is passed over silently by the hook" \
+  || bad "configured window" "exit $rc, stderr: $err"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "400000 default" ] && ok "a malformed settings file leaves the default" \
+  || bad "configured window" "with a malformed settings file: $got"
+
+# A cached turn reads no settings: changing the file inside the cache's 20 seconds changes nothing.
+transcript "$work/cs350.jsonl" 350000 'claude-opus-5-5'
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+sess="cs-cache-$$"
+out="$(TMPDIR="$tcs" fire UserPromptSubmit "$work/cs350.jsonl" "$cwp" Bash "$sess")"
+printf '{"autoCompactWindow":900000}\n' > "$cwp/.claude/settings.json"
+out2="$(TMPDIR="$tcs" fire UserPromptSubmit "$work/cs350.jsonl" "$cwp" Bash "$sess")"
+# Changed from 70 percent of 500000 to 74 percent of 467000, the settings' 500000 less the 33000
+# token COMPACT_BUFFER; still one window for both turns.
+case "$out|$out2" in *"Context is at 74%"*"|"*"Context is at 74%"*)
+    ok "a cached turn keeps the window it measured and reads no settings" ;;
+  *) bad "configured window" "first: $out second: $out2" ;; esac
+
+# The same holds for a tool event that reports the full window: one reporting the window already
+# remembered is not a fresh measurement, so it is served from the cache too. The case relies on its
+# two events running inside the cache's 20 seconds; a slower second one would measure afresh.
+# cs_event <session> <transcript> <full> [NAME=value ...]: a PreToolUse for Bash in $cwp reporting
+# the full window <full>, run directly, with the person's own variables kept out.
+cs_event() {
+    local sess="$1" tr="$2" size="$3"; shift 3
+    printf '{"hook_event_name":"PreToolUse","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash","context_window":{"context_window_size":%s}}' \
+      "$tr" "$cwp" "$sess" "$size" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+          HOME="$work/home" TMPDIR="$tcs" "$@" python3 "$LIB" hook >/dev/null 2>&1
+}
+cswin() { read -r _ _ w < "$cwstate/$1.measure" 2>/dev/null; printf '%s' "${w:-}"; }
+sess="cs-evcache-$$"
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+cs_event "$sess" "$work/cs350.jsonl" 1000000
+first="$(cswin "$sess")"
+printf '{"autoCompactWindow":900000}\n' > "$cwp/.claude/settings.json"
+cs_event "$sess" "$work/cs350.jsonl" 1000000
+# Changed to 467000: the settings' 500000 less the 33000 token COMPACT_BUFFER.
+[ "$first" = 467000 ] && [ "$(cswin "$sess")" = 467000 ] \
+  && ok "a second event reporting the same full window is served from the cache" \
+  || bad "configured window" "cached window $first, then $(cswin "$sess") after the settings moved to 900000"
+
+# The variable above the full window is capped by it, and keeps its source.
+rm -f "$cwp/.claude/settings.json"
+got="$(compact 200000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW=600000)"
+[ "$got" = "200000 CLAUDE_CODE_AUTO_COMPACT_WINDOW" ] && ok "a capped variable keeps its source" \
+  || bad "configured window" "variable 600000 against a 200000 full window: $got"
+# The cap holds below 100000 too: raised to 100000 first, then capped at an event's full window of
+# 30000, so the variable at 50k is measured as 30000, a window under the buffer used as it is.
+sess="cs-evsmall-$$"
+cs_event "$sess" "$work/cw150.jsonl" 30000 CLAUDE_CODE_AUTO_COMPACT_WINDOW=50k
+[ "$(cswin "$sess")" = 30000 ] && ok "the variable at 50k is capped at an event's full window of 30000" \
+  || bad "configured window" "event 30000, variable 50k: cached window $(cswin "$sess")"
+
+# A reported full window above 1,000,000 is bounded, as window_for bounds every source, so a
+# variable between the two is capped at 1,000,000 rather than taken whole.
+sess="cs-evcap-$$"
+cs_event "$sess" "$work/cw150.jsonl" 2000000 CLAUDE_CODE_AUTO_COMPACT_WINDOW=1500000
+# Changed to 967000: the capped 1000000 less the 33000 token COMPACT_BUFFER.
+[ "$(cswin "$sess")" = 967000 ] && ok "an event's full window above 1000000 is capped at 1000000" \
+  || bad "configured window" "event 2000000, variable 1500000: cached window $(cswin "$sess")"
+
+# Values that Python refuses or cannot nest are passed over without a word: int() refuses more than
+# 4300 digits, and json.load overflows the stack on a deep enough nesting. The next source is used.
+long="$(python3 -c 'print("9" * 5000)')"
+got="$(compact 1000000 "$cwp" CLAUDE_CODE_AUTO_COMPACT_WINDOW="$long")"
+[ "$got" = "400000 default" ] && ok "a 5000 digit variable is passed over" \
+  || bad "configured window" "5000 digit variable: $got"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cs500.jsonl" "$cwp" "cs-longvar-$$" \
+  | env -u CLAUDE_CONFIG_DIR HOME="$work/home" CLAUDE_CODE_AUTO_COMPACT_WINDOW="$long" TMPDIR="$tcs" \
+    python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "a 5000 digit variable is passed over silently by the hook" \
+  || bad "configured window" "5000 digit variable, exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+printf '{"autoCompactWindow":700000}\n' > "$cwhome/.claude/settings.json"
+# A bare number, not a string: as a string parse_setting would drop it before int() ran, so it is a
+# number to keep testing an oversized value, which fails inside json.loads.
+printf '{"autoCompactWindow":%s}\n' "$long" > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] && ok "a 5000 digit autoCompactWindow is passed over" \
+  || bad "configured window" "5000 digit settings value: $(printf '%s' "$got" | tail -n 1)"
+python3 -c 'print("[" * 200000)' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] && ok "a deeply nested settings file is passed over" \
+  || bad "configured window" "deeply nested settings: $(printf '%s' "$got" | tail -n 1)"
+# Valid JSON nested 100000 deep, closed. Python 3.9 raises RecursionError on it; 3.14 parses it to
+# a list, which is not an object; measured 2026-12-14. Passed over silently either way. On 3.14 the
+# unclosed 200000 above is the case that raises RecursionError.
+python3 -c 'print("[" * 100000 + "]" * 100000)' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] \
+  && ok "a settings file nested 100000 deep is passed over silently" \
+  || bad "configured window" "settings nested 100000 deep: $(printf '%s' "$got" | tail -n 1)"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/cs500.jsonl" "$cwp" "cs-deep-$$" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tcs" \
+    python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "a deeply nested settings file is passed over silently by the hook" \
+  || bad "configured window" "deeply nested settings, exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+printf '[]\n' > "$cwp/.claude/settings.json"
+got="$(compact 1000000 "$cwp")"
+[ "$got" = "700000 user settings" ] && ok "a settings file that is not an object is passed over" \
+  || bad "configured window" "settings []: $(printf '%s' "$got" | tail -n 1)"
+
+# Only a regular file of at most 1 MiB is read. A FIFO nothing writes to blocks its open for ever,
+# and /dev/zero never ends, so each case runs under a two second limit and a regression fails here
+# rather than hanging the suite. The limit is timeout, or gtimeout, or perl's alarm where neither
+# exists, as tests/test-plan.sh's rk_timed takes it. The project and home are their own, empty.
+if command -v timeout >/dev/null 2>&1; then rd_lim=(timeout 2)
+elif command -v gtimeout >/dev/null 2>&1; then rd_lim=(gtimeout 2)
+else rd_lim=(perl -e 'alarm 2; exec @ARGV or die "exec: $!"'); fi
+rdp="$work/rd-proj"
+mkdir -p "$rdp/.claude" "$work/rd-home"
+# rd_compact: compact_window(1000000, None, $rdp) as "<window> <source>", under the limit.
+rd_compact() {
+    "${rd_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/rd-home" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(1000000, None, sys.argv[2]); print(w, s)' "$ROOT/lib" "$rdp" 2>&1
+}
+# rd_hook <session>: the hook's exit status for a prompt in $rdp, under the limit, stderr in $err.
+rd_hook() {
+    err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+      "$work/cs500.jsonl" "$rdp" "$1" \
+      | "${rd_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+          HOME="$work/rd-home" TMPDIR="$tcs" python3 "$LIB" hook 2>&1 >/dev/null)"
+}
+ln -s /dev/zero "$rdp/.claude/settings.json"
+got="$(rd_compact)"
+[ "$got" = "400000 default" ] && ok "a settings file linked to /dev/zero is passed over" \
+  || bad "settings reader" "linked to /dev/zero: $(printf '%s' "$got" | tail -n 1)"
+rd_hook "rd-zero-$$"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "the hook passes over a settings file linked to /dev/zero" \
+  || bad "settings reader" "linked to /dev/zero, hook exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+rm -f "$rdp/.claude/settings.json"
+mkfifo "$rdp/.claude/settings.json"
+got="$(rd_compact)"
+[ "$got" = "400000 default" ] && ok "a settings file that is a FIFO is passed over" \
+  || bad "settings reader" "a FIFO: $(printf '%s' "$got" | tail -n 1)"
+rd_hook "rd-fifo-$$"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "the hook passes over a settings file that is a FIFO" \
+  || bad "settings reader" "a FIFO, hook exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+rm -f "$rdp/.claude/settings.json"
+# A link to a regular file is still read: the rule is what the path opens, not what it is.
+printf '{"autoCompactWindow":300000}\n' > "$work/rd-target.json"
+ln -s "$work/rd-target.json" "$rdp/.claude/settings.json"
+got="$(rd_compact)"
+[ "$got" = "300000 .claude/settings.json" ] && ok "a settings file linked to a regular file is read" \
+  || bad "settings reader" "linked to a regular file: $(printf '%s' "$got" | tail -n 1)"
+rm -f "$rdp/.claude/settings.json"
+# One byte over 1 MiB, and valid JSON throughout, so only the size can pass it over.
+python3 -c 'import json, sys
+pad = 1048576 - len(json.dumps({"autoCompactWindow": 300000, "pad": ""})) + 1
+sys.stdout.write(json.dumps({"autoCompactWindow": 300000, "pad": "p" * pad}))' \
+  > "$rdp/.claude/settings.json"
+got="$(rd_compact)"
+[ "$got" = "400000 default" ] && ok "a settings file over 1 MiB is passed over" \
+  || bad "settings reader" "1 MiB and a byte: $(printf '%s' "$got" | tail -n 1)"
+# A FIFO a writer has filled. With no writer, as above, the read finds nothing and the JSON fails,
+# so the regular-file rule is not what passes it over. Here the writer opens the FIFO for reading
+# and writing, so the JSON waits in it before the reader opens, and only the rule refuses it. The
+# writer is released when the case ends, and exits by itself after 30 seconds besides.
+rm -f "$rdp/.claude/settings.json"
+mkfifo "$rdp/.claude/settings.json"
+python3 -c 'import os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR)
+os.write(fd, b"{\"autoCompactWindow\": 300000}")
+open(sys.argv[2], "w").close()
+time.sleep(30)' "$rdp/.claude/settings.json" "$work/rd-filled" &
+rd_writer=$!
+n=0; while [ ! -e "$work/rd-filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+got="$(rd_compact)"
+kill "$rd_writer" 2>/dev/null; wait "$rd_writer" 2>/dev/null
+[ -e "$work/rd-filled" ] && [ "$got" = "400000 default" ] \
+  && ok "a settings file that is a FIFO a writer has filled is passed over" \
+  || bad "settings reader" "a filled FIFO: $(printf '%s' "$got" | tail -n 1)"
+rm -f "$work/rd-filled"
+
+# Each guard alone. The path check, the non-blocking open and the descriptor check each cover for
+# the others above, so dropping any one of them passes those cases. Here os.stat reports the FIFO
+# as a regular file, as a path swapped between the check and the open would, so only the open and
+# the descriptor check stand: an unwritten FIFO hangs an open that blocks, and a filled one is read
+# and parsed without the descriptor check. The last case leaves stat alone and asserts the path
+# check refuses the FIFO before anything opens it. Each prints _read_settings' answer, under the
+# limit; a writer is released when its case ends.
+# rd_guard <mode>: _read_settings on $rdp's FIFO. mode "stat" fakes os.stat, "spy" records os.open.
+rd_guard() {
+    "${rd_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/rd-home" python3 -c 'import os, stat, sys
+sys.path.insert(0, sys.argv[1]); import context_watch as c
+fifo, mode = sys.argv[2], sys.argv[3]
+real_stat, real_open, opened = os.stat, os.open, []
+def fake_stat(p, *a, **k):
+    st = real_stat(p, *a, **k)
+    return os.stat_result((stat.S_IFREG | 0o644,) + tuple(st)[1:]) if p == fifo else st
+def spy_open(p, *a, **k):
+    opened.append(p)
+    return real_open(p, *a, **k)
+if mode == "stat":
+    os.stat = fake_stat
+else:
+    os.open = spy_open
+got = c._read_settings(fifo)
+print(got, fifo in opened) if mode == "spy" else print(got)' "$ROOT/lib" "$rdp/.claude/settings.json" "$1" 2>&1
+}
+got="$(rd_guard stat)"
+[ "$got" = None ] && ok "an unwritten FIFO the path check misses is opened without blocking" \
+  || bad "settings reader" "a FIFO stat calls regular, unwritten: exit or output $(printf '%s' "$got" | tail -n 1)"
+python3 -c 'import os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR)
+os.write(fd, b"{\"autoCompactWindow\": 300000}")
+open(sys.argv[2], "w").close()
+time.sleep(30)' "$rdp/.claude/settings.json" "$work/rd-filled" &
+rd_writer=$!
+n=0; while [ ! -e "$work/rd-filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+got="$(rd_guard stat)"
+kill "$rd_writer" 2>/dev/null; wait "$rd_writer" 2>/dev/null
+[ -e "$work/rd-filled" ] && [ "$got" = None ] \
+  && ok "a filled FIFO the path check misses is refused by the descriptor check" \
+  || bad "settings reader" "a FIFO stat calls regular, filled: $(printf '%s' "$got" | tail -n 1)"
+got="$(rd_guard spy)"
+[ "$got" = "None False" ] && ok "a settings file that is a FIFO is refused before it is opened" \
+  || bad "settings reader" "a FIFO, answer and whether it was opened: $(printf '%s' "$got" | tail -n 1)"
+rm -rf "$rdp" "$work/rd-home" "$work/rd-target.json" "$work/rd-filled"
+
+# ---- the window learned from automatic compactions -------------------------
+#
+# With nothing configured, the context an automatic compaction started from is the window Claude
+# Code compacts at in this session, so the watchdog takes its thresholds of that rather than of a
+# guessed default. The settings files and the user settings file are removed first, so these cases
+# see the transcript and the default alone.
+rm -f "$cwp/.claude/settings.json" "$cwp/.claude/settings.local.json" "$cwhome/.claude/settings.json"
+
+# compact_t <full> <transcript>: compact_window's answer for a transcript, with no project.
+compact_t() {
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" \
+      python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(int(sys.argv[2]), sys.argv[3] or None, None); print(w, s)' \
+      "$ROOT/lib" "$1" "$2" 2>&1
+}
+
+# compaction <file> <trigger> <preTokens JSON> [isSidechain]: append one compaction record.
+compaction() {
+    printf '{"type":"system","subtype":"compact_boundary","isSidechain":%s,"compactMetadata":{"trigger":"%s","preTokens":%s}}\n' \
+      "${4:-false}" "$2" "$3" >> "$1"
+}
+
+# Behaviour 1: an automatic compaction at 250k makes a 180k turn 72 percent of a 1m session.
+ta="$work/ta-auto.jsonl"
+: > "$ta"
+compaction "$ta" auto 250000
+transcript "$work/ta-turn.jsonl" 179999 'claude-opus-5[1m]'
+cat "$work/ta-turn.jsonl" >> "$ta"
+out="$(TMPDIR="$tcs" fire UserPromptSubmit "$ta" "$work" Bash "ta-auto-$$")"
+case "$out" in *"Context is at 72%"*)
+    ok "an automatic compaction sets the window: 180k after one at 250k is 72 percent" ;;
+  *) bad "transcript window" "180k after an automatic compaction at 250k: $out" ;; esac
+
+# Behaviour 2: the largest automatic compaction wins, not the latest.
+tl="$work/ta-largest.jsonl"
+: > "$tl"
+compaction "$tl" auto 367000
+compaction "$tl" auto 232000
+got="$(compact_t 1000000 "$tl")"
+[ "$got" = "367000 transcript" ] && ok "the largest automatic compaction wins" \
+  || bad "transcript window" "compactions at 367000 then 232000: $got"
+# Changed from "200000 transcript": a compaction above the full window was not made within it, so
+# the full window is the source and the buffer is taken off it, as Claude Code compacts a 200k
+# session at 167000, not at 200000.
+got="$(compact_t 200000 "$tl")"
+[ "$got" = "200000 full window" ] && ok "a compaction above the full window gives the full window as the source" \
+  || bad "transcript window" "a compaction at 367000 against a 200000 full window: $got"
+# A compaction at the full window exactly was made within it, and keeps its source.
+te="$work/ta-equal.jsonl"
+: > "$te"
+compaction "$te" auto 200000
+got="$(compact_t 200000 "$te")"
+[ "$got" = "200000 transcript" ] && ok "a compaction at the full window keeps its source" \
+  || bad "transcript window" "a compaction at 200000 against a 200000 full window: $got"
+# The hook takes the buffer off: a session whose transcript records a compaction at 367000, with an
+# event window of 200000, is measured against 167000.
+tb="$work/ta-big.jsonl"
+: > "$tb"
+compaction "$tb" auto 367000
+cat "$work/cw125.jsonl" >> "$tb"
+sess="ta-big-$$"
+cs_event "$sess" "$tb" 200000
+[ "$(cswin "$sess")" = 167000 ] && ok "a compaction at 367000 in a 200000 window is measured against 167000" \
+  || bad "transcript window" "compaction 367000, event 200000: cached window $(cswin "$sess")"
+# Where no event reports the full window it is guessed: claude-opus-5-5 carries no [1m], so
+# window_for gives 200000. A compaction recorded at 367000 proves the window is larger, so measure
+# keeps it as the point rather than taking the buffer off the guess.
+tg="$work/ta-guess.jsonl"
+: > "$tg"
+compaction "$tg" auto 367000
+transcript "$work/ta-guess-turn.jsonl" 100000 'claude-opus-5-5'
+cat "$work/ta-guess-turn.jsonl" >> "$tg"
+read -r _ win _ _ < <(lib measure "$tg")
+[ "$win" = 367000 ] && ok "with a guessed full window, a compaction at 367000 is the point" \
+  || bad "transcript window" "measure with a guessed window and a compaction at 367000: window $win"
+# The hook guesses too, where no event reports the full window: measure passes guessed itself, so
+# only a prompt event proves _cached_measure does, rather than taking the buffer off 200000.
+sess="ta-guess-hook-$$"
+TMPDIR="$tcs" fire UserPromptSubmit "$tg" "$work" Bash "$sess" >/dev/null
+[ "$(cswin "$sess")" = 367000 ] && ok "the hook, with no event window, keeps a compaction at 367000 as the point" \
+  || bad "transcript window" "hook with a guessed window and a compaction at 367000: cached window $(cswin "$sess")"
+# A guessed window is still bounded: a compaction recorded at 5000000 gives LONG_WINDOW, not itself.
+th="$work/ta-huge.jsonl"
+: > "$th"
+compaction "$th" auto 5000000
+cat "$work/ta-guess-turn.jsonl" >> "$th"
+read -r _ win _ _ < <(lib measure "$th")
+[ "$win" = 1000000 ] && ok "with a guessed full window, a compaction at 5000000 is capped at 1000000" \
+  || bad "transcript window" "measure with a guessed window and a compaction at 5000000: window $win"
+
+# Behaviour 3: a manual compaction says where the person chose to compact, not where Claude Code does.
+tm="$work/ta-manual.jsonl"
+: > "$tm"
+compaction "$tm" manual 120000
+got="$(compact_t 1000000 "$tm")"
+[ "$got" = "400000 default" ] && ok "a manual compaction is ignored" \
+  || bad "transcript window" "manual compaction at 120000: $got"
+
+# Behaviour 4: a subagent's compaction is of its own context, not the main thread's.
+ts="$work/ta-side.jsonl"
+: > "$ts"
+compaction "$ts" auto 150000 true
+got="$(compact_t 1000000 "$ts")"
+[ "$got" = "400000 default" ] && ok "a sidechain compaction is ignored" \
+  || bad "transcript window" "sidechain compaction at 150000: $got"
+
+# Behaviour 5: an unusable preTokens is passed over, whatever its type, along with lines that are not
+# JSON or not objects, and a 5000 digit literal that json refuses to convert.
+for v in '"big"' 0 -5 true 250000.5 '[250000]' null "$long"; do
+    tu="$work/ta-unusable.jsonl"
+    : > "$tu"
+    compaction "$tu" auto "$v"
+    got="$(compact_t 1000000 "$tu")"
+    [ "$got" = "400000 default" ] && ok "an unusable preTokens ($(printf '%.12s' "$v")) is ignored" \
+      || bad "transcript window" "preTokens $(printf '%.12s' "$v"): $(printf '%s' "$got" | tail -n 1)"
+done
+tb="$work/ta-bad.jsonl"
+{
+  printf '{"type":"system","subtype":"compact_boundary",\n'
+  printf '["compact_boundary"]\n'
+  printf '"compact_boundary"\n'
+  printf '{"type":"system","subtype":"compact_boundary","compactMetadata":"auto"}\n'
+  printf '{"type":"system","subtype":"compact_boundary","compactMetadata":{"trigger":"auto"}}\n'
+} > "$tb"
+got="$(compact_t 1000000 "$tb")"
+[ "$got" = "400000 default" ] && ok "malformed compaction lines are passed over" \
+  || bad "transcript window" "malformed lines: $(printf '%s' "$got" | tail -n 1)"
+got="$(compact_t 1000000 "$work/ta-absent.jsonl")"
+[ "$got" = "400000 default" ] && ok "an unreadable transcript is passed over" \
+  || bad "transcript window" "absent transcript: $(printf '%s' "$got" | tail -n 1)"
+got="$(compact_t 1000000 "")"
+[ "$got" = "400000 default" ] && ok "no transcript reads nothing and leaves the default" \
+  || bad "transcript window" "transcript None: $(printf '%s' "$got" | tail -n 1)"
+# Object lines only: a line that is a JSON list or string already raises in the measurement this
+# hook runs first, which is outside what this case asserts.
+grep '^{' "$tb" | cat - "$ta" > "$work/ta-hook.jsonl"
+compaction "$work/ta-hook.jsonl" auto "$long"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/ta-hook.jsonl" "$work" "ta-bad-$$" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" TMPDIR="$tcs" \
+    python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+[ "$rc" -eq 0 ] && [ -z "$err" ] && ok "malformed compaction records are passed over silently by the hook" \
+  || bad "transcript window" "exit $rc, stderr: $(printf '%s' "$err" | tail -n 1)"
+
+# Behaviour 6: the settings beat the transcript.
+printf '{"autoCompactWindow":500000}\n' > "$cwp/.claude/settings.json"
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(1000000, sys.argv[2], sys.argv[3]); print(w, s)' "$ROOT/lib" "$tl" "$cwp" 2>&1)"
+[ "$got" = "500000 .claude/settings.json" ] && ok "the settings beat an automatic compaction" \
+  || bad "transcript window" "settings 500000, compaction 367000: $got"
+rm -f "$cwp/.claude/settings.json"
+
+# ---- the compaction scan resumes where it stopped --------------------------
+#
+# A session's transcript only grows, so each scan for compactions reads from where the last one
+# stopped, recorded in the session's `compact` state file as `<inode> <offset> <largest>`. Under a
+# nested TMPDIR, with session ids ending in this shell's pid, so no live state is read or written.
+t9="$work/t9"
+mkdir -p "$t9"
+t9state="$t9/keel-context-watch-$EUID"
+# compact_s <transcript> <session>: compact_window's answer for a 1m session, scanning in <session>.
+compact_s() {
+    env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW HOME="$cwhome" \
+      TMPDIR="$t9" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+w, s = c.compact_window(1000000, sys.argv[2], None, sys.argv[3]); print(w, s)' \
+      "$ROOT/lib" "$1" "$2" 2>&1
+}
+# t9offset <session>: the offset the session's compact state file records.
+t9offset() { read -r _ o _ < "$t9state/$1.compact" 2>/dev/null; printf '%s' "${o:-}"; }
+t9size() { wc -c < "$1" | tr -d ' '; }
+
+# Behaviour 1: a second scan reads only the new lines. The first line is then rewritten in place,
+# same inode and length, to a larger compaction: a scan that re-read it would return 399000.
+t9a="$work/t9-append.jsonl"
+: > "$t9a"
+compaction "$t9a" auto 367000
+compact_s "$t9a" "s9-$$" >/dev/null
+compaction "$t9a" auto 300000
+got="$(compact_s "$t9a" "s9-$$")"
+[ "$got" = "367000 transcript" ] && [ "$(t9offset "s9-$$")" = "$(t9size "$t9a")" ] \
+  && ok "a second compaction scan reads on to the end of the file and keeps the largest" \
+  || bad "compaction scan" "got $got, offset $(t9offset "s9-$$") of $(t9size "$t9a") bytes"
+python3 -c 'import sys
+with open(sys.argv[1], "r+b") as fh:
+    data = fh.read(); fh.seek(data.index(b"367000")); fh.write(b"399000")' "$t9a"
+got="$(compact_s "$t9a" "s9-$$")"
+[ "$got" = "367000 transcript" ] && ok "a compaction scan does not re-read what it has already read" \
+  || bad "compaction scan" "the first line rewritten to 399000 in place: $got"
+
+# Behaviour 2: a larger compaction appended later wins.
+t9b="$work/t9-larger.jsonl"
+: > "$t9b"
+compaction "$t9b" auto 367000
+compact_s "$t9b" "s9b-$$" >/dev/null
+compaction "$t9b" auto 390000
+got="$(compact_s "$t9b" "s9b-$$")"
+[ "$got" = "390000 transcript" ] && ok "a larger compaction appended after a scan wins" \
+  || bad "compaction scan" "367000, then 390000 appended: $got"
+
+# Behaviour 3: a transcript rewritten shorter, or replaced by another file, is scanned from the
+# start.
+: > "$t9b"
+compaction "$t9b" auto 250000
+got="$(compact_s "$t9b" "s9b-$$")"
+[ "$got" = "250000 transcript" ] && ok "a transcript rewritten shorter is scanned from the start" \
+  || bad "compaction scan" "rewritten shorter, holding 250000: $got"
+t9r="$work/t9-replace.jsonl"
+: > "$t9r"
+compaction "$t9r" auto 240000
+compaction "$t9r" auto 120000 true
+compaction "$t9r" manual 130000
+mv "$t9r" "$t9b"
+got="$(compact_s "$t9b" "s9b-$$")"
+[ "$got" = "240000 transcript" ] && ok "a transcript replaced by a longer file is scanned from the start" \
+  || bad "compaction scan" "replaced, holding 240000: $got"
+
+# Behaviour 4: a torn last line is read again once it is complete.
+t9t="$work/t9-torn.jsonl"
+: > "$t9t"
+compaction "$t9t" auto 200000
+whole="$(t9size "$t9t")"
+printf '{"type":"system","subtype":"compact_boundary","isSidechain":false,"compactMetadata":{"trigger":"auto","preTo' >> "$t9t"
+compact_s "$t9t" "s9t-$$" >/dev/null
+[ "$(t9offset "s9t-$$")" = "$whole" ] && ok "the scan's offset stops before a torn last line" \
+  || bad "compaction scan" "offset $(t9offset "s9t-$$"), want $whole"
+printf 'kens":380000}}\n' >> "$t9t"
+got="$(compact_s "$t9t" "s9t-$$")"
+[ "$got" = "380000 transcript" ] && ok "a torn last line is read once it is complete" \
+  || bad "compaction scan" "the torn line completed with 380000: $got"
+
+# Behaviour 5: a malformed, non-UTF-8, negative or directory state file is passed over silently,
+# the scan running from the start. Through the hook, run directly, since fire discards stderr.
+t9h="$work/t9-hook.jsonl"
+: > "$t9h"
+compaction "$t9h" auto 250000
+transcript "$work/t9-turn.jsonl" 179999 'claude-opus-5[1m]'
+cat "$work/t9-turn.jsonl" >> "$t9h"
+mkdir -p "$t9state"
+for kind in malformed binary negative directory; do
+    sess="s9m-$kind-$$"
+    case "$kind" in
+      malformed) printf 'x y z\n' > "$t9state/$sess.compact" ;;
+      binary) printf '\377\376 1 2\n' > "$t9state/$sess.compact" ;;
+      negative) printf '%s -5 0\n' "$(python3 -c 'import os, sys; print(os.stat(sys.argv[1]).st_ino)' "$t9h")" > "$t9state/$sess.compact" ;;
+      directory) mkdir -p "$t9state/$sess.compact" ;;
+    esac
+    out="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+      "$t9h" "$work" "$sess" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+          HOME="$work/home" TMPDIR="$t9" python3 "$LIB" hook 2>"$t9/err")"
+    rc=$?
+    case "$rc|$(cat "$t9/err")|$out" in "0||"*"Context is at 72%"*)
+        ok "a $kind compact state file is passed over silently and the scan runs from the start" ;;
+      *) bad "compaction scan" "$kind state file: exit $rc, stderr $(cat "$t9/err"), out $out" ;; esac
+done
+
+# PreCompact leaves the compact state file in place: the transcript keeps its compactions.
+# Its own project, so the handoff PreCompact writes is not the one later cases look for.
+sess="s9m-malformed-$$"
+printf '{"hook_event_name":"PreCompact","transcript_path":"%s","cwd":"%s","session_id":"%s"}' \
+  "$t9h" "$t9/proj" "$sess" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/home" TMPDIR="$t9" python3 "$LIB" hook >/dev/null 2>&1
+[ "$(t9offset "$sess")" = "$(t9size "$t9h")" ] && ok "PreCompact leaves the compact state file in place" \
+  || bad "compaction scan" "after PreCompact the state file holds: $(cat "$t9state/$sess.compact" 2>&1)"
+
+# A state file whose largest is negative is passed over. Its inode is the transcript's and its
+# offset the transcript's size, so a scan that trusted it would read nothing and return -5.
+t9n="$work/t9-negative.jsonl"
+: > "$t9n"
+compaction "$t9n" auto 260000
+printf '%s %s -5\n' "$(python3 -c 'import os, sys; print(os.stat(sys.argv[1]).st_ino)' "$t9n")" \
+  "$(t9size "$t9n")" > "$t9state/s9n-$$.compact"
+got="$(compact_s "$t9n" "s9n-$$")"
+[ "$got" = "260000 transcript" ] \
+  && ok "a compact state file with a negative largest is passed over for the transcript's own" \
+  || bad "compaction scan" "state file <inode> <size> -5: $got"
+
+# With no session the scan keeps no state: no nosession.compact is written, and a second scan
+# returns what the first did.
+nostate=absent; [ -e "$t9state/nosession.compact" ] && nostate=present
+nostate2=absent
+got="$(env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$cwhome" TMPDIR="$t9" \
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import context_watch as c
+print(c._compaction_window(sys.argv[2]), c._compaction_window(sys.argv[2]))' \
+  "$ROOT/lib" "$t9n" 2>&1)"
+[ -e "$t9state/nosession.compact" ] && nostate2=present
+[ "$nostate" = absent ] && [ "$nostate2" = absent ] && [ "$got" = "260000 260000" ] \
+  && ok "a compaction scan with no session writes no nosession.compact and answers the same twice" \
+  || bad "compaction scan" "nosession.compact before: $nostate, after: $nostate2, got: $got"
+rm -rf "$t9"
+rm -rf "$cwstate" "$cwp" "$cwhome" "$cwconf"
 
 # Run by a relative path with CDPATH set and no CLAUDE_PLUGIN_ROOT, a ROOT captured from a cd that
 # went through CDPATH held two lines, the library was not found, and the hook went silent. kp is a
 # link to this repository, because CDPATH is never consulted for a path starting with a dot.
 ln -s "$ROOT" "$work/kp"
 out="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"s-cdpath","tool_name":"Bash"}' \
-  "$work/warn.jsonl" "$work" | ( cd "$work" && unset CLAUDE_PLUGIN_ROOT && CDPATH="$work" kp/hooks/context-watch ) 2>/dev/null)"
+  "$work/warn.jsonl" "$work" | ( cd "$work" && unset CLAUDE_PLUGIN_ROOT && CDPATH="$work" TMPDIR="$work/tfire" kp/hooks/context-watch ) 2>/dev/null)"
 case "$out" in *"75%"*) ok "run by a relative path with CDPATH set, the warn still fires" ;;
   *) bad "CDPATH" "the hook went silent with CDPATH set: $out" ;; esac
 rm -f "$work/kp"
@@ -285,14 +1423,14 @@ cat > "$work/side.jsonl" <<'T'
 {"type":"assistant","isSidechain":false,"message":{"model":"claude-opus-5","content":[],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":20000,"output_tokens":0}}}
 {"type":"assistant","isSidechain":true,"message":{"model":"claude-opus-5","content":[],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":190000,"output_tokens":0}}}
 T
-read -r toks _ _ _ < <(python3 "$LIB" measure "$work/side.jsonl")
+read -r toks _ _ _ < <(lib measure "$work/side.jsonl")
 [ "$toks" = "20001" ] && ok "a subagent's usage is not counted against the main thread" \
   || bad "measure" "got $toks, want 20001"
 
 # A half-written last line is normal: the hook fires while the session is still appending.
 cp "$work/t50.jsonl" "$work/torn.jsonl"
 printf '{"type":"assistant","message":{"model":"claude' >> "$work/torn.jsonl"
-read -r tornt _ _ _ < <(python3 "$LIB" measure "$work/torn.jsonl")
+read -r tornt _ _ _ < <(lib measure "$work/torn.jsonl")
 [ "$tornt" = "100001" ] && ok "a torn final line is skipped rather than fatal" || bad "measure" "got $tornt"
 
 # ---- the thresholds --------------------------------------------------------
@@ -302,7 +1440,9 @@ out="$(fire UserPromptSubmit "$work/quiet.jsonl" "$work")"
 [ -z "$out" ] && ok "below the warn threshold the hook says nothing at all" \
   || bad "thresholds" "expected silence, got: $out"
 
-transcript "$work/warn.jsonl" 150000       # 75%
+# Changed from 150000: a 200k session compacts at 167000, 33000 tokens (COMPACT_BUFFER) below its
+# window, so 150001 is 89 percent and stopped; 125251 is 75 percent of 167000.
+transcript "$work/warn.jsonl" 125250       # 75%
 out="$(fire UserPromptSubmit "$work/warn.jsonl" "$work")"
 case "$out" in *'"additionalContext"'*75*) ok "in the warn band it names the actual percentage" ;;
   *) bad "thresholds" "no warning with a number: $out" ;; esac
@@ -365,7 +1505,7 @@ case "$out" in *deny*execute-plan*'keel plan status'*'carry on'*)
 # render, or the plan run resumes from a summary instead of its `next:` line. The stop marker goes
 # at PreCompact, so a later stop in the same session starts fresh rather than being released by
 # the first stop's handoff.
-statedir="${TMPDIR:-/tmp}/keel-context-watch-$EUID"
+statedir="$work/tfire/keel-context-watch-$EUID"
 sess="plan-run-$$"
 rm -f "$statedir/$sess.stop"
 fire PreToolUse "$work/stop.jsonl" "$work" Bash "$sess" >/dev/null
@@ -507,6 +1647,38 @@ out="$(fire UserPromptSubmit "$work/stop.jsonl" /nonexistent-project-dir)"; rc=$
 [ "$rc" -eq 0 ] && ok "a cwd with no profile is not an error" \
   || bad "failure" "rc=$rc"
 
+# A line that parses as JSON but is not an object is skipped like one that does not parse: a list,
+# a number or a string has no fields to read, and reading one raised AttributeError. The turn after
+# them is cw150, 150000 cache reads and one input token, so 150001 is measured.
+{ printf '[1,2]\n7\n"x"\n'; cat "$work/cw150.jsonl"; } > "$work/nonobj.jsonl"
+sess="nonobj-$$"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/nonobj.jsonl" "$work" "$sess" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/home" TMPDIR="$tcs" python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+tok=""
+read -r _ tok _ < "$cwstate/$sess.measure" 2>/dev/null
+[ "$rc" -eq 0 ] && [ -z "$err" ] && [ "${tok:-}" = 150001 ] \
+  && ok "transcript lines that are JSON but not objects are skipped, and the turn after is measured" \
+  || bad "failure" "exit $rc, measured ${tok:-nothing}, stderr: $(printf '%s' "$err" | tail -n 1)"
+# The same lines past TAIL_BYTES, where only the end of the file is parsed.
+python3 -c 'import sys
+row = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"%s\"}}\n" % ("p" * 1000)
+sys.stdout.write(row * 600)' > "$work/nonobj-tail.jsonl"
+cat "$work/nonobj.jsonl" >> "$work/nonobj-tail.jsonl"
+sess="nonobj-tail-$$"
+err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
+  "$work/nonobj-tail.jsonl" "$work" "$sess" \
+  | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR -u KEEL_CONTEXT_WINDOW \
+      HOME="$work/home" TMPDIR="$tcs" python3 "$LIB" hook 2>&1 >/dev/null)"
+rc=$?
+tok=""
+read -r _ tok _ < "$cwstate/$sess.measure" 2>/dev/null
+[ "$rc" -eq 0 ] && [ -z "$err" ] && [ "${tok:-}" = 150001 ] \
+  && ok "lines that are JSON but not objects are skipped in the tail of a long transcript too" \
+  || bad "failure" "tail: exit $rc, measured ${tok:-nothing}, stderr: $(printf '%s' "$err" | tail -n 1)"
+
 # ---- a recorded transcript, and a shape that is not one -------------------
 #
 # The case below is driven by a recording rather than by a shape this file believes in. The header
@@ -541,7 +1713,7 @@ got="$(usage "$fresh" 1)"
 [ "$got" = claude ] && ok "a transcript with no assistant turn yet is recognised, not unsupported" \
   || bad "a transcript with no assistant turn yet is recognised" "got $got"
 err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"s-fresh"}' \
-  "$fresh" "$work" | python3 "$LIB" hook 2>&1 >/dev/null)"
+  "$fresh" "$work" | TMPDIR="$work/tfire" python3 "$LIB" hook 2>&1 >/dev/null)"
 [ -z "$err" ] && ok "and the hook says nothing about it" \
   || bad "and the hook says nothing about it" "stderr was: $err"
 rm -f "$fresh"
@@ -596,7 +1768,7 @@ got="$(python3 -c 'import sys;sys.path.insert(0,"lib");import context_watch as c
 bad_t="$work/unsupported.jsonl"
 printf '{"type":"something-else","payload":{"nope":1}}\n' > "$bad_t"
 err="$(printf '{"hook_event_name":"UserPromptSubmit","transcript_path":"%s","cwd":"%s","session_id":"s-unsup"}' \
-  "$bad_t" "$work" | python3 "$LIB" hook 2>&1 >/dev/null)"
+  "$bad_t" "$work" | TMPDIR="$work/tfire" python3 "$LIB" hook 2>&1 >/dev/null)"
 printf '%s' "$err" | grep -q 'watchdog inactive' \
   && ok "an unparseable transcript is reported, not silently measured as zero" \
   || bad "unsupported is surfaced" "stderr was: ${err:-<empty>}"
@@ -713,7 +1885,7 @@ rm -f "$statedir/$sess.stop" "$statedir/$sess.measure"
   cat "$big"
   printf '{"type":"system","subtype":"compact_boundary","content":"Conversation compacted","isSidechain":false}\n'
 } > "$work/big-compacted.jsonl"
-read -r got _ _ _ < <(python3 "$LIB" measure "$work/big-compacted.jsonl")
+read -r got _ _ _ < <(lib measure "$work/big-compacted.jsonl")
 [ "$got" = 0 ] && ok "a compact_boundary in the tail of a large transcript measures 0 on both paths" \
   || bad "compaction" "got $got tokens past the boundary"
 
@@ -895,7 +2067,7 @@ sys.argv = [lib, "hook"]
 runpy.run_path(lib, run_name="__main__")
 PY3
 err="$(printf '{"hook_event_name":"PreCompact","transcript_path":"%s","cwd":"%s","session_id":"%s","tool_name":"Bash"}' \
-  "$work/stop.jsonl" "$work" "$sess" | python3 -c "$refuse" "$LIB" 2>&1 >/dev/null)"
+  "$work/stop.jsonl" "$work" "$sess" | TMPDIR="$work/tfire" python3 -c "$refuse" "$LIB" 2>&1 >/dev/null)"
 rc=$?
 case "$err" in *'keel context-watch'*'stop marker'*)
     ok "a stop marker PreCompact can neither remove nor touch is named on stderr" ;;
@@ -1133,13 +2305,73 @@ rc=$?
 stored=no
 [ -f "/tmp/keel-context-watch-$EUID/$sess.measure" ] && stored=tmp
 [ -f "$work/xdg-empty/cache/keel-context-watch/$sess.measure" ] && stored=xdg
-rm -f "/tmp/keel-context-watch-$EUID/$sess.measure"
+rm -f "/tmp/keel-context-watch-$EUID/$sess".{measure,compact,window,stop}
 rmdir "/tmp/keel-context-watch-$EUID" 2>/dev/null
 [ "$rc" -eq 0 ] && [ "$stored" != no ] && [ -z "$(ls -A "$work/scratch")" ] \
   && ok "an empty TMPDIR puts the state under /tmp, not in the current directory" \
   || bad "private state" \
        "exit $rc; measure stored: $stored; in the current directory: $(ls -A "$work/scratch")"
 rm -rf "$work/scratch" "$work/xdg-empty"
+
+# --- the cached shortcut matches the tool name itself ---------------------------------------------
+#
+# The shortcut is for the tools python always allows, so it must read the event's own tool name and
+# not any quoted "Read" further on. Each case plants a window of 1000000 and a fresh cache line of
+# 180000 tokens of a 400000 window, low enough for the shortcut to allow, then sends a PreToolUse
+# reporting a 200000 window on a transcript at 150000, so python, if it runs, measures 89 percent.
+# Changed from a transcript at 180000 and 90 percent: a 200k session compacts at 167000, 33000
+# tokens (COMPACT_BUFFER) below its window, so 180001 would be 107 percent; 150001 is 89, a stop.
+# The events are compact JSON, no space after a colon, as Claude Code sends them; a form the
+# shortcut cannot read for certain goes to python. The shim records each python call.
+tsc="$work/tsc/a/b"
+scstate="$tsc/keel-context-watch-$EUID"
+mkdir -p "$scstate" "$work/pyshim" && chmod 700 "$scstate"
+printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "$work/pyshim/calls" "$real_python" \
+  > "$work/pyshim/python3"
+chmod +x "$work/pyshim/python3"
+transcript "$work/sc150.jsonl" 150000 'claude-opus-5-5'
+# sc_fire <session> <tool fields>: plant the state, then send one PreToolUse whose tool_name and
+# tool_input are <tool fields>, under the shim. Prints whatever the hook printed.
+sc_fire() {
+    printf '1000000\n' > "$scstate/$1.window"
+    printf '%s 180000 400000\n' "$(date +%s)" > "$scstate/$1.measure"
+    : > "$work/pyshim/calls"
+    printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PreToolUse",%s,"context_window":{"context_window_size":200000}}' \
+      "$1" "$work/sc150.jsonl" "$work" "$2" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_CONFIG_DIR HOME="$work/home" \
+          TMPDIR="$tsc" PATH="$work/pyshim:$PATH" "$HOOK" 2>/dev/null
+}
+out="$(sc_fire "sc-grep-$$" '"tool_name":"Grep","tool_input":{"pattern":"Read"}')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 89%'*)
+    ok "a tool whose input holds a quoted Read does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "Grep for \"Read\" was not denied: $out" ;; esac
+out="$(sc_fire "sc-nested-$$" '"tool_name":"Grep","tool_input":{"tool_name":"Read"}')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 89%'*)
+    ok "a tool whose input has its own tool_name of Read does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "Grep with a nested tool_name was not denied: $out" ;; esac
+# The shortcut reads the first "tool_name" and python's json keeps the last of duplicate keys, so a
+# Read ahead of the real name, nested or a repeated key, must still go to python.
+out="$(sc_fire "sc-nestfirst-$$" '"tool_input":{"tool_name":"Read"},"tool_name":"Grep"')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 89%'*)
+    ok "a nested tool_name of Read ahead of the real one does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "Grep after a nested tool_name of Read was not denied: $out" ;; esac
+out="$(sc_fire "sc-dupkey-$$" '"tool_name":"Read","tool_input":{},"tool_name":"Grep"')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 89%'*)
+    ok "a repeated tool_name key, Read then Grep, does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "a tool_name of Read repeated as Grep was not denied: $out" ;; esac
+out="$(sc_fire "sc-prefix-$$" '"tool_name":"ReadMcp","tool_input":{}')"
+case "$out" in *'"permissionDecision": "deny"'*'Context is at 89%'*)
+    ok "a tool name that only starts with Read does not take the cached shortcut" ;;
+  *) bad "cached shortcut" "ReadMcp was not denied: $out" ;; esac
+sc_fire "sc-space-$$" '"tool_name": "Read","tool_input":{}' >/dev/null
+grep -q 'context_watch.py hook' "$work/pyshim/calls" \
+  && ok "a tool name the shortcut cannot read for certain goes to python" \
+  || bad "cached shortcut" "a spaced tool_name was answered in bash"
+out="$(sc_fire "sc-read-$$" '"tool_name":"Read","tool_input":{"file_path":"x"}')"; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$out" ] && [ ! -s "$work/pyshim/calls" ] \
+  && ok "a Read event still takes the cached shortcut without starting python" \
+  || bad "cached shortcut" "exit $rc, output: $out, python calls: $(cat "$work/pyshim/calls")"
+rm -rf "$work/tsc" "$work/pyshim" "$work/sc150.jsonl"
 
 rm -rf "$work"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"

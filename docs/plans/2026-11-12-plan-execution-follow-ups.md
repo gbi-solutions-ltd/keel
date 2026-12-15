@@ -200,9 +200,10 @@ coordinator commits after both review passes, with
    the render at s-2's PreCompact, s-2 having its own stop marker older than the handoff (without
    one the render is written anyway, so the case would pass before the change); the stop text
    contains `session: ` followed by the session id. The existing keep cases
-   (`tests/test-context-watch.sh:371` and `:676`) gain the `session:` line, since without it their
-   handoffs are now replaced. Test session ids carry `$$`, so they do not collide with a live
-   session's state.
+   (`tests/test-context-watch.sh#PreCompact keeps a handoff written after the stop fired` and
+   `tests/test-context-watch.sh#PreCompact keeps a handoff with the same mtime as the stop marker`)
+   gain the `session:` line, since without it their handoffs are now replaced. Test session ids
+   carry `$$`, so they do not collide with a live session's state.
 3. When the marker cannot be removed, PreCompact sets its mtime to now (`os.utime`), so the kept
    handoff no longer releases the next stop; only if that fails too is the stderr line written.
    Example: with the marker a directory (removal fails, `os.utime` succeeds), after PreCompact its

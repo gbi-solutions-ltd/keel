@@ -125,5 +125,5 @@ worth knowing:
   worth keeping goes to an ADR or the artifact it belongs to before the file is thrown away.
 - Then `/clear`, and start the next session with "read `.keel/handoff.md` and carry on".
   That costs a few hundred tokens instead of the tens of thousands a compaction leaves behind.
-- If it fires far too early, the window was probably detected wrong. Set
+- If it fires far too early, check the auto-compact window `keel doctor` reports; set
   `KEEL_CONTEXT_WINDOW` to the real size rather than turning the watchdog off.

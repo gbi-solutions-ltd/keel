@@ -15,8 +15,9 @@ Sidechain entries are excluded. A subagent runs in its own context that is disca
 returns, so counting its usage would report the main thread as full because a subagent read twenty
 files, which is the opposite of what delegation does.
 
-All I/O is here and it is confined to two paths: the transcript, which is read, and the handoff,
-which is written. Nothing reaches the network, and there is no branch that runs a command.
+All I/O is here: it reads the transcript, profile, Claude Code's settings files and handoff, writes
+the handoff, reads and writes the .measure, .stop, .window and .compact state files. No network; no
+command.
 """
 
 import json
@@ -27,14 +28,22 @@ import time
 
 DEFAULT_WINDOW = 200_000
 LONG_WINDOW = 1_000_000
+# Claude Code's auto-compact window for an unconfigured 1M session, per its 2.1.334 changelog entry.
+DEFAULT_COMPACT_WINDOW = 400_000
+# The least auto-compact window Claude Code takes, probed on 2.1.346 (PRD section 14, P9 and P10).
+MIN_COMPACT_WINDOW = 100_000
+# Claude Code compacts this many tokens below its auto-compact window, at every window probed on
+# 2.1.346 (PRD section 14).
+COMPACT_BUFFER = 33_000
 
 
 def _entries(path):
-    """Yield parsed transcript entries, skipping anything unparseable.
+    """Yield parsed transcript entries, skipping anything unparseable or not an object.
 
     A partially written last line is normal: the hook fires while the session is still appending to
     this file. Skipping a bad line is correct here, where raising would take down a hook that runs
-    on every prompt.
+    on every prompt. A line that parses to a list, number or string has no fields to read, so it is
+    skipped too.
     """
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as fh:
@@ -43,9 +52,11 @@ def _entries(path):
                 if not line:
                     continue
                 try:
-                    yield json.loads(line)
+                    d = json.loads(line)
                 except ValueError:
                     continue
+                if isinstance(d, dict):
+                    yield d
     except OSError:
         return
 
@@ -80,9 +91,11 @@ def _tail_entries(path):
         if not line:
             continue
         try:
-            out.append(json.loads(line.decode("utf-8", "replace")))
+            d = json.loads(line.decode("utf-8", "replace"))
         except ValueError:
             continue
+        if isinstance(d, dict):
+            out.append(d)
     return out
 
 
@@ -203,15 +216,20 @@ def _positive_int(value):
     return None
 
 
-def window_for(model, observed=0, configured=None):
-    """The context window this session is working against.
+def _env_window():
+    """KEEL_CONTEXT_WINDOW as a positive int, or None where it is unset or not one."""
+    return _positive_int(os.environ.get("KEEL_CONTEXT_WINDOW", "").strip())
 
-    On Claude Code there is no reliable way to read this. A real 1M session records its model as
-    `claude-opus-5`, with no marker, and no field in the transcript carries the window. That was
-    found by running this against a real 2.4MB transcript holding 401,247 tokens, which the first
-    version of this function reported as 200% of a 200,000 window. A watchdog that reports 200%
-    hard-stops the session immediately and never lifts, on exactly the sessions with the most room
-    left.
+
+def window_for(model, observed=0, configured=None):
+    """The full context window, inferred where no tool event has reported one.
+
+    _cached_measure uses a tool event's context_window_size instead where Claude Code sends one, and
+    takes the thresholds of compaction_point, where compaction fires within the full window, unless
+    KEEL_CONTEXT_WINDOW is set. Otherwise the full window cannot be read: a 1M session has
+    its model recorded as `claude-opus-5`, with no marker, and no transcript field carries it. On a
+    real 2.4MB transcript of 401,247 tokens the first version of this reported 200% of a 200,000
+    window, which hard-stops the session immediately, on the sessions with the most room left.
 
     So, in order:
 
@@ -237,7 +255,7 @@ def window_for(model, observed=0, configured=None):
     The residual error is now the other way round: a configured window larger than the true one
     cannot be corrected downward, because occupancy proves a lower bound and never an upper one.
     """
-    env = _positive_int(os.environ.get("KEEL_CONTEXT_WINDOW", "").strip())
+    env = _env_window()
     if env is not None:
         return min(env, LONG_WINDOW)
 
@@ -249,6 +267,251 @@ def window_for(model, observed=0, configured=None):
     if floor is not None and floor > window:
         window = floor
     return min(window, LONG_WINDOW)
+
+
+def parse_window(value):
+    """The value as a positive token count, or None: an int, or digits with an optional k or M.
+
+    These are the forms Claude Code reads from CLAUDE_CODE_AUTO_COMPACT_WINDOW, so a value it would
+    use is used here too, and one it would ignore is ignored. A settings file's value is read by
+    parse_setting instead, since Claude Code ignores these strings there. `bool` is excluded because
+    it is an `int`.
+    ASCII digits only: `isascii()` keeps out the non-ASCII digits `str.isdigit` passes and `int`
+    would accept, such as "١٢", which `int` reads as 12.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    if not isinstance(value, str):
+        return None
+    s = value.strip()
+    scale = {"k": 1_000, "m": 1_000_000}.get(s[-1:].lower(), 1)
+    if scale > 1:
+        s = s[:-1]
+    if not (s.isascii() and s.isdigit()):
+        return None
+    try:
+        return int(s) * scale or None
+    except ValueError:  # more digits than int() will convert
+        return None
+
+
+SETTINGS_MAX_BYTES = 1_048_576
+
+
+def _read_settings(path):
+    """The parsed top-level object of one settings file, or None.
+
+    None for a file absent, unreadable, malformed, not an object, over SETTINGS_MAX_BYTES, or not a
+    regular file. A FIFO nothing writes to blocks its open for ever, and a link to /dev/zero never
+    ends, so either would hang the hook on every prompt. The path is checked before it is opened,
+    and the opened descriptor again, without blocking, in case the path changed in between. A link
+    to a regular file is read.
+    """
+    try:
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            return None
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as fh:
+            if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+                return None
+            data = fh.read(SETTINGS_MAX_BYTES + 1)
+        if len(data) > SETTINGS_MAX_BYTES:
+            return None
+        settings = json.loads(data.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    return settings if isinstance(settings, dict) else None
+
+
+def parse_setting(value):
+    """A settings file's autoCompactWindow as an int, or None where Claude Code ignores it.
+
+    Claude Code 2.1.346 takes a JSON number with no fractional part, MIN_COMPACT_WINDOW or more, so
+    300000 and 300000.0 are read, and a string of any form ("300k", "300000", "auto"), 300000.7 or
+    99999 is skipped (PRD section 14, P2 to P9). `bool` is excluded because it is an `int`.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not value.is_integer():  # NaN and infinity included
+        return None
+    return int(value) if value >= MIN_COMPACT_WINDOW else None
+
+
+MODEL_ALIASES = ("opus", "sonnet", "haiku", "fable")
+
+
+def _model_settings(settings):
+    """[(key, value)] for each modelSettings entry of a parsed settings file, in file order, whose
+    autoCompactWindow parse_setting reads. A key that is empty, holds a space, or is not printable
+    (str.isprintable, so any other whitespace or control character) names no model, and would break
+    the lines compact-window prints, so it is passed over.
+    """
+    per = settings.get("modelSettings") if isinstance(settings, dict) else None
+    if not isinstance(per, dict):
+        return []
+    found = []
+    for key, entry in per.items():
+        value = parse_setting(entry.get("autoCompactWindow")) if isinstance(entry, dict) else None
+        if value and key and key.isprintable() and " " not in key:
+            found.append((key, value))
+    return found
+
+
+def _settings_window(path, model=None):
+    """One settings file's autoCompactWindow, read by parse_setting, or None.
+
+    With a model, a per-model value whose key names it comes before the top-level one, as Claude
+    Code 2.1.346 reads them (PRD section 14, P16 to P19): the key equal to the model id ignoring case
+    and a trailing [1m], else a MODEL_ALIASES family the id names as `claude-<alias>-`. Of several
+    keys equal to the model id, the first in the file wins. An exact key whose value parse_setting
+    skips falls to a matching alias key before the file's top-level value.
+    """
+    settings = _read_settings(path)
+    if not settings:
+        return None
+    if model:
+        def bare(s):
+            s = s.lower()
+            return s[:-4] if s.endswith("[1m]") else s
+        exact = alias = None
+        for key, value in _model_settings(settings):
+            if bare(key) == bare(model):
+                exact = exact or value
+            elif key.lower() in MODEL_ALIASES and bare(model).startswith("claude-%s-" % key.lower()):
+                alias = alias or value
+        if exact or alias:
+            return exact or alias
+    return parse_setting(settings.get("autoCompactWindow"))
+
+
+def _settings_files(cwd):
+    """[(path, source)]: the settings files compact_window reads, in its order."""
+    files = []
+    if cwd:
+        files += [(os.path.join(cwd, ".claude", "settings.local.json"), ".claude/settings.local.json"),
+                  (os.path.join(cwd, ".claude", "settings.json"), ".claude/settings.json")]
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    if config:
+        files.append((os.path.join(config, "settings.json"), "CLAUDE_CONFIG_DIR settings"))
+    else:
+        files.append((os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), "user settings"))
+    return files
+
+
+def _compaction_window(path, session=None):
+    """The largest preTokens of the main thread's automatic compactions, or None.
+
+    An automatic compaction fires at or below Claude Code's window, so the context it started from
+    is a lower bound on that window, and the largest seen is the closest one. A manual one fires
+    wherever the person chose, so it says nothing about the window. Lines are checked for the
+    substring before they are parsed, so a long transcript costs one pass of string checks; this
+    runs only where the measurement cache misses.
+
+    With a session, the scan starts where the session's last one stopped. Its `compact` state file
+    holds `<inode> <offset> <largest>`: the offset is the end of the last complete line, so a torn
+    last line is read again once complete, and a transcript replaced or shorter than the offset is
+    scanned from the start. A state file that is unusable, or cannot be written, is passed over.
+    """
+    state = _state_path(session, "compact") if session else None
+    best, start, ino = 0, 0, None
+    if state:
+        try:
+            with open(state, encoding="utf-8") as fh:
+                ino, start, best = (int(x) for x in fh.read().split())
+            if start < 0 or best < 0:
+                raise ValueError
+        except (OSError, ValueError):
+            best, start, ino = 0, 0, None
+    try:
+        with open(path, "rb") as fh:
+            st = os.fstat(fh.fileno())
+            if st.st_ino != ino or st.st_size < start:
+                best, start = 0, 0
+            fh.seek(start)
+            end = start
+            for raw in fh:
+                if raw.endswith(b"\n"):
+                    end += len(raw)
+                if b"compact_boundary" not in raw:
+                    continue
+                try:
+                    d = json.loads(raw.decode("utf-8", "replace"))
+                except (ValueError, RecursionError):  # torn, malformed, or an int over 4300 digits
+                    continue
+                if not isinstance(d, dict) or not _compact_boundary(d):
+                    continue
+                meta = d.get("compactMetadata")
+                if not isinstance(meta, dict) or meta.get("trigger") != "auto":
+                    continue
+                pre = meta.get("preTokens")
+                # bool is an int, and True would read as a one token window.
+                if isinstance(pre, int) and not isinstance(pre, bool):
+                    best = max(best, pre)
+    except OSError:
+        return None
+    if state:
+        try:
+            with open(state, "w", encoding="utf-8") as fh:
+                fh.write("%d %d %d" % (st.st_ino, end, best))
+        except OSError:
+            pass
+    return best or None
+
+
+def compact_window(full, transcript=None, cwd=None, session=None, model=None, guessed=False):
+    """(window, source): the auto-compact window of a session whose full window is `full`.
+
+    The thresholds are taken of compaction_point of this, not of `full`. Claude Code compacts a 1M
+    session near 400K, so 70% and 85% of 1M fire at 700K and 850K, long after compaction has already
+    rewritten the context the watchdog exists to protect.
+
+    Sources, in the order Claude Code reads them, the first usable value winning:
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW, read by parse_window and raised to MIN_COMPACT_WINDOW;
+    autoCompactWindow, read by parse_setting, in `cwd`'s .claude/settings.local.json, then
+    .claude/settings.json; then in the user settings file, settings.json in CLAUDE_CONFIG_DIR where
+    that is set ("CLAUDE_CONFIG_DIR settings"), otherwise in .claude under HOME ("user settings"),
+    as lib/harness/claude.sh locates it. Within each file, a per-model value for `model`, the
+    session's model id, comes first, and keeps the file's source; with no model none is read. Then
+    DEFAULT_COMPACT_WINDOW, "default", when `full` is at least LONG_WINDOW; otherwise `full`
+    itself, "full window". Between the settings and the default, the largest automatic compaction in
+    `transcript`, "transcript", from _compaction_window. The result is never above a full window a
+    tool event reported, or one remembered from it, nor above LONG_WINDOW; a capped value keeps its
+    source, except for a compaction above `full`. Where `full` is known, the compaction was not made
+    within it, so it gives `full`, "full window", and compaction_point takes the buffer off. Where
+    `full` is `guessed`, by window_for, a compaction above it proves the window is larger, so it
+    keeps "transcript", capped at LONG_WINDOW instead.
+    `transcript` and `cwd` name the session's transcript and project, and None for either means
+    nothing is read from it: the current directory is never guessed in its place.
+    """
+    found = parse_window(os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW"))
+    if found:
+        return min(max(found, MIN_COMPACT_WINDOW), full), "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+    for path, source in _settings_files(cwd):
+        found = _settings_window(path, model)
+        if found:
+            return min(found, full), source
+    found = _compaction_window(transcript, session) if transcript else None
+    if found:
+        if guessed:
+            return min(found, LONG_WINDOW), "transcript"
+        return (found, "transcript") if found <= full else (full, "full window")
+    if full >= LONG_WINDOW:
+        return DEFAULT_COMPACT_WINDOW, "default"
+    return full, "full window"
+
+
+def compaction_point(window, source):
+    """The token count at which Claude Code compacts, for compact_window's (window, source).
+
+    The window less COMPACT_BUFFER, except a "transcript" window: a recorded compaction's preTokens
+    is already the point. A window of COMPACT_BUFFER or less is returned as it is, so the point is
+    never zero or below, against which no session would ever be warned.
+    """
+    if source == "transcript" or window <= COMPACT_BUFFER:
+        return window
+    return window - COMPACT_BUFFER
 
 
 def _text_of(content):
@@ -315,7 +578,8 @@ def render_handoff(path, session_id, tokens, window):
         "| | |",
         "|---|---|",
         "| Session | `%s` |" % (session_id or "unknown"),
-        "| Context at handoff | %s of %s tokens, %s%% |" % (f"{tokens:,}", f"{window:,}", pct),
+        "| Context at handoff | %s of %s tokens, %s%% of the point where the session compacts |"
+        % (f"{tokens:,}", f"{window:,}", pct),
         "",
         "## What was asked",
         "",
@@ -422,12 +686,44 @@ def _thresholds(profile):
         pick("KEEL_CONTEXT_STOP", "context_stop_pct", STOP_PCT)
 
 
-def _cached_measure(path, session_id, configured=None):
-    """(tokens, window, pct), from a recent cache where one exists."""
+def _read_window(path):
+    """The full window remembered in `path`, or None when it holds no positive integer."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            found = _positive_int(fh.read().strip())
+    except (OSError, ValueError):
+        return None
+    return min(found, LONG_WINDOW) if found else None
+
+
+def _cached_measure(path, session_id, configured=None, cwd=None, event_window=None):
+    """(tokens, window, pct), from a recent cache where one exists.
+
+    The window is the point where compaction fires, compaction_point of compact_window's answer,
+    worked out only on a cache miss so an ordinary turn reads nothing new. KEEL_CONTEXT_WINDOW,
+    where set, is the window as it stands.
+
+    The full window is `event_window`, the event's context_window_size, where that is a positive
+    int, bounded by LONG_WINDOW. It is remembered in the session's `window` state file, so an event
+    carrying none uses the last one reported; with neither, window_for gives it. An event window
+    that differs from the remembered one is measured afresh, so a cached window from before it is
+    not used.
+    """
     # _state_path keeps a session id from naming a file outside the state directory.
     cache = _state_path(session_id, "measure")
+    remember = _state_path(session_id, "window")
+    full = None
+    if isinstance(event_window, int) and not isinstance(event_window, bool) and event_window > 0:
+        full = min(event_window, LONG_WINDOW)
+    fresh = bool(full and remember and full != _read_window(remember))
+    if fresh:
+        try:
+            with open(remember, "w", encoding="utf-8") as fh:
+                fh.write("%d" % full)
+        except OSError:
+            pass
     now = int(time.time())
-    if cache and os.path.exists(cache):
+    if cache and not fresh and os.path.exists(cache):
         try:
             with open(cache, encoding="utf-8") as fh:
                 ts, tok, win = (int(x) for x in fh.read().split())
@@ -436,7 +732,12 @@ def _cached_measure(path, session_id, configured=None):
         except (OSError, ValueError):
             pass
     tokens, model = _measure_parts(path)
+    if full is None and remember:
+        full = _read_window(remember)
     window = window_for(model, observed=tokens, configured=configured)
+    if _env_window() is None:
+        window = compaction_point(*compact_window(full or window, path, cwd, session_id, model,
+                                                  guessed=not full))
     if cache:
         try:
             with open(cache, "w", encoding="utf-8") as fh:
@@ -512,8 +813,11 @@ def hook():
             "keel context-watch: transcript format not recognised, watchdog inactive\n")
         return 0
 
+    cw = ev.get("context_window")
     tokens, window, pct = _cached_measure(
-        transcript, session, configured=(profile.get("gates") or {}).get("context_window"))
+        transcript, session, configured=(profile.get("gates") or {}).get("context_window"),
+        cwd=ev.get("cwd") or None,
+        event_window=cw.get("context_window_size") if isinstance(cw, dict) else None)
     if not tokens:
         return 0
 
@@ -675,7 +979,8 @@ def _stop_marker(session, active):
 
 def _warn_text(pct, stop_at, handoff):
     return (
-        "Context is at %d%% of this session's window. At %d%% keel will pause the session.\n"
+        "Context is at %d%% of the point where this session compacts. At %d%% keel will pause the "
+        "session.\n"
         "Prefer finishing the current step over starting a new one, and delegate wide reading to a "
         "subagent so its tokens land in a context that is discarded rather than this one.\n"
         "Nothing is required yet. The handoff, when it is needed, goes to %s."
@@ -690,7 +995,8 @@ def _stop_text(pct, tokens, window, handoff, session):
             "     `session: %s`, which is how compaction knows the file is this session's.\n"
             % session) if session else ".\n"
     return (
-        "PAUSE. Context is at %d%% (%s of %s tokens), past the keel stop threshold.\n"
+        "PAUSE. Context is at %d%% (%s of %s tokens, the point where this session compacts), past\n"
+        "the keel stop threshold.\n"
         "\n"
         "In an ordinary session, do these, in order, and nothing else:\n"
         "  1. Write or refresh %s: what is done, what is not, the next concrete step, any\n"
@@ -724,6 +1030,17 @@ def main(argv):
     if len(argv) < 3:
         return 2
     cmd, path = argv[1], argv[2]
+    if cmd == "compact-window":
+        # For keel doctor: `path` is a project, not a transcript, and no session is named, so the
+        # window is the one a 1M session would compact at before its own compactions are seen. The
+        # line is `<window> <point> <source>`, the point where compaction fires within the window.
+        found, source = compact_window(LONG_WINDOW, cwd=path)
+        print("%d %d %s" % (found, compaction_point(found, source), source))
+        # Then each per-model value it can read, which applies only to a session on that model.
+        for file, source in _settings_files(path):
+            for key, value in _model_settings(_read_settings(file)):
+                print("model %s %d %s" % (key, value, source))
+        return 0
     tokens, model = _measure_parts(path)
     # The project is passed, never guessed. These two commands are handed a transcript and nothing
     # else, and a transcript does not say which project it belongs to. Inferring it from the current
@@ -732,9 +1049,11 @@ def main(argv):
     # came back as 10% of 1M rather than 50% of 200k. The hook does not have this problem because
     # Claude Code hands it the session's own cwd.
     #
-    # With no project named, the window comes from the transcript alone. That is the conservative
-    # answer and the one observation corrects upward, so the failure mode is an early warning rather
-    # than a session that is never warned at all.
+    # With no project named, the full window comes from the transcript alone. That is the
+    # conservative answer and the one observation corrects upward, so the failure mode is an early
+    # warning rather than a session that is never warned at all. The thresholds are taken of the
+    # measurement window, as the hook's are: compaction_point of compact_window of the full window,
+    # reading no project settings where no project is named.
     project = None
     if cmd == "measure" and len(argv) > 3:
         project = argv[3]
@@ -744,6 +1063,9 @@ def main(argv):
     if project:
         configured = (_profile(project).get("gates") or {}).get("context_window")
     window = window_for(model, observed=tokens, configured=configured)
+    if _env_window() is None:
+        window = compaction_point(*compact_window(window, path, cwd=project, model=model,
+                                                  guessed=True))
     if cmd == "measure":
         pct = int(100 * tokens / window) if window else 0
         print("%d %d %d %s" % (tokens, window, pct, model or "unknown"))

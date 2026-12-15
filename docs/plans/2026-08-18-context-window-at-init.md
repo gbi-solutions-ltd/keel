@@ -75,7 +75,7 @@ difference between the plan and what happened.
 - Test: `tests/test-context-watch.sh`
 
 **Interfaces:**
-- Consumes: `LONG_WINDOW` and `DEFAULT_WINDOW` (`lib/context_watch.py:28-29`), unchanged
+- Consumes: `LONG_WINDOW` and `DEFAULT_WINDOW` (`lib/context_watch.py#DEFAULT_WINDOW = 200_000`), unchanged
 - Produces: `_positive_int(value)`, a module-level helper returning a positive `int` or `None`.
   Tasks 2 and 3 use it. `window_for(model, observed=0, configured=None)` keeps its signature.
 
@@ -226,7 +226,7 @@ raise it, which is what makes keel init writing a conservative value safe."
 - Test: `tests/test-context-watch.sh`
 
 **Interfaces:**
-- Consumes: `_positive_int` and `LONG_WINDOW`, from task 1 and `lib/context_watch.py:28`
+- Consumes: `_positive_int` and `LONG_WINDOW`, from task 1 and `lib/context_watch.py#LONG_WINDOW = 1_000_000`
 - Produces: nothing new. Two lines of `window_for` change
 
 **Done when:** `tests/test-context-watch.sh` passes and `tests/run-tests.sh` is green.

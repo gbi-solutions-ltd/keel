@@ -244,7 +244,7 @@ lint command passes.
 - [x] **Step 2.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 4 in `tests/test-keel-3.sh`, beside the existing case at
-`tests/test-keel-3.sh:385`: run it and watch them fail because no `outputStyle` is written. Then
+`tests/test-keel-3.sh#A mature repo already has both files`: run it and watch them fail because no `outputStyle` is written. Then
 change both writers, add behaviour 5's row, regenerate `docs/harness-support.md`, and make the doc
 edits in behaviour 6 and
 `docs/05-token-and-memory-design.md#ships with the plugin and costs zero against these budgets`.

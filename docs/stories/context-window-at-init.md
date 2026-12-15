@@ -76,7 +76,7 @@ Scenario: a small session is still not promoted
 **Notes:** `window_for` returns the configured value at `lib/context_watch.py#def window_for(`,
 before reaching the observation correction at `:149-150`, which is why this is `fix` and not
 `build`. The last scenario is the guard the existing suite already has for the unconfigured path
-(`tests/test-context-watch.sh:80-83`), restated for the configured one, because a floor implemented
+(`tests/test-context-watch.sh#a session inside the default window is not promoted`), restated for the configured one, because a floor implemented
 as "always promote" would silently stop protecting ordinary sessions.
 
 ### S-02 No window above one million is ever reported
@@ -121,7 +121,7 @@ Scenario: the bound is the same constant the observed path uses
 
 **Notes:** 1,000,000 is the largest context window any current Claude model offers, verified
 2026-08-18 (`CON-06`). It is already the highest value observation can promote to
-(`lib/context_watch.py:28`, reached at `:148-150`), so this adds no ceiling the observed path did
+(`lib/context_watch.py#LONG_WINDOW = 1_000_000`, reached at `:148-150`), so this adds no ceiling the observed path did
 not have. The last scenario is what keeps a future larger model a one-line change. The second
 scenario is the one to challenge at review: it applies the bound to the environment variable, per
 assumption `A8`.
@@ -163,8 +163,8 @@ Scenario: the existing override case is unchanged
   And the reported occupancy is 20 percent
 ```
 
-**Notes:** the third scenario is `tests/test-context-watch.sh:86-88` unchanged, and it must keep
-passing without modification. The first scenario is the one that distinguishes this design from the
+**Notes:** the third scenario is `tests/test-context-watch.sh#an explicit window setting wins over both`
+unchanged, and it must keep passing without modification. The first scenario is the one that distinguishes this design from the
 alternative where both sources are floors: it is currently untested, and it is the behaviour the
 test suite itself depends on.
 
@@ -197,7 +197,7 @@ Scenario: the existing suite is untouched
 ```
 
 **Notes:** `window_for` already receives `configured` and `observed` as arguments
-(`lib/context_watch.py:120`). NFR-04 was verified by inspection on 2026-08-18 before the PRD was
+(`lib/context_watch.py#def window_for(model, observed=0, configured=None)`). NFR-04 was verified by inspection on 2026-08-18 before the PRD was
 written: every configured value in the existing suite exceeds its fixture's occupancy. This story
 turns that inspection into a run.
 

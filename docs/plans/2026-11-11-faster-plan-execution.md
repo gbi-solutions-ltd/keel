@@ -232,10 +232,12 @@ passes, with `git commit -m "fix(done-guard): ignore edits outside the repositor
    threshold the prompt hook's output contains `execute-plan`, `keel plan status` and `carry on`.
 2. The ordinary path is unchanged. Example: the same output still contains `PAUSE`,
    `.keel/handoff.md`, `/clear` and `Stop.` (the existing case at
-   `tests/test-context-watch.sh:310` still passes).
+   `tests/test-context-watch.sh#past the stop threshold the prompt hook demands a handoff` still
+   passes).
 3. The release is unchanged: once the handoff is newer than the stop marker, a non-allowed tool is
    let through (`lib/context_watch.py:513-520`). Example: the existing release case at
-   `tests/test-context-watch.sh:336-341` still passes; no new case.
+   `tests/test-context-watch.sh#with the handoff written, tool calls are allowed again` still
+   passes; no new case.
 4. PreCompact keeps a handoff the session wrote: when the stop marker exists and the handoff is
    newer than it, PreCompact leaves the file as it is instead of rewriting it with the mechanical
    render (`lib/context_watch.py:484-489`). With no stop marker, or a handoff older than it,
@@ -246,7 +248,7 @@ passes, with `git commit -m "fix(done-guard): ignore edits outside the repositor
    branch and the kept handoff where it describes the stop ending with `/clear`, and
    `skills/execute-plan/references/delivery.md:54` no longer says a context-watch block always
    stops. Any citation into `lib/context_watch.py` the edit shifts is repaired, including
-   `lib/context_watch.py:459` in `templates/profile.schema.json` and the regenerated
+   `lib/context_watch.py#get("context_watch") is False` in `templates/profile.schema.json` and the regenerated
    `docs/profile-keys.md`. Example: `grep -n 'carry on' docs/05-token-and-memory-design.md
    skills/execute-plan/references/delivery.md` prints a line from each.
 
@@ -738,7 +740,8 @@ the failed-removal line is not shown in a session.
    removal fails, PreCompact's stderr contains `keel context-watch` and `stop marker`, and its exit
    code is 0.
 3. The ordinary stop text and the existing cases are unchanged. Example: the existing cases at
-   `tests/test-context-watch.sh:310` and `:336-341` still pass.
+   `tests/test-context-watch.sh#past the stop threshold the prompt hook demands a handoff` and
+   `tests/test-context-watch.sh#with the handoff written, tool calls are allowed again` still pass.
 4. Any citation into `lib/context_watch.py` or `tests/test-context-watch.sh` the edit shifts is
    repaired, wherever it lives outside `docs/plans/`. Example: `tests/test-validate-citations.sh`
    and `tests/test-harness-claims.sh` pass.

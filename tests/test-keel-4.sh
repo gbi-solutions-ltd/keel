@@ -806,6 +806,144 @@ case "$out" in *"not enabled: typescript-lsp"*) ok "a plugin missing from every 
   *) bad "plugin scope" "the scope fix silenced a genuinely missing plugin" ;; esac
 rm -rf "$pu"
 
+# A settings file that is not a regular file is passed over, and the others are still read. A FIFO
+# nothing writes to blocks its open for ever, so doctor runs under a limit, its output to a file:
+# timeout, or gtimeout, or perl's alarm, as tests/test-plan.sh's rk_timed takes it. A reader left
+# blocked when the limit fires is released by opening the FIFO for writing, so nothing outlives the
+# case. init runs first, on a regular file, since init reads the settings too.
+pq="$(fixture node-ts)"
+mkdir -p "$pq/.claude" "$pq/userconf" "$pq/home" "$pq/tmp"
+printf '{\n  "permissions": { "allow": ["Bash(ls:*)"] }\n}\n' > "$pq/.claude/settings.json"
+printf '{ "enabledPlugins": { "keel@gbi": true } }\n' > "$pq/userconf/settings.json"
+( cd "$pq" && "$KEEL" init -y >/dev/null 2>&1 )
+rm -f "$pq/.claude/settings.json"
+mkfifo "$pq/.claude/settings.json"
+if command -v timeout >/dev/null 2>&1; then pq_lim=(timeout 60)
+elif command -v gtimeout >/dev/null 2>&1; then pq_lim=(gtimeout 60)
+else pq_lim=(perl -e 'alarm 60; exec @ARGV or die "exec: $!"'); fi
+( cd "$pq" && "${pq_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW \
+    CLAUDE_CONFIG_DIR="$pq/userconf" HOME="$pq/home" TMPDIR="$pq/tmp" "$KEEL" doctor \
+    > "$pq/doctor.out" 2>&1 ); rc=$?
+python3 -c 'import os, sys
+try:
+    os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_NONBLOCK))
+except OSError:
+    pass' "$pq/.claude/settings.json"
+out="$(cat "$pq/doctor.out")"
+case "$rc|$out" in 124\|*|142\|*) bad "settings reader" "doctor did not finish with a FIFO for its settings file: exit $rc" ;;
+  *"not enabled: keel@gbi"*) bad "settings reader" "doctor stopped reading the user scope beside a FIFO" ;;
+  *"not enabled: typescript-lsp"*) ok "doctor passes over a settings file that is a FIFO and reads the others" ;;
+  *) bad "settings reader" "doctor reported no plugin beside a FIFO: exit $rc, $out" ;; esac
+
+# The same FIFO with a writer that has filled it, enabling typescript-lsp. With no writer, as above,
+# the read finds nothing and the JSON fails, so the regular-file rule is not what passes it over.
+# Here the writer opens the FIFO for reading and writing, so the JSON waits in it before doctor
+# opens it, and only the rule refuses it. The writer is released when the case ends, and exits by
+# itself after 90 seconds besides.
+python3 -c 'import os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR)
+os.write(fd, b"{\"enabledPlugins\": {\"typescript-lsp@claude-plugins-official\": true}}")
+open(sys.argv[2], "w").close()
+time.sleep(90)' "$pq/.claude/settings.json" "$pq/filled" &
+pq_writer=$!
+n=0; while [ ! -e "$pq/filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+( cd "$pq" && "${pq_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW \
+    CLAUDE_CONFIG_DIR="$pq/userconf" HOME="$pq/home" TMPDIR="$pq/tmp" "$KEEL" doctor \
+    > "$pq/doctor.out" 2>&1 ); rc=$?
+kill "$pq_writer" 2>/dev/null; wait "$pq_writer" 2>/dev/null
+out="$(cat "$pq/doctor.out")"
+case "$rc|$out" in 124\|*|142\|*) bad "settings reader" "doctor did not finish with a filled FIFO: exit $rc" ;;
+  *"not enabled: typescript-lsp"*) [ -e "$pq/filled" ] \
+      && ok "doctor counts no plugin a filled FIFO for its settings file enables" \
+      || bad "settings reader" "the writer never filled the FIFO" ;;
+  *) bad "settings reader" "doctor counted a plugin a filled FIFO enables: exit $rc, $out" ;; esac
+
+# Each guard alone. The path check, the non-blocking open and the descriptor check each cover for
+# the others above, so dropping any one of them passes those cases. A sitecustomize.py on
+# PYTHONPATH, set on the doctor command alone, reaches the python doctor starts: in mode stat,
+# os.stat reports the FIFO as a regular file, as a path swapped between the check and the open
+# would, so an open that blocks hangs on the unwritten FIFO and a reader without the descriptor
+# check counts what a filled one enables; in mode spy, each os.open of the FIFO is logged, and the
+# path check must refuse it before any open.
+mkdir -p "$pq/site"
+cat > "$pq/site/sitecustomize.py" <<'PY'
+import os, stat
+_fifo = os.environ.get("KEEL_TEST_FIFO")
+if _fifo:
+    _fifo = os.path.realpath(_fifo)
+    _real_stat, _real_open = os.stat, os.open
+    def _is_fifo(p):
+        try:
+            return os.path.realpath(os.fsdecode(p)) == _fifo
+        except (TypeError, ValueError):
+            return False
+    if os.environ.get("KEEL_TEST_FIFO_MODE") == "stat":
+        def _stat(p, *a, **k):
+            st = _real_stat(p, *a, **k)
+            return os.stat_result((stat.S_IFREG | 0o644,) + tuple(st)[1:]) if _is_fifo(p) else st
+        os.stat = _stat
+    else:
+        def _open(p, *a, **k):
+            if _is_fifo(p):
+                with open(os.environ["KEEL_TEST_FIFO_LOG"], "a") as log:
+                    log.write("opened\n")
+            return _real_open(p, *a, **k)
+        os.open = _open
+PY
+# pq_guard <mode>: doctor in $pq under the limit and the sitecustomize mode, output in doctor.out,
+# then any reader left blocked is released.
+pq_guard() {
+    ( cd "$pq" && "${pq_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW \
+        CLAUDE_CONFIG_DIR="$pq/userconf" HOME="$pq/home" TMPDIR="$pq/tmp" PYTHONPATH="$pq/site" \
+        KEEL_TEST_FIFO="$pq/.claude/settings.json" KEEL_TEST_FIFO_MODE="$1" \
+        KEEL_TEST_FIFO_LOG="$pq/opened" "$KEEL" doctor > "$pq/doctor.out" 2>&1 ); rc=$?
+    python3 -c 'import os, sys
+try:
+    os.close(os.open(sys.argv[1], os.O_WRONLY | os.O_NONBLOCK))
+except OSError:
+    pass' "$pq/.claude/settings.json"
+    out="$(cat "$pq/doctor.out")"
+}
+pq_guard stat
+case "$rc|$out" in 124\|*|142\|*) bad "settings reader" "doctor hung on an unwritten FIFO the path check misses: exit $rc" ;;
+  *"not enabled: keel@gbi"*) bad "settings reader" "doctor stopped reading the user scope beside a FIFO stat calls regular" ;;
+  *"not enabled: typescript-lsp"*) ok "doctor opens an unwritten FIFO the path check misses without blocking" ;;
+  *) bad "settings reader" "doctor reported no plugin beside a FIFO stat calls regular: exit $rc, $out" ;; esac
+rm -f "$pq/filled"
+python3 -c 'import os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR)
+os.write(fd, b"{\"enabledPlugins\": {\"typescript-lsp@claude-plugins-official\": true}}")
+open(sys.argv[2], "w").close()
+time.sleep(90)' "$pq/.claude/settings.json" "$pq/filled" &
+pq_writer=$!
+n=0; while [ ! -e "$pq/filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+pq_guard stat
+kill "$pq_writer" 2>/dev/null; wait "$pq_writer" 2>/dev/null
+case "$rc|$out" in 124\|*|142\|*) bad "settings reader" "doctor did not finish with a filled FIFO stat calls regular: exit $rc" ;;
+  *"not enabled: typescript-lsp"*) [ -e "$pq/filled" ] \
+      && ok "doctor counts no plugin a filled FIFO the path check misses enables" \
+      || bad "settings reader" "the writer never filled the FIFO" ;;
+  *) bad "settings reader" "doctor counted a plugin a filled FIFO stat calls regular enables: exit $rc, $out" ;; esac
+rm -f "$pq/opened"
+pq_guard spy
+case "$rc" in 124|142) bad "settings reader" "doctor did not finish with a FIFO under the open spy: exit $rc" ;;
+  *) [ ! -e "$pq/opened" ] && ok "doctor refuses a settings file that is a FIFO before opening it" \
+       || bad "settings reader" "doctor opened a settings file that is a FIFO" ;; esac
+
+# Only a settings file of at most 1 MiB is read. One byte over, valid JSON throughout and enabling
+# typescript-lsp, so only the size can pass it over.
+rm -f "$pq/.claude/settings.json"
+python3 -c 'import json, sys
+body = {"enabledPlugins": {"typescript-lsp@claude-plugins-official": True}, "pad": ""}
+body["pad"] = "p" * (1048576 - len(json.dumps(body)) + 1)
+sys.stdout.write(json.dumps(body))' > "$pq/.claude/settings.json"
+out="$( cd "$pq" && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW \
+    CLAUDE_CONFIG_DIR="$pq/userconf" HOME="$pq/home" TMPDIR="$pq/tmp" "$KEEL" doctor 2>&1 )"
+case "$(wc -c < "$pq/.claude/settings.json" | tr -d ' ')|$out" in
+  1048577\|*"not enabled: typescript-lsp"*) ok "doctor counts no plugin a settings file over 1 MiB enables" ;;
+  *) bad "settings reader" "doctor read a settings file of 1 MiB and a byte: $(printf '%s\n' "$out" | grep -i plugin)" ;; esac
+rm -rf "$pq"
+
 # plugins.excluded was declared so a project had somewhere to record the decision, and nothing
 # honoured it, so a plugin a team had deliberately rejected was recommended to them on every
 # doctor run. The recommended list wins nothing here: excluded is the later decision.

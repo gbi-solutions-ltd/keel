@@ -61,7 +61,7 @@ would be promising a thing the harness does not offer.
 front of the request is byte-identical... No date, no branch, no git status, no counter, no reading
 of any file that changes. One volatile byte here costs the cache on every request in every session."
 `.keel/handoff.md` is the single most volatile file keel writes, rewritten on every stop and every
-compact, and `render_handoff` (`lib/context_watch.py:200-235`) emits up to five trimmed prompts and
+compact, and `render_handoff` (`lib/context_watch.py#def render_handoff`) emits up to five trimmed prompts and
 thirty file paths, roughly 1,300 tokens. Reading its contents into the always-loaded prefix would be
 the exact thing the hook forbids, at about thirty times the cost of the rule it already carries.
 
@@ -103,7 +103,7 @@ costed together or the second one to land fails the build.
 
 | Assumption | True if | How we would know | Checked? |
 |---|---|---|---|
-| Observation only ever proves the window is **larger** | A floor can never be wrong in the dangerous direction | Stated at `lib/context_watch.py:220-222` and it follows from the API refusing oversized requests | Yes |
+| Observation only ever proves the window is **larger** | A floor can never be wrong in the dangerous direction | Stated at `lib/context_watch.py#Occupancy above a tier is` and it follows from the API refusing oversized requests | Yes |
 | 200,000 is the right default to write | Most sessions are not 1M | True of the default model tier. This session is `[1m]`, and so is this repository's setting | Partly, and the floor change makes being wrong cheap |
 | A pointer at session start is enough to resume | The model reads the file when told it exists | Nobody has tried it. It is one line and easily tested | **No** |
 | The handoff is fresh when the pointer fires | The file relates to the work about to resume | Not guaranteed. A handoff from last week's task would misdirect a new session | **No, and it is the main risk of piece three** |
@@ -115,7 +115,7 @@ costed together or the second one to land fails the build.
 | Finding | Evidence | What it means for the idea |
 |---|---|---|
 | A configured window defeats the upward correction | `lib/context_watch.py#def window_for(` returns before `:149-150` | The idea as stated is harmful without the floor change. This inverts the build order |
-| The correction exists because of a real 401,247-token session | `lib/context_watch.py:121-127` | The failure mode is not hypothetical; it was found against a real transcript |
+| The correction exists because of a real 401,247-token session | `lib/context_watch.py#401,247 tokens` | The failure mode is not hypothetical; it was found against a real transcript |
 | init never writes `gates.context_window` | `bin/keel:364` | The gap is real and the fix is one field |
 | The schema already declares it | `templates/profile.schema.json:287` | No schema version bump, no drift report on existing profiles |
 | doctor exists to nag about it | `bin/keel:1411` | The nudge is a workaround for the missing write and could be simplified afterwards |
@@ -123,9 +123,9 @@ costed together or the second one to land fails the build.
 | SessionStart already fires on `clear` | `hooks/hooks.json`, matcher `startup|clear|compact` | The hook that would carry the pointer already runs at exactly the right moment |
 | `hooks/session-start` never reads the handoff | No `handoff` match anywhere in the file | This is the actual gap, and it is small |
 | The hook forbids reading volatile files, with one bounded exception | `hooks/session-start:4-14` | A pointer is permissible under the stated bound; the contents are not |
-| The handoff is roughly 1,300 tokens | `lib/context_watch.py:200-235`: 5 prompts at 300 chars, 30 paths | Far too large for the cached prefix |
+| The handoff is roughly 1,300 tokens | `lib/context_watch.py#def render_handoff`: 5 prompts at 300 chars, 30 paths | Far too large for the cached prefix |
 | The hook is at 356 of a 400 ceiling | Measured 2026-08-18; `tests/validate-skills.sh:284-285` | ~44 tokens for this and `plain-language-chat.md` combined |
-| Write, Edit and Read stay allowed at the stop | `lib/context_watch.py:260-263` | The session can always write its handoff. No deadlock to design around |
+| Write, Edit and Read stay allowed at the stop | `lib/context_watch.py#ALWAYS_ALLOWED = {"Write", "Edit"` | The session can always write its handoff. No deadlock to design around |
 | The handoff is git-ignored and doctor enforces it | `bin/keel#if repo_ignores .keel/handoff.md; then` | Nothing here risks committing session state |
 
 ## Open questions

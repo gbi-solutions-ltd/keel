@@ -43,7 +43,7 @@ settings_report_load() {
     # the rest of this file and reports the parse error hundreds of lines away. shellcheck does not
     # see it. json_load one file up carries the same warning for the same reason.
     SETTINGS_REPORT="$(KEEL_HERE="$HERE" python3 - <<'PY' 2>/dev/null
-import json, os, glob
+import json, os, glob, stat
 # Every scope Claude Code merges, in its order. Project scope
 # alone was harmless while the fallback list was three plugins nobody enables per project. Once init
 # wrote keel@gbi into plugins.recommended it was not: keel is normally enabled at user scope, so
@@ -55,10 +55,22 @@ import json, os, glob
 # this.
 dirs = [d for d in (os.environ.get("CLAUDE_CONFIG_DIR"), os.path.expanduser("~/.claude")) if d]
 # Later files win, which is the order Claude Code merges them in.
+#
+# Only a regular file of at most 1 MiB is read, as _read_settings in lib/context_watch.py reads
+# them: a FIFO nothing writes to blocks its open for ever, and a link to /dev/zero never ends, so
+# either would hang doctor. The path is checked, then the descriptor opened without blocking.
 merged = {}
 for p in [os.path.join(d, "settings.json") for d in dirs] + [".claude/settings.json", ".claude/settings.local.json"]:
     try:
-        merged.update(json.load(open(p)).get("enabledPlugins", {}))
+        if not stat.S_ISREG(os.stat(p).st_mode):
+            continue
+        with os.fdopen(os.open(p, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)), "rb") as fh:
+            if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+                continue
+            data = fh.read(1048577)
+        if len(data) > 1048576:
+            continue
+        merged.update(json.loads(data.decode("utf-8")).get("enabledPlugins", {}))
     except Exception:
         pass
 enabled_full = {k for k, v in merged.items() if v}
@@ -489,7 +501,9 @@ harness_doctor_findings() {
 # it, and feature-dev being present may be a deliberate choice. Specified in docs/04 and found
 # unwritten by a sweep of the plan against the repository.
 _claude_doctor_plugins() {
-    [ -f .claude/settings.json ] && have_python || return 0
+    # -e, not -f: a settings file that is not a regular file, a FIFO say, is passed over by
+    # settings_report_load, and the plugins the other files enable are still reported.
+    [ -e .claude/settings.json ] && have_python || return 0
     local line
     while IFS= read -r line; do
         [ -n "$line" ] || continue
