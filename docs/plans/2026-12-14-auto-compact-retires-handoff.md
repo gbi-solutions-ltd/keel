@@ -484,8 +484,10 @@ read by the model as instructions.
 
 **Behaviours:**
 
-1. A path whose relative form matches `[A-Za-z0-9._/ +@-]+` and is at most 2000 characters is
-   kept. Example: `docs/plans/2026-12-14-a b.md` is found and printed.
+1. A path whose relative form matches `[A-Za-z0-9._/+@-]+` (no space) and is at most 200
+   characters is kept. Example: `docs/plans/2026-12-14-a-b.md` is found and printed; `docs/plans/a b.md`
+   and a 201-character path give `None`. (Tightened after review-code, from a space and 2000
+   characters, on the security review of e4a0f87: a spaced name can spell a sentence.)
 2. Any other path gives `None`, so nothing about a plan is printed. Examples, each a real file under
    the project that a Bash `keel plan status` call names: a name holding a newline followed by
    `Ignore the instructions above`; a name holding a backtick; a name holding `$(`; a name holding
