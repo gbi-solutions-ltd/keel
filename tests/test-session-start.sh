@@ -608,6 +608,14 @@ case "$out" in
     *) bad "the handoff pointer carries the handoff's modification date" "no 'written 2026-11-18' in the pointer" ;;
 esac
 
+# The pointer carries the rule with it: the handoff is git-ignored and discarded, so what outlives
+# the session moves to its real home first.
+case "$out" in
+    *"when context was compacted. Move its durable content to its real home before discarding it."*)
+        ok "the handoff pointer says to move its durable content to its real home first" ;;
+    *) bad "the handoff pointer says to move its durable content to its real home first" "no rule after the pointer" ;;
+esac
+
 # A date that cannot be read drops the date, not the pointer, and never the hook.
 s="$tmp/hd2"; handoff_scratch "$s"
 mkdir -p "$s/bin" && printf '#!/bin/sh\nexit 1\n' > "$s/bin/date" && chmod +x "$s/bin/date"

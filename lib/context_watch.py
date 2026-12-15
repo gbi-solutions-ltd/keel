@@ -18,7 +18,7 @@ files, which is the opposite of what delegation does.
 All I/O is here: it reads the transcript, profile, Claude Code's settings files, enable marker and
 handoff, writes the handoff, reads and writes the .measure, .stop, .window, .compact, .mode and
 .warned state files. The enable command writes the project's .claude/settings.local.json and the enable marker.
-No network; two commands, `ps` for the process's start and `bin/keel plan status` at PreCompact.
+No network; two commands, `ps` for the process's start and `bin/keel plan status` at PreCompact and SessionStart.
 """
 
 import json
@@ -842,6 +842,11 @@ def _summary_text(plan):
     return "\n".join(lines)
 
 
+def _resume_text(path):
+    return ("Context was compacted during a run of the plan %s. The plan file holds its place: run "
+            "`keel plan status %s` and resume from its `next:` line." % (path, path))
+
+
 def _emit(payload):
     print(json.dumps(payload))
 
@@ -886,6 +891,9 @@ def hook():
     # this is what covers the rest, a stale or missing cache, without paying for either read.
     if event == "PreToolUse" and (ev.get("tool_name") or "") in ALWAYS_ALLOWED:
         return 0
+    # SessionStart has work only after compaction; any other source decides no mode and runs no ps.
+    if event == "SessionStart" and ev.get("source") != "compact":
+        return 0
 
     profile = _profile(cwd)
     if (profile.get("gates") or {}).get("context_watch") is False:
@@ -911,6 +919,20 @@ def hook():
     # Decided here, below the shortcuts above, so a Read never runs ps; and before measuring, since
     # the mode decides the window. The event's own cwd only: a guessed directory picks no marker.
     new_mode = _mode(session, ev.get("cwd") or None) == "new"
+
+    if event == "SessionStart":
+        # After compaction in the new mode, the plan run's place, which the summary may have lost,
+        # comes back from the plan file: its additionalContext is added to the compacted context.
+        # Above the measurement, since a transcript ending in a compact_boundary row measures 0.
+        # A plan whose place cannot be read is left out, as at PreCompact. No handoff is named.
+        plan = find_plan(transcript, cwd) if new_mode else None
+        if plan and plan[1]:
+            _emit({"hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": _resume_text(plan[0]),
+            }})
+        return 0
+
     cw = ev.get("context_window")
     tokens, window, pct = _cached_measure(
         transcript, session, configured=(profile.get("gates") or {}).get("context_window"),

@@ -3278,6 +3278,103 @@ out="$(nm_fire PreCompact "$pc" "$work/pc1.jsonl" "pc-old-$$" Bash "$full")"; rc
   || bad "old mode PreCompact" "exit $rc, output '$out', handoff $(ls "$pc/.keel")"
 rm -rf "$XDG_STATE_HOME/keel" "$pc" "$work/x.md"
 
+# ---- the new mode after compaction: the plan's place, no handoff ------------------
+
+# SessionStart with source `compact` reaches hooks/context-watch through its own registration. In
+# the new mode, after a plan run, it adds the plan and the command that gives its place; otherwise it
+# says nothing. A compacted transcript ends in a compact_boundary row, so it measures 0.
+#
+# ss_fire <project> <transcript> <session> <source> [extra json fields] [VAR=value...]: the hook
+# through hooks/context-watch, scoped as nm_fire is, its stderr to $work/nm.err.
+ss_fire() {
+    local p="$1" tr="$2" sess="$3" src="$4" extra="${5:-}"
+    shift 5 2>/dev/null || shift $#
+    printf '{"hook_event_name":"SessionStart","transcript_path":"%s","cwd":"%s","session_id":"%s","source":"%s"%s}' \
+      "$tr" "$p" "$sess" "$src" "$extra" \
+      | env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u CLAUDE_PLUGIN_ROOT HOME="$work/home" TMPDIR="$nmt" \
+          CLAUDE_CONFIG_DIR="$work/cfg" CLAUDE_PID=$$ "$@" "$HOOK" 2>"$work/nm.err"
+}
+# ss_tr <file> <row...>: pc_tr's transcript, then the compact_boundary row compaction leaves.
+ss_tr() {
+    local f="$1"; shift
+    pc_tr "$f" "$@"
+    printf '{"type":"system","subtype":"compact_boundary","isSidechain":false,"compactMetadata":{"trigger":"auto","preTokens":250000}}\n' >> "$f"
+}
+ss="$work/ss"
+mkdir -p "$ss/.claude" "$ss/.keel" "$ss/docs/plans"
+printf '{"docs_root":"docs/keel"}\n' > "$ss/.keel/profile.json"
+printf '{"autoCompactWindow": 300000}\n' > "$ss/.claude/settings.local.json"
+marker "$ss" "1 2.1.346"
+open_plan "$ss/docs/plans/b.md"
+printf '# Plan\n\n- [x] **Step 1.1: a**\n' > "$ss/docs/plans/done.md"
+printf '# Plan\n\nno step ids\n' > "$ss/docs/plans/nosteps.md"
+ss_tr "$work/ss1.jsonl" "$(bash_row 'keel plan tick docs/plans/b.md 3.1')"
+
+# Behaviour 1: a plan run in progress gets the plan and `keel plan status <plan>`, and no handoff.
+out="$(ss_fire "$ss" "$work/ss1.jsonl" "ss-b1-$$" compact)"; rc=$?
+text="$(ctx "$out")"
+event="$(printf '%s' "$out" | python3 -c 'import json, sys
+try:
+    print(json.load(sys.stdin)["hookSpecificOutput"]["hookEventName"])
+except Exception:
+    pass')"
+[ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && [ "$event" = SessionStart ] \
+  && printf '%s' "$text" | grep -q "docs/plans/b.md" \
+  && printf '%s' "$text" | grep -q "keel plan status docs/plans/b.md" \
+  && ! printf '%s' "$out" | grep -qi handoff && [ ! -e "$ss/.keel/handoff.md" ] \
+  && ok "new mode SessionStart compact: a plan run gets the plan and keel plan status, no handoff" \
+  || bad "new mode SessionStart plan" "exit $rc, err $(cat "$work/nm.err"), output: $out"
+
+# Behaviour 2: no plan, a finished plan, or one keel plan status cannot read: nothing.
+ss_none() {   # ss_none <name> <session> <source> <transcript> [extra] [VAR=value...]
+    local name="$1" sess="$2" src="$3" tr="$4" out rc; shift 4
+    out="$(ss_fire "$ss" "$tr" "$sess" "$src" "$@")"; rc=$?
+    [ "$rc" -eq 0 ] && [ -z "$out" ] && [ ! -s "$work/nm.err" ] && [ ! -e "$ss/.keel/handoff.md" ] \
+      && ok "SessionStart: $name emits nothing" \
+      || bad "SessionStart $name" "exit $rc, err $(cat "$work/nm.err"), output: $out"
+}
+ss_tr "$work/ss2.jsonl"
+ss_none "new mode compact with no plan call" "ss-none-$$" compact "$work/ss2.jsonl"
+ss_tr "$work/ss3.jsonl" "$(bash_row 'keel plan status docs/plans/done.md')"
+ss_none "new mode compact after a plan whose next is none" "ss-done-$$" compact "$work/ss3.jsonl"
+ss_tr "$work/ss4.jsonl" "$(bash_row 'keel plan status docs/plans/nosteps.md')"
+ss_none "new mode compact after a plan keel plan status cannot read" "ss-nosteps-$$" compact \
+  "$work/ss4.jsonl"
+
+# Behaviour 3: other sources, no source, a subagent, a switched-off project, and the old mode.
+for src in startup clear resume ""; do
+    ss_none "new mode source '${src}'" "ss-src$src-$$" "$src" "$work/ss1.jsonl"
+done
+ss_none "a subagent's compact" "ss-agent-$$" compact "$work/ss1.jsonl" \
+  ',"agent_type":"general-purpose","agent_id":"a1"'
+ss_none "KEEL_CONTEXT_HANDOFF=on (the old mode) on compact" "ss-on-$$" compact "$work/ss1.jsonl" \
+  "" KEEL_CONTEXT_HANDOFF=on
+printf '{"gates":{"context_watch":false}}\n' > "$ss/.keel/profile.json"
+ss_none "gates.context_watch false on compact" "ss-off-$$" compact "$work/ss1.jsonl"
+printf '{"docs_root":"docs/keel"}\n' > "$ss/.keel/profile.json"
+rm -rf "$XDG_STATE_HOME/keel"
+ss_none "the old mode (no marker) on compact" "ss-old-$$" compact "$work/ss1.jsonl"
+rm -rf "$ss"
+
+# Behaviour 4: the manifest registers context-watch on SessionStart `compact` and keeps every
+# registration it had; tests/test-harness-resolve.sh diffs it against the generator.
+got="$(python3 -I -c '
+import json, sys
+doc = json.load(open(sys.argv[1]))
+for event, groups in doc["hooks"].items():
+    for g in groups:
+        for h in g["hooks"]:
+            print("%s/%s/%s/%s" % (event, g.get("matcher", ""),
+                                   h["command"].rstrip("\"").rsplit("/", 1)[-1], h["timeout"]))
+' "$ROOT/hooks/hooks.json" 2>&1 | tr '\n' ' ')"
+want="SessionStart/startup|clear|compact/session-start/30 SessionStart/compact/context-watch/10 "
+want="${want}UserPromptSubmit//context-watch/10 PreToolUse//context-watch/10 "
+want="${want}PreToolUse/Bash/sensitive-guard/10 PreToolUse/Bash/review-guard/10 Stop//done-guard/10 "
+want="${want}SubagentStop//done-guard/10 PreCompact//context-watch/10 "
+[ "$got" = "$want" ] \
+  && ok "hooks.json adds context-watch on SessionStart compact and keeps every registration" \
+  || bad "hooks.json SessionStart compact" "got: $got"
+
 rm -rf "$work"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

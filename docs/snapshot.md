@@ -57,10 +57,10 @@ flowchart LR
     caps --> sg
 ```
 
-**Hook registration.** `hooks/hooks.json:3-95` registers SessionStart, UserPromptSubmit,
-<!-- keel:claim gate=context-watch harness=claude --> <!-- keel:claim gate=sensitive-guard harness=claude -->
-PreToolUse (all tools for context-watch, `Bash` only for sensitive-guard at hooks/hooks.json:43),
-Stop, SubagentStop and PreCompact. No PostToolUse hook is registered.
+**Hook registration.** `` hooks/hooks.json#"hooks": { `` registers SessionStart, UserPromptSubmit,
+<!-- keel:claim gate=context-watch harness=claude --> <!-- keel:claim gate=sensitive-guard harness=claude --> <!-- keel:claim gate=session-start harness=claude -->
+PreToolUse, Stop, SubagentStop and PreCompact: SessionStart runs session-start, and context-watch on
+`compact`; PreToolUse runs context-watch on all tools and sensitive-guard on `Bash` only, at `` hooks/hooks.json#"matcher": "Bash" ``. No PostToolUse hook is registered.
 
 <!-- keel:claim gate=done-guard harness=claude -->
 **Critical path: an agent claims done.** The Stop hook runs done-guard, which reads the turn's

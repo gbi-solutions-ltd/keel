@@ -12,6 +12,18 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/context-watch\"",
+            "shell": "bash",
+            "async": false,
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

@@ -405,13 +405,13 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 **Done when:** `tests/test-context-watch.sh`, `tests/test-session-start.sh`,
 `tests/test-harness-resolve.sh` and `tests/test-harness-claims.sh` pass.
 
-- [ ] **Step 7.1: Build it test first**
+- [x] **Step 7.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5 (expected before: FAIL, SessionStart gets no answer). Run the
 lint command, `python3 -m py_compile lib/context_watch.py` and `tests/validate-citations.sh`. Run no
 `tests/run-tests.sh`.
 
-- [ ] **Step 7.2: Hand over**
+- [x] **Step 7.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; equivalent survivor: the return 0 ending the SessionStart branch; the plan path content and length are task 9
 
 ```bash
 git add tests/generate-harness-artifacts.sh hooks/hooks.json lib/context_watch.py hooks/context-watch hooks/session-start docs/snapshot.md tests/test-context-watch.sh tests/test-session-start.sh
