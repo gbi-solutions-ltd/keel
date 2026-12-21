@@ -29,6 +29,7 @@ node S/quality-check.mjs --mockup <mockup>                     # accessibility, 
 node S/spill-check.mjs --mockup <mockup>                       # content wider than its box, 320 to 1920px
 node S/spill-check.mjs --mockup <mockup> --text 1.25           # again, with larger default text
 node S/spill-check.mjs --mockup <mockup> --locale pseudo       # again, text about 40% longer (project.i18n.expansionCheck); screens with steps are left out and listed
+node S/spill-check.mjs --mockup <mockup> --reload-each-width  # when a screen's layout is set by script at load: the same check, loaded afresh at each width
 node S/check-behaviours.mjs --mockup <mockup> --clock <iso> --seed <n>
 node S/visual-diff.mjs --mockup <mockup> --write-baseline <dir> --clock <iso> --seed <n> --tz <zone>  # first round
 node S/visual-diff.mjs --mockup <mockup> --baseline <dir> --clock <iso> --seed <n> --tz <zone>        # later rounds

@@ -333,7 +333,7 @@ report.
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/spill.test.mjs test/spill-text.test.mjs test/spill-args.test.mjs)`
 passes.
 
-- [ ] **Step 3.1: Build it test first**
+- [x] **Step 3.1: Build it test first** Note: behaviour 4 tests passed on arrival; implementer watched them fail by mutation after implementing; spill-check on the bench fixture 44.9s to 6.8s
 
 Follow `keel:tdd` for behaviours 2, 3 and 4. Write each test from its example, run it, and watch it
 fail, then implement behaviour 1.
@@ -344,7 +344,7 @@ output in your report.
 Run no `tests/run-tests.sh`. The coordinator runs it at checkpoints. No shell file changes, so
 there is no lint run; say so.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: red at tree c6ce429 tests/no-internal-leaks.sh
 
 ```bash
 git add lib/mockup-engine/scripts/spill-check.mjs lib/mockup-engine/scripts/lib/args.mjs \

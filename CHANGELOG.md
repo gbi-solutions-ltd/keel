@@ -24,6 +24,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   the check meant to catch it, and writes the times and catches to a JSON file; `--before` and
   `--after` compare two such files against a target of 25% of the time with no catch lost. A
   maintainer's tool: projects do not get a copy.
+- The mockup engine's `spill-check.mjs` loads each screen and state once, at the first width, and
+  resizes it through the widths, measuring two animation frames after each resize, instead of a
+  fresh load at each of the 13 widths: on a copy of the starter it takes 7s instead of 45s, with
+  the same rows. `--reload-each-width` loads afresh at each width, for a screen whose layout is
+  set by script at load. A line after the summary counts the page loads.
 
 ## 0.32.0 - 2026-12-15
 
