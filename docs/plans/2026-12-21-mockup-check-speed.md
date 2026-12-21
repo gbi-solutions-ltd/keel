@@ -24,6 +24,7 @@ today's time, and every planted defect is still caught.
 - The last task compares after with before on the same machine and writes no code.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Suite start:** red at 5f24aeb tests/no-internal-leaks.sh
 **Commits that ask:** none
 **Delivery:** hand-off
 **Concurrent batches:** none. Tasks 2, 3, 4 and 6 all change `lib/args.mjs`, every task depends on
