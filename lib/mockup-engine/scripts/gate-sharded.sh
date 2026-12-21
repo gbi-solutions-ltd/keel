@@ -17,7 +17,10 @@
 # which takes no pins; their --warnings also goes to the quality merge, which writes the report). Each shard starts its own server and Chromium; lower the shard counts or
 # DIFF_WORKERS if timings get flaky. SEQUENTIAL=1 runs each phase's shards one after another
 # instead of at once: on a loaded machine (load average well above the core count) parallel shards
-# time out, shards in sequence do not.
+# time out, shards in sequence do not. Each check also takes --workers 1, one case at a time inside
+# a shard: DIFF_WORKERS=1, and QUALITY_ARGS='--workers 1' when APP is unset (quality-check --app
+# runs one at a time already and refuses the flag). BEH_ARGS also go to the behaviours merge, which
+# refuses --workers, so check-behaviours runs its default of 4 at a time here.
 # Work dir (default <mockup-dir>/.mockup-engine/gate-sharded): beh-K.out/.err/.code, behaviours.txt,
 # diff-K/ (each shard's report), diff-K.log/.code, diff/ (the merged report.json and report.md),
 # app-K/, app-K.log/.code, app/ (the merged app report), quality-K/, quality-K.log/.code, quality/.

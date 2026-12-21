@@ -29,6 +29,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   fresh load at each of the 13 widths: on a copy of the starter it takes 7s instead of 45s, with
   the same rows. `--reload-each-width` loads afresh at each width, for a screen whose layout is
   set by script at load. A line after the summary counts the page loads.
+- The mockup engine's `quality-check.mjs` and `check-behaviours.mjs` run their cases on a pool of
+  `--workers N` (default 4, `lib/pool.mjs`) in one browser, printing each case's lines in serial
+  order and writing the same report: on a copy of the starter `quality-check.mjs` takes 22s
+  instead of 70s. A quality-check unit is one screen and state, its viewports in order; `--app`
+  runs one at a time, since an app's backend can hold state, and refuses `--workers`.
 
 ## 0.32.0 - 2026-12-15
 

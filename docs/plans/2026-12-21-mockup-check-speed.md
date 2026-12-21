@@ -427,7 +427,7 @@ after another", "load average". Hits not listed:
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/pool.test.mjs test/quality.test.mjs test/check-behaviours.test.mjs test/check-behaviours-keys.test.mjs test/quality-merge.test.mjs)`
 passes.
 
-- [ ] **Step 4.1: Build it test first**
+- [x] **Step 4.1: Build it test first** Note: cases the old code already passed were watched failing by mutation after implementing; quality-check on the bench fixture 69.7s to 21.6s
 
 Follow `keel:tdd` for behaviours 1 to 4 and 6 to 8. Write each test from its example, run it, and
 watch it fail, then implement.
@@ -437,7 +437,7 @@ as an unknown flag. Expected after: PASS. Quote the failing output in your repor
 `gate-sharded.sh` is zsh, outside the lint list. Run `zsh -n lib/mockup-engine/scripts/gate-sharded.sh`
 and expect no output. Run no `tests/run-tests.sh`; the coordinator runs it at checkpoints.
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/lib/pool.mjs lib/mockup-engine/scripts/test/pool.test.mjs \
@@ -687,3 +687,16 @@ git status --porcelain
 Nothing is staged and nothing is committed. Paste the output, which should be empty for this
 task, along with `before.json`, `after.json`, the compare lines and the mismatch figures. The
 coordinator records the numbers in the stories' S-06 entry.
+
+## Follow-ups found during the run
+
+- `tests/no-internal-leaks.sh` is red from before this plan (suite start, 5f24aeb): 5 client names
+  in `docs/ideas/mockup-design-and-speed.md` and `docs/prd/mockup-design-and-speed.md`, from
+  e2031ee. Not this plan's work. `ship` needs it green; the user decides the rewording.
+- `hooks/done-guard` stops an implementer that edited code until a `tests/` command has run, while
+  this plan's checkpoints keep the suite out of tasks. Each implementer ran
+  `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` once (about 4 minutes) to satisfy it.
+- Task 4: `merge-shards.mjs behaviours` takes no `--workers`, so `--workers 1` cannot go through
+  `gate-sharded.sh`'s `BEH_ARGS`. The fix is `workers: V` in its `lib/args.mjs` entry.
+- Task 4: at the default `BEH_SHARDS=4`, the gate's behaviours phase runs 4 shards of 4 workers,
+  16 pages at once instead of 4.
