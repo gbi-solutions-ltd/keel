@@ -19,6 +19,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   sees it, in the order of `skills/mockup/references/step-detail.md`, each with its command and
   the report it writes, and runs them one after another, each step's output in its own log, going
   on after a failure. No command uses it yet.
+- The mockup engine's `test/bench-checks.mjs` times that pass on a copy of the starter
+  (`test/fixtures/bench`), runs each of six planted defects (`test/fixtures/bench-plants`) past
+  the check meant to catch it, and writes the times and catches to a JSON file; `--before` and
+  `--after` compare two such files against a target of 25% of the time with no catch lost. A
+  maintainer's tool: projects do not get a copy.
 
 ## 0.32.0 - 2026-12-15
 

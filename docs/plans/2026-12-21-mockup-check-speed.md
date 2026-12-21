@@ -245,7 +245,7 @@ changes.
 and `node lib/mockup-engine/scripts/test/bench-checks.mjs --out <scratch>/bench-before.json`
 prints `6 of 6 plants caught` and exits 0.
 
-- [ ] **Step 2.1: Build it test first, then measure, then the stop check**
+- [x] **Step 2.1: Build it test first, then measure, then the stop check** Note: before: passMs 212129 at c6dd92f, 6 of 6 caught; stop check untouched 15%, under 20%; spill plant two files, agreed by the user
 
 Follow `keel:tdd` for behaviours 2, 4 (the exit 1 path), 5 and 6. Write each test from its
 example, run it, and watch it fail, then implement. Then build the fixture and plants
@@ -264,7 +264,7 @@ checks could run side by side.
 Run no `tests/run-tests.sh`. The coordinator runs it at checkpoints. No shell file changes, so
 there is no lint run; say so.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/test/bench-checks.mjs lib/mockup-engine/scripts/test/bench-checks.test.mjs \
