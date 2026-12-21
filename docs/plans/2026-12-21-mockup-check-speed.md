@@ -667,7 +667,11 @@ Then behaviour 4:
 5. Read every case's `mismatchPercent` in `<scratch>/pix-out/report.json`.
 
 Expected: all 0. This is a verify task, so quote each run's output whether it passes or fails.
-Then remove the worktree: `git worktree remove <scratch>/before`.
+Then remove the symlink, then the worktree:
+`rm <scratch>/before/lib/mockup-engine/scripts/node_modules` (the link only, no trailing slash),
+then `git worktree remove <scratch>/before`. The link has to go first: `.gitignore`'s
+`node_modules/` matches only a directory, so git lists the symlink as untracked and refuses to
+remove the worktree.
 
 - [ ] **Step 7.2: Hand over**
 
