@@ -20,8 +20,8 @@ Each preview is the client's main screen, the one the brief names first, built i
 `previews/<recipe>/` as a one-page copy of the starter with the recipe's tokens and layout
 component, on fixtures shaped like the brief's data. It must show all five construction points; a
 main screen without a table gains the brief's main list below it. The chosen preview's `tokens.css`
-and layout component become the mockup's starting point. Previews are served by the engine's
-package-free `serve.mjs`, so no toolchain is needed.
+and layout component become the mockup's starting point. Previews are served by
+`direction.mjs preview`, which imports no package, so no toolchain is needed.
 
 ## Alternatives considered
 

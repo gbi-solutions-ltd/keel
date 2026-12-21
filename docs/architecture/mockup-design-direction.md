@@ -57,9 +57,11 @@ composed per client). ADR-0020 records it.
 
 ## 4. Structure
 
-**Stack.** Markdown skill text for the process (the mockup skill and its references). Node, no
-packages, for the new engine logic (`direction.mjs`, and additions to `lib/project.mjs` and
-`inventory.mjs`), so none of it needs the toolchain or a download. HTML and CSS with `mk.js` for
+**Stack.** Markdown skill text for the process (the mockup skill and its references). Node for
+the engine logic. `direction.mjs` imports no package (only `node:` modules, `lib/args.mjs` and
+`lib/serve.mjs`), so it runs from keel's engine folder at the intake, before the toolchain exists.
+The additions to `lib/project.mjs` and `inventory.mjs` run where those checks already run, with the
+toolchain (`project.mjs` loads `ajv` through `lib/json-schema.mjs`). HTML and CSS with `mk.js` for
 previews, as for every mockup screen. The eval is a `tests/evals` scenario, run by a person before
 a release.
 
@@ -105,15 +107,15 @@ flowchart TB
 | Component | Responsibility | Satisfies | Depends on |
 |---|---|---|---|
 | `directions.md` (new reference) | The recipe catalogue: per recipe, the five construction points, a layout type and when it suits. The preview procedure, the rule that the three previews differ in 3 or more points pairwise, and the rule that no recipe reproduces today's default admin construction | FR-08, FR-10 | none |
-| Intake question 11, "Direction" | Open brand: build three previews, the client picks. Fixed brand or design system: one proposal with its construction choices stated, accepted or corrected. Writes `project.direction` | FR-08, FR-09 | `directions.md`, questions 2 and 4 |
+| Intake question 11, "Direction" (tier 2 renumbered 12 to 16) | Open brand: build three previews, the client picks. Fixed brand or design system: one proposal with its construction choices stated, accepted or corrected. Writes `project.direction` | FR-08, FR-09 | `directions.md`, questions 2 and 4 |
 | `project.direction` (config schema, `lib/project.mjs`) | The recorded direction as values; check-config reports each missing construction point | FR-11 | `mockup-config.schema.json` |
 | Brief Direction section | The direction in the brief, quoted from the config, and the change log of review revisions | FR-11, FR-13 | brief template |
 | Dispatch rule (SKILL.md Step 2, step-detail) | Every agent dispatched to build or fix screens receives the brief's Direction section verbatim | FR-12 | the brief |
 | Direction review (step-detail, Step 4) | Before round 1, a `keel-reviewer` agent that built nothing judges the key screens' baseline PNGs against the direction, point by point; revisions go in the change log | FR-13, FR-14, FR-15 | visual-diff `--write-baseline` PNGs, `agents/keel-reviewer.md` |
-| `direction.mjs check` and `record` | Compare a direction with this machine's history and report a full match; append the chosen one, with no names | FR-16, NFR-04 | `project.direction` |
-| `inventory.mjs` font and colour rules | The first family of every `--font-*` token is generic or loaded by an `@font-face` whose file exists; every direction colour appears in `tokens.css` | FR-17, FR-11 | `assets/*.css` |
+| `direction.mjs check`, `record` and `preview` | Compare a direction with this machine's history and report a full match; append the chosen one, with no names; serve `previews/` for the client | FR-16, NFR-04 | `project.direction` |
+| `inventory.mjs` font and colour rules | When a direction exists: the first family of every `--font-*` token is generic or loaded by an `@font-face` in `tokens.css` whose file exists; every direction type family is a token's first family; every direction colour appears in `tokens.css` | FR-17, FR-11 | `assets/*.css` |
 | Starter `tokens.css` | Its `--font-sans` starts with `system-ui`, not the unloaded `"Inter"`, so the starter passes FR-17's rule | FR-17 | none |
-| Eval `mockup-two-directions` | One brief built under two recipes; a blind reviewer names the construction points that differ | FR-18 | `tests/evals` harness |
+| Eval pair `mockup-direction-1` and `-2` | One brief built under two recipes; a blind reviewer names the construction points that differ | FR-18 | `tests/evals` harness |
 
 ## 5. Data
 
@@ -145,8 +147,9 @@ recorded revision. Shape (ADR-0021):
   not in a `--font-*` token, so the two cannot drift silently.
 - **Derived, not stored:** the colour family the history compares (section 6) is computed from
   `colours.primary` when recording.
-- **`keyScreens`** names the screens the review judges; check-config requires at least one, and
-  every module screen copied in is added (FR-15).
+- **`keyScreens`** names the screens the review judges. It is written at Step 3, the screen list,
+  so check-config requires at least one only once `screens` has entries; every module screen
+  copied in is added (FR-15).
 
 **Past directions**, `${XDG_STATE_HOME:-$HOME/.local/state}/keel/mockup-directions.jsonl`, the
 state folder keel already uses for its auto-compact marker. One line per chosen direction:
@@ -156,7 +159,9 @@ else, so no name can enter it (NFR-04, ADR-0023). Never read by anything but `di
 Kept until the user deletes it; deleting it loses only the repeat warning.
 
 **Previews**, `previews/<recipe>/` in the mockup folder: each a one-page copy of the starter with
-that recipe's tokens and layout component. Excluded from `screens` and every check. The chosen one's
+that recipe's tokens and layout component, its main screen as `index.html`, and a
+`direction.json` (the `project.direction` shape without `keyScreens`) that `direction.mjs check
+--direction` compares before the pick. Excluded from `screens` and every check. The chosen one's
 `tokens.css` and layout component become the mockup's (ADR-0022), so the preview work is kept. The
 declined ones are deleted at sign-off; the brief records their names.
 
@@ -238,7 +243,7 @@ The only new data leaving a project is the history line, and it is built from fi
 client or project name cannot be written even by mistake (NFR-04). The history is local, in the
 user's state folder, readable only by that user under default permissions. Previews contain the
 client's brand and live in the project folder, as screens do. No new network access: nothing in
-this design downloads (CON-04), and previews are served by the engine's package-free `serve.mjs`.
+this design downloads (CON-04), and previews are served by `direction.mjs preview`, which uses the package-free `lib/serve.mjs`.
 
 ## 9. Operations
 
@@ -260,7 +265,7 @@ touches `directions.md`, the intake or the review step, and its result goes in
 | FR-15 | Module screens in `keyScreens`, reviewed like the rest | |
 | FR-16 | `direction.mjs check` and `record`, history file | ADR-0023 |
 | FR-17 | inventory font rule, starter `tokens.css` | First family only: later families are the fallback by design |
-| FR-18 | Eval `mockup-two-directions` | |
+| FR-18 | Eval pair `mockup-direction-1` and `-2` | |
 | NFR-04 | `record` writes five fields only | ADR-0023 |
 | CON-01 | Previews and recipes use tokens, layers and `MK.shell` layouts; inventory colour rule | |
 | CON-02 | No check removed; directions meet the intake's contrast target through quality-check | |
