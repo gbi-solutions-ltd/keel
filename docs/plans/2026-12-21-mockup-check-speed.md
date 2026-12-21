@@ -185,7 +185,11 @@ changes.
 3. A plant is caught when its step exits 1 and the step's output names the planted failure. Each
    plant's planted change and the evidence that counts:
    - `spill` (`spill-check`):
-     - Planted: one invoices table cell holds `INV-` followed by 56 digits.
+     - Planted: the invoices table's Number cell is a box with `max-width: 12rem`, and one
+       invoice number is `INV-` followed by 56 digits. Two files: `data/fixtures.js` and
+       `pages/invoices.html`. The box is needed because the starter's table scrolls inside a
+       labelled region, which spill-check allows by design, so a long number in a bare cell
+       is not a spill. (Agreed by the user on 2026-12-21, after task 2 found it.)
      - Evidence: `spill.json` has a row whose text contains `INV-`.
    - `axe` (`quality-check`):
      - Planted: a `<button>` with no text and no label on the invoices page. Not an image: a
