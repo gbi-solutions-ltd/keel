@@ -15,6 +15,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
   bash `env` finds, so a runner image that ships a newer one shows in it. A new push to a pull
   request cancels that pull request's run in progress; a push to `main` is never cancelled.
 - `.keel/profile.json` records `artifacts.snapshot` as `docs/snapshot.md`.
+- The mockup engine's `lib/check-pass.mjs` lists the checks a mockup passes before the client
+  sees it, in the order of `skills/mockup/references/step-detail.md`, each with its command and
+  the report it writes, and runs them one after another, each step's output in its own log, going
+  on after a failure. No command uses it yet.
 
 ## 0.32.0 - 2026-12-15
 
