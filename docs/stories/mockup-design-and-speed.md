@@ -4,8 +4,8 @@
 |---|---|
 | Derived from | `docs/prd/mockup-design-and-speed.md`, PRD status `approved` (Bernard, 2026-12-21) |
 | Date | 2026-12-21 |
-| Stories | 16 (build: 14, verify: 2, fix: 0, decide: 0) |
-| Coverage | 22 of 22 requirements covered. See the table at the end |
+| Stories | 17 (build: 14, verify: 2, fix: 1, decide: 0) |
+| Coverage | 23 of 23 requirements covered. See the table at the end |
 
 > Story IDs are permanent. Plans trace to them. Retire rather than renumber.
 
@@ -18,8 +18,8 @@ comes first, so every change is measured against a "before".
 
 **Goal:** a builder runs every pre-client check with one command, in at most 25% of today's time,
 and every planted defect is still caught.
-**Requirements:** FR-01 to FR-07, NFR-01 to NFR-03
-**Stories:** S-01 to S-06
+**Requirements:** FR-01 to FR-07, NFR-01 to NFR-03, NFR-05
+**Stories:** S-01 to S-06, S-17 (added 2026-12-22)
 **Ships when:** S-06 passes on the eval fixture.
 
 ### S-01 An eval times the full check pass and counts the planted defects it catches
@@ -250,6 +250,44 @@ back to back on one machine; before at 9466251, after at 6e6a248):
 
 The steps E-01 left alone, inventory and visual-diff, take 31.6s of the after, more than the 25%
 budget by themselves. The time scenario is open until a `fix` story closes it.
+
+### S-17 The sharded gate's behaviours phase opens one page per shard unless told otherwise
+
+| | |
+|---|---|
+| Kind | fix |
+| Satisfies | NFR-05 |
+| Size | S |
+| Depends on | S-03 |
+| Status of requirement | confirmed |
+
+**As a** builder running `gate-sharded.sh` on a large mockup
+**I want** its behaviours phase to open no more pages at once than it did before S-03
+**So that** a gate tuned for a loaded machine does not start timing out after an upgrade
+
+**Acceptance criteria**
+
+```gherkin
+Scenario: the default is one worker per shard
+  Given a mockup, the default 4 behaviour shards and no worker count set
+  When gate-sharded.sh runs its behaviours phase
+  Then each check-behaviours shard runs with 1 worker, 4 pages at once in all
+
+Scenario: the worker count is settable
+  Given a worker count of 3 for the behaviours phase
+  When gate-sharded.sh runs it
+  Then each check-behaviours shard runs with 3 workers, and the behaviours merge is given no worker count
+
+Scenario: a worker count that is not an integer of 1 or more
+  Given the behaviours phase is on and the worker count is 0, or 2x
+  When gate-sharded.sh starts
+  Then it exits 2 naming the worker count before any shard runs
+  And with the behaviours phase off (0 shards) the worker count is not checked
+```
+
+**Notes:** a regression S-03 caused: `check-behaviours.mjs` gained a pool of 4 workers, so the
+default 4 shards open 16 pages, where they opened 4. The behaviours merge refuses `--workers`, so
+the gate's `BEH_ARGS` cannot lower it. Found by plan `2026-12-21-mockup-check-speed` task 4.
 
 ## Epic E-02: a direction, chosen before the first screen, that covers construction
 
@@ -583,8 +621,9 @@ made to pass.
 | NFR-02 | inferred | S-06 | Provisional |
 | NFR-03 | confirmed | S-02, S-06 | |
 | NFR-04 | confirmed | S-14 | |
+| NFR-05 | confirmed | S-17 | Added 2026-12-22 |
 | CON-01 to CON-05 | confirmed | none | Constraints, not work. S-13 checks CON-01 for modules |
 
-**Forward:** 22 of 22 requirements have at least one story. CON-01 to CON-05 are constraints and
+**Forward:** 23 of 23 requirements have at least one story. CON-01 to CON-05 are constraints and
 correctly have none.
 **Backward:** every story's `Satisfies` names a requirement in the PRD.

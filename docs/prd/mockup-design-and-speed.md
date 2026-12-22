@@ -65,8 +65,8 @@ Full evidence: the idea record's Evidence section.
 
 ## 5. Functional requirements
 
-Of 22 requirements below (18 here, 4 in section 6):
-- 14 were stated or decided by Bernard on 2026-12-21;
+Of 23 requirements below (18 here, 5 in section 6):
+- 14 were stated or decided by Bernard on 2026-12-21, and 1 (NFR-05) on 2026-12-22;
 - 3 are derived from the evidence (`inferred`);
 - 5 were author-added and then kept by Bernard on 2026-12-21 (Q3). They are marked `confirmed`, and
   their Evidence column says they began as author-added.
@@ -107,6 +107,7 @@ Of 22 requirements below (18 here, 4 in section 6):
 | NFR-02 | Every planted defect the checks catch before Part A must still be caught after it. | inferred | Idea record assumption: faster "without proving less" |
 | NFR-03 | Part A must leave baseline screenshots of the fixture pixel-identical. | confirmed | The engine pins pixels for sign-off. Author-added, kept by Bernard 2026-12-21 (Q3) |
 | NFR-04 | The record of past directions must hold no client or project name. | confirmed | Bernard, 2026-12-21, decision 7 |
+| NFR-05 | Part A must not raise how many pages `gate-sharded.sh`'s behaviours phase opens at once by default (one per shard, 4 at its default 4 shards), and the number per shard must be settable. | confirmed | Bernard, 2026-12-22: chose a gate variable defaulting to 1, after plan `2026-12-21-mockup-check-speed` task 4 raised the phase to 16 pages (4 shards of 4 workers) |
 
 ## 7. Constraints
 
