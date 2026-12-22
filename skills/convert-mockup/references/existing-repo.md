@@ -1,6 +1,6 @@
 # Building into an existing repo
 
-Read this when `project.target` is `existing-repo` (intake question 12): the app is a new area of,
+Read this when `project.target` is `existing-repo` (intake question 13): the app is a new area of,
 or a replacement for part of, a repository the client already runs, with its own conventions, CI,
 spec and change process. Convert then builds into that repo from the first file, to its
 conventions, so nothing is built twice and translated later.

@@ -135,6 +135,17 @@ Entries are terse by design; the narrative for each release is in this file's gi
   parts. It holds the procedure for an open brand's three previews of the client's main screen
   under `previews/<recipe>/`, each checked, served and, once picked, recorded with `direction.mjs`,
   and for a fixed brand's one proposal.
+- The mockup intake asks a tier 1 question 11, "Direction", after the modules: three previews for
+  the client to pick from when there is no design system and the brand is open, one proposal when
+  a design system or brand is fixed, by `directions.md`'s procedure with `direction.mjs` run from
+  keel's engine folder. It writes `project.direction`, and no page is built until the pick is
+  recorded. Tier 2 questions are numbered 12 to 16. The brief has a `## Direction` section quoting
+  `project.direction` and agreeing with it, and each revision from the direction review is one
+  change log row naming the screen, the point and what changed, not a `decisions.md` row. Step 2
+  of the skill lays the chosen preview's `assets/tokens.css` and `components/AppLayout.js` over
+  the starter copy, and every agent it sends to build or fix screens is a general agent described
+  `inherit: ` that gets the Direction section verbatim. The skill lists `Agent` in its
+  `allowed-tools`.
 
 ## 0.32.0 - 2026-12-15
 

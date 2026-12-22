@@ -1,7 +1,7 @@
 ---
 name: mockup
 description: Use when asked to mock up or prototype a web app, a screen or a state for a client, or to change a mockup a client is reviewing or has signed off.
-allowed-tools: [Read, Write, Edit, Bash, Grep, Glob, AskUserQuestion]
+allowed-tools: [Read, Write, Edit, Bash, Grep, Glob, Agent, AskUserQuestion]
 ---
 
 # Mockup
@@ -19,7 +19,9 @@ Reasons: [references/rationale.mock.md](references/rationale.md).
 ## Step 1: Intake, before the first screen
 
 Follow [references/intake.md](references/intake.md): read existing records, then ask each
-unanswered tier 1 question, one per message, recommended answer first. Tier 2: ask, or defer with
+unanswered tier 1 question, one per message, recommended answer first. Question 11, the direction,
+follows [references/directions.md](references/directions.md), running `direction.mjs` from
+`<engine>` (below); no page exists until the client's pick is recorded. Tier 2: ask, or defer with
 an owner and a date. Write the `project` block and the brief.
 
 ## Before the first command: the toolchain
@@ -35,10 +37,15 @@ browser into the project's git-ignored `.mockup-engine/` (about 230 MB), and now
 Read [references/mockup-conventions.md](references/mockup-conventions.md) in full,
 [references/design-frameworks.md](references/design-frameworks.md) with a framework (at intake
 too), and [references/dashboard-patterns.md](references/dashboard-patterns.md) for dashboards,
-reports or roles. Copy `templates/mockup-starter/`, replace its sample screens, keep
-`assets/mk.js`, and copy opted-in modules ([references/modules.md](references/modules.md)). Build
-to the intake's answers: tokens, fixtures shaped like the API, components by layer, then pages
-with all four states and their `needs`.
+reports or roles. Copy `templates/mockup-starter/`, then lay the chosen preview's
+`assets/tokens.css` and `components/AppLayout.js` over it, so the copy never overwrites the
+direction. Replace its sample screens, keep `assets/mk.js`, and copy opted-in modules
+([references/modules.md](references/modules.md)). Build to the intake's answers: tokens, fixtures
+shaped like the API, components by layer, then pages with all four states and their `needs`.
+
+**Every agent sent to build or fix screens** is a general agent with model `inherit`, its
+description starting `inherit: `, and gets the brief's `## Direction` section verbatim in its
+prompt: never a summary, never an adjective such as "clean and professional".
 
 ## Step 3: The screen list
 

@@ -552,7 +552,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 `tests/test-eval-harness.sh` pass, and
 `awk 'BEGIN{n=0} /^---$/{n++; next} n>=2' skills/mockup/SKILL.md | wc -w` prints 700 or fewer.
 
-- [ ] **Step 6.1: Write it and check it**
+- [x] **Step 6.1: Write it and check it** Note: no test (the task says so); docs/architecture/tiered-multi-harness-claim-inventory.md row 17 citation :573 to :611, repaired as the constraints say after validate-citations flagged it
 
 Write to behaviours 1 to 6. Keep SKILL.md's addition to about 120 words, and put the detail in the
 references.
@@ -560,7 +560,7 @@ Run: `tests/validate-skills.sh && tests/validate-citations.sh && tests/test-eval
 the `awk` count. Expected: PASS, and 700 or fewer. The eval harness greps every staged skill
 reference for `tests/evals`, so it catches a stray mention here. Run the lint from Global constraints: no shell file changed, so say so.
 
-- [ ] **Step 6.2: Hand over**
+- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; SKILL.md body 569 words
 
 ```bash
 git add skills/mockup/references/intake.md skills/convert-mockup/references/existing-repo.md \
