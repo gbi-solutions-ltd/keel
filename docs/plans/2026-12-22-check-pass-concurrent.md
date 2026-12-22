@@ -219,7 +219,7 @@ say so and leave it unstaged.
 exits 0, and behaviour 4's `report.json` shows `mismatchPercent` 0 for every case. There is no
 command for the second part: it is read from the file and quoted.
 
-- [ ] **Step 2.1: Measure and compare**
+- [x] **Step 2.1: Measure and compare** Note: run inline by the coordinator: its bench runs exceed the foreground limit
 
 ```bash
 c=$(git log --format=%h -1 --fixed-strings --grep 'time the full check pass')
@@ -250,7 +250,7 @@ then `git worktree remove <scratch>/before`. The link has to go first: `.gitigno
 `node_modules/` matches only a directory, so git lists the symlink as untracked and refuses to
 remove the worktree.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 1; routing: inline; loop: light; suite: pass at tree f426a51
 
 ```bash
 git status --porcelain

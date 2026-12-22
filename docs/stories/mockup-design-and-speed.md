@@ -251,6 +251,8 @@ back to back on one machine; before at 9466251, after at 6e6a248):
 The steps E-01 left alone, inventory and visual-diff, take 31.6s of the after, more than the 25%
 budget by themselves. The time scenario is open until a `fix` story closes it.
 
+S-18 closed the time scenario on 2026-12-22: 29.6s against 216.2s, 14% of the before.
+
 ### S-17 The sharded gate's behaviours phase opens one page per shard unless told otherwise
 
 | | |
@@ -327,6 +329,20 @@ steps E-01 left alone, inventory (20.3s) and visual-diff (11.4s), take 31.6s, mo
 by themselves. The plan starts by measuring where inventory's time goes and whether `check-mockup`
 can run steps that do not depend on each other side by side. CON-02 holds: no accessibility check
 is skipped to save time.
+
+**Result, 2026-12-22** (plan `docs/plans/2026-12-22-check-pass-concurrent.md`, task 2; 3 runs each,
+back to back on one machine; before at 9466251, after at 736790a, where the pass runs up to 3
+checks at once):
+
+| Scenario | Result |
+|---|---|
+| time | Passes. 29.6s against 216.2s, 14% of the before (target 25%) |
+| detection | Passes. 6 of 6 planted defects caught before are caught after |
+| pixels | Passes. 30 of 30 cases at 0% mismatch |
+
+The load average was 15.7 when the before started and 4.8 when the after started, on 10 cores. The
+before is within 2% of S-06's 211.7s, and the after is 14% of either. Each step's time is its own,
+taken while others ran: inventory 20.8s, quality-check 17.6s, visual-diff 11.7s, the rest under 7s.
 
 ## Epic E-02: a direction, chosen before the first screen, that covers construction
 
