@@ -7,33 +7,38 @@
 #
 #   MOCKUP=<mockup-dir> [BASELINE=<png-dir>] [APP=<base-url>] [PIN_ARGS='--clock <iso> --seed <int>'] \
 #   [BEH_ARGS='--file f --only p --tz zone'] [DIFF_ARGS='--expected f --skip re'] \
-#   [APP_ARGS='--expected f --route re'] [BEH_SHARDS=4] [DIFF_SHARDS=3] [DIFF_WORKERS=2] \
+#   [APP_ARGS='--expected f --route re'] [BEH_SHARDS=4] [BEH_WORKERS=1] [DIFF_SHARDS=3] [DIFF_WORKERS=2] \
 #   [APP_SHARDS=3] [QUALITY_SHARDS=0] [QUALITY_ARGS='--screen re'] [SEQUENTIAL=1] [OUT=<work-dir>] zsh gate-sharded.sh
 #
 # PIN_ARGS go to every tool, BEH_ARGS to check-behaviours and its merge (it plans again from --file
 # and --only), DIFF_ARGS to visual-diff --baseline, APP_ARGS to visual-diff --app. The baseline phase
 # is skipped when BASELINE is unset, the app phase when APP is unset, the behaviours phase when
 # BEH_SHARDS=0, the quality phase unless QUALITY_SHARDS is above 0 (QUALITY_ARGS go to quality-check,
-# which takes no pins; their --warnings also goes to the quality merge, which writes the report). Each shard starts its own server and Chromium; lower the shard counts or
-# DIFF_WORKERS if timings get flaky. SEQUENTIAL=1 runs each phase's shards one after another
-# instead of at once: on a loaded machine (load average well above the core count) parallel shards
-# time out, shards in sequence do not. Each check also takes --workers 1, one case at a time inside
-# a shard: DIFF_WORKERS=1, and QUALITY_ARGS='--workers 1' when APP is unset (quality-check --app
-# runs one at a time already and refuses the flag). BEH_ARGS also go to the behaviours merge, which
-# refuses --workers, so check-behaviours runs its default of 4 at a time here.
+# which takes no pins; their --warnings also goes to the quality merge, which writes the report).
+# Each shard starts its own server and Chromium; lower the shard counts, BEH_WORKERS or DIFF_WORKERS
+# if timings get flaky. SEQUENTIAL=1 runs each phase's shards one after another instead of at once:
+# on a loaded machine (load average well above the core count) parallel shards time out, shards in
+# sequence do not. Each check also takes --workers 1, one case at a time inside a shard:
+# DIFF_WORKERS=1, and QUALITY_ARGS='--workers 1' when APP is unset (quality-check --app runs one at
+# a time already and refuses the flag). BEH_WORKERS sets check-behaviours.mjs's --workers in each
+# behaviours shard (default 1, so BEH_SHARDS pages open at once) and goes to no merge. BEH_ARGS also
+# reach the behaviours merge, which refuses --workers, so the count per shard goes in BEH_WORKERS,
+# not in BEH_ARGS.
 # Work dir (default <mockup-dir>/.mockup-engine/gate-sharded): beh-K.out/.err/.code, behaviours.txt,
 # diff-K/ (each shard's report), diff-K.log/.code, diff/ (the merged report.json and report.md),
 # app-K/, app-K.log/.code, app/ (the merged app report), quality-K/, quality-K.log/.code, quality/.
 # Exit with the highest code a merge returned: 1 when any merge fails, 2 when one could not run
 # (lib/args.mjs's rule; a 2 is never folded into 1). Exit 2 before anything runs when a shard count is not a
-# non-negative integer (DIFF_SHARDS and DIFF_WORKERS must be 1 or more when BASELINE is set,
-# APP_SHARDS when APP is set), or when no phase is enabled. The behaviours phase prints the merge's
-# failing rows and shard problems, then its tally; the whole merge is in beh-merge.log.
+# non-negative integer (BEH_WORKERS must be 1 or more when BEH_SHARDS is above 0, DIFF_SHARDS and
+# DIFF_WORKERS when BASELINE is set, APP_SHARDS when APP is set), or when no phase is enabled. The
+# behaviours phase prints the merge's failing rows and shard problems, then its tally; the whole
+# merge is in beh-merge.log.
 set -u
 HERE=${0:A:h}
 : ${MOCKUP:?set MOCKUP to the mockup folder}
 MOCKUP=${MOCKUP:A}
 BEH_SHARDS=${BEH_SHARDS:-4}
+BEH_WORKERS=${BEH_WORKERS:-1}
 DIFF_SHARDS=${DIFF_SHARDS:-3}
 DIFF_WORKERS=${DIFF_WORKERS:-2}
 APP_SHARDS=${APP_SHARDS:-$DIFF_SHARDS}
@@ -47,6 +52,7 @@ count() { # name value minimum
   exit 2
 }
 count BEH_SHARDS $BEH_SHARDS 0
+(( BEH_SHARDS > 0 )) && count BEH_WORKERS $BEH_WORKERS 1
 count QUALITY_SHARDS $QUALITY_SHARDS 0
 if [[ -n ${BASELINE:-} ]]; then count DIFF_SHARDS $DIFF_SHARDS 1; count DIFF_WORKERS $DIFF_WORKERS 1; fi
 [[ -n ${APP:-} ]] && count APP_SHARDS $APP_SHARDS 1
@@ -77,7 +83,7 @@ launch() {
   if [[ $SEQUENTIAL == 1 ]]; then "$@"; else "$@" & pids+=$!; fi
 }
 beh_shard() {
-  node $HERE/check-behaviours.mjs --mockup $MOCKUP $pin $beh --shard $1/$BEH_SHARDS > $OUT/beh-$1.out 2> $OUT/beh-$1.err
+  node $HERE/check-behaviours.mjs --mockup $MOCKUP $pin $beh --workers $BEH_WORKERS --shard $1/$BEH_SHARDS > $OUT/beh-$1.out 2> $OUT/beh-$1.err
   print $? > $OUT/beh-$1.code
 }
 diff_shard() {

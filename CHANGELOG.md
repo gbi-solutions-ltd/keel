@@ -45,6 +45,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   round, `--baseline <dir>` after, never both (exit 2 before any check runs); with neither,
   visual-diff is skipped and says so. It exits 2 when a check could not run, else 1 when one
   failed. The mockup skill's Step 4 names it, keeping each check's own command for a rerun.
+- The mockup engine's `gate-sharded.sh` runs each behaviours shard with `--workers` from
+  `BEH_WORKERS`, default 1, so `BEH_SHARDS` pages open at once instead of four per shard; a
+  `BEH_WORKERS` that is not an integer of 1 or more exits 2 before anything runs.
 
 ## 0.32.0 - 2026-12-15
 

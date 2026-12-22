@@ -136,7 +136,7 @@ it.
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/gate-sharded.test.mjs)` passes:
 `tests 6`, `pass 6`, `fail 0`, `skipped 0`.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first** Note: red witnessed at the first assertion (shard args none, not 1); the later assertions seen red by breaking each gate line they cover
 
 Follow `keel:tdd` for behaviours 1 to 3: write the one new test case from their examples, run it,
 and watch it fail for the reason the behaviours name, then write the minimal change to
@@ -154,7 +154,7 @@ coordinator runs the suite at checkpoints and hands you the last one's record as
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 This is the one boundary run the task schedules.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: full; suite: red at tree c0bbf1a tests/no-internal-leaks.sh
 
 ```bash
 git add lib/mockup-engine/scripts/gate-sharded.sh \
