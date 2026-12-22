@@ -655,7 +655,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 exits 0, and behaviour 4's `report.json` shows `mismatchPercent` 0 for every case. There is no
 command for the second part: it is read from the file and quoted.
 
-- [ ] **Step 7.1: Measure and compare**
+- [-] **Step 7.1: Measure and compare** Deferred: measured and compared; behaviour 2 failed: after 66.5s is 31% of before 211.7s (target 25%), compare exit 1; behaviours 3 and 4 passed (6 of 6 caught, 30 of 30 at 0% mismatch); per behaviour 5 the miss becomes a fix story; numbers in the S-06 entry
 
 ```bash
 c=$(git log --format=%h -1 --fixed-strings --grep 'time the full check pass')
@@ -682,7 +682,7 @@ then `git worktree remove <scratch>/before`. The link has to go first: `.gitigno
 `node_modules/` matches only a directory, so git lists the symlink as untracked and refuses to
 remove the worktree.
 
-- [ ] **Step 7.2: Hand over**
+- [x] **Step 7.2: Hand over** Note: rounds: 1; routing: inherit; git status empty, nothing staged or committed; suite: red at tree 5c9eec2 tests/no-internal-leaks.sh (task 6 checkpoint; task 7 changed no file)
 
 ```bash
 git status --porcelain

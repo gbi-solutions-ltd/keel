@@ -228,6 +228,29 @@ Scenario: pixels
 **Notes:** NFR-02 is `inferred`, so the detection scenario is provisional. A failure here becomes a
 `fix` story, not a quiet widening of this one.
 
+**Result, 2026-12-22** (plan `docs/plans/2026-12-21-mockup-check-speed.md`, task 7; 3 runs each,
+back to back on one machine; before at 9466251, after at 6e6a248):
+
+| Scenario | Result |
+|---|---|
+| time | **Fails.** 66.5s against 211.7s, 31% of the before; the target 25% needs 52.9s |
+| detection | Passes. 6 of 6 planted defects caught before are caught after |
+| pixels | Passes. 30 of 30 cases at 0% mismatch |
+
+| Step | Before | After |
+|---|---|---|
+| check-config | 0.1s | 0.1s |
+| inventory | 20.3s | 20.3s |
+| quality-check | 68.2s | 16.9s |
+| spill-check | 43.8s | 6.7s |
+| spill-check --text 1.25 | 44.4s | 6.4s |
+| spill-check --locale pseudo | 21.1s | 3.2s |
+| check-behaviours | 2.3s | 1.4s |
+| visual-diff | 11.4s | 11.4s |
+
+The steps E-01 left alone, inventory and visual-diff, take 31.6s of the after, more than the 25%
+budget by themselves. The time scenario is open until a `fix` story closes it.
+
 ## Epic E-02: a direction, chosen before the first screen, that covers construction
 
 **Goal:** every mockup is built to a recorded direction covering regions, figures, tables, page
