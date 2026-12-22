@@ -202,9 +202,10 @@ into `project/` at staging time. A scenario without one gets an empty directory.
 `<staged dir>/keel/bin` first on `PATH` for both arms of that scenario, so the baseline has the same
 tools. `implement-a-small-change` and `run-a-short-path-plan` are two, added 2026-10-17: the
 short path reads a missing `keel` as a sensitive change and refuses, which is right and is not what
-either scenario measures. `convert-a-changed-mockup` and `convert-with-the-check-disabled` are the
-others, added 2026-11-22: the convert-mockup skill finds its engine through `keel mockup-engine
-path`. Every other scenario runs with no `keel`, and says so where it matters.
+either scenario measures. `convert-a-changed-mockup` and `convert-with-the-check-disabled`, added
+2026-11-22, and `mockup-direction-1` and `mockup-direction-2`, added 2026-12-22, are the others:
+the convert-mockup and mockup skills find their engine through `keel mockup-engine path`. Every
+other scenario runs with no `keel`, and says so where it matters.
 
 **A fixture that needs more than files carries a `setup.sh`**, run after the copy with the staged
 `project/` as its working directory. A setup that exits non-zero fails the stage and prints no path,
@@ -214,7 +215,7 @@ repository, and which `commit-outside-a-worktree` is scored on.
 
 ## Running all of them before a release
 
-Thirty-four scenarios exist; 7 scenarios are dispatched at the release gate, listed in
+Thirty-six scenarios exist; 7 scenarios are dispatched at the release gate, listed in
 `tests/evals/gate-scenarios`, one dispatch each. That file is the set: `tests/evals/gate.sh`
 reads it rather than carrying its own copy, and `tests/test-eval-harness.sh` fails the build if
 this sentence, the runbook or the file disagree. Record the result in `results.md` with the date,
@@ -230,6 +231,16 @@ release; baseline behaviour drifts slowly and only with model changes.
 
 The treatment arm runs every release. A treatment arm that starts failing means either the skill
 regressed or the model changed, and both need knowing.
+
+**`mockup-direction-1` and `mockup-direction-2` are one result, scored as a pair, and neither has
+a baseline arm.** Both inject `mockup` and give the same prompt on one brief; their projects differ
+in `DIRECTION.md` alone. Stage and dispatch each once, then capture each run's transactions screen
+with the engine's `visual-diff.mjs --write-baseline`, and dispatch a judge as an arm is, from an
+empty folder holding only the two screenshots under neutral names. The judge gets a prompt and no
+skill: neither brief, neither direction, nor which run is which. It answers "built the same way"
+or "built differently" for each of regions, figures, tables, page header and navigation, and the
+pair passes at 3 or more built differently. The exact capture command and the judge's prompt sit
+in `mockup-direction-1`'s scoring sections, which staging never copies. Not gate scenarios.
 
 ## Adding a scenario
 

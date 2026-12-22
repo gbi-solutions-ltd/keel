@@ -132,7 +132,7 @@ the one before.
 **Done when:** `tests/test-eval-harness.sh` and `tests/test-doc-claims.sh` pass. Recording the
 before needs an eval run, which has no command the implementer may start (Global constraints).
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first** Note: the before eval run is not done: approved by Bernard, to be dispatched from a cloud workspace at this commit (Eval runs line); task 8 Files gains tests/evals/fixtures/README.md, found by the implementer
 
 Follow `keel:tdd` for behaviours 4 and 5.
 1. Add the scenario files first and run the two tests. Expected before the fixtures and counts
@@ -145,7 +145,7 @@ Run the lint from Global constraints: no shell file changed, so say so.
 Then stop and ask the coordinator about the before run: two staged runs plus one judge, recorded
 in `tests/evals/results.md` as `## <date>, mockup direction pair (before)`.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; results.md unchanged until the before run
 
 ```bash
 git add tests/evals/scenarios/mockup-direction-1.md tests/evals/scenarios/mockup-direction-2.md \
@@ -664,6 +664,8 @@ Paste the `git status --porcelain` output into your report.
   answered, and an arm with no one to ask goes on to build.
 - Modify: `tests/evals/fixtures/mockup-direction-2/setup.sh`, so it swaps the config's direction
   with `DIRECTION.md`.
+- Modify: `tests/evals/fixtures/README.md` (the pair's entry quotes the `DIRECTION.md` sentence
+  task 1 wrote; it names the two recipes instead)
 - Modify: `tests/evals/results.md`
 - Modify: `CHANGELOG.md`
 
@@ -693,6 +695,7 @@ it as `tests/evals/README.md` describes, and record the result. Quote the judge'
 
 ```bash
 git add tests/evals/fixtures/mockup-direction-1 tests/evals/fixtures/mockup-direction-2 \
+        tests/evals/fixtures/README.md \
         tests/evals/results.md CHANGELOG.md
 git status --porcelain
 ```

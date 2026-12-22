@@ -100,6 +100,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   once those 30 seconds are up. A button that was covered and is disabled by then fails the step: a
   covered one that went disabled within the first second passed it, though the click reached
   nothing.
+- Eval scenarios `mockup-direction-1` and `mockup-direction-2` build one operations back office
+  brief twice with the `mockup` skill, their projects differing in `DIRECTION.md` alone, and a
+  judge that sees neither brief nor either direction compares the two transactions screens on
+  regions, figures, tables, page header and navigation. The pair passes at 3 or more built
+  differently. Not gate scenarios.
 
 ## 0.32.0 - 2026-12-15
 

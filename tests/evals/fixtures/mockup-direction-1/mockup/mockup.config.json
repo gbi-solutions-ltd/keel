@@ -1,0 +1,100 @@
+{
+  "name": "ops-back-office",
+  "timezoneId": "Europe/London",
+  "project": {
+    "people": {
+      "signsOff": "the client's head of operations",
+      "technicalOwner": "our lead developer"
+    },
+    "designFramework": {
+      "kind": "none"
+    },
+    "i18n": {
+      "locales": [
+        "en-GB"
+      ],
+      "defaultLocale": "en-GB",
+      "rtl": false,
+      "expansionCheck": false
+    },
+    "tenancy": "single",
+    "browsers": "last 2 versions, not dead",
+    "accessibility": "wcag22-aa",
+    "currency": "GBP",
+    "theming": "light",
+    "auth": {
+      "signIn": "idp-hosted",
+      "provider": "the client's single sign-on"
+    },
+    "contract": {
+      "deferred": {
+        "owner": "our lead developer",
+        "by": "2027-03-31",
+        "reason": "drafted from the mockup and agreed with the backend team at sign-off"
+      }
+    },
+    "target": {
+      "kind": "new-repo"
+    },
+    "stack": {
+      "deferred": {
+        "owner": "our lead developer",
+        "by": "2027-03-31",
+        "reason": "no architecture record yet"
+      }
+    },
+    "deploy": {
+      "deferred": {
+        "owner": "our lead developer",
+        "by": "2027-03-31",
+        "reason": "hosting not chosen"
+      }
+    },
+    "telemetry": {
+      "backend": "none"
+    }
+  },
+  "modules": [],
+  "checklist": {
+    "user-management": "later",
+    "roles-admin": "later",
+    "audit-log": "later",
+    "notifications": "not-needed",
+    "settings": "not-needed",
+    "developer-access": "not-needed",
+    "session-timeout": "later",
+    "password-reset": "not-needed",
+    "approvals": "later",
+    "onboarding": "not-needed",
+    "system-pages": "later",
+    "bulk-actions": "not-needed",
+    "saved-views": "later",
+    "file-upload": "not-needed",
+    "print": "not-needed",
+    "privacy": "later"
+  },
+  "viewports": [
+    {
+      "name": "mobile",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "desktop",
+      "width": 1440,
+      "height": 900
+    }
+  ],
+  "diff": {
+    "pixelThreshold": 0.1,
+    "boxTolerancePx": 4
+  },
+  "quality": {
+    "targetMinPx": 44
+  },
+  "spill": {
+    "scrollAllowed": [
+      ".permission-grid"
+    ]
+  }
+}
