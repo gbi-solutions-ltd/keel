@@ -24,6 +24,7 @@ browser pages, 4 at about 17, near the 16 at which captures timed out under load
 (`skills/convert-mockup/references/large-ports.md`).
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Suite start:** pass at 303c305
 **Commits that ask:** none
 **Delivery:** hand-off
 **Concurrent batches:** none.
