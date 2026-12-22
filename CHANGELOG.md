@@ -17,7 +17,7 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - `.keel/profile.json` records `artifacts.snapshot` as `docs/snapshot.md`.
 - The mockup engine's `lib/check-pass.mjs` lists the checks a mockup passes before the client
   sees it, in the order of `skills/mockup/references/step-detail.md`, each with its command and
-  the report it writes, and runs them one after another, each step's output in its own log, going
+  the report it writes, and runs them at most 3 at once, each step's output in its own log, going
   on after a failure. No command uses it yet.
 - The mockup engine's `test/bench-checks.mjs` times that pass on a copy of the starter
   (`test/fixtures/bench`), runs each of six planted defects (`test/fixtures/bench-plants`) past
@@ -51,6 +51,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup engine's `gate-sharded.sh` exits 2 and deletes nothing when its `OUT` check cannot
   run (as when `lib/` cannot import `pixelmatch`), instead of taking the check's empty output as
   a pass and emptying `OUT`.
+- The mockup engine's `check-mockup.mjs --jobs N` runs at most N checks at once, default 3,
+  printing them in step order as before; `--jobs 1` runs them one at a time, for a loaded machine.
+  A `--jobs` that is not an integer of 1 or more exits 2 before any check runs.
 
 ## 0.32.0 - 2026-12-15
 

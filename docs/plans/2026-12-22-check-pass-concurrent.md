@@ -139,7 +139,7 @@ A spawn error stays a rejection, as today: `passSteps` starts every command with
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/check-pass.test.mjs test/check-mockup.test.mjs test/args.test.mjs)`
 passes, with `fail 0` and `skipped 0`.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 4: write a case per example, run them, and watch each fail
 for the reason its behaviour names, then write the minimal implementation and watch them pass.
@@ -157,7 +157,7 @@ checkpoints and hands you the last one's record as your start record.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 This is the one boundary run the task schedules.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; behaviour 3 passed on arrival, its red witnessed by a temporary break of the ordering
 
 ```bash
 git add lib/mockup-engine/scripts/lib/check-pass.mjs \

@@ -20,9 +20,11 @@ Read the section for a step before doing that step. `S` is the scripts folder St
    baseline. `--out` is emptied first, so one that is or contains the mockup, the current folder or
    home, or is or holds a git repository, is refused (exit 2). One guard does it
    (`lib/baseline-report.mjs` `outDirRefusal`), for `dom-oracle` and `gate-sharded.sh`'s `OUT` too.
-3. Then the checks, each clean before the client sees the mockup. One command runs them all, every
-   check whatever an earlier one returned, and prints a line per check naming its report, else its
-   log (in `<mockup>/.mockup-engine/check-mockup/`), then `checks: <ok> of <run> ok`:
+3. Then the checks, each clean before the client sees the mockup. One command runs them all, up to
+   3 at once, every check whatever another returned, and prints a line per check, in step order,
+   naming its report, else its log (in `<mockup>/.mockup-engine/check-mockup/`), then
+   `checks: <ok> of <run> ok`. On a loaded machine (load average well above the core count), add
+   `--jobs 1` to run them one at a time:
 
 ```bash
 node S/check-mockup.mjs --mockup <mockup> --write-baseline <dir> --clock <iso> --seed <n> --tz <zone>  # first round
