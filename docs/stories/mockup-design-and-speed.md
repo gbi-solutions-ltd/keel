@@ -343,6 +343,12 @@ The load average was 15.7 when the before started and 4.8 when the after started
 before is within 2% of S-06's 211.7s, and the after is 14% of either. Each step's time is its own,
 taken while others ran: inventory 20.8s, quality-check 17.6s, visual-diff 11.7s, the rest under 7s.
 
+Measured again on 2026-12-22 at a like load (plan `docs/plans/2026-12-22-review-fixes.md`, task 5;
+3 runs each, back to back; before at 9466251, after at eee68bf, where the bench fixture sets
+`expansionCheck`, so the pseudo locale still runs): 30.1s against 212.6s, 14% of the before, and 6
+of 6 planted defects caught before are still caught. The load average was 10.3 when the before
+started and 12.6 when the after started, so the first pair stood.
+
 ## Epic E-02: a direction, chosen before the first screen, that covers construction
 
 **Goal:** every mockup is built to a recorded direction covering regions, figures, tables, page

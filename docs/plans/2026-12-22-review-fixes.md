@@ -390,7 +390,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 `node lib/mockup-engine/scripts/test/bench-checks.mjs --before <scratch>/before.json --after <scratch>/after.json`
 on it exits 0.
 
-- [ ] **Step 5.1: Measure in pairs and compare**
+- [x] **Step 5.1: Measure in pairs and compare** Note: performed inline by the coordinator: each bench run is longer than a subagent foreground command
 
 ```bash
 c=$(git log --format=%h -1 --fixed-strings --grep 'time the full check pass')
@@ -408,7 +408,7 @@ Then remove the symlink, then the worktree:
 `rm <scratch>/before/lib/mockup-engine/scripts/node_modules` (the link only, no trailing slash),
 then `git worktree remove <scratch>/before`.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 1; routing: inline; loop: light; pair 1 stood (loads 10.3 and 12.6): 212.6s before, 30.1s after, 14%, 6 of 6 plants; suite: pass at tree 9731e82
 
 ```bash
 git status --porcelain
