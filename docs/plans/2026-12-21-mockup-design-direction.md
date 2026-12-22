@@ -24,6 +24,7 @@ and flagged when it repeats a past one.
 - The last task runs the eval again.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Suite start:** pass at 39070f6
 **Commits that ask:** none
 **Delivery:** hand-off, on branch `feat/mockup-design-direction`, cut from
 `docs/mockup-design-and-speed` at 39070f6, which ships first (Bernard, 2026-12-22)
