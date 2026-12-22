@@ -177,3 +177,7 @@ touch, say so and leave it unstaged.
   `node` import fails, `refusal` comes back empty and the gate goes on to `rm -rf $OUT`. In a copy
   of the gate without the engine's packages, `OUT=<the mockup>` deleted the mockup folder. Outside
   S-17; it needs its own story.
+- With `QUALITY_SHARDS=N` the gate's quality phase opens N x 4 pages, since `quality-check.mjs`
+  gained a pool of 4. Bernard decided on 2026-12-22 to leave it: the phase is off by default, and
+  `QUALITY_ARGS='--workers 1'` lowers it, as the gate's comment says.
+- The OUT guard that fails open is fixed by plan `2026-12-22-gate-out-guard-fails-closed`.
