@@ -31,6 +31,7 @@
     "toolchain": "node toolchain.mjs",
     "check-lock": "node check-lock.mjs",
     "release-age": "node release-age.mjs",
+    "direction": "node direction.mjs",
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {

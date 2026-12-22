@@ -118,6 +118,14 @@ Entries are terse by design; the narrative for each release is in this file's gi
   token's first family (`direction-font`). Without a direction these rules do not run. The
   starter's `--font-sans` is `system-ui, -apple-system, "Segoe UI", sans-serif`, no longer naming
   `"Inter"` first with no font file for it.
+- The mockup engine's `direction.mjs`, which imports no package. `record` appends the chosen
+  direction to this machine's history, `$XDG_STATE_HOME/keel/mockup-directions.jsonl` (else
+  `~/.local/state/keel/`), as one line of day, recipe, colour family (from `colours.primary`'s
+  hue, or `neutral`), fonts and layout type, so no client or project name enters it. `check` exits
+  1 with `repeats a direction from <day>: ...` when the config's direction, or a `--direction`
+  candidate file, matches a past line in all four fields, and fails open on a missing or unreadable
+  history, or a line that is not JSON. `preview` serves the mockup and prints one URL per
+  `previews/` folder.
 
 ## 0.32.0 - 2026-12-15
 

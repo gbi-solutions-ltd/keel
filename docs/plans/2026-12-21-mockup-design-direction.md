@@ -397,7 +397,7 @@ auto-compact marker (the same folder, a different file).
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/direction.test.mjs test/args.test.mjs)`
 passes.
 
-- [ ] **Step 4.1: Build it test first**
+- [x] **Step 4.1: Build it test first** Note: added in round 2 to meet accepted ADR-0023 line 25, which behaviour 4 left out: an unreadable history prints `direction: cannot read <path>: <reason>; no comparison` and exits 0; lib/serve.mjs header lists direction.mjs (a doc the change made wrong, outside Files)
 
 Follow `keel:tdd` for behaviours 1 to 6. Test `preview` by starting it and fetching one printed URL
 with status 200, then stopping it. Write each test from its example, run it, and watch it fail,
@@ -407,7 +407,7 @@ Expected before the implementation: FAIL, `direction.mjs` not found. Expected af
 the failing output. Run no `tests/run-tests.sh`. No shell file changes, so there is no lint run;
 say so.
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; engine suite 621 of 621 run once at done-guard's request (before round 2); Done when 39 of 39 after round 2
 
 ```bash
 git add lib/mockup-engine/scripts/direction.mjs lib/mockup-engine/scripts/test/direction.test.mjs \
