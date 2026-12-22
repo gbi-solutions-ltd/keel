@@ -300,7 +300,7 @@ Paste the `git status --porcelain` output into your report.
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/inventory-font.test.mjs test/inventory-css-heading.test.mjs test/inventory.test.mjs)`
 passes.
 
-- [ ] **Step 3.1: Build it test first**
+- [x] **Step 3.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 6. Write each test from its example, run it, and watch it
 fail, then implement.
@@ -309,7 +309,7 @@ Expected before the implementation: FAIL, no `font-not-loaded` lint is reported.
 PASS. Quote the failing output. Run no `tests/run-tests.sh`. No shell file changes, so there is no
 lint run; say so.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; engine suite 598 of 598 run once at done-guard's request
 
 ```bash
 git add lib/mockup-engine/scripts/inventory.mjs lib/mockup-engine/scripts/test/inventory-font.test.mjs \

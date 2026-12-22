@@ -111,6 +111,13 @@ Entries are terse by design; the narrative for each release is in this file's gi
   when present. `check-config` and the inventory report a missing or empty construction point
   (`project.direction.construction: tables is missing`), and, once `screens` has an entry,
   `keyScreens` naming no screen or a name that is not a screen.
+- With a `project.direction`, the mockup engine's inventory fails a `--font-*` token whose first
+  family is neither generic nor loaded by an `@font-face` in `assets/tokens.css` with its `url()`
+  file in the mockup (`font-not-loaded`), a direction colour not in `tokens.css`, compared
+  case-insensitively (`direction-colour`), and a direction `type` family that is no `--font-*`
+  token's first family (`direction-font`). Without a direction these rules do not run. The
+  starter's `--font-sans` is `system-ui, -apple-system, "Segoe UI", sans-serif`, no longer naming
+  `"Inter"` first with no font file for it.
 
 ## 0.32.0 - 2026-12-15
 

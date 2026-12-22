@@ -48,6 +48,14 @@ from the full example, `examples/paydesk-mockup/` (in the proving repository), w
   borders. The inventory and `check-frontend` both flag raw values.
 - Breakpoints are listed here as reference values (`--breakpoint-md: 768px`) and written literally in
   `min-width` queries: a custom property cannot appear in a media query.
+- A font is loaded here: an `@font-face` in `tokens.css` whose `url()` file is in the mockup
+  (`url(fonts/display.woff2)` is `assets/fonts/display.woff2`), never from a font service. Each
+  `--font-*` token names a loaded family or a generic one (`system-ui`, `serif`) first; the
+  families after it are the fallback. The starter's `--font-sans` starts at `system-ui`.
+- The direction's `type` families are the `--font-*` tokens' first families, and its `colours` are
+  in `tokens.css`. With a `project.direction`, the inventory fails a first family that is neither
+  generic nor loaded (`font-not-loaded`), a direction colour missing from `tokens.css`
+  (`direction-colour`), and a `type` family that is no token's first family (`direction-font`).
 
 Becomes: the app's `tokens.css`, copied unchanged.
 
