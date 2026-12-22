@@ -13,8 +13,9 @@ keel is believed to make delivery slower and costlier than plain Claude Code, an
 suggests the structure added for older models is now part of that cost.
 
 **Evidence.** `Unknown, and nobody could name one.` Asked on 2026-12-12, Bernard named no run since
-0.28.0's speed fixes. The last measured runs, posta's `2026-11-09-tax-codes-and-bank-accounts` and
-this repository's 2026-11-11 plan ([plan-execution-speed.md](plan-execution-speed.md),
+0.28.0's speed fixes. The last measured runs, the postal client's
+`2026-11-09-tax-codes-and-bank-accounts` and this repository's 2026-11-11 plan
+([plan-execution-speed.md](plan-execution-speed.md),
 [plan-execution-speed-2.md](plan-execution-speed-2.md)), describe keel before the changes those
 records made, so they say nothing about keel as it is now. The pressure behind this record is the
 same as [proportional-ceremony.md](proportional-ceremony.md)'s, client turnaround, and that one is
@@ -45,13 +46,13 @@ they planted themselves.
 ## The case against
 
 **Strongest argument for not building this at all.** keel's own measurements already contradict
-the article's largest lever. In the posta run, spec review was 15% of wall clock and quality review
-3%. The cost was implementers (63%) and full-suite runs (22%), and both have since been addressed
-(ADR-0017, suite checkpoints; reviewers no longer re-run `verify.test`). The reviews also did real
-work: 23% of November tasks needed a second round, so cutting them would trade a small saving for
-missed defects. In the article's benchmark, by contrast, the extra review found nothing. Changing
-keel's process because of a toy benchmark, with no current run showing a problem, is change for
-its own sake. And keel's discipline skills target a failure the article doesn't discuss: a model
+the article's largest lever. In the postal client's run, spec review was 15% of wall clock and
+quality review 3%. The cost was implementers (63%) and full-suite runs (22%), and both have since
+been addressed (ADR-0017, suite checkpoints; reviewers no longer re-run `verify.test`). The reviews
+also did real work: 23% of November tasks needed a second round, so cutting them would trade a small
+saving for missed defects. In the article's benchmark, by contrast, the extra review found nothing.
+Changing keel's process because of a toy benchmark, with no current run showing a problem, is change
+for its own sake. And keel's discipline skills target a failure the article doesn't discuss: a model
 reasoning its way out of a rule under deadline pressure.
 
 **Alternatives**
@@ -105,8 +106,8 @@ Only the plan-execution part is counted. The 18 discovery and inventory subagent
 are excluded.
 
 **Shape.** 14 of 24 tasks done, 05:15Z to 12:03Z: 408 minutes, about 29 per task, the same as
-posta's 29 in November. 9 tasks ran the full loop, 5 the light loop. 6 tasks took 2 or 3 rounds.
-Tasks 5a, 5b and 7a were added mid-run from review findings. One compaction, at about 08:00.
+the postal client's 29 in November. 9 tasks ran the full loop, 5 the light loop. 6 tasks took 2 or 3
+rounds. Tasks 5a, 5b and 7a were added mid-run from review findings. One compaction, at about 08:00.
 
 **Tokens**, input-equivalent: input + 1.25 × cache write + 0.1 × cache read + 5 × output. These are
 standard price ratios, not a price.
