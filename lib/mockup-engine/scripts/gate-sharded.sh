@@ -69,8 +69,10 @@ qua=(${(Q)${(z)${QUALITY_ARGS:-}}})
 # the quality merge writes the report, so it takes the shards' --warnings (and only that: it has no --screen)
 qwarn=()
 (( ${qua[(I)--warnings]} )) && qwarn=(--warnings ${qua[${qua[(I)--warnings]}+1]})
-# OUT is emptied: refuse the mockup, the current folder, home or a git root (visual-diff's own rule)
-refusal=$(node --input-type=module -e "import { outDirRefusal } from '$HERE/lib/baseline-report.mjs'; const r = outDirRefusal(process.argv[1], { mockupDir: process.argv[2] }); if (r) console.log(r.replace(/^--out/, 'OUT'));" "$OUT" "$MOCKUP")
+# OUT is emptied: refuse the mockup, the current folder, home or a git root (visual-diff's own
+# rule). When the check cannot run (node fails, as on a failed import), exit 2 as when it refuses.
+refusal=$(node --input-type=module -e "import { outDirRefusal } from '$HERE/lib/baseline-report.mjs'; const r = outDirRefusal(process.argv[1], { mockupDir: process.argv[2] }); if (r) console.log(r.replace(/^--out/, 'OUT'));" "$OUT" "$MOCKUP") \
+  || { print -u2 'gate-sharded.sh: the OUT check could not run'; exit 2; }
 if [[ -n $refusal ]]; then print -u2 "gate-sharded.sh: $refusal"; exit 2; fi
 rm -rf $OUT && mkdir -p $OUT
 status_all=0

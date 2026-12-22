@@ -108,7 +108,7 @@ not symlink it: a symlink resolves the packages and the check runs.
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/gate-sharded.test.mjs)` passes:
 `tests 6`, `pass 6`, `fail 0`, `skipped 0`.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first**
 
 Follow `keel:tdd` for behaviour 1: add its assertions from the example, run the file, and watch the
 test fail for the reason the behaviour names, then make the minimal change to `gate-sharded.sh` and
@@ -126,7 +126,7 @@ coordinator runs the suite at checkpoints and hands you the last one's record as
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 This is the one boundary run the task schedules.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: pass at tree 86ef6a6
 
 ```bash
 git add lib/mockup-engine/scripts/gate-sharded.sh \

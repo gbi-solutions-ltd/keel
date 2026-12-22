@@ -48,6 +48,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup engine's `gate-sharded.sh` runs each behaviours shard with `--workers` from
   `BEH_WORKERS`, default 1, so `BEH_SHARDS` pages open at once instead of four per shard; a
   `BEH_WORKERS` that is not an integer of 1 or more exits 2 before anything runs.
+- The mockup engine's `gate-sharded.sh` exits 2 and deletes nothing when its `OUT` check cannot
+  run (as when `lib/` cannot import `pixelmatch`), instead of taking the check's empty output as
+  a pass and emptying `OUT`.
 
 ## 0.32.0 - 2026-12-15
 

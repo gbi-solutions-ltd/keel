@@ -98,9 +98,10 @@ wave.
   behaviours shard goes in `BEH_WORKERS` rather than `BEH_ARGS`, whose merge refuses `--workers`.
   Do not run the test suite while a gate or the oracle runs. `gate-sharded.sh` exits 2 on a shard
   count that is not a non-negative integer or a worker count that is not an integer of 1 or more,
-  when no phase is enabled, or on an `OUT` the out-folder guard refuses; otherwise it exits with
-  the highest code a merge returned (a 2 is never folded into 1), and prints the failing behaviours
-  rows. `QUALITY_ARGS`' `--warnings` also reaches the quality merge, which writes the report.
+  when no phase is enabled, or on an `OUT` the out-folder guard refuses or when that guard cannot
+  run, deleting nothing; otherwise it exits with the highest code a merge returned (a 2 is never
+  folded into 1), and prints the failing behaviours rows. `QUALITY_ARGS`' `--warnings` also
+  reaches the quality merge, which writes the report.
 - **A test that fails in the full run and passes alone is load**; rerun it alone, then in an idle
   full run, before calling it a failure. One that fails alone is real. Report both.
 - **The app and quality merges state "N of N planned captures measured, not measured: 0"**, with
