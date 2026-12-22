@@ -17,6 +17,7 @@ fails (an import that cannot load) prints nothing and the delete goes ahead. The
 call's exit status as well.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Suite start:** pass at e324dd8
 **Commits that ask:** none
 **Delivery:** hand-off
 **Concurrent batches:** none. The plan has one task.
