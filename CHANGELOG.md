@@ -60,6 +60,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
   prints `skipped: spill-check --locale pseudo: set project.i18n.expansionCheck to run it` and
   counts it skipped. A check that exits 2 names its log, not its report, which is gone or an
   earlier run's.
+- The mockup engine's `quality-check.mjs --reload-narrow` loads the `narrow-320` case afresh in its
+  own context at 320 by 640, with the screen's steps, for a layout chosen by width at load or by a
+  step; `check-mockup.mjs` does not pass it. A config with `"viewports": []` reads as no list, the
+  default desktop viewport, instead of crashing; `check-config.mjs` still refuses it.
 
 ## 0.32.0 - 2026-12-15
 

@@ -35,12 +35,16 @@ The two baseline flags are never given together: a baseline written in a run wou
 against itself, so the command refuses them (exit 2) before any check runs. With neither, it runs
 the other checks and prints visual-diff as skipped. It runs the pseudo locale only when the config
 sets `project.i18n.expansionCheck`, and otherwise prints that check as skipped too. It exits 2 when
-a check could not run, else 1 when one failed, else 0. To fix one finding, rerun only its check:
+a check could not run, else 1 when one failed, else 0. It passes neither `--reload-narrow` nor
+`--reload-each-width`: for a screen whose layout is chosen by width at load or when its steps run,
+run quality-check again alone with `--reload-narrow`, and spill-check with `--reload-each-width`.
+To fix one finding, rerun only its check:
 
 ```bash
 node S/check-config.mjs <mockup>                               # the config and the open decisions, no browser
 node S/inventory.mjs <mockup>                                  # conventions and the config schema; exits 1 on lint not accepted in docs/inventory-accepted.json, or no pages; 2 with no config, a config that is not a JSON object, or a bad accepted file
 node S/quality-check.mjs --mockup <mockup>                     # accessibility, contrast included
+node S/quality-check.mjs --mockup <mockup> --reload-narrow     # when a screen's layout is chosen by width at load or by its steps: the 320px case loaded afresh at 320px
 node S/spill-check.mjs --mockup <mockup>                       # content wider than its box, 320 to 1920px
 node S/spill-check.mjs --mockup <mockup> --text 1.25           # again, with larger default text
 node S/spill-check.mjs --mockup <mockup> --locale pseudo       # again, text about 40% longer (project.i18n.expansionCheck); screens with steps are left out and listed

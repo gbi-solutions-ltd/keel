@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Narrow load fixture</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; color: #000; background: #fff; }
+  .box { width: 400px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Narrow load</h1>
+  <p>The layout is chosen by width once, at load.</p>
+</main>
+<script>
+  // At load only: a window 320px wide or less gets a box 400px wide, so a resize to 320 never adds it
+  if (innerWidth <= 320) {
+    const box = document.createElement('div');
+    box.className = 'box';
+    box.textContent = 'A box 400px wide, added at load.';
+    document.querySelector('main').append(box);
+  }
+</script>
+</body>
+</html>

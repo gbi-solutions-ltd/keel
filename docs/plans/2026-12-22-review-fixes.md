@@ -208,7 +208,7 @@ Paste the `git status --porcelain` output into your report.
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/quality.test.mjs test/config-schema.test.mjs test/args.test.mjs)`
 passes, with `fail 0` and `skipped 0`.
 
-- [ ] **Step 2.1: Build it test first**
+- [x] **Step 2.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 3, then behaviour 4's documents.
 Run: `(cd lib/mockup-engine/scripts && node --test test/quality.test.mjs test/config-schema.test.mjs test/args.test.mjs)`
@@ -220,7 +220,7 @@ Run: `tests/validate-citations.sh` and `tests/validate-skills.sh`. Run no lint a
 `tests/run-tests.sh`. Expected: PASS, or reds this task did not cause, matched against the start
 record.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 2; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/quality-check.mjs \
