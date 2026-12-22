@@ -7,7 +7,23 @@ Section 13 of the [mockup conventions](mockup-conventions.md). Read it when writ
   "name": "example-app",
   "timezoneId": "Europe/London",
   "pins": { "clock": "2026-10-28T09:00:00Z", "seed": 20261028 },
-  "project": { "designFramework": { "kind": "none" }, "i18n": { "locales": ["en-GB"], "defaultLocale": "en-GB" } },
+  "project": {
+    "designFramework": { "kind": "none" }, "i18n": { "locales": ["en-GB"], "defaultLocale": "en-GB" },
+    "direction": {
+      "brand": "open", "recipe": "ledger", "declined": ["workbench", "editorial"],
+      "colours": { "primary": "#750F27", "accent": "#D4AF37", "surface": "#FBF8F3", "ink": "#1D1A17" },
+      "type": { "display": "Fraunces", "body": "Work Sans", "figures": "Work Sans" },
+      "layoutType": "top-bar",
+      "construction": {
+        "regions": "No cards: regions are separated by hairline rules and whitespace.",
+        "figures": "Large numerals inline in a sentence, with the change beside them.",
+        "tables": "Ruled rows, no fill, figures right aligned in tabular numerals.",
+        "pageHeader": "A breadcrumb strip above a title, actions at the far right of the strip.",
+        "navigation": "Top tabs with the section name, no sidebar."
+      },
+      "keyScreens": ["items", "item"]
+    }
+  },
   "modules": ["auth-mfa", "tours-help"],
   "checklist": { "audit-log": "later", "system-pages": "designed" },
   "viewports": [{ "name": "mobile", "width": 390, "height": 844 }, { "name": "desktop", "width": 1440, "height": 900 }],
@@ -56,6 +72,17 @@ which covers decisions, not screens, and a `signed off:` line. `pins` are the cl
 baselines were captured with: `visual-diff`, `dom-oracle` and `check-behaviours` use them when
 `--clock` or `--seed` is not passed (the quality and spill checks take no pins), so they are
 written once, here.
+
+`project.direction` is the design direction every screen is built to: the `brand` (`open` or
+`fixed`), the `recipe` chosen and the ones `declined`, named `colours` as `#rrggbb` with `primary`
+required, a font family for each `type` role, the `layoutType`, and in `construction` one sentence
+each on how `regions`, `figures`, `tables`, the `pageHeader` and `navigation` are built. It has no
+tier: it is checked only when present, so a mockup begun without one is not blocked. Once it is
+there, `check-config` and the inventory report a missing key, a colour that is not a hex value, an
+unknown key, and a construction point that is missing or empty
+(`project.direction.construction: tables is missing`). `keyScreens` names the key screens and is
+written with the screen list: optional while `screens` is empty, then at least one, each a `name`
+in `screens`.
 
 The other keys, all optional:
 

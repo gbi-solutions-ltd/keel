@@ -105,6 +105,12 @@ Entries are terse by design; the narrative for each release is in this file's gi
   judge that sees neither brief nor either direction compares the two transactions screens on
   regions, figures, tables, page header and navigation. The pair passes at 3 or more built
   differently. Not gate scenarios.
+- `mockup.config.json` takes a `project.direction`: brand, recipe, declined recipes, named colours
+  (`primary` required, each `#rrggbb`), type roles, layout type, one sentence each on regions,
+  figures, tables, page header and navigation, and key screens. It has no tier and is checked only
+  when present. `check-config` and the inventory report a missing or empty construction point
+  (`project.direction.construction: tables is missing`), and, once `screens` has an entry,
+  `keyScreens` naming no screen or a name that is not a screen.
 
 ## 0.32.0 - 2026-12-15
 

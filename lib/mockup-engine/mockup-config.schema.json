@@ -447,6 +447,96 @@
             }
           }
         },
+        "direction": {
+          "description": "The design direction every screen is built to. No x-tier: checked only when present, so a mockup begun without one is not blocked. lib/project.mjs reports a construction point that is missing or empty, and, once screens has an entry, keyScreens naming no screen or a name that is not a screen.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "brand",
+            "recipe",
+            "declined",
+            "colours",
+            "type",
+            "layoutType",
+            "construction"
+          ],
+          "properties": {
+            "brand": {
+              "enum": [
+                "open",
+                "fixed"
+              ],
+              "description": "open: the client picked one of three previews. fixed: one proposal from a brand or design system already set."
+            },
+            "recipe": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The construction recipe chosen."
+            },
+            "declined": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "The recipes previewed and not chosen; empty for a fixed brand."
+            },
+            "colours": {
+              "type": "object",
+              "required": [
+                "primary"
+              ],
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "description": "Named colours as #rrggbb; primary is required."
+            },
+            "type": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Each type role (display, body, figures) and its font family."
+            },
+            "layoutType": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The layout, such as top-bar or sidebar."
+            },
+            "construction": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "regions": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "tables": {
+                  "type": "string"
+                },
+                "pageHeader": {
+                  "type": "string"
+                },
+                "navigation": {
+                  "type": "string"
+                }
+              },
+              "description": "One sentence each on how regions, figures, tables, the page header and navigation are built."
+            },
+            "keyScreens": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "The screens the direction review judges, written at Step 3 with the screen list."
+            }
+          }
+        },
         "contract": {
           "x-tier": 2,
           "oneOf": [
