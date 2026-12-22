@@ -63,3 +63,24 @@ node S/visual-diff.mjs --mockup <mockup> --baseline <dir> --clock <iso> --seed <
 Fix each finding at its cause (the component, token or fixture), never by hiding it. For a long
 run, `S/gate-sharded.sh` runs the behaviours and the baseline diff in parallel shards and merges
 them.
+
+4. **The direction review, before round 1.** Once item 3's pass is clean and its baseline written,
+   an agent that built none of the screens judges the key screens against the direction. Dispatch
+   it as agent type `keel-reviewer`, model `inherit`, its description starting `inherit: `, with
+   two things: the brief's `## Direction` section, and the path of each
+   `project.direction.keyScreens` screen's default-state PNG at each viewport,
+   `<dir>/<name>--default--<viewport>.png`. Its prompt asks, for each screen and each of the five
+   construction points, `matches` or `drifts`, with one sentence on what was built.
+
+   Each drift goes to a fix agent, sent by Step 2's rule, with the finding and the Direction
+   section. Record each fix as a change log row (the direction revision rule in
+   [brief-template.md](brief-template.md)), write the baseline again, and send the new PNGs for
+   review again, so round 1's baseline shows the fixed screens.
+   `check-mockup.mjs --write-baseline <dir>` writes it and runs every check again;
+   `visual-diff.mjs --write-baseline <dir>` writes it alone. Either is a fresh first-round run: the
+   one command refuses `--baseline` and `--write-baseline` together. After three rounds with
+   findings left, stop and ask the user whether the direction or the screens change.
+
+   Round 1 goes to the client only once a passing review is a change log row
+   (`direction review passed after 2 review rounds`). With no reviewer to dispatch, round 1 waits:
+   the builder never reviews its own screens.

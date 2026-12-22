@@ -375,7 +375,7 @@ checked by a reader against the diff and by the greps in `Done when:`.
    still running, because the coordinator reads your stop as your report. Example: the rule appears
    in all three prompts, and `agents/keel-implementer.md` and `agents/keel-reviewer.md` each carry
    it as one bullet, with their rule counts corrected ("Five rules" at
-   `agents/keel-implementer.md:11` becomes "Six rules", "Four rules" at `agents/keel-reviewer.md:14`
+   `agents/keel-implementer.md:11` becomes "Six rules", "Four rules" at `agents/keel-reviewer.md:15`
    becomes "Five rules").
 2. "Running the loop" says the coordinator dispatches a review only on a report whose last line is
    the `git status --porcelain` paste; a notification that the agent is waiting on its own

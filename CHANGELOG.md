@@ -146,6 +146,17 @@ Entries are terse by design; the narrative for each release is in this file's gi
   the starter copy, and every agent it sends to build or fix screens is a general agent described
   `inherit: ` that gets the Direction section verbatim. The skill lists `Agent` in its
   `allowed-tools`.
+- Before round 1 of a mockup, a `keel-reviewer` agent that built none of the screens judges the
+  key screens' default-state baseline PNGs, at each viewport, against the brief's Direction
+  section: per screen and per construction point, `matches` or `drifts`, with one sentence on what
+  was built. A fix agent gets each drift with the Direction section, the fix is a change log row,
+  and the screens are reviewed again on a baseline written again; after three rounds with findings
+  left, the builder asks the user. Round 1 goes to the client only with a passing review in the
+  change log, so it waits when no reviewer can be dispatched. The screen list writes
+  `project.direction.keyScreens`: the main screen, the screens the brief names first and every
+  module screen. A module's pages are rebuilt to the direction once copied in, keeping their
+  component names and class prefixes. `agents/keel-reviewer.md` names the direction review among
+  the reviews it takes.
 
 ## 0.32.0 - 2026-12-15
 

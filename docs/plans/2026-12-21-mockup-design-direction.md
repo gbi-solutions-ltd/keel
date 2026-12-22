@@ -632,13 +632,13 @@ Paste the `git status --porcelain` output into your report.
 **Done when:** `tests/validate-skills.sh`, `tests/validate-citations.sh` and
 `tests/test-eval-harness.sh` pass, and task 6's `awk` count prints 700 or fewer.
 
-- [ ] **Step 7.1: Write it and check it**
+- [x] **Step 7.1: Write it and check it** Note: no test (the task says so); widened in round 2 because the change made it false: agents/keel-reviewer.md body sentence names the direction review (the task limited that file to its description), and the record docs/plans/2026-11-11-faster-plan-execution.md:378 citation :14 to :15
 
 Write to behaviours 1 to 6.
 Run: `tests/validate-skills.sh && tests/validate-citations.sh && tests/test-eval-harness.sh`, then the `awk` count. Expected: PASS. Run the lint from
 Global constraints: no shell file changed, so say so.
 
-- [ ] **Step 7.2: Hand over**
+- [x] **Step 7.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; SKILL.md body 616 words
 
 ```bash
 git add skills/mockup/references/step-detail.md skills/mockup/SKILL.md skills/mockup/references/modules.md \

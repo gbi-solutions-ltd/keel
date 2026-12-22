@@ -51,7 +51,8 @@ prompt: never a summary, never an adjective such as "clean and professional".
 
 Update `index.html` and `mockup.config.json`
 ([references/mockup-config.md](references/mockup-config.md)): a screen per role and per
-interactive state.
+interactive state. The list also writes `project.direction.keyScreens`: the main screen, the
+screens the brief names first, and every module screen.
 
 ## Step 4: Check before the client sees it
 
@@ -59,7 +60,9 @@ Write `docs/behaviours.json` ([references/mockup-behaviours.md](references/mocku
 then run every check in one command, pinning a baseline on the first round:
 `node <S>/check-mockup.mjs --mockup <mockup> --write-baseline <dir>`, and `--baseline <dir>` in
 its place after, never both ([references/step-detail.mock.md](references/step-detail.md)). Fix
-each finding at its cause. Plant a failure each check must catch before trusting it.
+each finding at its cause. Plant a failure each check must catch before trusting it. Then a
+`keel-reviewer` agent that built none of the screens reviews the key screens against the brief's
+Direction section, and round 1 waits for its pass to be recorded.
 
 ## Step 5: Sign-off
 
