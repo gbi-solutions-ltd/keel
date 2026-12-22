@@ -17,6 +17,7 @@ as `--workers` to each `check-behaviours.mjs` shard only, never to the behaviour
 refuses the flag. It follows the diff phase's `DIFF_SHARDS` and `DIFF_WORKERS` pair.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Suite start:** red at 3a00fce tests/no-internal-leaks.sh
 **Commits that ask:** task 1, `.github/workflows/ci.yml`
 **Delivery:** hand-off
 **Concurrent batches:** none. The plan has one task.
