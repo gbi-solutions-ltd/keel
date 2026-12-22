@@ -4,7 +4,7 @@
 |---|---|
 | Derived from | `docs/prd/mockup-design-and-speed.md`, PRD status `approved` (Bernard, 2026-12-21) |
 | Date | 2026-12-21 |
-| Stories | 17 (build: 14, verify: 2, fix: 1, decide: 0) |
+| Stories | 18 (build: 14, verify: 2, fix: 2, decide: 0) |
 | Coverage | 23 of 23 requirements covered. See the table at the end |
 
 > Story IDs are permanent. Plans trace to them. Retire rather than renumber.
@@ -19,7 +19,7 @@ comes first, so every change is measured against a "before".
 **Goal:** a builder runs every pre-client check with one command, in at most 25% of today's time,
 and every planted defect is still caught.
 **Requirements:** FR-01 to FR-07, NFR-01 to NFR-03, NFR-05
-**Stories:** S-01 to S-06, S-17 (added 2026-12-22)
+**Stories:** S-01 to S-06, S-17 and S-18 (added 2026-12-22)
 **Ships when:** S-06 passes on the eval fixture.
 
 ### S-01 An eval times the full check pass and counts the planted defects it catches
@@ -288,6 +288,45 @@ Scenario: a worker count that is not an integer of 1 or more
 **Notes:** a regression S-03 caused: `check-behaviours.mjs` gained a pool of 4 workers, so the
 default 4 shards open 16 pages, where they opened 4. The behaviours merge refuses `--workers`, so
 the gate's `BEH_ARGS` cannot lower it. Found by plan `2026-12-21-mockup-check-speed` task 4.
+
+### S-18 The check pass closes the gap to a quarter of its time
+
+| | |
+|---|---|
+| Kind | fix |
+| Satisfies | NFR-01, with NFR-02 and NFR-03 held |
+| Size | M |
+| Depends on | S-06 |
+| Status of requirement | NFR-01 confirmed, NFR-02 inferred, NFR-03 confirmed |
+
+**As a** mockup builder
+**I want** the full check pass at a quarter of its old time, as NFR-01 asks
+**So that** S-06's time scenario passes, instead of stopping at 31%
+
+**Acceptance criteria**
+
+```gherkin
+Scenario: time
+  Given FR-07's fixture, the before at 9466251, and 3 runs each measured back to back on one machine
+  When the full pass runs before and after this story
+  Then the after takes at most 25% of the before (52.9s against S-06's 211.7s)
+
+Scenario: detection held
+  Given the 6 planted defects of FR-07's eval
+  When the after pass runs on each
+  Then all 6 are still caught
+
+Scenario: pixels held
+  Given a baseline written by the before
+  When the after compares the fixture against it
+  Then every case's mismatch is 0
+```
+
+**Notes:** decided by Bernard on 2026-12-22 after S-06 measured 66.5s, 31% of the before. The two
+steps E-01 left alone, inventory (20.3s) and visual-diff (11.4s), take 31.6s, more than the budget
+by themselves. The plan starts by measuring where inventory's time goes and whether `check-mockup`
+can run steps that do not depend on each other side by side. CON-02 holds: no accessibility check
+is skipped to save time.
 
 ## Epic E-02: a direction, chosen before the first screen, that covers construction
 
@@ -617,7 +656,7 @@ made to pass.
 | FR-16 | confirmed | S-14 | |
 | FR-17 | confirmed | S-15 | |
 | FR-18 | confirmed | S-07, S-16 | |
-| NFR-01 | confirmed | S-06 | |
+| NFR-01 | confirmed | S-06, S-18 | S-18 added 2026-12-22 after S-06's miss |
 | NFR-02 | inferred | S-06 | Provisional |
 | NFR-03 | confirmed | S-02, S-06 | |
 | NFR-04 | confirmed | S-14 | |
