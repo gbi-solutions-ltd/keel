@@ -469,14 +469,14 @@ new.
 **Done when:** `tests/validate-skills.sh` passes. Behaviours 2 and 3 have no command: the reviewer
 checks the pair table and the rule against the recipes.
 
-- [ ] **Step 5.1: Write it and check it**
+- [x] **Step 5.1: Write it and check it** Note: no test (the task says so); round 2 deleted an unasked rule; plan gap found in review, no task covers ADR-0022 "previews stay out of screens and every check": screens hold no preview, but inventory's dash walk and the sign-off manifest read previews/, raised at hand-off
 
 Write the catalogue to behaviours 1 to 5. Check behaviour 2 yourself, pair by pair, before
 handing over, and say in your report that you did.
 Run: `tests/validate-skills.sh`. Expected: PASS. Run the lint from Global constraints: no shell
 file changed, so say so.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; validate-skills OK 27
 
 ```bash
 git add skills/mockup/references/directions.md CHANGELOG.md

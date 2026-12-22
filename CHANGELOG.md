@@ -126,6 +126,15 @@ Entries are terse by design; the narrative for each release is in this file's gi
   candidate file, matches a past line in all four fields, and fails open on a missing or unreadable
   history, or a line that is not JSON. `preview` serves the mockup and prints one URL per
   `previews/` folder.
+- The mockup skill's `references/directions.md`, a catalogue of six construction recipes (ledger,
+  workbench, editorial, inbox, query and portal), each one sentence on how regions, figures,
+  tables, the page header and navigation are built, a `layoutType`, and when it suits and when it
+  does not. A 6 by 6 table shows the points each pair differs in, 3 or more for every pair. No
+  recipe is the default admin construction (a sidebar, bordered white cards for every region, four
+  KPI tiles, a filter card above a table card, pastel pills), and none uses more than two of its
+  parts. It holds the procedure for an open brand's three previews of the client's main screen
+  under `previews/<recipe>/`, each checked, served and, once picked, recorded with `direction.mjs`,
+  and for a fixed brand's one proposal.
 
 ## 0.32.0 - 2026-12-15
 
