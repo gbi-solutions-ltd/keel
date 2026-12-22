@@ -250,7 +250,8 @@ back to back on one machine; before at 9466251, after at 6e6a248):
 
 The steps E-01 left alone, inventory and visual-diff, take 31.6s of the after, more than the 25%
 budget by themselves.
-S-18 closed the time scenario on 2026-12-22: 29.6s against 216.2s, 14% of the before.
+S-18 closed the time scenario on 2026-12-22: 30.1s against 212.6s, 14% of the before, at a like
+load.
 
 ### S-17 The sharded gate's behaviours phase opens one page per shard unless told otherwise
 
@@ -329,25 +330,23 @@ by themselves. The plan starts by measuring where inventory's time goes and whet
 can run steps that do not depend on each other side by side. CON-02 holds: no accessibility check
 is skipped to save time.
 
-**Result, 2026-12-22** (plan `docs/plans/2026-12-22-check-pass-concurrent.md`, task 2; 3 runs each,
-back to back on one machine; before at 9466251, after at 736790a, where the pass runs up to 3
-checks at once):
+**Result, 2026-12-22** (plan `docs/plans/2026-12-22-review-fixes.md`, task 5; 3 runs each, back to
+back on one machine; before at 9466251, after at eee68bf, where the pass runs up to 3 checks at once
+and the bench fixture sets `expansionCheck`, so the pseudo locale still runs):
 
 | Scenario | Result |
 |---|---|
-| time | Passes. 29.6s against 216.2s, 14% of the before (target 25%) |
+| time | Passes. 30.1s against 212.6s, 14% of the before (target 25%) |
 | detection | Passes. 6 of 6 planted defects caught before are caught after |
-| pixels | Passes. 30 of 30 cases at 0% mismatch |
+| pixels | Passes. 30 of 30 cases at 0% mismatch, in the first measure below |
 
-The load average was 15.7 when the before started and 4.8 when the after started, on 10 cores. The
-before is within 2% of S-06's 211.7s, and the after is 14% of either. Each step's time is its own,
-taken while others ran: inventory 20.8s, quality-check 17.6s, visual-diff 11.7s, the rest under 7s.
+The load average was 10.3 when the before started and 12.6 when the after started, on 10 cores, so
+the first pair stood. Each step's time is its own, taken while others ran: inventory 21.5s,
+quality-check 18.2s, visual-diff 11.9s, the rest 7.1s or less.
 
-Measured again on 2026-12-22 at a like load (plan `docs/plans/2026-12-22-review-fixes.md`, task 5;
-3 runs each, back to back; before at 9466251, after at eee68bf, where the bench fixture sets
-`expansionCheck`, so the pseudo locale still runs): 30.1s against 212.6s, 14% of the before, and 6
-of 6 planted defects caught before are still caught. The load average was 10.3 when the before
-started and 12.6 when the after started, so the first pair stood.
+The first measure (plan `docs/plans/2026-12-22-check-pass-concurrent.md`, task 2; after at 736790a)
+gave 29.6s against 216.2s, also 14%, with 6 of 6 plants caught, but at loads of 15.7 and 4.8, so it
+was taken again as above. Both befores are within 2% of S-06's 211.7s.
 
 ## Epic E-02: a direction, chosen before the first screen, that covers construction
 

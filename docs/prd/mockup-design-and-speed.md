@@ -79,7 +79,7 @@ Of 23 requirements below (18 here, 5 in section 6):
 | FR-02 | The spill check must load each screen and state once per run and measure every configured width from that one load. | confirmed | Bernard, 2026-12-21; `spill-check.mjs:178`, `:193-197` load once per width |
 | FR-03 | A flag on the spill check must restore one load per width, for comparison. | confirmed | Author-added, kept by Bernard 2026-12-21 (Q3) |
 | FR-04 | The quality check and the behaviour check must run their cases concurrently. Their reports must list results in the same order a serial run does. | confirmed | Bernard, 2026-12-21; `quality-check.mjs:263-309`, `check-behaviours.mjs:360` are serial |
-| FR-05 | The quality check must measure 320px overflow from the page it already loaded, not from a new load. | confirmed | `quality-check.mjs:290-292`. Author-added, kept by Bernard 2026-12-21 (Q3) |
+| FR-05 | The quality check must measure 320px overflow from the page it already loaded, not from a new load. | confirmed | `quality-check.mjs:290-292`. Author-added, kept by Bernard 2026-12-21 (Q3). `--reload-narrow` is an opt-in new load at 320px for a layout chosen by width at load, added by Bernard 2026-12-22; the default run still measures from the page it loaded |
 | FR-06 | The single command must never write a baseline and compare against it in the same run. | confirmed | Bernard, 2026-12-21 ("no check that cannot fail"); the back-office build did this and got 0% each time |
 | FR-07 | An eval must record, on a fixed mockup fixture, the full pass's wall-clock time and whether each planted defect is caught. It is run before Part A's changes and after them. | confirmed | Bernard, 2026-12-21 ("each proven by an eval built before it") |
 
