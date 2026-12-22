@@ -34,6 +34,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   order and writing the same report: on a copy of the starter `quality-check.mjs` takes 22s
   instead of 70s. A quality-check unit is one screen and state, its viewports in order; `--app`
   runs one at a time, since an app's backend can hold state, and refuses `--workers`.
+- The mockup engine's `quality-check.mjs` measures 320px overflow on the mobile page it already
+  loaded, resized to 320 by 640 once its checks are done, instead of loading the page again with
+  its steps: on a copy of the starter it takes 17s instead of 22s, with the same cases. The
+  `narrow-320` case keeps its slug, place and failure text; console errors raised after the resize
+  are its own, and when the mobile page did not load it fails as not measured.
 
 ## 0.32.0 - 2026-12-15
 

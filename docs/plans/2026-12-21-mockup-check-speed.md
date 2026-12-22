@@ -507,7 +507,7 @@ listed: none outside `quality-check.mjs` and `lib/quality-merge.mjs`, both liste
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/quality.test.mjs test/quality-merge.test.mjs test/merge-quality.test.mjs)`
 passes.
 
-- [ ] **Step 5.1: Build it test first**
+- [x] **Step 5.1: Build it test first** Note: behaviour 2 and 5 tests passed on arrival (already true of the old code); behaviour 3 and 4 watched failing; quality-check on the bench fixture 22.3s to 17.1s
 
 Follow `keel:tdd` for behaviours 2 to 5. Write each test from its example, run it, and watch it
 fail, then implement behaviour 1.
@@ -517,7 +517,7 @@ on `narrow-320` too. Expected after: PASS. Quote the failing output in your repo
 Run no `tests/run-tests.sh`. The coordinator runs it at checkpoints. No shell file changes, so
 there is no lint run; say so.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/quality-check.mjs lib/mockup-engine/scripts/lib/quality-merge.mjs \
@@ -700,3 +700,7 @@ coordinator records the numbers in the stories' S-06 entry.
   `gate-sharded.sh`'s `BEH_ARGS`. The fix is `workers: V` in its `lib/args.mjs` entry.
 - Task 4: at the default `BEH_SHARDS=4`, the gate's behaviours phase runs 4 shards of 4 workers,
   16 pages at once instead of 4.
+- Task 5: the `stuck` screen in `test/fixtures/quality/narrow` adds about 64s to the engine suite,
+  two 30s click timeouts the fixture needs as specified.
+- Task 5: `screenWeight` in `lib/quality-merge.mjs` still multiplies the 320px weight (0.25) by the
+  step count, though the 320px pass no longer runs the steps again.

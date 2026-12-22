@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wide fixture</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; color: #000; background: #fff; }
+  /* 40px wider than a 320px window, and narrower than the mobile viewport */
+  .wide { min-width: 360px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wide</h1>
+  <div class="wide">A row 360px wide at the least.</div>
+</main>
+<script>
+  // Once per page load, and once more when the window is resized to 320px wide
+  console.error('loaded once');
+  addEventListener('resize', () => { if (innerWidth === 320) console.error('resized to 320'); });
+</script>
+</body>
+</html>
