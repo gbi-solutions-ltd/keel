@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | proposed |
+| Status | accepted |
 | Date | 2026-12-21 |
-| Deciders | Bernard chose this approach on 2026-12-21 from three; acceptance of this record is his |
+| Deciders | Bernard Tebandeke, accepted 2026-12-22 (approach chosen 2026-12-21) |
 | Requirements | FR-08, FR-10, FR-16, FR-18 |
 | Supersedes | none |
 

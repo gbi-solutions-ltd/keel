@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | proposed |
+| Status | accepted |
 | Date | 2026-12-21 |
-| Deciders | keel maintainer (Bernard) |
+| Deciders | Bernard Tebandeke, accepted 2026-12-22 (approach chosen 2026-12-21) |
 | Requirements | FR-11, FR-12, FR-16, FR-17 |
 | Supersedes | none |
 

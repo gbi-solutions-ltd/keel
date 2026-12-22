@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | proposed |
+| Status | accepted |
 | Date | 2026-12-21 |
-| Deciders | keel maintainer (Bernard); the five fields follow his decision 7 of 2026-12-21 |
+| Deciders | Bernard Tebandeke, accepted 2026-12-22 (approach chosen 2026-12-21) |
 | Requirements | FR-16, NFR-04 |
 | Supersedes | none |
 
