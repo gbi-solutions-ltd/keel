@@ -335,12 +335,12 @@ No test: a reader checks each against the diff.
 `awk 'length > 100 && !/^\|/' docs/architecture/mockup-design-direction.md` prints no prose line.
 There is no other command: the reader checks behaviours 1 and 2.
 
-- [ ] **Step 4.1: Edit the two documents**
+- [x] **Step 4.1: Edit the two documents**
 
 Make behaviours 1 and 2's edits. Run: `tests/validate-citations.sh` and the `awk` above.
 Expected: PASS, and the `awk` prints no prose line (lines inside code fences may print; say which).
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; checkpoint after task 3: suite pass at tree d969faf (engine 579 of 579)
 
 ```bash
 git add docs/stories/mockup-design-and-speed.md docs/architecture/mockup-design-direction.md

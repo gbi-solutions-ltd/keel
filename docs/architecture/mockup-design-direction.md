@@ -84,9 +84,9 @@ flowchart TB
     brief[brief-template.md: Direction section]
     review[step-detail.md: direction review]
   end
-  subgraph engine[Engine, Node, no packages]
+  subgraph engine[Engine, Node: project.mjs and inventory.mjs need the toolchain]
     project[lib/project.mjs: project.direction validation]
-    dir[direction.mjs: check and record]
+    dir[direction.mjs: check, record and preview]
     inv[inventory.mjs: fonts and direction colours]
   end
   subgraph mockup[Mockup folder]
@@ -153,7 +153,8 @@ recorded revision. Shape (ADR-0021):
 
 **Past directions**, `${XDG_STATE_HOME:-$HOME/.local/state}/keel/mockup-directions.jsonl`, the
 state folder keel already uses for its auto-compact marker. One line per chosen direction:
-`{ "day": "2026-12-21", "recipe": "ledger", "colourFamily": "red", "fonts": ["Fraunces", "Work Sans"], "layoutType": "top-bar" }`.
+`{ "day": "2026-12-21", "recipe": "ledger", "colourFamily": "red", "fonts": ["Fraunces",
+"Work Sans"], "layoutType": "top-bar" }`.
 Written only by `direction.mjs record`, which builds each line from those five fields and nothing
 else, so no name can enter it (NFR-04, ADR-0023). Never read by anything but `direction.mjs check`.
 Kept until the user deletes it; deleting it loses only the repeat warning.
@@ -243,7 +244,8 @@ The only new data leaving a project is the history line, and it is built from fi
 client or project name cannot be written even by mistake (NFR-04). The history is local, in the
 user's state folder, readable only by that user under default permissions. Previews contain the
 client's brand and live in the project folder, as screens do. No new network access: nothing in
-this design downloads (CON-04), and previews are served by `direction.mjs preview`, which uses the package-free `lib/serve.mjs`.
+this design downloads (CON-04), and previews are served by `direction.mjs preview`, which uses the
+package-free `lib/serve.mjs`.
 
 ## 9. Operations
 

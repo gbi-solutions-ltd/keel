@@ -249,8 +249,7 @@ back to back on one machine; before at 9466251, after at 6e6a248):
 | visual-diff | 11.4s | 11.4s |
 
 The steps E-01 left alone, inventory and visual-diff, take 31.6s of the after, more than the 25%
-budget by themselves. The time scenario is open until a `fix` story closes it.
-
+budget by themselves.
 S-18 closed the time scenario on 2026-12-22: 29.6s against 216.2s, 14% of the before.
 
 ### S-17 The sharded gate's behaviours phase opens one page per shard unless told otherwise
