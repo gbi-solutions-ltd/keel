@@ -125,7 +125,7 @@ assert the pseudo step's arguments, use a temp mockup whose config sets `expansi
 passes, with `fail 0` and `skipped 0`, and `(cd lib/mockup-engine/scripts && node check-config.mjs test/fixtures/bench)`
 exits 0.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 4: a case per example, watched failing for the reason its
 behaviour names, then the minimal implementation, then behaviour 5's documents.
@@ -140,7 +140,7 @@ Run: `tests/validate-citations.sh` and `tests/validate-skills.sh`. Run no lint (
 changes) and no `tests/run-tests.sh`: the coordinator runs the suite at checkpoints.
 Expected: PASS, or reds this task did not cause, matched against the start record.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/lib/check-pass.mjs \

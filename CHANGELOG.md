@@ -18,12 +18,13 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup engine's `lib/check-pass.mjs` lists the checks a mockup passes before the client
   sees it, in the order of `skills/mockup/references/step-detail.md`, each with its command and
   the report it writes, and runs them at most 3 at once, each step's output in its own log, going
-  on after a failure. No command uses it yet.
-- The mockup engine's `test/bench-checks.mjs` times that pass on a copy of the starter
-  (`test/fixtures/bench`), runs each of six planted defects (`test/fixtures/bench-plants`) past
-  the check meant to catch it, and writes the times and catches to a JSON file; `--before` and
-  `--after` compare two such files against a target of 25% of the time with no catch lost. A
-  maintainer's tool: projects do not get a copy.
+  on after a failure.
+- The mockup engine's `test/bench-checks.mjs` times that pass on a fixture made from the starter
+  (`test/fixtures/bench`), with behaviours added and a config that sets
+  `project.i18n.expansionCheck`, so every check runs. It runs each of six planted defects
+  (`test/fixtures/bench-plants`) past the check meant to catch it, and writes the times and
+  catches to a JSON file; `--before` and `--after` compare two such files against a target of 25%
+  of the time with no catch lost. A maintainer's tool: projects do not get a copy.
 - The mockup engine's `spill-check.mjs` loads each screen and state once, at the first width, and
   resizes it through the widths, measuring two animation frames after each resize, instead of a
   fresh load at each of the 13 widths: on a copy of the starter it takes 7s instead of 45s, with
@@ -54,6 +55,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup engine's `check-mockup.mjs --jobs N` runs at most N checks at once, default 3,
   printing them in step order as before; `--jobs 1` runs them one at a time, for a loaded machine.
   A `--jobs` that is not an integer of 1 or more exits 2 before any check runs.
+- The mockup engine's `check-mockup.mjs` runs `spill-check --locale pseudo` only when the mockup's
+  config sets `project.i18n.expansionCheck`, as Step 4 of the mockup skill asks; without it, it
+  prints `skipped: spill-check --locale pseudo: set project.i18n.expansionCheck to run it` and
+  counts it skipped. A check that exits 2 names its log, not its report, which is gone or an
+  earlier run's.
 
 ## 0.32.0 - 2026-12-15
 

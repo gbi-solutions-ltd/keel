@@ -161,5 +161,14 @@
     "scrollAllowed": [
       ".permission-grid"
     ]
+  },
+  "project": {
+    "i18n": {
+      "locales": [
+        "en-GB"
+      ],
+      "defaultLocale": "en-GB",
+      "expansionCheck": true
+    }
   }
 }
