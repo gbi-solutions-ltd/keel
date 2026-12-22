@@ -537,6 +537,9 @@ Paste the `git status --porcelain` output into your report.
 - Create: `lib/mockup-engine/scripts/test/check-mockup.test.mjs`
 - Modify: `lib/mockup-engine/scripts/lib/args.mjs` (a `check-mockup` entry in `SPECS`)
 - Modify: `lib/mockup-engine/scripts/package.json` (a `check-mockup` script)
+- Modify: `lib/mockup-engine/scripts/test/args.test.mjs` (a `check-mockup` entry in `BASE`, so
+  its every-script test covers the new script. Added 2026-12-22: the first attempt turned that
+  test red, because this list left the file out.)
 - Modify: `skills/mockup/references/step-detail.md` (item 3 of "Step 4", the command block)
 - Modify: `skills/mockup/SKILL.md` (the pre-client checks step)
 - Modify: `CHANGELOG.md`
@@ -581,7 +584,7 @@ Paste the `git status --porcelain` output into your report.
    - They say the two baseline flags are never given together.
    - step-detail keeps the per-check commands below, as the ones to rerun when fixing one finding.
 
-**Done when:** `(cd lib/mockup-engine/scripts && node --test test/check-mockup.test.mjs)` passes,
+**Done when:** `(cd lib/mockup-engine/scripts && node --test test/check-mockup.test.mjs test/args.test.mjs)` passes,
 and a real run on a copy of `test/fixtures/bench` prints `checks: 8 of 8 ok` and exits 0. The run
 is `node lib/mockup-engine/scripts/check-mockup.mjs --mockup <copy> --clock 2026-01-15T09:00:00Z --seed 7 --tz UTC --write-baseline <scratch>/base`.
 
@@ -594,7 +597,7 @@ Follow `keel:tdd` for behaviours 1 to 4.
   already. The `Done when` run covers it.
 
 Write each test, run it, and watch it fail, then implement.
-Run: `(cd lib/mockup-engine/scripts && node --test test/check-mockup.test.mjs)`
+Run: `(cd lib/mockup-engine/scripts && node --test test/check-mockup.test.mjs test/args.test.mjs)`
 Expected before the implementation: FAIL, `check-mockup.mjs` not found. Expected after: PASS.
 Quote the failing output in your report. Then make the `Done when` run and quote its summary.
 Run no `tests/run-tests.sh`. The coordinator runs it at checkpoints. No shell file changes, so
@@ -605,6 +608,7 @@ there is no lint run; say so.
 ```bash
 git add lib/mockup-engine/scripts/check-mockup.mjs lib/mockup-engine/scripts/test/check-mockup.test.mjs \
         lib/mockup-engine/scripts/lib/args.mjs lib/mockup-engine/scripts/package.json \
+        lib/mockup-engine/scripts/test/args.test.mjs \
         skills/mockup/references/step-detail.md skills/mockup/SKILL.md CHANGELOG.md
 git status --porcelain
 ```
