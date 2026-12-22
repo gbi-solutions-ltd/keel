@@ -25,6 +25,10 @@ and flagged when it repeats a past one.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
 **Suite start:** pass at 39070f6
+**Eval runs:** the before (task 1) and the after (task 8) approved by Bernard 2026-12-22. Each is
+dispatched by the method `tests/evals/results.md` records for 2026-11-23 (a cloud workspace, keel
+fetched by commit), not on a machine with keel installed, where the isolation check refuses. The
+before is measured at task 1's commit, so it can run after later tasks land.
 **Commits that ask:** none
 **Delivery:** hand-off, on branch `feat/mockup-design-direction`, cut from
 `docs/mockup-design-and-speed` at 39070f6, which ships first (Bernard, 2026-12-22)
