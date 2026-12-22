@@ -12,7 +12,7 @@
 regions, figures, tables, the page header and navigation are built, reviewed against its screens,
 and flagged when it repeats a past one.
 **Stories:** S-07 to S-16 (`docs/stories/mockup-design-and-speed.md`, epic E-02)
-**ADRs:** ADR-0020, ADR-0021, ADR-0022, ADR-0023 (all `proposed`)
+**ADRs:** ADR-0020, ADR-0021, ADR-0022, ADR-0023 (accepted by Bernard 2026-12-22)
 **Architecture:** `docs/architecture/mockup-design-direction.md`.
 - The eval comes first and records its "before".
 - Then the engine parts:
@@ -25,7 +25,8 @@ and flagged when it repeats a past one.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
 **Commits that ask:** none
-**Delivery:** hand-off
+**Delivery:** hand-off, on branch `feat/mockup-design-direction`, cut from
+`docs/mockup-design-and-speed` at 39070f6, which ships first (Bernard, 2026-12-22)
 **Concurrent batches:** none. Every task adds to `CHANGELOG.md`, and each skill-text task builds on
 the one before.
 
@@ -41,7 +42,7 @@ the one before.
 - Shellcheck covers no `.mjs` or Markdown file. A task that changes no shell file says so in its
   report instead of claiming a lint run.
 - Skill text: `tests/validate-skills.sh` caps a SKILL.md body at 700 words. `skills/mockup/SKILL.md`
-  is at 473 before Part A; Part A task 6 adds to it, so measure again (below) before task 6.
+  is at 490 on 2026-12-22, after Part A; measure again (below) before task 6.
   Links must resolve.
 - Every new engine script registers three things in `lib/mockup-engine/scripts/lib/args.mjs`:
   `SPECS`, `BASE` in `test/args.test.mjs`, and `VALUE_FLAG` when it has a value flag. It also
@@ -54,7 +55,8 @@ the one before.
 - Delegation: build and fix agents the mockup skill sends are general agents on the driver's model,
   described `inherit: ` (`docs/standards.md`, the delegation rule); the direction reviewer is the
   `keel-reviewer` agent type.
-- Never start on `main`. Branch `docs/mockup-design-and-speed` or a branch from it.
+- Never start on `main`. Branch `feat/mockup-design-direction`, cut from
+  `docs/mockup-design-and-speed`.
 - CON-01: tokens only in `tokens.css`, components by layer, the `MK.shell` contract. CON-02: no
   accessibility check weakened. CON-03: no dependency, lockfile or `toolchain.mjs` change. CON-04:
   nothing downloads. CON-05 and the user's rule: no em or en dash anywhere.
@@ -250,6 +252,10 @@ Paste the `git status --porcelain` output into your report.
   with no `project.direction`. The font rules run only when a direction exists (behaviour 1), so
   its "0 lint issues" (`tests/evals/fixtures/README.md`) stays true. Do not edit it.
 - `templates/modules/tours-help/assets/vendor/driver.css`: vendored, not scanned as tokens.
+- `lib/mockup-engine/scripts/test/fixtures/bench/assets/tokens.css` and
+  `lib/mockup-engine/scripts/test/fixtures/bench-plants/pixel/assets/tokens.css`: the benchmark's
+  fixtures, copies of the starter with no `project.direction`, so the font rules do not run on
+  them, and S-18's measured results come from them. Do not edit them.
 
 **Interfaces:**
 - Consumes: `project.direction.colours` and `type` (task 2).
@@ -575,17 +581,28 @@ Paste the `git status --porcelain` output into your report.
 - Modify: `CHANGELOG.md`
 
 **Docs searched:** "round 1", "before the client sees", "keel-reviewer", "Adding a module",
-"restyle", "keyScreens". No hit left unlisted.
+"restyle", "keyScreens". Hits not listed:
+- `lib/mockup-engine/scripts/check-mockup.mjs:3` and `lib/mockup-engine/scripts/lib/check-pass.mjs:2`
+  ("before the client sees"): the check pass, which the review follows and does not change.
+- `docs/architecture/mockup-design-direction.md` sections 5 and 7 name `visual-diff` as what
+  writes the PNGs: still true, since the pass runs it.
 
 **Interfaces:**
 - Consumes: `project.direction.keyScreens` (task 2), the brief's `## Direction` section (task 6),
-  and the PNGs `visual-diff.mjs --write-baseline` writes.
+  and the PNGs that `visual-diff.mjs --write-baseline` writes, which the first round's
+  `check-mockup.mjs --write-baseline <dir>` runs as its last step.
 
 **Depends on:** task 6
 
 **Behaviours:**
 
 1. step-detail Step 4 runs the direction review after the baseline is written and before round 1.
+   - It goes in as item 4 of Step 4, after item 3's pass (`check-mockup.mjs`), so "item 3 of Step
+     4" in `lib/check-pass.mjs` and `test/check-pass.test.mjs` stays true.
+   - After the last drift is fixed, the baseline is written again, so round 1's baseline shows the
+     fixed screens: `check-mockup.mjs --write-baseline <dir>`, which runs every check again, or
+     `visual-diff.mjs --write-baseline <dir>` alone. The one command refuses `--baseline` and
+     `--write-baseline` together, so this is a fresh first-round run.
    - The builder sends a `keel-reviewer` agent, one that built none of the screens, two things:
      the brief's Direction section, and the paths of the `keyScreens`' default-state PNGs at each
      viewport.
