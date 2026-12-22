@@ -588,7 +588,7 @@ Paste the `git status --porcelain` output into your report.
 and a real run on a copy of `test/fixtures/bench` prints `checks: 8 of 8 ok` and exits 0. The run
 is `node lib/mockup-engine/scripts/check-mockup.mjs --mockup <copy> --clock 2026-01-15T09:00:00Z --seed 7 --tz UTC --write-baseline <scratch>/base`.
 
-- [ ] **Step 6.1: Build it test first**
+- [x] **Step 6.1: Build it test first** Note: round 1 turned test/args.test.mjs red (not in Files); plan repaired at 3118312, fix pass added the BASE and VALUE_FLAG entries; real run checks: 8 of 8 ok in 68s
 
 Follow `keel:tdd` for behaviours 1 to 4.
 - Test `summarise` and `exitFor` with stub results, and behaviour 4 through the command line.
@@ -603,7 +603,7 @@ Quote the failing output in your report. Then make the `Done when` run and quote
 Run no `tests/run-tests.sh`. The coordinator runs it at checkpoints. No shell file changes, so
 there is no lint run; say so.
 
-- [ ] **Step 6.2: Hand over**
+- [x] **Step 6.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; suite: red at tree 5c9eec2 tests/no-internal-leaks.sh
 
 ```bash
 git add lib/mockup-engine/scripts/check-mockup.mjs lib/mockup-engine/scripts/test/check-mockup.test.mjs \
@@ -708,3 +708,6 @@ coordinator records the numbers in the stories' S-06 entry.
   two 30s click timeouts the fixture needs as specified.
 - Task 5: `screenWeight` in `lib/quality-merge.mjs` still multiplies the 320px weight (0.25) by the
   step count, though the 320px pass no longer runs the steps again.
+- Task 6: `check-mockup.mjs` prints nothing until the whole pass ends (about 70s on the bench
+  fixture), because `runPass` returns only at the end. A log left by an earlier run with more
+  steps (`8-visual-diff.log`) stays in the log folder.

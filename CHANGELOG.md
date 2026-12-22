@@ -39,6 +39,12 @@ Entries are terse by design; the narrative for each release is in this file's gi
   its steps: on a copy of the starter it takes 17s instead of 22s, with the same cases. The
   `narrow-320` case keeps its slug, place and failure text; console errors raised after the resize
   are its own, and when the mobile page did not load it fails as not measured.
+- The mockup engine's `check-mockup.mjs` runs every check a mockup passes before the client sees
+  it, in one command, each check whatever an earlier one returned, and prints a line per check
+  naming its report or log, then `checks: <ok> of <run> ok`. `--write-baseline <dir>` on the first
+  round, `--baseline <dir>` after, never both (exit 2 before any check runs); with neither,
+  visual-diff is skipped and says so. It exits 2 when a check could not run, else 1 when one
+  failed. The mockup skill's Step 4 names it, keeping each check's own command for a rerun.
 
 ## 0.32.0 - 2026-12-15
 

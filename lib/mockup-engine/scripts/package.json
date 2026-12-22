@@ -9,6 +9,7 @@
   },
   "scripts": {
     "check-config": "node check-config.mjs",
+    "check-mockup": "node check-mockup.mjs",
     "inventory": "node inventory.mjs",
     "diff": "node visual-diff.mjs",
     "oracle": "node dom-oracle.mjs",

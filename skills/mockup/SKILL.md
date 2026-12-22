@@ -49,9 +49,10 @@ interactive state.
 ## Step 4: Check before the client sees it
 
 Write `docs/behaviours.json` ([references/mockup-behaviours.md](references/mockup-behaviours.md)),
-pin a baseline (`--write-baseline` once, then `--baseline`), and run every check in
-[references/step-detail.mock.md](references/step-detail.md), fixing each finding at its
-cause. Plant a failure each check must catch before trusting it.
+then run every check in one command, pinning a baseline on the first round:
+`node <S>/check-mockup.mjs --mockup <mockup> --write-baseline <dir>`, and `--baseline <dir>` in
+its place after, never both ([references/step-detail.mock.md](references/step-detail.md)). Fix
+each finding at its cause. Plant a failure each check must catch before trusting it.
 
 ## Step 5: Sign-off
 
