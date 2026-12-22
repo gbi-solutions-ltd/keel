@@ -16,6 +16,7 @@
 for review items 4, 7 and 9.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Suite start:** pass at 0c3f23f
 **Commits that ask:** none
 **Delivery:** hand-off, after one re-review of the fixes by `review-code` (Bernard, 2026-12-22)
 **Concurrent batches:** none.
