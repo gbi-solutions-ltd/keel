@@ -279,7 +279,7 @@ passes, with `fail 0` and `skipped 0`, and
 `git diff lib/mockup-engine/scripts/spill-check.mjs lib/mockup-engine/scripts/check-behaviours.mjs`
 prints nothing.
 
-- [ ] **Step 3.1: Write each test and watch it fail on its revert**
+- [x] **Step 3.1: Write each test and watch it fail on its revert**
 
 Follow `keel:tdd`: write each case, run it green, make the revert its example names, run it red
 for that reason, undo the revert, run it green.
@@ -289,7 +289,7 @@ Expected: PASS without the reverts; with each, its case FAILS. Quote each failin
 Run: `tests/validate-citations.sh`. Run no lint and no `tests/run-tests.sh`.
 Expected: PASS.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/test/fixtures/spill-resize \
