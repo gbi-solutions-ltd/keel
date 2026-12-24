@@ -25,6 +25,7 @@ and flagged when it repeats a past one.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
 **Suite start:** pass at 39070f6
+**Suite end:** pass at tree d193e32 (commit 973c6d8, 2026-12-24): all 38 test files, engine 622 of 622, none skipped; lint exit 0. Tasks 1 to 7 done; task 8 waits on the eval run.
 **Eval runs:** the before (task 1) and the after (task 8) approved by Bernard 2026-12-22. Each is
 dispatched by the method `tests/evals/results.md` records for 2026-11-23 (a cloud workspace, keel
 fetched by commit), not on a machine with keel installed, where the isolation check refuses. The
