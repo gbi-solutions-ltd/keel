@@ -125,7 +125,7 @@ bar two unrelated request timeouts (`skills/convert-mockup/references/frontend-d
 exits 0; and the bash 3.2 rule holds (`/bin/bash -n tests/test-sensitive-guard.sh` exits 0, and the
 added lines use no `EPOCHREALTIME` or `date +%N`).
 
-- [ ] **Step 1.1: Warm the shims, then check under load**
+- [x] **Step 1.1: Warm the shims, then check under load** Note: cause found in debug Phase 1 (fresh shim first run queued by macOS under load), plan amended 1bcbc41 with Bernard; red 11 of 12 copies at 1bcbc41, after 12 of 12
 
 `keel:debug` Phase 1 is done; its cause is in the Story line. Follow `keel:tdd`. Watch the red
 first: before any change, run the twelve-copy block:
@@ -159,7 +159,7 @@ profile's lint (this task changes a shell file). Expected: the file ends `117 pa
 exits 0; the parse and the lint exit 0. Run no `tests/run-tests.sh`: the coordinator runs the suite
 at its checkpoints.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add tests/test-sensitive-guard.sh
