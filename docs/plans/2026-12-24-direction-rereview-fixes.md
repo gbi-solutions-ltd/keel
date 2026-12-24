@@ -161,6 +161,6 @@ exits 0 with `fail 0` and `skipped 0`, and `tests/validate-citations.sh` and
   (show it failing with the `new Set` removed, then restore). Then change `lib/project.mjs` and
   `inventory.mjs`, the least that passes. Then write every document the behaviours name. Run the
   Done when command after the last change and quote its summary lines.
-- [x] **Step 1.2: Hand over** Note: rounds: 2 (round 2 added the CHANGELOG sentence for behaviour 5, which the global constraints require); routing: inherit; loop: light
+- [x] **Step 1.2: Hand over** Note: rounds: 2 (round 2 added the CHANGELOG sentence for behaviour 5, which the global constraints require); routing: inherit; loop: light; suite: pass at tree 2e74151 (commit 3ad86a0): all 38 test files, engine 662 of 662, none skipped; lint exit 0
   Stage the ten named paths by name and stop. The coordinator commits after review with
   `git commit -m "fix(mockup-engine): previews stay out of screens and pages, and the font rule skips every font keyword"`.
