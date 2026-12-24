@@ -630,7 +630,7 @@ NFR-04, which the change keeps true; ADR-0023's amendment states the change.
      `<engine>/scripts/lib/direction-lists.mjs` and to the config schema's `recipe` enum, which a
      test holds equal.
    - `mockup-config.md`, the `project.direction` paragraph: the `recipe` is one of the six in
-     [directions.md](directions.md), the `layoutType` one of `sidebar`, `top-bar`, `rail` or
+     [directions.md](../../skills/mockup/references/directions.md), the `layoutType` one of `sidebar`, `top-bar`, `rail` or
      `split`, and check-config and the inventory report any other value.
    - The schema's `recipe` and `layoutType` descriptions name their lists; `direction.mjs`'s header
      says `record` stores each non-generic font as a hash and lists the refusal among its exit 2
@@ -733,7 +733,7 @@ true); `skills/convert-mockup/references/production-bar.md`, `api-integration.md
    - `skills/mockup/references/signoff.md`, "After sign-off": the config is frozen by its design
      part, which names `project.direction` after the tier 1 answers.
    - `skills/mockup/references/mockup-config.md`, the `project.direction` paragraph: sign-off
-     freezes it, so a change after sign-off is a new round ([signoff.md](signoff.md)).
+     freezes it, so a change after sign-off is a new round ([signoff.md](../../skills/mockup/references/signoff.md)).
    - `CHANGELOG.md`, one new line under `## Unreleased`: sign-off freezes `project.direction` with
      the config's design part, so a change to it after sign-off shows as
      `mockup.config.json project.direction` and needs a new round; a config with no direction is
