@@ -486,7 +486,7 @@ imports no package, still true.
 passes, with `fail 0` and `skipped 0`, and the `grep` in behaviour 1 prints only
 `lib/mockup-engine/scripts/lib/direction-lists.mjs`.
 
-- [ ] **Step 4.1: Build it test first**
+- [x] **Step 4.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 2 and 3: a case per example, each watched failing for the reason
 its behaviour names, then the minimal implementation; then behaviour 1's move and behaviour 4's
@@ -503,7 +503,7 @@ Run: `tests/validate-citations.sh` and `tests/validate-skills.sh`. Run no lint (
 changes) and no `tests/run-tests.sh`: the coordinator runs the suite at its checkpoints.
 Expected: PASS, or reds this task did not cause, matched against the start record.
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/lib/direction-lists.mjs \

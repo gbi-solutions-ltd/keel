@@ -112,13 +112,15 @@ Entries are terse by design; the narrative for each release is in this file's gi
   when present. `check-config` and the inventory report a missing or empty construction point
   (`project.direction.construction: tables is missing`), and, once `screens` has an entry,
   `keyScreens` naming no screen or a name that is not a screen.
-- With a `project.direction`, the mockup engine's inventory fails a `--font-*` token whose first
-  family is neither generic nor loaded by an `@font-face` in `assets/tokens.css` with its `url()`
-  file in the mockup (`font-not-loaded`), a direction colour not in `tokens.css`, compared
-  case-insensitively (`direction-colour`), and a direction `type` family that is no `--font-*`
-  token's first family (`direction-font`). Without a direction these rules do not run. The
-  starter's `--font-sans` is `system-ui, -apple-system, "Segoe UI", sans-serif`, no longer naming
-  `"Inter"` first with no font file for it.
+- With a `project.direction`, the mockup engine's inventory fails a `--font-*` token holding a
+  family list whose first family is neither generic nor loaded by an `@font-face` in
+  `assets/tokens.css` with its `url()` file in the mockup (`font-not-loaded`); a `--font-*` token
+  whose value starts with a `var()` or other function, a number, or a single keyword of another
+  font property (`bold`, `italic`) is not checked. It also fails a direction colour not in
+  `tokens.css`, compared case-insensitively (`direction-colour`), and a direction `type` family
+  that is no `--font-*` token's first family (`direction-font`). Without a direction these rules
+  do not run. The starter's `--font-sans` is `system-ui, -apple-system, "Segoe UI", sans-serif`,
+  no longer naming `"Inter"` first with no font file for it.
 - The mockup engine's `direction.mjs`, which imports no package. `record` appends the chosen
   direction to this machine's history, `$XDG_STATE_HOME/keel/mockup-directions.jsonl` (else
   `~/.local/state/keel/`), as one line of day, recipe, colour family (from `colours.primary`'s

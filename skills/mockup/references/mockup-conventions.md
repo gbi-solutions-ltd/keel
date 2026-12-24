@@ -50,12 +50,17 @@ from the full example, `examples/paydesk-mockup/` (in the proving repository), w
   `min-width` queries: a custom property cannot appear in a media query.
 - A font is loaded here: an `@font-face` in `tokens.css` whose `url()` file is in the mockup
   (`url(fonts/display.woff2)` is `assets/fonts/display.woff2`), never from a font service. Each
-  `--font-*` token names a loaded family or a generic one (`system-ui`, `serif`) first; the
-  families after it are the fallback. The starter's `--font-sans` starts at `system-ui`.
+  `--font-*` token that holds a family list names a loaded family or a generic one (`system-ui`,
+  `serif`) first; the families after it are the fallback. A `--font-*` token whose value starts
+  with a `var()` or other function, a number, or a single keyword of another font property
+  (`bold`, `italic`) is not checked. A `font-feature-settings` value such as `"tnum"` is named
+  outside `--font-*`, where its quotes would read as a family, as the starter names sizes
+  `--text-*` and weights `--weight-*`. The starter's `--font-sans` starts at `system-ui`.
 - The direction's `type` families are the `--font-*` tokens' first families, and its `colours` are
-  in `tokens.css`. With a `project.direction`, the inventory fails a first family that is neither
-  generic nor loaded (`font-not-loaded`), a direction colour missing from `tokens.css`
-  (`direction-colour`), and a `type` family that is no token's first family (`direction-font`).
+  in `tokens.css`. With a `project.direction`, the inventory fails a family list's first family
+  that is neither generic nor loaded (`font-not-loaded`), a direction colour missing from
+  `tokens.css` (`direction-colour`), and a `type` family that is no token's first family
+  (`direction-font`).
 
 Becomes: the app's `tokens.css`, copied unchanged.
 
