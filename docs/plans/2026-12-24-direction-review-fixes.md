@@ -756,7 +756,7 @@ Run: `tests/validate-citations.sh` and `tests/validate-skills.sh`. Run no lint (
 changes) and no `tests/run-tests.sh`: the coordinator runs the suite at its checkpoints.
 Expected: PASS, or reds this task did not cause, matched against the start record.
 
-- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
+- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: pass at tree 4c4c0ec (commit d06af72): all 38 test files, engine 649 of 649, none skipped; lint exit 0
 
 ```bash
 git add lib/mockup-engine/scripts/lib/signoff.mjs \
