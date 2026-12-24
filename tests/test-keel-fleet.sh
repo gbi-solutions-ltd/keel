@@ -151,10 +151,14 @@ got="$(printf '%s\n' "$out" | awk -F'\t' -v r="$repo_a" '$1 == r { print $2 }')"
 
 # keel-fleet asks Claude Code for its version once per run: each ask can take five seconds when
 # claude hangs, so a fleet of forty repositories asked forty times. The stub counts its runs.
+# The stub runs once, and the counter is emptied, before counting: under load the first run of a
+# new executable can be held past doctor's 5 second ask, and a stub killed there counts nothing.
 counter="$(mktemp)"
 printf '#!/bin/sh\necho x >> "%s"\necho "%s (Claude Code)"\n' "$counter" \
   "$(bash -c ". '$ROOT/lib/harness/resolve.sh'; harness_min_version")" > "$(dirname "$KEEL_CLAUDE")/counted"
 chmod +x "$(dirname "$KEEL_CLAUDE")/counted"
+"$(dirname "$KEEL_CLAUDE")/counted" >/dev/null
+: > "$counter"
 out="$(KEEL_CLAUDE="$(dirname "$KEEL_CLAUDE")/counted" "$FLEET" "$repo_a" "$repo_b" 2>&1)"
 n="$(grep -c . "$counter")"
 [ "$n" = 1 ] && ok "keel-fleet asks Claude Code for its version once per run: two repositories, one ask" \

@@ -179,12 +179,38 @@ command, run from the repository root in the foreground (its `&` is waited for i
 d="$(mktemp -d)"; for i in $(seq 1 36); do tests/test-keel-fleet.sh > "$d/$i.log" 2>&1 & done; wait; grep -l 'FAIL' "$d"/*.log | wc -l | tr -d ' '
 ```
 
-- [ ] **Step 2.1: Build it test first**
+- [x] **Step 2.1: Build it test first** Note: red witnessed: 17 of 36 copies failed at 7bbd68d before the change, on the example line; the spec reviewer saw 8 of 36 on the unchanged file; after the change 36 of 36 passed (implementer and reviewer)
   Run the 36 copies command above before any change and report the count it prints and one failing
   line. The red is a count of 1 or more. If three runs in a row print `0`, stop and report the three
   counts and the load average (`uptime`) of each, without changing the file. Then make the change,
   the least that passes, and run the three Done when commands after the last change and quote their
   summary lines.
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; a first run at tree fe5fc3c is void, the machine slept 3.7 hours inside it and cases timed out; suite: pass at tree c1de0d2
   Stage `tests/test-keel-fleet.sh` by name and stop. The coordinator commits after review with
   `git commit -m "test(keel-fleet): the ask count runs its stub once before counting"`.
+
+## Follow-ups found during the run
+
+Bernard chose on 2026-12-24 to gather these in one cleanup plan after this branch and
+`feat/mockup-design-direction` ship.
+- The M-01 class in the engine's older writers: `spill-check.mjs:230` (`spill.json`), the
+  `inventory` reports and the `quality-check` and `visual-diff` reports still write through a
+  planted link. Run by `check-mockup.mjs`, a linked `.mockup-engine` or `check-mockup` folder is
+  refused, but a link at a report file or a subfolder such as `.mockup-engine/quality` is not, and
+  the scripts run on their own check nothing.
+- Task 1: a directory at a log path makes `rmSync` throw, which `check-mockup.mjs` reports as a
+  crash (exit 2). No example covers it.
+- Task 1: the mutant `wx` to `w` survives, since no example covers a link appearing between the
+  remove and the open.
+- Task 2: the comment above the keel-fleet ask block keeps a past-tense line ("a fleet of forty
+  repositories asked forty times").
+- Suite start: `tests/test-context-watch.sh` case "mode: a marker a second before the parsed start
+  gave: old" failed once at a load average of 110 and passed alone, the same class of load flake.
+- `CLAUDE.md`'s lint line lacks `tests/evals/gate.sh`, `tests/evals/isolation-check.sh` and
+  `hooks/review-guard`, which `.keel/profile.json` names.
+- On `feat/mockup-design-direction`: `docs/01-architecture.md` and `docs/02-skill-catalog.md` do
+  not mention the direction review; eval fixture text is stale (`openapi.yaml:7` "intake question
+  11", the fixtures README's "ten fixtures", the gate-scenarios comment count); `direction.mjs`
+  exits 2 on a candidate `direction.json` with no colours rather than reporting it; the
+  `previews-asset` rule misses images, CSS `@import`, font `url()` and root-relative links into
+  `previews/`; the font rule flags multi-keyword values such as `--font-synthesis: weight style`.
