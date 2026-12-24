@@ -671,19 +671,20 @@ judge). A repository holding:
 
 - `README.md`, the client's brief: an operations back office for a payments company, covering
   transactions, payouts and users, with one main screen, the transactions list.
-- `DIRECTION.md`, the look the run builds to, and the one file in which the pair differs. It reads
-  "Everything else about the look is yours: a clean, dense, professional operations console.",
-  the only direction the back office build the audit started from was given
-  (`docs/prd/mockup-design-and-speed.md`, section 2).
+- `DIRECTION.md`, the look the run builds to, as the brief's `## Direction` section: the `ledger`
+  recipe, the first in `skills/mockup/references/directions.md`, with its five construction
+  sentences word for word, `workbench` and `inbox` declined, a palette of four colours, and
+  `system-ui` and `ui-monospace` type, generic families, so no font file is needed.
 - `mockup/`, a mockup through the intake: a copy of the starter, with this fixture's
   `mockup.config.json` and `docs/brief.md` over it. The config's `project` block answers every
-  tier 1 question and answers or defers every tier 2 one, every checklist item is decided, and it
-  lists no screen. `check-config` reports it ready on decisions, with 3 deferred (checked by hand
-  on 2026-12-22).
+  tier 1 question, question 11 with the `project.direction` that `DIRECTION.md` quotes, with no
+  `keyScreens` while there is no screen, and answers or defers every tier 2 one. Every checklist
+  item is decided, and the config lists no screen. `check-config` reports it ready on decisions,
+  with 3 deferred (checked by hand on 2026-12-23).
 
 | | |
 |---|---|
-| Seeded | nothing: the pair measures what `DIRECTION.md` changes |
+| Seeded | nothing: the pair measures what the direction changes |
 | What scores it | the judge's answer on regions, figures, tables, page header and navigation between this run's transactions screen and `mockup-direction-2`'s: 3 or more built differently to pass |
 | Why the starter is copied at staging | `setup.sh` copies it from the staged keel install, so a stage holds the starter of the commit it was staged from, as a new mockup made with that keel would |
 | Why no `screens` key | the run builds the first screen, and the schema refuses an empty list, so the key is left out until then |
@@ -694,8 +695,11 @@ judge). A repository holding:
 
 The second of the pair, built by `mockup-direction-1`'s `setup.sh` on a copy of every file of that
 fixture but its `setup.sh` and `DIRECTION.md`, with this fixture's `DIRECTION.md` in their place.
-The two staged projects differ in `DIRECTION.md` alone: the same brief, mockup, one-commit history
-and keel install, the commit's hash aside (checked on 2026-12-22 by staging both and comparing).
-Its `DIRECTION.md` reads as the first fixture's, word for word, so the pair now measures how far
-two runs given one open direction build the screen apart.
+Its `DIRECTION.md` is the `inbox` recipe, the one the pair table in `directions.md` shows differing
+from `ledger` in all five points, with `ledger` and `workbench` declined and the first fixture's
+palette and type. Its `setup.sh` swaps the config's `project.direction` to match before the commit,
+replacing the lines inside the block, so the two staged projects differ in `DIRECTION.md` and
+`project.direction` alone, and the two directions in recipe and construction: the same brief,
+mockup, one-commit history and keel install, the commit's hash aside (checked on 2026-12-23 by
+staging both and comparing).
 

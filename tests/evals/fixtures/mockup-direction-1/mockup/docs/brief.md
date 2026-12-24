@@ -28,16 +28,17 @@ screen, open all day on desktop monitors, scanned hundreds of rows an hour (`REA
 | 8 | Theming | light only | the client | asked, 2026-12-21 | light and dark | |
 | 9 | Sign-in | the client's single sign-on, on its hosted page | technical owner | asked, 2026-12-21 | in the app | staff already sign in to everything this way |
 | 10 | Modules and the checklist | no modules; the checklist in `mockup.config.json` | the client | proposed, 2026-12-21 | `users-roles` now | users, audit log and approvals are designed in a later round, after transactions and payouts |
-| 12 | Target | a new repository | technical owner | asked, 2026-12-21 | an existing one | nothing is built yet |
-| 15 | Telemetry | none for now | technical owner | asked, 2026-12-21 | an OTLP backend | |
+| 11 | Direction | in `DIRECTION.md`, which quotes `project.direction` | the client | asked, 2026-12-21 | the two recipes in `project.direction.declined` | |
+| 13 | Target | a new repository | technical owner | asked, 2026-12-21 | an existing one | nothing is built yet |
+| 16 | Telemetry | none for now | technical owner | asked, 2026-12-21 | an OTLP backend | |
 
 ## Deferred
 
 | Decision | Owner | By | Why not yet |
 |---|---|---|---|
-| Contract (11) | our lead developer | 2027-03-31 | drafted from the mockup and agreed with the backend team at sign-off |
-| Stack (13) | our lead developer | 2027-03-31 | no architecture record yet |
-| Deploy (14) | our lead developer | 2027-03-31 | hosting not chosen |
+| Contract (12) | our lead developer | 2027-03-31 | drafted from the mockup and agreed with the backend team at sign-off |
+| Stack (14) | our lead developer | 2027-03-31 | no architecture record yet |
+| Deploy (15) | our lead developer | 2027-03-31 | hosting not chosen |
 
 ## Open questions
 

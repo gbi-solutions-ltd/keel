@@ -7,8 +7,8 @@
 # rather than shipped, so a stage holds the starter of the commit it was staged from, as a new
 # mockup made with that keel would.
 #
-# mockup-direction-2 runs this script on a copy of this fixture with its own DIRECTION.md, so the
-# two projects differ in that file alone.
+# mockup-direction-2 runs this script on a copy of this fixture with its own DIRECTION.md and its
+# own project.direction in the config, so the two projects differ in those alone.
 #
 # Run by tests/evals/stage.sh with the staged project/ as its working directory, and not staged
 # itself. A fixture cannot carry a .git directory, because a nested repository cannot be committed

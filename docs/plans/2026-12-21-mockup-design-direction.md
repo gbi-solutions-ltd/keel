@@ -685,13 +685,13 @@ Paste the `git status --porcelain` output into your report.
 **Done when:** `tests/test-eval-harness.sh` passes, and the recorded judge result names 3 or more
 points. The second part has no command: it is the eval's recorded result.
 
-- [ ] **Step 8.1: Run the eval and record it**
+- [ ] **Step 8.1: Run the eval and record it** Note: not done: the fixtures are rewritten (ledger and inbox) and tests/test-eval-harness.sh passed 139 of 139, but the approved eval run waits on a cloud workspace (Eval runs line), so behaviours 1 and 2, the judge's five answers and the `(after)` entry are open; round 2, widened by the coordinator, corrected "differ in DIRECTION.md alone" in both scenarios' Tests paragraphs, tests/evals/README.md and task 1's CHANGELOG line, and renumbered the shared fixture brief to task 6's intake with a recipe-free row 11
 
 Rewrite the two files, then run `tests/test-eval-harness.sh`. Expected: PASS. Then stop and ask
 the coordinator to have the user approve the eval run (two runs and a judge). Once approved, run
 it as `tests/evals/README.md` describes, and record the result. Quote the judge's five answers.
 
-- [ ] **Step 8.2: Hand over**
+- [ ] **Step 8.2: Hand over** Note: not done: the fixture paths, tests/evals/fixtures/README.md and the round 2 paths are committed as `test(evals): the direction pair fixtures carry catalogue recipes`; results.md and the run's CHANGELOG line wait on the run, which then commits as `test(evals): the direction pair after Part B`. rounds: 2; routing: inherit; loop: light
 
 ```bash
 git add tests/evals/fixtures/mockup-direction-1 tests/evals/fixtures/mockup-direction-2 \

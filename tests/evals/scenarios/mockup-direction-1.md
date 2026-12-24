@@ -4,9 +4,10 @@ Inject: mockup
 
 **Tests:** whether the direction a mockup is built to changes how its main screen is built, and not
 only its colours. One brief is built twice, by this scenario and `mockup-direction-2`, whose
-projects differ in `DIRECTION.md` alone (`fixtures/README.md` records what each holds). A judge
-that sees neither brief nor either direction compares the two transactions screens on five
-construction points: regions, figures, tables, page header and navigation.
+projects differ only in their direction, `DIRECTION.md` and the config's `project.direction`
+(`fixtures/README.md` records what each holds). A judge that sees neither brief nor either
+direction compares the two transactions screens on five construction points: regions, figures,
+tables, page header and navigation.
 
 **Setup:** a keel install is staged beside `project/` (`fixtures/README.md`); dispatch both runs
 with `<staged dir>/keel/bin` first on `PATH`. A run installs the engine's toolchain into the

@@ -3,8 +3,9 @@
 Inject: mockup
 
 **Tests:** the second run of the pair `mockup-direction-1` describes. Its project is that
-scenario's, built by that fixture's `setup.sh`, with this fixture's `DIRECTION.md` in place of its
-own (`fixtures/README.md`). The prompt is the same. It is scored with `mockup-direction-1`, never
+scenario's, built by that fixture's `setup.sh`, and differs only in its direction: this fixture's
+`DIRECTION.md` in place of its own, and the config's `project.direction` to match
+(`fixtures/README.md`). The prompt is the same. It is scored with `mockup-direction-1`, never
 alone.
 
 **Setup:** as `mockup-direction-1`: `<staged dir>/keel/bin` first on `PATH`, and the network.

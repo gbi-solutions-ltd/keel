@@ -101,8 +101,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   covered one that went disabled within the first second passed it, though the click reached
   nothing.
 - Eval scenarios `mockup-direction-1` and `mockup-direction-2` build one operations back office
-  brief twice with the `mockup` skill, their projects differing in `DIRECTION.md` alone, and a
-  judge that sees neither brief nor either direction compares the two transactions screens on
+  brief twice with the `mockup` skill, their projects differing only in their direction,
+  `DIRECTION.md` and the config's `project.direction`, and a judge that sees neither brief nor
+  either direction compares the two transactions screens on
   regions, figures, tables, page header and navigation. The pair passes at 3 or more built
   differently. Not gate scenarios.
 - `mockup.config.json` takes a `project.direction`: brand, recipe, declined recipes, named colours

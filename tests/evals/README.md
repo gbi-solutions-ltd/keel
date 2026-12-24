@@ -234,7 +234,8 @@ regressed or the model changed, and both need knowing.
 
 **`mockup-direction-1` and `mockup-direction-2` are one result, scored as a pair, and neither has
 a baseline arm.** Both inject `mockup` and give the same prompt on one brief; their projects differ
-in `DIRECTION.md` alone. Stage and dispatch each once, then capture each run's transactions screen
+only in their direction, `DIRECTION.md` and the config's `project.direction`. Stage and dispatch
+each once, then capture each run's transactions screen
 with the engine's `visual-diff.mjs --write-baseline`, and dispatch a judge as an arm is, from an
 empty folder holding only the two screenshots under neutral names. The judge gets a prompt and no
 skill: neither brief, neither direction, nor which run is which. It answers "built the same way"
