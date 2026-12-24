@@ -64,6 +64,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
   own context at 320 by 640, with the screen's steps, for a layout chosen by width at load or by a
   step; `check-mockup.mjs` does not pass it. A config with `"viewports": []` reads as no list, the
   default desktop viewport, instead of crashing; `check-config.mjs` still refuses it.
+- The mockup engine's `check-mockup.mjs` writes no check's log through a symbolic link planted in
+  the mockup folder: whatever is at a log's path is removed and the log created afresh, and a
+  `.mockup-engine` or `.mockup-engine/check-mockup` that is a link exits 2 before any check runs,
+  printing `check-mockup: <path> is a symbolic link: no log is written through it`.
 
 ## 0.32.0 - 2026-12-15
 

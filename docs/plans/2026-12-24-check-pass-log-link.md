@@ -117,13 +117,13 @@ edited: `docs/audits/2026-12-22-security.md` (M-01 stays as found; the next audi
 `(cd lib/mockup-engine/scripts && node --test test/check-pass.test.mjs test/check-mockup.test.mjs)`
 exits 0 with `fail 0` and `skipped 0`, and `tests/validate-citations.sh` exits 0.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first** Note: red witnessed: 4 cases failed at fc51d9f; behaviour 3's link case failed on the missing stderr refusal, not on an exit other than 2 as this step predicted, since the unchanged code already exits 2 on a {} config (spec reviewer reproduced it); the tmpdir case was shown able to fail only after the change; the mutant wx to w survives, no example covers a link appearing between the remove and the open
   Write one case per example of behaviours 1 to 3 and run the Done when command: the link cases of
   behaviours 1, 2 and 3 fail for the reasons the behaviours name (the target overwritten, no
   rejection, an exit other than 2). The cases that pass on arrival (an earlier regular log
   replaced, a plain `tmpdir` folder) are each shown able to fail with a mutant, then restored.
   Then change `lib/check-pass.mjs` and `check-mockup.mjs`, the least that passes, then the
   documents. Run the Done when command after the last change and quote its summary lines.
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: red at tree 198d6bb tests/test-keel-fleet.sh 'keel-fleet asks Claude Code for its version once per run' two repositories and second run cases, not on the start record and not caused by this task: the test's freshly written counted stub is killed by doctor's 5 second ask on its first run under load, 11 of 36 concurrent copies at fc51d9f fail, 0 of 36 with the stub run once first, the file alone passes 19 of 19; engine 585 of 585, lint clean
   Stage the five named paths by name and stop. The coordinator commits after review with
   `git commit -m "fix(mockup-engine): the check pass writes no log through a planted link"`.
