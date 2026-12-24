@@ -83,9 +83,11 @@ A port already finished does not need it: the gate guards the next Convert, not 
   1 or 2 is verified under its own rule, which hashed `previews/`. The gate never reads markdown,
   only the record.
 - **The config is frozen by its design part only**: screens (without app-side overrides such as
-  `appName`), roles, viewports, modules, checklist, pins, zone, locale and the tier 1 answers,
-  compared key by key. Answering a deferred tier 2 question at Convert, or tuning `diff`,
-  `quality`, `spill` or `domOracle` during the port, is not a design change and needs no round.
+  `appName`), roles, viewports, modules, checklist, pins, zone, locale, the tier 1 answers and
+  `project.direction`, compared key by key, so a change to the direction after sign-off shows as
+  `mockup.config.json project.direction` and is a new round. Answering a deferred tier 2 question
+  at Convert, or tuning `diff`, `quality`, `spill` or `domOracle` during the port, is not a design
+  change and needs no round.
 - **A change after sign-off is a new round**, never an edit of the record: change the mockup, run
   the checks, have the change approved, run `signoff.mjs` again. The round lists what changed. A
   tier 1 answer that changes is also a change log row in the brief.

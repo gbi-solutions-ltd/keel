@@ -84,7 +84,8 @@ it is there, `check-config` and the inventory report a missing key, any other `r
 missing or empty
 (`project.direction.construction: tables is missing`). `keyScreens` names the key screens and is
 written with the screen list: optional while `screens` is empty, then at least one, each a `name`
-in `screens`.
+in `screens`. Sign-off freezes `project.direction` with the config's design part, so a change to it
+after sign-off is a new round ([signoff.md](signoff.md)).
 
 The other keys, all optional:
 

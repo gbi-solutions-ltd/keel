@@ -168,6 +168,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   keeping the chosen preview or deleting the declined ones changes nothing signed off. A round
   recorded under version 1 or 2 is verified under its own rule. The mockup skill's
   `references/signoff.md` deletes the declined previews before `signoff.mjs`.
+- The mockup engine's sign-off freezes `project.direction` with the config's design part, so a
+  change to it after sign-off shows as `mockup.config.json project.direction` and needs a new
+  round. A config with no direction is frozen as before.
 
 ## 0.32.0 - 2026-12-15
 

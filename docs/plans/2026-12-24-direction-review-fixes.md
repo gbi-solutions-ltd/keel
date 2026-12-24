@@ -742,7 +742,7 @@ true); `skills/convert-mockup/references/production-bar.md`, `api-integration.md
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/signoff-lib.test.mjs test/signoff.test.mjs test/signoff-cli.test.mjs)`
 passes, with `fail 0` and `skipped 0`.
 
-- [ ] **Step 6.1: Build it test first**
+- [x] **Step 6.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 3: a case per example, each watched failing for the reason its
 behaviour names, then the minimal implementation, then behaviour 5's documents.
@@ -756,7 +756,7 @@ Run: `tests/validate-citations.sh` and `tests/validate-skills.sh`. Run no lint (
 changes) and no `tests/run-tests.sh`: the coordinator runs the suite at its checkpoints.
 Expected: PASS, or reds this task did not cause, matched against the start record.
 
-- [ ] **Step 6.2: Hand over**
+- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/lib/signoff.mjs \
