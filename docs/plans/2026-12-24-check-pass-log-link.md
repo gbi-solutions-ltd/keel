@@ -9,7 +9,8 @@
 > **REQUIRED SUB-SKILL:** `keel:tdd` for every task.
 
 **Goal:** finding M-01 of the 2026-12-22 security audit of this branch is fixed: `check-mockup.mjs`
-never writes a step's log through a symbolic link planted in the mockup folder.
+never writes a step's log through a symbolic link planted in the mockup folder. Task 2, added after
+the plan-end suite, makes the ask count in `tests/test-keel-fleet.sh` hold under load.
 **Stories:** none, short path: behaviours approved by Bernard, 2026-12-24
 **ADRs:** none govern the change
 **Architecture:** no new structure. This plan fixes the log writes the finding names, which this
@@ -24,7 +25,9 @@ skipped; lint clean. An earlier run that day, at a load average of 110, failed o
 **Commits that ask:** none (no step stages a `hard_block_paths` path)
 **Delivery:** hand-off, built now and committed on this branch; Bernard runs `ship` (Bernard,
 2026-12-24)
-**Concurrent batches:** none (one task).
+**Concurrent batches:** none.
+- why: `keel plan batches` finds tasks 1 and 2 apart by their files, but task 2 was added after
+  task 1 was committed, so they run in turn.
 
 ## Global constraints
 
@@ -127,3 +130,61 @@ exits 0 with `fail 0` and `skipped 0`, and `tests/validate-citations.sh` exits 0
 - [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: red at tree 198d6bb tests/test-keel-fleet.sh 'keel-fleet asks Claude Code for its version once per run' two repositories and second run cases, not on the start record and not caused by this task: the test's freshly written counted stub is killed by doctor's 5 second ask on its first run under load, 11 of 36 concurrent copies at fc51d9f fail, 0 of 36 with the stub run once first, the file alone passes 19 of 19; engine 585 of 585, lint clean
   Stage the five named paths by name and stop. The coordinator commits after review with
   `git commit -m "fix(mockup-engine): the check pass writes no log through a planted link"`.
+
+### Task 2: The keel-fleet ask count is not lost to a cold stub
+
+**Task 2 added:** 2026-12-24, from the plan-end suite red at tree 198d6bb, decided by Bernard
+**Story:** none, short path (a test that fails under load, found at this plan's suite checkpoint)
+**Files:**
+- Modify: `tests/test-keel-fleet.sh`
+- Test: `tests/test-keel-fleet.sh`
+
+**Docs searched:** "asks Claude Code for its version once per run", "counted", "KEEL_CLAUDE".
+`bin/keel`'s comment on `claude_version_ask` (the 5 second ask) stays true; no shipped behaviour
+changes, so no `CHANGELOG.md` line.
+
+**Interfaces:** none.
+
+**Depends on:** none
+
+**Cause, found by `keel:debug` on 2026-12-24:** the block "keel-fleet asks Claude Code for its
+version once per run" writes a new stub, `counted`, and its first run is inside `keel doctor`'s
+version ask, which kills the command after 5 seconds (`claude_version_ask` in `bin/keel`). Under
+load the first run of a newly written executable can be held past that, so doctor kills the stub
+before it appends to the counter: the first fleet run counts 0 asks and the second counts 1 in
+total. With the stub run once before the count, the held first run happens outside doctor's ask.
+Measured on the code at fc51d9f: 36 copies at once, 11 of 36 failed both cases; with the stub run
+once first, 0 of 36 failed, at a load average of 90.
+
+**Behaviours:**
+1. **The `counted` stub runs once, and the counter is emptied, before the first fleet run counts
+   asks.** The four cases keep their names and their counts.
+   - 36 copies of `tests/test-keel-fleet.sh` started at once from the repository root at e817103:
+     at least one log holds the line below. After the change, no log of 36 holds a `FAIL` line,
+     and each ends `19 passed, 0 failed`.
+     ```
+     FAIL  keel-fleet asks Claude Code for its version once per run: two repositories, one ask: 0 asks
+     ```
+   - The asserted counts are unchanged: 1 ask for two repositories, 2 after a second run, and 2 for
+     two doctor runs with `KEEL_CLAUDE_VERSION_FILE` unset. The warm-up run is not among them.
+   - The comment above the block says the stub is run once before counting, and why: its first run
+     can be held past doctor's 5 second ask under load, and a killed stub counts nothing.
+   - `docs/standards.md`: scripts parse under bash 3.2.
+
+**Done when:**
+`tests/test-keel-fleet.sh` exits 0 with `19 passed, 0 failed`; the lint command exits 0; and this
+command, run from the repository root in the foreground (its `&` is waited for inside it), prints
+`0`:
+```
+d="$(mktemp -d)"; for i in $(seq 1 36); do tests/test-keel-fleet.sh > "$d/$i.log" 2>&1 & done; wait; grep -l 'FAIL' "$d"/*.log | wc -l | tr -d ' '
+```
+
+- [ ] **Step 2.1: Build it test first**
+  Run the 36 copies command above before any change and report the count it prints and one failing
+  line. The red is a count of 1 or more. If three runs in a row print `0`, stop and report the three
+  counts and the load average (`uptime`) of each, without changing the file. Then make the change,
+  the least that passes, and run the three Done when commands after the last change and quote their
+  summary lines.
+- [ ] **Step 2.2: Hand over**
+  Stage `tests/test-keel-fleet.sh` by name and stop. The coordinator commits after review with
+  `git commit -m "test(keel-fleet): the ask count runs its stub once before counting"`.
