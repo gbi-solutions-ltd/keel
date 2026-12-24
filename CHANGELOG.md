@@ -143,10 +143,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
   recorded. Tier 2 questions are numbered 12 to 16. The brief has a `## Direction` section quoting
   `project.direction` and agreeing with it, and each revision from the direction review is one
   change log row naming the screen, the point and what changed, not a `decisions.md` row. Step 2
-  of the skill lays the chosen preview's `assets/tokens.css` and `components/AppLayout.js` over
-  the starter copy, and every agent it sends to build or fix screens is a general agent described
-  `inherit: ` that gets the Direction section verbatim. The skill lists `Agent` in its
-  `allowed-tools`.
+  of the skill lays the chosen preview's `assets/tokens.css`, `components/AppLayout.js` and
+  `assets/fonts/` (none from a preview on generic families only) over the starter copy, and every
+  agent it sends to build or fix screens is a general agent described `inherit: ` that gets the
+  Direction section verbatim. The skill lists `Agent` in its `allowed-tools`.
 - Before round 1 of a mockup, a `keel-reviewer` agent that built none of the screens judges the
   key screens' default-state baseline PNGs, at each viewport, against the brief's Direction
   section: per screen and per construction point, `matches` or `drifts`, with one sentence on what

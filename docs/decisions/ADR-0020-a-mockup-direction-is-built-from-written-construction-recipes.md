@@ -64,5 +64,6 @@ catalogue grows when the history shows every recipe in recent use.
 
 ## Verification
 
-The `mockup-two-directions` eval (FR-18) passes at 3 or more points differing. A failure there, or
-the history showing one recipe in most recent mockups, means revisiting this.
+The `mockup-direction-1` and `mockup-direction-2` eval pair (FR-18) passes at 3 or more points
+differing. A failure there, or the history showing one recipe in most recent mockups, means
+revisiting this.

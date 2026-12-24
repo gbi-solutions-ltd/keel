@@ -38,8 +38,9 @@ Read [references/mockup-conventions.md](references/mockup-conventions.md) in ful
 [references/design-frameworks.md](references/design-frameworks.md) with a framework (at intake
 too), and [references/dashboard-patterns.md](references/dashboard-patterns.md) for dashboards,
 reports or roles. Copy `templates/mockup-starter/`, then lay the chosen preview's
-`assets/tokens.css` and `components/AppLayout.js` over it, so the copy never overwrites the
-direction. Replace its sample screens, keep `assets/mk.js`, and copy opted-in modules
+`assets/tokens.css`, `components/AppLayout.js` and `assets/fonts/` over it, so the copy never
+overwrites the direction; a preview on generic families only has no `assets/fonts/` and carries
+none. Replace its sample screens, keep `assets/mk.js`, and copy opted-in modules
 ([references/modules.md](references/modules.md)). Build to the intake's answers: tokens, fixtures
 shaped like the API, components by layer, then pages with all four states and their `needs`.
 
@@ -61,8 +62,10 @@ then run every check in one command, pinning a baseline on the first round:
 `node <S>/check-mockup.mjs --mockup <mockup> --write-baseline <dir>`, and `--baseline <dir>` in
 its place after, never both ([references/step-detail.mock.md](references/step-detail.md)). Fix
 each finding at its cause. Plant a failure each check must catch before trusting it. Then a
-`keel-reviewer` agent that built none of the screens reviews the key screens against the brief's
-Direction section, and round 1 waits for its pass to be recorded.
+`keel-reviewer` agent with model `inherit`, its description starting `inherit: `, that built none
+of the screens reviews the key screens against the brief's Direction section: read its dispatch
+brief, [references/step-detail.md](references/step-detail.md) Step 4 item 4, before dispatching
+it. Round 1 waits for its pass to be recorded.
 
 ## Step 5: Sign-off
 

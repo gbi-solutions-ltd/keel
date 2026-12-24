@@ -365,7 +365,7 @@ and layout component, not its fonts; the skill text carries the fonts.
 behaviour 3 prints at most 700. There is no other command: the reader checks behaviours 1, 2, 4 and
 5 against the diff.
 
-- [ ] **Step 3.1: Edit the documents**
+- [x] **Step 3.1: Edit the documents** Note: no test (the task says so)
 
 There is no test for this: the change is skill text, a record and a changelog line. Make
 behaviours 1 to 5's edits.
@@ -374,7 +374,7 @@ Run: `tests/validate-skills.sh`, `tests/validate-citations.sh`, the `awk` in beh
 Expected: PASS; the count at most 700, quoted in the report; each `grep` as its behaviour says. Run
 no lint (no shell file changes) and no `tests/run-tests.sh`.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; SKILL.md body 648 words
 
 ```bash
 git add skills/mockup/SKILL.md \

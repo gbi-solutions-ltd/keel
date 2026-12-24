@@ -177,8 +177,10 @@ toolchain.
    node <engine>/scripts/direction.mjs record --mockup <mockup>
    ```
 
-   Step 2 then copies the starter and lays the chosen preview's `assets/tokens.css` and
-   `components/AppLayout.js` over it, so the preview's work is kept.
+   Step 2 then copies the starter and lays the chosen preview's `assets/tokens.css`,
+   `components/AppLayout.js` and `assets/fonts/` over it, so the preview's work is kept: a font its
+   `tokens.css` loads arrives with it. A preview on generic families only has no `assets/fonts/`
+   and carries none.
 6. **At sign-off**, delete the declined previews. Their names stay in
    `project.direction.declined`.
 
