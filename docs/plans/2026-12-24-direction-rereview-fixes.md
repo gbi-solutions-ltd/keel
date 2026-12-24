@@ -21,7 +21,8 @@ ADR-0023's amendment records ("Keep unsalted").
 **Suite start:** pass at tree 4c4c0ec (commit d06af72, 2026-12-24): all 38 test files, engine 649
 of 649, none skipped; lint exit 0. HEAD 8ba1599 differs from it only by a plan note.
 **Commits that ask:** none (no step stages a `hard_block_paths` path)
-**Delivery:** hand-off (Bernard, 2026-12-24): build, commit on this branch and stop; Bernard runs security-audit and ship, after docs/mockup-design-and-speed
+**Delivery:** hand-off (Bernard, 2026-12-24): build, commit on this branch and stop; Bernard
+runs security-audit and ship, after docs/mockup-design-and-speed
 **Concurrent batches:** none (one task).
 
 ## Global constraints
@@ -154,12 +155,12 @@ not edited: `docs/architecture/mockup-design-direction.md` (section 5's history 
 exits 0 with `fail 0` and `skipped 0`, and `tests/validate-citations.sh` and
 `tests/validate-skills.sh` each exit 0.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first** Note: behaviour 4 passed on arrival and was shown failing with the new Set removed; red run 9 of 81 for behaviours 1 to 3
   Write the cases for behaviours 1 to 4, one per example, and run the Done when command: the cases
   for behaviours 1, 2 and 3 fail for the reasons the behaviours name, and behaviour 4's passes
   (show it failing with the `new Set` removed, then restore). Then change `lib/project.mjs` and
   `inventory.mjs`, the least that passes. Then write every document the behaviours name. Run the
   Done when command after the last change and quote its summary lines.
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 2 (round 2 added the CHANGELOG sentence for behaviour 5, which the global constraints require); routing: inherit; loop: light
   Stage the ten named paths by name and stop. The coordinator commits after review with
   `git commit -m "fix(mockup-engine): previews stay out of screens and pages, and the font rule skips every font keyword"`.

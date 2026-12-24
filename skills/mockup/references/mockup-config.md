@@ -38,8 +38,10 @@ Section 13 of the [mockup conventions](mockup-conventions.md). Read it when writ
 }
 ```
 
-`route` is a concrete URL with params filled in, so the scripts can open it in the app. `role`
-previews a role on both sides. `steps` run on both sides after the page settles, each followed by
+`route` is a concrete URL with params filled in, so the scripts can open it in the app. A `page`
+under the mockup's top-level `previews/` is refused as a config problem: a direction preview is
+never a screen. `role` previews a role on both sides. `steps` run on both sides after the page
+settles, each followed by
 another settle: `{ "click": { "role", "name" } }` (exact accessible name; an `appName` replaces `name` on the app
 side only, for a mockup identifier the app draws wider), `{ "select": { "label",
 "value" } }`, `{ "fill": { "label", "value" } }` (`select` and `fill` match the label's text exactly as it reads, a required marker included: `"Subject *"`, even when the marker is `aria-hidden`), `{ "press": "Control+k" }`, `{ "type": "text" }`, `{ "wait": 300 }` (milliseconds;

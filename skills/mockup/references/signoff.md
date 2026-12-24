@@ -90,7 +90,9 @@ A port already finished does not need it: the gate guards the next Convert, not 
   change and needs no round.
 - **A change after sign-off is a new round**, never an edit of the record: change the mockup, run
   the checks, have the change approved, run `signoff.mjs` again. The round lists what changed. A
-  tier 1 answer that changes is also a change log row in the brief.
+  tier 1 answer that changes is also a change log row in the brief. A changed `project.direction`
+  is also a change log row, and the brief's `## Direction` section is quoted again from it before
+  any agent builds the next round.
 - **A contract change is its own kind**: when the backend amends the agreed contract, the gate says
   "contract changed", not "mockup changed". Agree it, check the fixtures still validate, sign it off
   as the next round with a note.

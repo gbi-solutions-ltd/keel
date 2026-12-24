@@ -117,12 +117,13 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - With a `project.direction`, the mockup engine's inventory fails a `--font-*` token holding a
   family list whose first family is neither generic nor loaded by an `@font-face` in
   `assets/tokens.css` with its `url()` file in the mockup (`font-not-loaded`); a `--font-*` token
-  whose value starts with a `var()` or other function, a number, or a single keyword of another
-  font property (`bold`, `italic`) is not checked. It also fails a direction colour not in
-  `tokens.css`, compared case-insensitively (`direction-colour`), and a direction `type` family
-  that is no `--font-*` token's first family (`direction-font`). Without a direction these rules
-  do not run. The starter's `--font-sans` is `system-ui, -apple-system, "Segoe UI", sans-serif`,
-  no longer naming `"Inter"` first with no font file for it.
+  whose value starts with a `var()` or other function, a number, or a keyword of a CSS Fonts
+  Level 4 property or of font smoothing (`bold`, `italic`, `auto`, `antialiased`) is not checked.
+  It also fails a direction colour not in `tokens.css`, compared case-insensitively
+  (`direction-colour`), and a direction `type` family that is no `--font-*` token's first family
+  (`direction-font`). Without a direction these rules do not run. The starter's `--font-sans` is
+  `system-ui, -apple-system, "Segoe UI", sans-serif`, no longer naming `"Inter"` first with no
+  font file for it.
 - The mockup engine's `direction.mjs`, which imports no package. `record` appends the chosen
   direction to this machine's history, `$XDG_STATE_HOME/keel/mockup-directions.jsonl` (else
   `~/.local/state/keel/`), as one line of day, recipe, colour family (from `colours.primary`'s
@@ -170,7 +171,14 @@ Entries are terse by design; the narrative for each release is in this file's gi
   `references/signoff.md` deletes the declined previews before `signoff.mjs`.
 - The mockup engine's sign-off freezes `project.direction` with the config's design part, so a
   change to it after sign-off shows as `mockup.config.json project.direction` and needs a new
-  round. A config with no direction is frozen as before.
+  round. A config with no direction is frozen as before. The mockup skill's `references/signoff.md`
+  makes a direction changed after sign-off also a change log row in the brief, whose `## Direction`
+  section is quoted again from it before the next round's build.
+- The mockup engine's `check-config` and inventory report a screen whose `page` is under the
+  mockup's top-level `previews/` as a config problem, since a direction preview is never a screen,
+  and the inventory fails a page that loads a stylesheet or script from `previews/`
+  (`previews-asset`), since sign-off does not freeze it: the chosen preview's files are copied
+  into the mockup.
 
 ## 0.32.0 - 2026-12-15
 
