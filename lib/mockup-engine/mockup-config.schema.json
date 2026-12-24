@@ -469,9 +469,15 @@
               "description": "open: the client picked one of three previews. fixed: one proposal from a brand or design system already set."
             },
             "recipe": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The construction recipe chosen."
+              "enum": [
+                "ledger",
+                "workbench",
+                "editorial",
+                "inbox",
+                "query",
+                "portal"
+              ],
+              "description": "The construction recipe chosen: one of RECIPES in scripts/lib/direction-lists.mjs, the recipes of skills/mockup/references/directions.md."
             },
             "declined": {
               "type": "array",
@@ -501,9 +507,13 @@
               "description": "Each type role (display, body, figures) and its font family."
             },
             "layoutType": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The layout, such as top-bar or sidebar."
+              "enum": [
+                "sidebar",
+                "top-bar",
+                "rail",
+                "split"
+              ],
+              "description": "The layout: one of LAYOUT_TYPES in scripts/lib/direction-lists.mjs."
             },
             "construction": {
               "type": "object",

@@ -644,7 +644,7 @@ NFR-04, which the change keeps true; ADR-0023's amendment states the change.
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/direction.test.mjs test/config-schema.test.mjs test/project.test.mjs)`
 passes, with `fail 0` and `skipped 0`.
 
-- [ ] **Step 5.1: Build it test first**
+- [x] **Step 5.1: Build it test first** Note: behaviour 7 expectation changes made in the red step, before the implementation (step order only; the spec review judged the outcome unchanged)
 
 Follow `keel:tdd` for behaviours 1 to 6: a case per example, each watched failing for the reason its
 behaviour names, then the minimal implementation, then behaviours 7 and 8.
@@ -661,7 +661,7 @@ Run: `tests/validate-citations.sh` and `tests/validate-skills.sh`. Run no lint (
 changes) and no `tests/run-tests.sh`: the coordinator runs the suite at its checkpoints.
 Expected: PASS, or reds this task did not cause, matched against the start record.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add lib/mockup-engine/scripts/lib/direction-lists.mjs \

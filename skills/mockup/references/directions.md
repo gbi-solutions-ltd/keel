@@ -132,7 +132,9 @@ so this table can be checked against the recipes. Each cell names the points the
 | portal | regions, figures, tables, page header | all five | all five | all five | all five | - |
 
 The fewest is 3, ledger against workbench, so any three recipes differ pairwise in 3 or more
-points. A recipe added to this file keeps that true.
+points. A recipe added to this file keeps that true. Such a recipe is also added to `RECIPES` in
+`<engine>/scripts/lib/direction-lists.mjs` and to the config schema's `recipe` enum, which a test
+holds equal.
 
 ## Three previews for an open brand
 

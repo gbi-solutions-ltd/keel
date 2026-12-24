@@ -74,12 +74,14 @@ baselines were captured with: `visual-diff`, `dom-oracle` and `check-behaviours`
 written once, here.
 
 `project.direction` is the design direction every screen is built to: the `brand` (`open` or
-`fixed`), the `recipe` chosen and the ones `declined`, named `colours` as `#rrggbb` with `primary`
-required, a font family for each `type` role, the `layoutType`, and in `construction` one sentence
-each on how `regions`, `figures`, `tables`, the `pageHeader` and `navigation` are built. It has no
-tier: it is checked only when present, so a mockup begun without one is not blocked. Once it is
-there, `check-config` and the inventory report a missing key, a colour that is not a hex value, an
-unknown key, and a construction point that is missing or empty
+`fixed`), the `recipe` chosen (one of the six in [directions.md](directions.md)) and the ones
+`declined`, named `colours` as `#rrggbb` with `primary` required, a font family for each `type`
+role, the `layoutType` (one of `sidebar`, `top-bar`, `rail` or `split`), and in `construction` one
+sentence each on how `regions`, `figures`, `tables`, the `pageHeader` and `navigation` are built.
+It has no tier: it is checked only when present, so a mockup begun without one is not blocked. Once
+it is there, `check-config` and the inventory report a missing key, any other `recipe` or
+`layoutType`, a colour that is not a hex value, an unknown key, and a construction point that is
+missing or empty
 (`project.direction.construction: tables is missing`). `keyScreens` names the key screens and is
 written with the screen list: optional while `screens` is empty, then at least one, each a `name`
 in `screens`.

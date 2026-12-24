@@ -106,10 +106,12 @@ Entries are terse by design; the narrative for each release is in this file's gi
   either direction compares the two transactions screens on
   regions, figures, tables, page header and navigation. The pair passes at 3 or more built
   differently. Not gate scenarios.
-- `mockup.config.json` takes a `project.direction`: brand, recipe, declined recipes, named colours
-  (`primary` required, each `#rrggbb`), type roles, layout type, one sentence each on regions,
-  figures, tables, page header and navigation, and key screens. It has no tier and is checked only
-  when present. `check-config` and the inventory report a missing or empty construction point
+- `mockup.config.json` takes a `project.direction`: brand, recipe (one of the six catalogue names
+  in `directions.md`), declined recipes, named colours (`primary` required, each `#rrggbb`), type
+  roles, layout type (one of `sidebar`, `top-bar`, `rail` and `split`), one sentence each on
+  regions, figures, tables, page header and navigation, and key screens. It has no tier and is
+  checked only when present. `check-config` and the inventory report any other recipe or layout
+  type, a missing or empty construction point
   (`project.direction.construction: tables is missing`), and, once `screens` has an entry,
   `keyScreens` naming no screen or a name that is not a screen.
 - With a `project.direction`, the mockup engine's inventory fails a `--font-*` token holding a
@@ -124,11 +126,12 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup engine's `direction.mjs`, which imports no package. `record` appends the chosen
   direction to this machine's history, `$XDG_STATE_HOME/keel/mockup-directions.jsonl` (else
   `~/.local/state/keel/`), as one line of day, recipe, colour family (from `colours.primary`'s
-  hue, or `neutral`), fonts and layout type, so no client or project name enters it. `check` exits
-  1 with `repeats a direction from <day>: ...` when the config's direction, or a `--direction`
+  hue, or `neutral`), fonts and layout type, so no client or project name enters it: each font
+  that is not a generic family is stored as a short hash of its lowercased name. `check` exits 1
+  with `repeats a direction from <day>: ...` when the config's direction, or a `--direction`
   candidate file, matches a past line in all four fields, and fails open on a missing or unreadable
-  history, or a line that is not JSON. `preview` serves the mockup and prints one URL per
-  `previews/` folder.
+  history, or a line that is not JSON. `check` and `record` refuse a recipe or layout type outside
+  the catalogue (exit 2). `preview` serves the mockup and prints one URL per `previews/` folder.
 - The mockup skill's `references/directions.md`, a catalogue of six construction recipes (ledger,
   workbench, editorial, inbox, query and portal), each one sentence on how regions, figures,
   tables, the page header and navigation are built, a `layoutType`, and when it suits and when it

@@ -7,6 +7,7 @@
 | Deciders | Bernard Tebandeke, accepted 2026-12-22 (approach chosen 2026-12-21) |
 | Requirements | FR-16, NFR-04 |
 | Supersedes | none |
+| Amended by | its own [Amended](#amended) section, 2026-12-24 |
 
 ## Context
 
@@ -51,3 +52,15 @@ machine; a second machine starts empty. **Must stay true:** only `record` writes
 
 An engine test records a direction from a config holding a client name and asserts the line holds
 the five fields and no other text.
+
+## Amended
+
+**2026-12-24, decided by Bernard Tebandeke: a font family that is not generic is stored as
+`sha256:` and the first 12 hex characters of the sha256 of its lowercased name, and `recipe` and
+`layoutType` are catalogue values.** A fixed brand's own face, such as "Acme Sans", names the
+client, so a font name in clear would break NFR-04. A brand's own face is never written in clear,
+and since the name is lowercased before it is hashed, `Fraunces` and `fraunces` compare equal. The
+catalogue values are `RECIPES` and `LAYOUT_TYPES` in the engine's `scripts/lib/direction-lists.mjs`;
+any other value is refused by the config schema and by `direction.mjs`. This changes "the sorted
+font families" under Decision, which stands as written for the day it was decided: the line holds
+their sorted hashes.
