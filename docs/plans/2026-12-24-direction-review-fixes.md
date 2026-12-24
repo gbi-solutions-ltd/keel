@@ -267,7 +267,7 @@ previews are "Excluded from `screens` and every check", which this task makes tr
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/inventory.test.mjs test/signoff-lib.test.mjs test/signoff.test.mjs test/signoff-cli.test.mjs)`
 passes, with `fail 0` and `skipped 0`.
 
-- [ ] **Step 2.1: Build it test first**
+- [x] **Step 2.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5: a case per example, each watched failing for the reason its
 behaviour names, then the minimal implementation, then behaviour 6's documents.
@@ -286,7 +286,7 @@ Run: `tests/validate-citations.sh` and `tests/validate-skills.sh`. Run no lint (
 changes) and no `tests/run-tests.sh`: the coordinator runs the suite at its checkpoints.
 Expected: PASS, or reds this task did not cause, matched against the start record.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; validate-skills failure in the report came from two plan links, fixed in 7402348
 
 ```bash
 git add lib/mockup-engine/scripts/inventory.mjs \

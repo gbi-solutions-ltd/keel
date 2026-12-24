@@ -158,6 +158,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   module screen. A module's pages are rebuilt to the direction once copied in, keeping their
   component names and class prefixes. `agents/keel-reviewer.md` names the direction review among
   the reviews it takes.
+- The mockup engine's sign-off rounds are hashed under manifest version 3, which leaves the
+  mockup's top-level `previews/` folder out, and the inventory's dash rule reads no file in it, so
+  keeping the chosen preview or deleting the declined ones changes nothing signed off. A round
+  recorded under version 1 or 2 is verified under its own rule. The mockup skill's
+  `references/signoff.md` deletes the declined previews before `signoff.mjs`.
 
 ## 0.32.0 - 2026-12-15
 

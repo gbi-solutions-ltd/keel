@@ -38,6 +38,9 @@ component maps for a design framework ([design-frameworks.md](design-frameworks.
    right for a menu or a role table, wrong for API data.
 5. The person who signs off has seen every screen, state, role and viewport in the config. Say so
    in the note when they saw a subset in a round.
+6. With previews, delete each declined one, `previews/<recipe>/` for each recipe in
+   `project.direction.declined`, before `signoff.mjs`. The chosen preview stays, and neither the
+   checks nor the freeze read it.
 
 Then:
 
@@ -74,8 +77,11 @@ A port already finished does not need it: the gate guards the next Convert, not 
   unchanged, and `not ready: signoff: <problem>` otherwise, naming the files; a config that lists no
   screen is never signed off. Dotfiles are frozen
   too (never `.git`, `.DS_Store`, `.tools`, `.mockup-engine`, `node_modules`); a round recorded
-  before this (no `manifestVersion`) is verified under the old rule, which skipped them. The gate
-  never reads markdown, only the record.
+  before this (no `manifestVersion`) is verified under the old rule, which skipped them. The
+  mockup's top-level `previews/` is never frozen from manifest version 3, so keeping the chosen
+  preview or deleting the declined ones changes nothing signed off; a round recorded under version
+  1 or 2 is verified under its own rule, which hashed `previews/`. The gate never reads markdown,
+  only the record.
 - **The config is frozen by its design part only**: screens (without app-side overrides such as
   `appName`), roles, viewports, modules, checklist, pins, zone, locale and the tier 1 answers,
   compared key by key. Answering a deferred tier 2 question at Convert, or tuning `diff`,
