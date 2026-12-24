@@ -7,6 +7,7 @@
 | Deciders | Bernard Tebandeke, accepted 2026-12-22 (approach chosen 2026-12-21) |
 | Requirements | FR-11, FR-12, FR-16, FR-17 |
 | Supersedes | none |
+| Amended by | its own [Amended](#amended) section, 2026-12-24 |
 
 ## Context
 
@@ -49,3 +50,13 @@ exist in both the config and `tokens.css`; the inventory rule is what keeps them
 
 check-config fails on a direction missing a point, and inventory fails on a colour absent from
 `tokens.css`, each proven by a planted case in the engine tests.
+
+## Amended
+
+**2026-12-24, decided by Bernard Tebandeke: sign-off freezes `project.direction` with the config's
+design part.** `designConfig` in the engine's `scripts/lib/signoff.mjs` keeps it whole beside the
+tier 1 answers, so a change to it after sign-off shows as `mockup.config.json project.direction`
+and needs a new round. The direction has no tier, and leaving it out of the freeze let the design
+the client signed off change unseen. A direction changed after sign-off is also a change log row in
+the brief, and the brief's `## Direction` section is quoted again from it before the next round's
+build.

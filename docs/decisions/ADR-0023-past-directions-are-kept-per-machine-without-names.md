@@ -64,3 +64,8 @@ catalogue values are `RECIPES` and `LAYOUT_TYPES` in the engine's `scripts/lib/d
 any other value is refused by the config schema and by `direction.mjs`. This changes "the sorted
 font families" under Decision, which stands as written for the day it was decided: the line holds
 their sorted hashes.
+
+**2026-12-24, decided by Bernard Tebandeke: the font hashes stay unsalted.** A hash of a guessable
+name, such as a brand face named for the client, can be confirmed by hashing the guess. A
+per-machine salt was weighed and declined: the history is kept per machine, and anyone who can read
+it can read the mockups it came from.
