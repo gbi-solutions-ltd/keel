@@ -80,9 +80,16 @@ task 1 fixes the timing case.
 
 ### Task 1: The sensitive guard's deadline cases hold on a loaded machine
 
+> Amended 2026-12-24 after debug Phase 1 (Bernard): the first plan blamed the event builder; the
+> timings disproved it.
+
 **Story:** none (kind `fix`; review item 6). It repairs a suite case; no story owns the suite. The
 case "git outlasting the hook's deadline asks inside the hook's 10 seconds, saying so" failed in the
-full suite at tree d30a10e, and its file passed run alone (117 passed, 0 failed).
+full suite at tree d30a10e, and its file passed run alone (117 passed, 0 failed). Cause, as found
+2026-12-24: the case's freshly written `git` shim runs for the first time inside the hook (its first
+`git show`), and macOS's first-run check of a new executable queues under parallel load (0.3 to 7.3
+s across twelve simultaneous first runs), pushing the hook past 10 s. A warmed shim or
+`/usr/bin/git` takes about 0.06 s. The hook's code is not at fault; the fix is in the test only.
 **Files:**
 - Modify: `tests/test-sensitive-guard.sh`
 
@@ -93,80 +100,48 @@ bar two unrelated request timeouts (`skills/convert-mockup/references/frontend-d
 **Interfaces:**
 - Consumes: `hooks/sensitive-guard`, unchanged. Claude Code kills it at its 10 second timeout
   (`hooks/hooks.json`), and its Python body sets `DEADLINE = time.monotonic() + 7` before any git
-  call, leaving 3 seconds for the bash before it and the answer after.
+  call it makes, leaving 3 seconds for the bash before it and the answer after. That bash makes the
+  hook's first git call, `git -C "$dir" show HEAD:.keel/profile.json`, which is where a case's new
+  shim first runs.
 
 **Depends on:** none
 
 **Behaviours:**
 
-1. Debugging comes first, by `keel:debug` Phase 1, and its findings are in the report before any
-   edit:
-   - Reproduce: run the file while three other test files run at once (the first command in Step
-     1.1), up to 5 times, and quote the case's first `FAIL` line, or report that none failed and
-     use four copies of the file at once as the load instead.
-   - Name the interval the case measures. `t0` is taken before the `out=` line, whose pipeline
-     starts with `event`, so the event builder's own `python3` start-up runs inside the measure
-     beside the hook; the end is taken inside `within10`, after `asks` and `grep`, by one more
-     `python3` start-up.
-   - Time the hook's own run under the same load: build the event into a file first, then take one
-     time just before the `( cd "$r" && ... "$GUARD" )` subshell, fed from that file, and one just
-     after it, with the file's `now`. Give both figures, the case's interval and the hook's run,
-     with the cause. This timing is for the report and is not kept.
-
-   The fix changes the test, not `hooks/sensitive-guard`. If the hook's own run passes 10 seconds
-   under the load, the hook misses its deadline: stop, change nothing, and report the figures.
-2. Under load the case passes, and the event builder's start-up no longer counts against the
-   hook's 10 seconds. Examples:
-   - 3 attempts, each running `tests/test-sensitive-guard.sh` 4 times at once, write 12 logs, and
-     every one holds the line
-     `PASS  git outlasting the hook's deadline asks inside the hook's 10 seconds, saying so`;
-   - red every time: with `sleep 4` added as the first line of `event`'s body for one run, the case
-     fails at 45408c6 on an idle machine, because `event` runs in the same pipeline as the hook,
-     inside the measure; after the fix the same one-run change passes. `event` has 59 calls, so
-     that run takes about 4 minutes longer. Remove the `sleep` after each run.
-3. The case can still fail: a hook that runs past 10 seconds still fails it. Example: in a scratch
+1. Both deadline cases, "git outlasting the hook's deadline asks inside the hook's 10 seconds,
+   saying so" and "matching three million candidates asks inside the hook's 10 seconds, saying so",
+   run each new shim once before their timer starts, so its first-run check falls outside the
+   measure, with a comment that says why. Examples:
+   - each case runs `PATH="$shim:$PATH" git --version >/dev/null` just before its `t0="$(now)"`;
+   - red at 4e4b043: `tests/test-sensitive-guard.sh` run as twelve copies at once (the block in
+     Step 1.1) fails the git case in most logs, 10 of 12 and 9 of 12 on 2026-12-24; after the fix
+     the same block passes 12 of 12 for both cases.
+2. The case can still fail: a hook that runs past 10 seconds still fails it. Example: in a scratch
    worktree holding the fixed test, the hook's `DEADLINE` raised from 7 to 12 seconds makes the case
    print `FAIL`. The tracked hook is never edited.
-4. The sibling case "matching three million candidates asks inside the hook's 10 seconds, saying so"
-   uses the same `now`, `within10` and pipeline, and passes under the same load. The report says
-   whether the cause found applies to it. Example: in the 12 logs of behaviour 2, every one holds
-   `PASS  matching three million candidates asks inside the hook's 10 seconds, saying so`.
 
-**Done when:** `tests/test-sensitive-guard.sh` alone exits 0, ending `<n> passed, 0 failed`, and in
-the load command of Step 1.1 both `grep -L` lines print nothing.
+**Done when:** in the twelve-copy block of Step 1.1 both `grep -L` lines print nothing;
+`tests/test-sensitive-guard.sh` alone exits 0, ending `117 passed, 0 failed`; the profile's lint
+exits 0; and the bash 3.2 rule holds (`/bin/bash -n tests/test-sensitive-guard.sh` exits 0, and the
+added lines use no `EPOCHREALTIME` or `date +%N`).
 
-- [ ] **Step 1.1: Debug the cases, then fix the test**
+- [ ] **Step 1.1: Warm the shims, then check under load**
 
-Follow `keel:debug` Phase 1 for behaviour 1, reproducing with:
+`keel:debug` Phase 1 is done; its cause is in the Story line. Follow `keel:tdd`. Watch the red
+first: before any change, run the twelve-copy block:
 
 ```bash
 d=$(mktemp -d)
-tests/test-keel.sh > "$d/a.log" 2>&1 &
-tests/test-keel-2.sh > "$d/b.log" 2>&1 &
-tests/test-plan.sh > "$d/c.log" 2>&1 &
-tests/test-sensitive-guard.sh > "$d/guard.log" 2>&1
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do tests/test-sensitive-guard.sh > "$d/run-$i.log" 2>&1 & done
 wait
-grep "hook's deadline" "$d/guard.log"
-```
-
-Expected before the fix: a `FAIL` line for the case in at least one of 5 runs, quoted, or the
-report says none failed and which load was used instead. Then follow `keel:tdd`. Watch behaviour 2's
-`sleep 4` run fail before any change, quoting the `FAIL` line; then change the test, and check
-behaviours 2 and 4 with:
-
-```bash
-d=$(mktemp -d)
-for a in 1 2 3; do
-  for i in 1 2 3 4; do tests/test-sensitive-guard.sh > "$d/run-$a-$i.log" 2>&1 & done
-  wait
-done
 grep -L "PASS  git outlasting the hook's deadline asks inside the hook's 10 seconds, saying so" "$d"/run-*.log
 grep -L "PASS  matching three million candidates asks inside the hook's 10 seconds, saying so" "$d"/run-*.log
-grep -h "FAIL" "$d"/run-*.log
 ```
 
-Expected: both `grep -L` lines print nothing; any `FAIL` line the last `grep` prints is named in the
-report. Then the `sleep 4` run again: the case passes. Then behaviour 3:
+Expected before the change: the first `grep -L` lists at least one log; quote one `FAIL` line for
+the case and give the count. If it lists none, report that with `uptime` and stop. Then add the
+warm line to both cases, and run the same block again. Expected: both `grep -L` lines print
+nothing. Then behaviour 2:
 
 ```bash
 s=$(mktemp -d)
@@ -177,12 +152,12 @@ perl -pi -e 's/DEADLINE = time\.monotonic\(\) \+ 7/DEADLINE = time.monotonic() +
 git worktree remove --force "$s/wt"
 ```
 
-Expected: the case prints `FAIL`. A run longer than a foreground command may take starts with the
-Bash tool's `run_in_background` and is read once its exit notification arrives.
+Expected: the case prints `FAIL`.
 
-Run: `tests/test-sensitive-guard.sh` alone, and the profile's lint (this task changes a shell file).
-Expected: the file ends `<n> passed, 0 failed` and exits 0; the lint exits 0. Run no
-`tests/run-tests.sh`: the coordinator runs the suite at its checkpoints.
+Run: `tests/test-sensitive-guard.sh` alone, `/bin/bash -n tests/test-sensitive-guard.sh`, and the
+profile's lint (this task changes a shell file). Expected: the file ends `117 passed, 0 failed` and
+exits 0; the parse and the lint exit 0. Run no `tests/run-tests.sh`: the coordinator runs the suite
+at its checkpoints.
 
 - [ ] **Step 1.2: Hand over**
 
