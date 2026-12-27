@@ -20,6 +20,10 @@ Read the section for a step before doing that step. `S` is the scripts folder St
    baseline. `--out` is emptied first, so one that is or contains the mockup, the current folder or
    home, or is or holds a git repository, is refused (exit 2). One guard does it
    (`lib/baseline-report.mjs` `outDirRefusal`), for `dom-oracle` and `gate-sharded.sh`'s `OUT` too.
+   Every check refuses (exit 2) a folder it writes a report or baseline to when a symbolic link in
+   the mockup leads there: remove the link, or name a folder outside the mockup where the check takes
+   `--out`. `quality-check`, `visual-diff` and `dom-oracle` refuse a screen, state or viewport name
+   holding a `/` or `\` too, and `check-config` reports it: it is part of a file name.
 3. Then the checks, each clean before the client sees the mockup. One command runs them all, up to
    3 at once, every check whatever another returned, and prints a line per check, in step order,
    naming its report, else its log (in `<mockup>/.mockup-engine/check-mockup/`), and its log when it

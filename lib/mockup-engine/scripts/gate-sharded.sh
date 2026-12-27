@@ -45,6 +45,7 @@ APP_SHARDS=${APP_SHARDS:-$DIFF_SHARDS}
 QUALITY_SHARDS=${QUALITY_SHARDS:-0}
 SEQUENTIAL=${SEQUENTIAL:-0}
 OUT=${OUT:-$MOCKUP/.mockup-engine/gate-sharded}
+OUT=${OUT:a} # a .. resolved as the check below resolves it, not through a link when OUT is emptied
 # a count is digits only (zsh's <-> pattern), so 4x, -1 and 1.5 never reach arithmetic or {1..N}
 count() { # name value minimum
   [[ $2 == <-> ]] && (( $2 >= $3 )) && return 0
@@ -69,8 +70,9 @@ qua=(${(Q)${(z)${QUALITY_ARGS:-}}})
 # the quality merge writes the report, so it takes the shards' --warnings (and only that: it has no --screen)
 qwarn=()
 (( ${qua[(I)--warnings]} )) && qwarn=(--warnings ${qua[${qua[(I)--warnings]}+1]})
-# OUT is emptied: refuse the mockup, the current folder, home or a git root (visual-diff's own
-# rule). When the check cannot run (node fails, as on a failed import), exit 2 as when it refuses.
+# OUT is emptied: refuse the mockup, the current folder, home, a git root or a folder reached through
+# a symbolic link in the mockup (visual-diff's own rule).
+# When the check cannot run (node fails, as on a failed import), exit 2 as when it refuses.
 refusal=$(node --input-type=module -e "import { outDirRefusal } from '$HERE/lib/baseline-report.mjs'; const r = outDirRefusal(process.argv[1], { mockupDir: process.argv[2] }); if (r) console.log(r.replace(/^--out/, 'OUT'));" "$OUT" "$MOCKUP") \
   || { print -u2 'gate-sharded.sh: the OUT check could not run'; exit 2; }
 if [[ -n $refusal ]]; then print -u2 "gate-sharded.sh: $refusal"; exit 2; fi

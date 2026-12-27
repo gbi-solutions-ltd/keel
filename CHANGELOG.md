@@ -86,6 +86,20 @@ Entries are terse by design; the narrative for each release is in this file's gi
   the mockup folder: whatever is at a log's path is removed and the log created afresh, and a
   `.mockup-engine` or `.mockup-engine/check-mockup` that is a link exits 2 before any check runs,
   printing `check-mockup: <path> is a symbolic link: no log is written through it`.
+- No mockup check writes a report or baseline through a symbolic link planted in the mockup.
+  `inventory`, `spill-check`, `quality-check`, `visual-diff`, `dom-oracle` and `gate-sharded.sh`
+  exit 2 when the folder they write to is reached through a link in the mockup, printing
+  `<path> is a symbolic link: no report is written through it`, and a link at a report's own path is
+  replaced. A mockup from someone else could overwrite a file outside it. `gate-sharded.sh` empties
+  the folder it checked, where a `..` after a link in `OUT` could name another.
+- A screen, state or viewport name holding a `/` or `\` is a config problem: `check-config` and the
+  inventory report it, and `quality-check`, `visual-diff` and `dom-oracle` exit 2. Each is part of a
+  file name, so one such as `../../x` wrote a check's files outside the report folder.
+  `dom-oracle` refuses screens that collide as well, as the other two do.
+- The server the checks and `direction.mjs preview` load a mockup through answers only
+  `127.0.0.1:<port>` and `localhost:<port>`, and gives any other `Host` a 403, so a site that points
+  its own name at this machine reads nothing. A symbolic link out of the mockup is a 404. A mockup
+  whose assets are links to a folder outside it needs them copied in.
 - keel's scripts lose no output under macOS's own bash 3.2. A loop reading a process substitution
   could have a later write interrupted when that command exited, printing `write error: Interrupted
   system call`: `keel doctor` could drop a finding, and the pre-push scan a file that differed from
