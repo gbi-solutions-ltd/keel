@@ -41,10 +41,14 @@ keel_tmpdir() {
 # none. This one prints the ledger's current minimum, read from the ledger rather than written here,
 # so a row that moves the minimum does not leave the suite behind. Test files that run doctor
 # without this library export the same.
+# It runs once here: macOS checks a new executable on its first run and queues those checks under
+# load, for longer than the 5 seconds doctor gives the ask. Every stub that must answer inside one
+# of keel's own time limits is run once, "warmed", before the case that times it.
 keel_tmpdir KEEL_CLAUDE; KEEL_CLAUDE="$KEEL_CLAUDE/claude"
 printf '#!/bin/sh\necho "%s (Claude Code)"\n' \
   "$(bash -c ". '$ROOT/lib/harness/resolve.sh'; harness_min_version")" > "$KEEL_CLAUDE"
 chmod +x "$KEEL_CLAUDE"
+"$KEEL_CLAUDE" >/dev/null
 export KEEL_CLAUDE
 
 # keel doctor names the auto-compact window from CLAUDE_CODE_AUTO_COMPACT_WINDOW, else from the

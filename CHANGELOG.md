@@ -68,6 +68,20 @@ Entries are terse by design; the narrative for each release is in this file's gi
   the mockup folder: whatever is at a log's path is removed and the log created afresh, and a
   `.mockup-engine` or `.mockup-engine/check-mockup` that is a link exits 2 before any check runs,
   printing `check-mockup: <path> is a symbolic link: no log is written through it`.
+- keel's scripts lose no output under macOS's own bash 3.2. A loop reading a process substitution
+  could have a later write interrupted when that command exited, printing `write error: Interrupted
+  system call`: `keel doctor` could drop a finding, and the pre-push scan a file that differed from
+  the commit. No shipped script uses one now, and the pre-push scan stops when it cannot list the
+  commit's files.
+- The supply-chain scan and `tests/no-internal-leaks.sh` fail when they cannot write their temporary
+  files. On a full disk the first found nothing and printed `OK supply chain clean`, and the second
+  could miss a leak the same way.
+- The mockup engine's click step reaches a control that another element covers, such as a kit's
+  field over its own input, when the control shows more than a second after the step starts or the
+  machine is slow. It failed after 30 seconds there, with `intercepts pointer events`; it now clicks
+  once those 30 seconds are up. A button that was covered and is disabled by then fails the step: a
+  covered one that went disabled within the first second passed it, though the click reached
+  nothing.
 
 ## 0.32.0 - 2026-12-15
 

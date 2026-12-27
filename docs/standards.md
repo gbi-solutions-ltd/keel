@@ -502,3 +502,29 @@ that line is their only cost signal, and routing cheap work to a cheap model is 
 team that cannot see it happening. The measurement above therefore closes an open question about the
 pin; it buys no relief from the announcement, and the shortfall below is a departure rather than a
 design.
+
+## A shipped script reads no process substitution
+
+**Rule:** no process substitution, `<(command)` or `>(command)`, in `bin/`, `hooks/`, `lib/` or the
+two scanners in `tests/`. Read `"$(command)"` through a here-string, use `for` over `$(command)`
+where the output is numbers or hashes, or a file where the list is NUL-separated.
+
+**Why:** nothing waits for a process substitution's command, so it can exit during a later `printf`.
+bash 3.2 does not restart a write its exit interrupts: the line is lost, with `write error:
+Interrupted system call`. It failed CI's macOS job once in 115 runs, and in the pre-push scan the
+lost line would be a file to refuse.
+
+**Example:** `tests/test-grep-quiet.sh` fails on any shipped script that holds one.
+
+## A test waits for what it asserts, never for a time
+
+**Rule:** a test of overlap, order or a time limit waits for the event itself. A limit that only
+stops a hang is a minute or more. A cost is asserted in processor time or as a ratio, not by the
+clock. A stub that must answer inside one of keel's own limits is run once before the case.
+
+**Why:** a loaded machine starts two processes seconds apart, and macOS checks each new executable
+on its first run, one at a time: of 40 stubs first run together, 30 took over 5 seconds, and run
+again none took over 0.02. Every flaky test found in December 2026 but one was one of these.
+
+**Example:** `stub()` in `tests/test-run-tests.sh` runs each stub with an argument that exits before
+its body, and `peak()` there waits for the second job instead of holding for a second.

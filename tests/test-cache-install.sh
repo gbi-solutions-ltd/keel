@@ -30,6 +30,7 @@ mkdir -p "$tmp/home" "$tmp/state" "$tmp/config" "$tmp/tmp" "$tmp/stub"
 printf '#!/bin/sh\necho "%s (Claude Code)"\n' \
   "$(bash -c ". '$ROOT/lib/harness/resolve.sh'; harness_capability_version local_auto_compact_window")" > "$tmp/stub/claude"
 chmod +x "$tmp/stub/claude"
+"$tmp/stub/claude" >/dev/null     # warmed, as tests/keel-test-lib.sh warms its stub
 export HOME="$tmp/home" XDG_STATE_HOME="$tmp/state" CLAUDE_CONFIG_DIR="$tmp/config" TMPDIR="$tmp/tmp"
 export KEEL_CLAUDE="$tmp/stub/claude"
 unset CLAUDE_CODE_AUTO_COMPACT_WINDOW KEEL_CONTEXT_WINDOW KEEL_CONTEXT_HANDOFF CLAUDECODE CLAUDE_PID

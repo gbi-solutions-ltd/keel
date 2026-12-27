@@ -846,7 +846,7 @@ os.write(fd, b"{\"enabledPlugins\": {\"typescript-lsp@claude-plugins-official\":
 open(sys.argv[2], "w").close()
 time.sleep(90)' "$pq/.claude/settings.json" "$pq/filled" &
 pq_writer=$!
-n=0; while [ ! -e "$pq/filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+n=0; while [ ! -e "$pq/filled" ] && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n+1)); done
 ( cd "$pq" && "${pq_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW \
     CLAUDE_CONFIG_DIR="$pq/userconf" HOME="$pq/home" TMPDIR="$pq/tmp" "$KEEL" doctor \
     > "$pq/doctor.out" 2>&1 ); rc=$?
@@ -916,7 +916,7 @@ os.write(fd, b"{\"enabledPlugins\": {\"typescript-lsp@claude-plugins-official\":
 open(sys.argv[2], "w").close()
 time.sleep(90)' "$pq/.claude/settings.json" "$pq/filled" &
 pq_writer=$!
-n=0; while [ ! -e "$pq/filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+n=0; while [ ! -e "$pq/filled" ] && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n+1)); done
 pq_guard stat
 kill "$pq_writer" 2>/dev/null; wait "$pq_writer" 2>/dev/null
 case "$rc|$out" in 124\|*|142\|*) bad "settings reader" "doctor did not finish with a filled FIFO stat calls regular: exit $rc" ;;
@@ -1480,9 +1480,12 @@ cv_reap() {
 cv_chain() { eval "set -- $(trap -p EXIT)"; cv_lib_exit="${3-}"; }
 cv_chain
 trap 'cv_reap; rm -rf "$cv_fx" "$cv_stub"; eval "$cv_lib_exit"' EXIT
+# The stub is warmed, as tests/keel-test-lib.sh warms its own, with an argument that exits before the
+# body, since a body here can hang.
 cv_doctor() {   # cv_doctor <stub body>; doctor --fast's output with KEEL_CLAUDE running that body
-    printf '#!/bin/sh\n%s\n' "$1" > "$cv_stub/claude"
+    printf '#!/bin/sh\n[ "$1" = warm ] && exit 0\n%s\n' "$1" > "$cv_stub/claude"
     chmod +x "$cv_stub/claude"
+    "$cv_stub/claude" warm
     ( cd "$cv_fx" && KEEL_CLAUDE="$cv_stub/claude" "$KEEL" doctor --fast 2>&1 )
 }
 # Doctor's line about the installed version: the one ok or WARN line naming Claude Code's version
@@ -1517,6 +1520,7 @@ spelling "common version spellings parse: a version on the line after a warning 
 # nothing, so an unreadable ledger would otherwise print the good line with no minimum in it.
 cv_empty="$cv_stub/empty-ledger"; : > "$cv_empty"
 printf '#!/bin/sh\necho 2.1.312\n' > "$cv_stub/claude"; chmod +x "$cv_stub/claude"
+"$cv_stub/claude" >/dev/null
 out="$( cd "$cv_fx" && KEEL_CAPABILITIES="$cv_empty" KEEL_CLAUDE="$cv_stub/claude" "$KEEL" doctor --fast 2>&1 )"
 if ! printf '%s\n' "$out" | grep -q "^WARN  cannot read keel's minimum Claude Code version"; then
     bad "an empty minimum never reads as a pass" "no warning; Claude Code lines: $(printf '%s\n' "$out" | grep 'Claude Code' | tr '\n' ' ')"
@@ -1622,6 +1626,7 @@ vf_fx="$(fixture node-ts)"
 seed_standards "$vf_fx"
 printf '#!/bin/sh\necho x >> "%s"\necho "%s (Claude Code)"\n' "$cv_stub/count" "$cv_min" > "$cv_stub/counted"
 chmod +x "$cv_stub/counted"
+"$cv_stub/counted" >/dev/null     # warmed; vf_run empties the count before each doctor
 vf_run() {   # vf_run <path> [doctor args]; the file at path, stdout to out, stderr to err, vf_rc
     local f="$1"; shift
     : > "$cv_stub/count"

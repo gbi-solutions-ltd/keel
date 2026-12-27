@@ -587,6 +587,7 @@ r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exi
 # shellcheck disable=SC2016  # the shim's own arguments, expanded when it runs
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/argv"\nexec "%s" "$@"\n' "$shim" "$(command -v git)" \
     > "$shim/git"; chmod +x "$shim/git"
+"$shim/git" --version >/dev/null     # its first run outside the hook's deadline, as below
 event 'git add -A && git commit -m x' "$r" \
     | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) >/dev/null 2>&1
 line="$(grep '^ls-files' "$shim/argv")"
@@ -617,6 +618,10 @@ r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exi
 # shellcheck disable=SC2016  # the shim's own arguments, expanded when it runs
 printf '#!/bin/sh\n[ "$1" = ls-files ] && exec sleep 30\nexec "%s" "$@"\n' "$(command -v git)" \
     > "$shim/git"; chmod +x "$shim/git"
+# The shim runs once before the timer starts. macOS checks a new executable on its first run, and
+# under parallel load those checks queue for seconds, a cost the hook never pays with a git that has
+# run before.
+PATH="$shim:$PATH" git --version >/dev/null
 t0="$(now)"
 out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q "ran out of the hook's time" && within10 "$t0"
@@ -632,6 +637,7 @@ printf '{"hard_block_paths": [%s"data"]}\n' "$(printf '"p%s", ' 1 2 3 4 5 6 7 8 
 printf '#!/bin/sh\n[ "$1" = ls-files ] && exec python3 -c %s\nexec "%s" "$@"\n' \
     "'import sys; sys.stdout.write(\"data/x\\0\" * 3000000)'" "$(command -v git)" \
     > "$shim/git"; chmod +x "$shim/git"
+PATH="$shim:$PATH" git --version >/dev/null     # its first run outside the timer, as above
 t0="$(now)"
 out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q "ran out of the hook's time" && within10 "$t0"

@@ -120,23 +120,28 @@ list_files() {
 CANDIDATES="$(mktemp)"; GBI_CANDIDATES="$(mktemp)"
 trap 'rm -f "$CANDIDATES" "$GBI_CANDIDATES"' EXIT
 
+# A list cut short by a full disk reads as a tree with less in it, so a write that fails stops the
+# scan. bash keeps a here-string in a temporary file too, and fails the loop that reads it, without
+# running it, when it cannot write that file. Every loop below ends with status 0 otherwise.
+unwritten() { report "the scan could not write its temporary files (is the disk full?), so it cannot say this tree is clean"; exit 1; }
+
 while IFS= read -r f; do
     [ -n "$f" ] || continue
     skip_file "$f" && continue
     [ -f "$f" ] || continue
     # Skip binaries.
     LC_ALL=C grep -qI . "$f" 2>/dev/null || continue
-    printf '%s\n' "$f" >> "$CANDIDATES"
+    printf '%s\n' "$f" >> "$CANDIDATES" || unwritten
     case "$f" in
-        skills/*|templates/*|output-styles/*) printf '%s\n' "$f" >> "$GBI_CANDIDATES" ;;
+        skills/*|templates/*|output-styles/*) printf '%s\n' "$f" >> "$GBI_CANDIDATES" || unwritten ;;
     esac
-done < <(list_files)
+done <<< "$(list_files)" || unwritten
 
 # Not `grep ... | head -1`. head exits after one line, grep dies on SIGPIPE with 141, and
 # `set -o pipefail` makes that the pipeline's status, so a branch guarded that way would be skipped
 # while a real finding exists: a file with more matches than a pipe buffer scanned clean. Reproduces
 # from about 5,000 matching lines. Nothing below pipes a grep into anything that can exit early:
-# each pattern's full output is captured through process substitution, and the loop keeps only the
+# each pattern's full output is captured before its loop starts, and the loop keeps only the
 # first match per file per pattern in-shell, by skipping repeats of the filename it just reported.
 if [ -s "$CANDIDATES" ]; then
     for pat in "${DENY[@]}"; do
@@ -148,7 +153,7 @@ if [ -s "$CANDIDATES" ]; then
             prev_f="$f"
             line="${rest%%:*}"; text="${rest#*:}"
             report "$f: project-specific identifier matching '$pat' -> $line: $(printf '%s' "$text" | cut -c1-70)"
-        done < <(tr '\n' '\0' < "$CANDIDATES" | xargs -0 grep -nHE -- "$pat" 2>/dev/null)
+        done <<< "$(tr '\n' '\0' < "$CANDIDATES" | xargs -0 grep -nHE -- "$pat" 2>/dev/null)" || unwritten
     done
 fi
 
@@ -165,7 +170,7 @@ if [ -s "$GBI_CANDIDATES" ]; then
         prev_f="$f"
         line="${rest%%:*}"; text="${rest#*:}"
         report "$f: names GBi. Shipped content carries no organisation name: decision 2 required it extractable, and 2026-08-17 removed the last of it -> $line: $(printf '%s' "$text" | cut -c1-70)"
-    done < <(tr '\n' '\0' < "$GBI_CANDIDATES" | xargs -0 grep -nHE -- '\bGBi' 2>/dev/null)
+    done <<< "$(tr '\n' '\0' < "$GBI_CANDIDATES" | xargs -0 grep -nHE -- '\bGBi' 2>/dev/null)" || unwritten
 fi
 
 # Example values in the shipped templates, which the two rules above cannot reach.
@@ -196,7 +201,7 @@ for f in templates/keel-profile.example.json templates/profile.schema.json; do
         # and exactly what is wanted here.
         case "$text" in *'"$schema"'*|*'"$id"'*) continue ;; esac
         report "$f: example value names the organisation -> $line: $(printf '%s' "$text" | cut -c1-70). Use a generic name: payments-api, example-project"
-    done < <(LC_ALL=C grep -niE 'gbi' "$f" 2>/dev/null)
+    done <<< "$(LC_ALL=C grep -niE 'gbi' "$f" 2>/dev/null)" || unwritten
 done
 
 if [ "$errors" -eq 0 ]; then
