@@ -19,8 +19,10 @@ review items 4 and 7.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
 **Suite start:** red at tree d30a10e: tests/test-sensitive-guard.sh timing case only, which passes
-alone 117 of 117; the plan-end run at d193e32 passed all 38. Tree d30a10e is HEAD 45408c6's, and
-task 1 fixes the timing case.
+alone 117 of 117; the plan-end run at d193e32 passed all 38. Tree d30a10e was HEAD's (now 45408c6),
+and task 1 fixes the timing case. The branch was replayed on 2026-12-27: the runs and reds this plan
+records were seen before that, and the commits it names now hold task 1's fix, from 14f786b, so the
+red cannot be seen again at them.
 **Commits that ask:** none (no task stages a `hard_block_paths` path)
 **Delivery:** hand-off, after one re-review of the fixes by `review-code` (Bernard, 2026-12-24)
 **Concurrent batches:** none.
@@ -756,7 +758,7 @@ Run: `tests/validate-citations.sh` and `tests/validate-skills.sh`. Run no lint (
 changes) and no `tests/run-tests.sh`: the coordinator runs the suite at its checkpoints.
 Expected: PASS, or reds this task did not cause, matched against the start record.
 
-- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: pass at tree 4c4c0ec (commit d06af72): all 38 test files, engine 649 of 649, none skipped; lint exit 0
+- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: pass at tree 4c4c0ec (now commit d06af72): all 38 test files, engine 649 of 649, none skipped; lint exit 0
 
 ```bash
 git add lib/mockup-engine/scripts/lib/signoff.mjs \

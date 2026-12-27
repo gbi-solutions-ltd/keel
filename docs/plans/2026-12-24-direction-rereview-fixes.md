@@ -18,7 +18,7 @@ hashes in the direction history, is not done: Bernard chose on 2026-12-24 to kee
 ADR-0023's amendment records ("Keep unsalted").
 **Implementer routing:** inherit
 **Suite checkpoints:** at the end
-**Suite start:** pass at tree 4c4c0ec (commit d06af72, 2026-12-24): all 38 test files, engine 649
+**Suite start:** pass at tree 4c4c0ec (now commit d06af72, 2026-12-24): 38 test files, engine 649
 of 649, none skipped; lint exit 0. HEAD 8ba1599 differs from it only by a plan note.
 **Commits that ask:** none (no step stages a `hard_block_paths` path)
 **Delivery:** hand-off (Bernard, 2026-12-24): build, commit on this branch and stop; Bernard
@@ -161,6 +161,6 @@ exits 0 with `fail 0` and `skipped 0`, and `tests/validate-citations.sh` and
   (show it failing with the `new Set` removed, then restore). Then change `lib/project.mjs` and
   `inventory.mjs`, the least that passes. Then write every document the behaviours name. Run the
   Done when command after the last change and quote its summary lines.
-- [x] **Step 1.2: Hand over** Note: rounds: 2 (round 2 added the CHANGELOG sentence for behaviour 5, which the global constraints require); routing: inherit; loop: light; suite: pass at tree 2e74151 (commit 3ad86a0): all 38 test files, engine 662 of 662, none skipped; lint exit 0
+- [x] **Step 1.2: Hand over** Note: rounds: 2 (round 2 added the CHANGELOG sentence for behaviour 5, which the global constraints require); routing: inherit; loop: light; suite: pass at tree 2e74151 (now commit 3ad86a0): all 38 test files, engine 662 of 662, none skipped; lint exit 0
   Stage the ten named paths by name and stop. The coordinator commits after review with
   `git commit -m "fix(mockup-engine): previews stay out of screens and pages, and the font rule skips every font keyword"`.

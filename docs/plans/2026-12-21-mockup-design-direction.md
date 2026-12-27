@@ -26,13 +26,19 @@ and flagged when it repeats a past one.
 **Suite checkpoints:** every 3 tasks
 **Suite start:** pass at 39070f6
 **Suite end:** pass at tree d193e32 (commit 973c6d8, 2026-12-24): all 38 test files, engine 622 of 622, none skipped; lint exit 0. Tasks 1 to 7 done; task 8 waits on the eval run.
+**Replayed:** on 2026-12-27 this branch was moved onto the finished `docs/mockup-design-and-speed`
+(84caf14). The plans' commit hashes were updated to the new commits. Their tree hashes were not:
+each names the tree that was tested, which is no longer that commit's.
+**Suite after the replay:** pass at tree 64cb41e, both branches combined, with the fixes of their
+combined review: all test files, engine 702 of 702, none skipped; lint exit 0.
 **Eval runs:** the before (task 1) and the after (task 8) approved by Bernard 2026-12-22. Each is
 dispatched by the method `tests/evals/results.md` records for 2026-11-23 (a cloud workspace, keel
 fetched by commit), not on a machine with keel installed, where the isolation check refuses. The
 before is measured at task 1's commit, so it can run after later tasks land.
 **Commits that ask:** none
-**Delivery:** hand-off, on branch `feat/mockup-design-direction`, cut from
-`docs/mockup-design-and-speed` at 39070f6, which ships first (Bernard, 2026-12-22)
+**Delivery:** hand-off, on branch `feat/mockup-design-direction`, stacked on
+`docs/mockup-design-and-speed` at 84caf14. The two ship together (Bernard, 2026-12-27), which
+replaces "ships first" of 2026-12-22.
 **Concurrent batches:** none. Every task adds to `CHANGELOG.md`, and each skill-text task builds on
 the one before.
 

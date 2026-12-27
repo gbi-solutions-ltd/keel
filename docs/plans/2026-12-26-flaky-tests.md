@@ -50,7 +50,7 @@ log of the 334 test jobs was read, the green ones for near misses.
   (`psshim/ps`, `pcx/bin/keel`), `keel-test-lib.sh` (`KEEL_CLAUDE`), `test-keel-3.sh`
   (`mw/bin/claude` rewritten per run, `fw/bin/claude`), `test-keel-4.sh` (`cv_stub/claude`,
   `counted`), `test-keel-fleet.sh` line 24, `test-cache-install.sh`, `test-done-guard.sh` 596,
-  `test-sensitive-guard.sh` 589, 619, 634 (the last two as 8c6b546 does).
+  `test-sensitive-guard.sh` 589, 619, 634.
 
 ## F-3: a hang guard or a clock assertion too tight for a loaded machine
 
@@ -72,8 +72,8 @@ Each site at 5759747, and what it does now:
 
 - `test-context-watch.sh` "mode: a marker a second before the parsed start gave: old": failed once
   at a load average of 110 on 2026-12-24.
-- `test-sensitive-guard.sh` deadline cases: fixed on `feat/mockup-design-direction` in 8c6b546, and
-  here with the same lines, so they drop out when that branch is rebased.
+- `test-sensitive-guard.sh` deadline cases: fixed here, in 14f786b. `feat/mockup-design-direction`
+  had the same fix, which dropped out when that branch was moved onto this one on 2026-12-27.
 - `test-keel-fleet.sh` ask count: fixed on this branch in 5759747.
 - Near misses in green CI logs: `BrokenPipeError` from python in `test-done-guard.sh` (a payload
   written to a hook that has already exited, every run since 2026-09), and `tail: Broken pipe` in
