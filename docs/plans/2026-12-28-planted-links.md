@@ -129,7 +129,7 @@ exits 0 with `fail 0` and `skipped 0`, and `tests/validate-citations.sh` exits 0
   cases that pass on arrival (an `--out` outside the mockup, a mockup reached through a link, a link
   inside the mockup) are each shown able to fail with a mutant, then restored. Then write the code,
   then the documents.
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 2; routing: inline, reviewed by keel-reviewer: 1 blocking and 3 should fix in round 1, 1 should fix in round 2, all fixed; loop: light; suite runs with the toolchain fix that follows
   Stage the named paths and stop for the review. Then commit with
   `git commit -s -m "fix(mockup-engine): a planted link reaches nothing outside the mockup"`, run the
   suite, and record its tree here.
