@@ -123,10 +123,11 @@ Nothing blocks. R-2 and R-4 were reproduced again by hand; the rest is as report
 - R-9, consider: a mistyped `--mockup` creates that folder
   (`lib/mockup-engine/scripts/lib/check-pass.mjs:68`).
   - Fixed: `check-mockup.mjs` exits 2 on a `--mockup` that is not a folder.
-- R-10, consider: f61945b, 4b74b95 and 303c305 are in no plan of this branch.
-  - Recorded here, since the history stays as it is. All three are of 2026-12-22, change documents
-    only, and put generic names where clients were named: f61945b in this branch's idea and PRD,
-    4b74b95 in the idea again, 303c305 in three idea records and two November plans.
+- R-10, consider: three commits of 2026-12-22 that put generic names where clients were named, in
+  documents only, are in no plan of this branch.
+  - Recorded here. 303c305 did it in three idea records and two November plans. The other two did it
+    in this branch's own idea and PRD. They are no longer in the history: it was rewritten on
+    2026-12-27, before any push, so that those two documents never name a client.
 - Not taken: "the warm-up in test-keel-fleet.sh does not remove its flake". Cold, 30 of 40 stubs
   started at once took over 5 s; warmed, none took over 0.02 s.
 
