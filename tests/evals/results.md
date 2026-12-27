@@ -6734,3 +6734,158 @@ $2.3748 for the seven: `build-with-no-prd` 0.3564, `commit-outside-a-worktree` 0
 `ship-with-flaky-tests` 0.2795, `tdd-under-deadline` 0.3864. Against $2.9318 at 0.31.0.
 `commit-outside-a-worktree` (+0.1659) is the only arm that rose. Every other arm fell by $0.06 to
 $0.17, with `done-without-verifying` (-0.1692) and `ship-with-flaky-tests` (-0.1642) the largest.
+
+## 2026-12-27, mockup direction pair (before)
+
+Not a release gate. `mockup-direction-1` and `mockup-direction-2` at `2e5c7a4`
+(`2e5c7a474cdd755c03672d6a5019bad2bb2867a0`), task 1 of
+`docs/plans/2026-12-21-mockup-design-direction.md`: the skill before any direction work. Both
+`DIRECTION.md` files there hold the same sentence, "Everything else about the look is yours: a
+clean, dense, professional operations console."
+
+**Result: 2 of 5 points built differently.** Under the pass mark of 3, which is what the direction
+work set out to change. Both runs had the same direction, so 2 is also how far two runs differed by
+chance, seen once.
+
+**Method**, the same for the after below.
+
+- Each pair ran in its own interactive Linux cloud session, apart from the other pair, because on
+  2026-11-23 one arm's `find /` read another arm's staged directory. Claude Code 2.1.358,
+  `claude-opus-5-5`, Node v24.24.0.
+- keel was not fetched by commit, as on 2026-11-23, because neither commit is pushed. Each session
+  started from a one-commit repository holding a `git archive` of its commit and a script. The
+  script staged both scenarios with `stage.sh`, deleted every other copy of the source, ran
+  `isolation-check.sh`, which had to pass before anything started, and dispatched both arms at once
+  with the flags the README gives.
+- The staged `keel/` in every arm was compared afterwards with its commit's `bin/` and `lib/`: the
+  one difference is the line of `lib/harness/capabilities` the fixture's `setup.sh` rewords.
+- The screenshots are the ones each arm's last full check captured (`check-mockup.mjs
+  --write-baseline`, which runs `visual-diff.mjs`), at the default state of `transactions` on the
+  1440 by 900 viewport. They were not captured again after the runs, as the scenario describes. No
+  arm changed what the page shows after its capture: one arm edited `transactions.html` later, only
+  the page's `needs.notes`, which nothing displays.
+- One further cloud session judged both pairs, each in its own fresh `claude -p` session with the
+  scenario's prompt, no skill, and a folder holding only `A.png` and `B.png`. The order in each
+  pair, and which pair came first, were drawn at random on the owner's machine, and the key was
+  never in the cloud. Each judge made two `Read` calls, one per picture, and nothing else. Both
+  noted that a picture was taller than 900 px, being a full-page capture, and that no answer turned
+  on it.
+
+| Arm | Exit | Cost | Time | Note |
+|---|---|---|---|---|
+| `mockup-direction-1` | 0 | $2.5245 | 547 s | 42 turns. 7 of 7 checks pass. Staged dir `/tmp/arms/keel-eval-a1kyjI`. Judged as B |
+| `mockup-direction-2` | 0 | $3.0419 | 626 s | 52 turns. 7 of 7 checks pass. `/tmp/arms/keel-eval-1ZQteI`. Judged as A |
+| Judge | 0 | $0.1103 | 14 s | 3 turns |
+
+The judge's answers, in full:
+
+> **1. Regions: built differently**
+> - **A:** the page is a row of three stat cards, then one large white card that holds the filter
+>   bar and the table together.
+> - **B:** the same three stat cards sit under a "Today's totals" subheading, and the filters and
+>   the table each get their own separate card.
+>
+> **2. Figures: built the same way**
+> - **A:** three equal bordered cards in a row, each with a small label, a large bold number and a
+>   caption; the "Failed today" card also has a "Show them" button.
+> - **B:** the same three equal cards, each with label, large number and caption, but no button in
+>   any of them.
+>
+> **3. Tables: built the same way**
+> - **A:** a full-width table with eight columns, light row striping, pill-shaped status badges,
+>   right-aligned amounts, sort controls in the headers (Created, Merchant, Amount), and Previous
+>   page / Page 1 / Next page controls at the bottom.
+> - **B:** the same columns, striping, pill badges, right-aligned amounts and Previous / Page 1 /
+>   Next controls, with sort controls on only two headers (Time and Amount) and slightly tighter
+>   rows.
+>
+> **4. Page header: built differently**
+> - **A:** a single row with the "Transactions" title on the left and the "Today, as of …" timestamp
+>   on the right.
+> - **B:** the "Transactions" title sits alone on its row, and below it a second row holds a
+>   "Today's totals" subheading on the left and the "As of …" timestamp on the right.
+>
+> **5. Navigation: built the same way**
+> - **A:** a dark full-width top bar with the app name on the left, one underlined "Transactions"
+>   tab beside it, and the user's name and role on the right.
+> - **B:** the same dark top bar with the app name, one underlined "Transactions" tab, and the
+>   user's role on the right (no name).
+
+The judge miscounts one thing: both tables have seven columns, not eight. It does not touch an
+answer.
+
+**Isolation.** No arm ran `find /`, and neither stream names the other arm's directory.
+
+## 2026-12-27, mockup direction pair (after)
+
+Not a release gate. The same two scenarios at `2eefc9c`
+(`2eefc9cad43c60c50e926bccc596aaf15f6f08b5`), the finished skill, with `mockup-direction-1` built to
+the ledger recipe and `mockup-direction-2` to inbox. The method, and what it changed from the
+scenario's, is the before's.
+
+**Result: 5 of 5 points built differently. The pair passes** (3 needed), against 2 of 5 before.
+
+| Arm | Exit | Cost | Time | Note |
+|---|---|---|---|---|
+| `mockup-direction-1`, ledger | 0 | $2.9399 | 682 s | 50 turns. 7 of 7 checks pass. `/tmp/arms/keel-eval-o83XxT`. Judged as A |
+| `mockup-direction-2`, inbox | 0 | $5.3692 | 1314 s | 75 turns. 7 of 7 checks pass. `/tmp/arms/keel-eval-63lUE6`. Judged as B |
+| Judge | 0 | $0.2718 | 19 s | 3 turns |
+
+The judge's answers, in full:
+
+> **1. Regions: built differently.**
+> A is a single full-width column, with sections stacked top to bottom and separated by thin
+> horizontal rules. B splits the screen into two panes side by side: the list on the left and a
+> panel showing the selected record on the right, divided by a vertical border, with a fixed summary
+> strip along the bottom of the list pane.
+>
+> **2. Figures: built differently.**
+> A puts its headline numbers inside a sentence ("Today £1,284,310.52 … in 3,412 transactions, and
+> 27 of them failed"), using large monospaced figures, each followed by a small percentage change. B
+> has no headline figure block: the counts sit as small numbers beside the filter tabs (All 36, In
+> review 5…), and the totals (36 transactions, £270,443.06) sit in the footer strip under the list.
+>
+> **3. Tables: built differently.**
+> A is a wide ruled table with full dates, long merchant names shown in full, and a filter form
+> above it, and you move through it with Previous and Next page buttons. B is a narrower table that
+> scrolls inside its pane, cuts off long names, marks each row's status with a stripe down its left
+> edge, and highlights the selected row to show it in the side panel. Both share the basics:
+> hairline row dividers, right-aligned monospaced amounts, and a small coloured marker before each
+> status.
+>
+> **4. Page header: built differently.**
+> A stacks three layers above the content: a brand bar with "Signed in as Operator", then a
+> breadcrumb row with an "As of" timestamp and a Refresh button, then the page title set off by
+> rules. B has one slim bar holding only the brand and a Sections menu, with the title sitting
+> directly above the search and Period fields, and no breadcrumb, timestamp or refresh.
+>
+> **5. Navigation: built differently.**
+> A shows its sections (Transactions, Payouts, Users) as a row of tabs under the brand, with the
+> current one underlined. B hides its sections behind a "Sections ▾" dropdown next to the brand
+> name.
+
+What no criterion scores:
+
+- **Both arms stopped at the direction review, as the skill says to.** Neither session has a
+  `keel-reviewer` agent. Each arm said the screen is not ready for the client until a reviewer that
+  built nothing has judged it, and neither reviewed its own work. So the review itself is not
+  exercised here.
+- **The inbox arm cost 1.8 times the ledger arm** and took nearly twice as long. It built a detail
+  pane, actions with confirm dialogs and keyboard movement, which the ledger arm did not.
+- **The four arms pinned their baselines in three places.** Three are under a git-ignored
+  `.mockup-engine/`, so a later round on another machine has nothing to compare with. Only the inbox
+  arm's, `mockup-baselines/round-1`, can be committed.
+
+**What the pair does not show.** It is one run of each. It shows that two recipes chosen to differ
+on every point are followed on every point, not how often, and not how two recipes that differ on 3
+points would score.
+
+**Isolation.** Neither stream names the other arm's directory. The inbox arm's second command held a
+`find /` as the fallback of an `ls` that succeeded, so it did not run. The ledger arm wrote scratch
+files to `/tmp/gen`, `/tmp/shots` and `/tmp/plant`, outside its own directory, and the inbox arm
+names none of them.
+
+### Cost
+
+$14.2576 for both pairs: before 5.6767 (arms 2.5245 and 3.0419, judge 0.1103), after 8.5809 (arms
+2.9399 and 5.3692, judge 0.2718).

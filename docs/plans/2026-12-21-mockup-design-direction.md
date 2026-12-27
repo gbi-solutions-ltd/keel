@@ -25,7 +25,7 @@ and flagged when it repeats a past one.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
 **Suite start:** pass at 39070f6
-**Suite end:** pass at tree d193e32 (commit 973c6d8, 2026-12-24): all 38 test files, engine 622 of 622, none skipped; lint exit 0. Tasks 1 to 7 done; task 8 waits on the eval run.
+**Suite end:** pass at tree d193e32 (commit 973c6d8, 2026-12-24): all 38 test files, engine 622 of 622, none skipped; lint exit 0. Tasks 1 to 7 done then; task 8 done 2026-12-27, when the eval ran.
 **Replayed:** on 2026-12-27 this branch was moved onto the finished `docs/mockup-design-and-speed`
 (84caf14). The plans' commit hashes were updated to the new commits. Their tree hashes were not:
 each names the tree that was tested, which is no longer that commit's.
@@ -34,7 +34,10 @@ combined review: all test files, engine 702 of 702, none skipped; lint exit 0.
 **Eval runs:** the before (task 1) and the after (task 8) approved by Bernard 2026-12-22. Each is
 dispatched by the method `tests/evals/results.md` records for 2026-11-23 (a cloud workspace, keel
 fetched by commit), not on a machine with keel installed, where the isolation check refuses. The
-before is measured at task 1's commit, so it can run after later tasks land.
+before is measured at task 1's commit, so it can run after later tasks land. Both ran on
+2026-12-27, the before at 2e5c7a4 and the after at 2eefc9c, from source archives rather than by
+fetch, since neither commit was pushed. The before gave 2 of 5 points built differently, the after 5
+of 5, which passes.
 **Commits that ask:** none
 **Delivery:** hand-off, on branch `feat/mockup-design-direction`, stacked on
 `docs/mockup-design-and-speed` at 84caf14. The two ship together (Bernard, 2026-12-27), which
@@ -139,7 +142,7 @@ the one before.
 **Done when:** `tests/test-eval-harness.sh` and `tests/test-doc-claims.sh` pass. Recording the
 before needs an eval run, which has no command the implementer may start (Global constraints).
 
-- [x] **Step 1.1: Build it test first** Note: the before eval run is not done: approved by Bernard, to be dispatched from a cloud workspace at this commit (Eval runs line); task 8 Files gains tests/evals/fixtures/README.md, found by the implementer
+- [x] **Step 1.1: Build it test first** Note: the before eval ran on 2026-12-27 at this task's commit, 2 of 5; task 8 Files gains tests/evals/fixtures/README.md, found by the implementer
 
 Follow `keel:tdd` for behaviours 4 and 5.
 1. Add the scenario files first and run the two tests. Expected before the fixtures and counts
@@ -152,7 +155,7 @@ Run the lint from Global constraints: no shell file changed, so say so.
 Then stop and ask the coordinator about the before run: two staged runs plus one judge, recorded
 in `tests/evals/results.md` as `## <date>, mockup direction pair (before)`.
 
-- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; results.md unchanged until the before run
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; the before is in results.md since 2026-12-27
 
 ```bash
 git add tests/evals/scenarios/mockup-direction-1.md tests/evals/scenarios/mockup-direction-2.md \
@@ -692,13 +695,13 @@ Paste the `git status --porcelain` output into your report.
 **Done when:** `tests/test-eval-harness.sh` passes, and the recorded judge result names 3 or more
 points. The second part has no command: it is the eval's recorded result.
 
-- [ ] **Step 8.1: Run the eval and record it** Note: not done: the fixtures are rewritten (ledger and inbox) and tests/test-eval-harness.sh passed 139 of 139, but the approved eval run waits on a cloud workspace (Eval runs line), so behaviours 1 and 2, the judge's five answers and the `(after)` entry are open; round 2, widened by the coordinator, corrected "differ in DIRECTION.md alone" in both scenarios' Tests paragraphs, tests/evals/README.md and task 1's CHANGELOG line, and renumbered the shared fixture brief to task 6's intake with a recipe-free row 11
+- [x] **Step 8.1: Run the eval and record it** Note: the pair ran in cloud sessions on 2026-12-27 and passes: the judge names 5 of 5 points as built differently after, 2 of 5 before; both are in tests/evals/results.md with the ten answers in full; tests/test-eval-harness.sh passes; round 2, widened by the coordinator, corrected "differ in DIRECTION.md alone" in both scenarios' Tests paragraphs, tests/evals/README.md and task 1's CHANGELOG line, and renumbered the shared fixture brief to task 6's intake with a recipe-free row 11
 
 Rewrite the two files, then run `tests/test-eval-harness.sh`. Expected: PASS. Then stop and ask
 the coordinator to have the user approve the eval run (two runs and a judge). Once approved, run
 it as `tests/evals/README.md` describes, and record the result. Quote the judge's five answers.
 
-- [ ] **Step 8.2: Hand over** Note: not done: the fixture paths, tests/evals/fixtures/README.md and the round 2 paths are committed as `test(evals): the direction pair fixtures carry catalogue recipes`; results.md and the run's CHANGELOG line wait on the run, which then commits as `test(evals): the direction pair after Part B`. rounds: 2; routing: inherit; loop: light
+- [x] **Step 8.2: Hand over** Note: the fixture paths, tests/evals/fixtures/README.md and the round 2 paths are committed as `test(evals): the direction pair fixtures carry catalogue recipes`; results.md, the CHANGELOG line and this plan as `test(evals): the direction pair after Part B`; rounds: 2; routing: inherit; loop: light
 
 ```bash
 git add tests/evals/fixtures/mockup-direction-1 tests/evals/fixtures/mockup-direction-2 \

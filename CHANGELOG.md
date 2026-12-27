@@ -105,7 +105,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   `DIRECTION.md` and the config's `project.direction`, and a judge that sees neither brief nor
   either direction compares the two transactions screens on
   regions, figures, tables, page header and navigation. The pair passes at 3 or more built
-  differently. Not gate scenarios.
+  differently. Not gate scenarios. Run on 2026-12-27: 2 of 5 before the direction work, 5 of 5 after
+  it, one run of each (`tests/evals/results.md`).
 - `mockup.config.json` takes a `project.direction`: brand, recipe (one of the six catalogue names
   in `directions.md`), declined recipes, named colours (`primary` required, each `#rrggbb`), type
   roles, layout type (one of `sidebar`, `top-bar`, `rail` and `split`), one sentence each on
