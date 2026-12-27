@@ -22,9 +22,10 @@ Read the section for a step before doing that step. `S` is the scripts folder St
    (`lib/baseline-report.mjs` `outDirRefusal`), for `dom-oracle` and `gate-sharded.sh`'s `OUT` too.
 3. Then the checks, each clean before the client sees the mockup. One command runs them all, up to
    3 at once, every check whatever another returned, and prints a line per check, in step order,
-   naming its report, else its log (in `<mockup>/.mockup-engine/check-mockup/`), and its log when
-   it could not run, then `checks: <ok> of <run> ok`. On a loaded machine (load average well above
-   the core count), add `--jobs 1` to run them one at a time:
+   naming its report, else its log (in `<mockup>/.mockup-engine/check-mockup/`), and its log when it
+   could not run, was stopped or failed before writing its report, then `checks: <ok> of <run> ok`.
+   On a loaded machine (load average well above the core count), add `--jobs 1` to run them one at a
+   time:
 
 ```bash
 node S/check-mockup.mjs --mockup <mockup> --write-baseline <dir> --clock <iso> --seed <n> --tz <zone>  # first round
@@ -32,12 +33,17 @@ node S/check-mockup.mjs --mockup <mockup> --baseline <dir> --clock <iso> --seed 
 ```
 
 The two baseline flags are never given together: a baseline written in a run would be compared
-against itself, so the command refuses them (exit 2) before any check runs. With neither, it runs
-the other checks and prints visual-diff as skipped. It runs the pseudo locale only when the config
-sets `project.i18n.expansionCheck`, and otherwise prints that check as skipped too. It exits 2 when
-a check could not run, else 1 when one failed, else 0. It passes neither `--reload-narrow` nor
-`--reload-each-width`: for a screen whose layout is chosen by width at load or when its steps run,
-run quality-check again alone with `--reload-narrow`, and spill-check with `--reload-each-width`.
+against itself, so the command refuses them (exit 2) before any check runs, as it does an empty one
+(an unset shell variable) and a `--mockup` that is not a folder. With neither, it runs the other
+checks and prints visual-diff as skipped. It runs the pseudo locale only when the config sets
+`project.i18n.expansionCheck`, and otherwise prints that check as skipped too. It exits 2 when a
+check could not run or was stopped, else 1 when one failed, else 0. It passes neither
+`--reload-narrow` nor `--reload-each-width`: for a screen whose layout is chosen by width at load or
+when its steps run, run quality-check again alone with `--reload-narrow`, and spill-check with
+`--reload-each-width`. After each resize spill-check waits, for at most 2 seconds, for a debounced
+listener (a `setTimeout` of half a second or less) and for transitions. A screen its last line names
+as `kept moving` (in the pass, the last line of its log) was measured while it moved: run that one,
+and a screen whose layout moves some other way after a resize, with `--reload-each-width` too.
 To fix one finding, rerun only its check:
 
 ```bash
@@ -48,7 +54,7 @@ node S/quality-check.mjs --mockup <mockup> --reload-narrow     # when a screen's
 node S/spill-check.mjs --mockup <mockup>                       # content wider than its box, 320 to 1920px
 node S/spill-check.mjs --mockup <mockup> --text 1.25           # again, with larger default text
 node S/spill-check.mjs --mockup <mockup> --locale pseudo       # again, text about 40% longer (project.i18n.expansionCheck); screens with steps are left out and listed
-node S/spill-check.mjs --mockup <mockup> --reload-each-width  # when a screen's layout is set by script at load: the same check, loaded afresh at each width
+node S/spill-check.mjs --mockup <mockup> --reload-each-width  # when a screen's layout is set by script at load, or moves late after a resize: the same check, loaded afresh at each width
 node S/check-behaviours.mjs --mockup <mockup> --clock <iso> --seed <n>
 node S/visual-diff.mjs --mockup <mockup> --write-baseline <dir> --clock <iso> --seed <n> --tz <zone>  # first round
 node S/visual-diff.mjs --mockup <mockup> --baseline <dir> --clock <iso> --seed <n> --tz <zone>        # later rounds

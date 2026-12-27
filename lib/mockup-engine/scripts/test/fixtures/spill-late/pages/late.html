@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>spill-check late layout fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.4 sans-serif; }
+  #frame { width: 200px; }
+  #slab { height: 4px; width: 100px; }
+  .narrow #slab { width: 300px; }
+  .ease #slab { transition: width 300ms; }
+</style>
+</head>
+<body>
+<!-- #slab is wider than #frame below 600px and inside it from 600px up, but late after a resize:
+     ?debounce=<ms> sets it that long after the last resize event, with the width given to the timer
+     and a shorter timer set after it, ?ease moves it there over 300ms. A page read before the layout
+     ends its move gives rows a fresh load does not. -->
+<div id="frame"><div id="slab"></div></div>
+<script>
+  const root = document.documentElement;
+  const query = new URLSearchParams(location.search);
+  const lay = (width) => root.classList.toggle('narrow', width < 600);
+  lay(innerWidth);
+  if (query.has('ease')) root.classList.add('ease');
+  let timer;
+  addEventListener('resize', () => {
+    clearTimeout(timer);
+    if (query.has('debounce')) timer = setTimeout(lay, Number(query.get('debounce')), innerWidth);
+    else lay(innerWidth);
+    setTimeout(() => {}, 10);
+  });
+</script>
+</body>
+</html>

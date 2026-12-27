@@ -26,10 +26,14 @@ Entries are terse by design; the narrative for each release is in this file's gi
   catches to a JSON file; `--before` and `--after` compare two such files against a target of 25%
   of the time with no catch lost. A maintainer's tool: projects do not get a copy.
 - The mockup engine's `spill-check.mjs` loads each screen and state once, at the first width, and
-  resizes it through the widths, measuring two animation frames after each resize, instead of a
-  fresh load at each of the 13 widths: on a copy of the starter it takes 7s instead of 45s, with
-  the same rows. `--reload-each-width` loads afresh at each width, for a screen whose layout is
-  set by script at load. A line after the summary counts the page loads.
+  resizes it through the widths, instead of a fresh load at each of the 13 widths: on a copy of the
+  starter it takes 7s instead of 45s, with the same rows. It measures each width once the layout is
+  still: two animation frames after the resize, and after any `setTimeout` of half a second or less
+  the page has set (a debounced resize listener) and any transition or animation that ends by
+  itself, for at most 2 seconds. A page still moving then is named after the summary, and its later
+  widths are waited for half a second at most. `--reload-each-width` loads afresh at each width, for
+  such a page, and for a screen whose layout is set by script at load or moves some other way after
+  a resize. A line after the summary counts the pages the browser loaded.
 - The mockup engine's `quality-check.mjs` and `check-behaviours.mjs` run their cases on a pool of
   `--workers N` (default 4, `lib/pool.mjs`) in one browser, printing each case's lines in serial
   order and writing the same report: on a copy of the starter `quality-check.mjs` takes 22s
@@ -37,9 +41,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   runs one at a time, since an app's backend can hold state, and refuses `--workers`.
 - The mockup engine's `quality-check.mjs` measures 320px overflow on the mobile page it already
   loaded, resized to 320 by 640 once its checks are done, instead of loading the page again with
-  its steps: on a copy of the starter it takes 17s instead of 22s, with the same cases. The
-  `narrow-320` case keeps its slug, place and failure text; console errors raised after the resize
-  are its own, and when the mobile page did not load it fails as not measured.
+  its steps: on a copy of the starter it takes 17s instead of 22s, with the same cases. Focus goes
+  back where the page had it before the focus walk, so a tooltip the walk left showing does not fail
+  it, and one the page shows by focusing its own field still counts. The `narrow-320` case keeps
+  its slug, place and failure text; console errors raised after the resize are its own, and when the
+  mobile page did not load it fails as not measured.
 - The mockup engine's `check-mockup.mjs` runs every check a mockup passes before the client sees
   it, in one command, each check whatever an earlier one returned, and prints a line per check
   naming its report or log, then `checks: <ok> of <run> ok`. `--write-baseline <dir>` on the first
@@ -58,8 +64,20 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup engine's `check-mockup.mjs` runs `spill-check --locale pseudo` only when the mockup's
   config sets `project.i18n.expansionCheck`, as Step 4 of the mockup skill asks; without it, it
   prints `skipped: spill-check --locale pseudo: set project.i18n.expansionCheck to run it` and
-  counts it skipped. A check that exits 2 names its log, not its report, which is gone or an
-  earlier run's.
+  counts it skipped. A check that exits 2, or fails without writing its report in this run, names
+  its log, not its report, which is gone or an earlier run's; writing a baseline that fails names
+  its log, not the PNG folder.
+- The mockup engine's `check-mockup.mjs` exits 2 when a signal ended a check, instead of 1, and
+  prints `killed by SIGKILL` instead of `exit null`. A check of the pass stopped by SIGTERM, SIGINT
+  or SIGHUP while its browser is open ends at once, with exit 143, 130 or 129, instead of reading
+  every page as failed, writing that report and exiting 1. An empty `--baseline` or
+  `--write-baseline`, as an unset shell variable gives, exits 2 before any check runs, instead of
+  leaving the pixel comparison out of a pass that could exit 0; so do a `--mockup` that is not a
+  folder, which is no longer created, and packages not installed as locked, under which every check
+  failed on its imports and the pass exited 1.
+- The mockup engine's `check-mockup.mjs`, `check-behaviours.mjs` and `merge-shards.mjs` run when
+  their path holds a symbolic link, as a linked project's does, or one under `/tmp` on macOS. They
+  did nothing there and exited 0.
 - The mockup engine's `quality-check.mjs --reload-narrow` loads the `narrow-320` case afresh in its
   own context at 320 by 640, with the screen's steps, for a layout chosen by width at load or by a
   step; `check-mockup.mjs` does not pass it. A config with `"viewports": []` reads as no list, the
