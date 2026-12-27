@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft |
+| Status | accepted 2026-12-22, with ADR-0020 to ADR-0023 |
 | Mode | existing |
 | Date | 2026-12-21 |
 | Requirements | `docs/prd/mockup-design-and-speed.md`, Part B (FR-08 to FR-18, NFR-04) |
@@ -58,8 +58,9 @@ composed per client). ADR-0020 records it.
 ## 4. Structure
 
 **Stack.** Markdown skill text for the process (the mockup skill and its references). Node for
-the engine logic. `direction.mjs` imports no package (only `node:` modules, `lib/args.mjs` and
-`lib/serve.mjs`), so it runs from keel's engine folder at the intake, before the toolchain exists.
+the engine logic. `direction.mjs` imports no package (only `node:` modules, `lib/args.mjs`,
+`lib/serve.mjs` and `lib/direction-lists.mjs`), so it runs from keel's engine folder at the intake,
+before the toolchain exists.
 The additions to `lib/project.mjs` and `inventory.mjs` run where those checks already run, with the
 toolchain (`project.mjs` loads `ajv` through `lib/json-schema.mjs`). HTML and CSS with `mk.js` for
 previews, as for every mockup screen. The eval is a `tests/evals` scenario, run by a person before
@@ -153,8 +154,9 @@ recorded revision. Shape (ADR-0021):
 
 **Past directions**, `${XDG_STATE_HOME:-$HOME/.local/state}/keel/mockup-directions.jsonl`, the
 state folder keel already uses for its auto-compact marker. One line per chosen direction:
-`{ "day": "2026-12-21", "recipe": "ledger", "colourFamily": "red", "fonts": ["Fraunces",
-"Work Sans"], "layoutType": "top-bar" }`.
+`{ "day": "2026-12-21", "recipe": "ledger", "colourFamily": "red", "fonts": ["sha256:83ccc055903e",
+"sha256:fa6aed8d2507"], "layoutType": "top-bar" }`. Each font is a short hash of its name, as
+ADR-0023's amendment of 2026-12-24 decides.
 Written only by `direction.mjs record`, which builds each line from those five fields and nothing
 else, so no name can enter it (NFR-04, ADR-0023). Never read by anything but `direction.mjs check`.
 Kept until the user deletes it; deleting it loses only the repeat warning.
