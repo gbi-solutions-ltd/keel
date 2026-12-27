@@ -94,7 +94,7 @@ since, with the engine suite green at 722 of 722 before its last review round
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/toolchain.test.mjs)` exits 0 with
 `fail 0` and `skipped 0`, and `tests/validate-citations.sh` exits 0.
 
-- [ ] **Step 1.1: Build it test first**
+- [x] **Step 1.1: Build it test first** Note: red first: 4 of 15 for the record, 1 of 16 for the planted package, then 4 more after the review; every mutant of the decision lines killed; a real install into a scratch project ran inventory, quality-check and a baseline capture, changed no hashed file, and passed the preflight again
   Write one case per example and watch each fail for the reason named, then the code, then the
   documents. Break each decision line once and see a test fail. Then install for real into a scratch
   project, run a check from it, and run `--project` again: it must still pass.
