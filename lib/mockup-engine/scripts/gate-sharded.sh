@@ -73,7 +73,7 @@ qwarn=()
 # OUT is emptied: refuse the mockup, the current folder, home, a git root or a folder reached through
 # a symbolic link in the mockup (visual-diff's own rule).
 # When the check cannot run (node fails, as on a failed import), exit 2 as when it refuses.
-refusal=$(node --input-type=module -e "import { outDirRefusal } from '$HERE/lib/baseline-report.mjs'; const r = outDirRefusal(process.argv[1], { mockupDir: process.argv[2] }); if (r) console.log(r.replace(/^--out/, 'OUT'));" "$OUT" "$MOCKUP") \
+refusal=$(node --input-type=module -e "import { pathToFileURL } from 'node:url'; const { outDirRefusal } = await import(pathToFileURL(process.argv[3]).href); const r = outDirRefusal(process.argv[1], { mockupDir: process.argv[2] }); if (r) console.log(r.replace(/^--out/, 'OUT'));" "$OUT" "$MOCKUP" "$HERE/lib/baseline-report.mjs") \
   || { print -u2 'gate-sharded.sh: the OUT check could not run'; exit 2; }
 if [[ -n $refusal ]]; then print -u2 "gate-sharded.sh: $refusal"; exit 2; fi
 rm -rf $OUT && mkdir -p $OUT

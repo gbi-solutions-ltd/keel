@@ -78,9 +78,26 @@ the project's `.mockup-engine/toolchain/` and nowhere else: a copy of the engine
 from `npm ci --ignore-scripts`, and the pinned browser in its own `browsers/` folder, which the
 scripts use whatever the machine's shared cache holds (`scripts/lib/browsers-env.mjs`). A
 `.gitignore` of `*` keeps `.mockup-engine/` out of the project's git, and removing the folder
-removes it all. It is about 230 MB, the browser about 200 of them. `install.json` records the
-engine's fingerprint, so a toolchain from another engine version reads as stale and is installed
-again. `toolchain.mjs --project <project>` checks all of it before every step.
+removes all of the toolchain. It is about 230 MB, the browser about 200 of them.
+
+The scripts run from there, so the project is not trusted to say what is in it (ADR-0024):
+
+- **An install is recorded on the machine,** in `$XDG_STATE_HOME/keel/mockup-toolchains/`, or
+  `$HOME/.local/state/keel/mockup-toolchains/` when `XDG_STATE_HOME` is not an absolute path. The
+  record is named by a SHA-256 over every file and symbolic link in the toolchain. It holds the
+  number of files, the engine's fingerprint, the runtime, the browser's verdict and the time, and no
+  path or project name.
+- **`toolchain.mjs --project <project>` hashes the toolchain** and looks for that record. The skills
+  run it once, before the first script of a session. A toolchain that came with the repository, was
+  copied from another machine, or changed since its install has none, and is installed again. So is
+  one from another engine version, by the fingerprint.
+- **Neither command goes through a symbolic link** at `.mockup-engine/` or `toolchain/`.
+- **A package comes from the toolchain or not at all.** npm is told to ignore a workspace, or a
+  project's `package.json` could claim the toolchain as one and have its own packages installed, and
+  the install is checked against the lockfile before anything in it runs. Node looks for a package
+  in every folder above, and Playwright asks for an optional package (`bufferutil`) the lockfile
+  does not hold, so the project's own copy would run. `scripts/lib/browsers-env.mjs`, which loads
+  before Playwright in the install and in every script that uses it, makes such a package not found.
 
 ## Direct dependencies
 

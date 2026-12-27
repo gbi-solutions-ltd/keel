@@ -27,10 +27,11 @@ an owner and a date. Write the `project` block and the brief.
 ## Before the first command: the toolchain
 
 `<engine>` is the folder `keel mockup-engine path` prints; `templates/` below is its folder. Run
-`node <engine>/scripts/toolchain.mjs --project <repo root>` before Step 2; the intake needs none of it. It prints `S=<folder>`: run
-every script below as `node <S>/<script>`. On exit 2, show its reasons; when it prints an install
-command, show it and ask before running it: it downloads the locked packages and the pinned
-browser into the project's git-ignored `.mockup-engine/` (about 230 MB), and nowhere else.
+`node <engine>/scripts/toolchain.mjs --project <repo root>` before Step 2; the intake needs none of
+it. It prints `S=<folder>`: run every script below as `node <S>/<script>`. On exit 2, show its
+reasons; when it prints an install command, show it and ask before running it: it downloads the
+locked packages and the pinned browser into the project's git-ignored `.mockup-engine/` (about 230
+MB), and keeps a small record of the install in keel's state folder on this machine.
 
 ## Step 2: Build
 

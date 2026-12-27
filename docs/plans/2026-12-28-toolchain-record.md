@@ -19,8 +19,8 @@ is `$XDG_STATE_HOME` when absolute, else `$HOME/.local/state`, as `direction.mjs
 **Implementer routing:** inline, by the coordinator. The independent review is one `keel-reviewer`
 pass over the staged diff, for spec and quality.
 **Suite checkpoints:** at the end
-**Suite start:** pass at tree 64cb41e, engine 702 of 702. `2026-12-28-planted-links.md` landed since,
-with the engine suite green at 722 of 722 before its last review round
+**Suite start:** pass at tree 64cb41e, engine 702 of 702. `2026-12-28-planted-links.md` landed
+since, with the engine suite green at 722 of 722 before its last review round
 **Commits that ask:** none (no step stages a `hard_block_paths` path)
 **Delivery:** pull-request, with the rest of this branch
 **Concurrent batches:** none.
@@ -45,36 +45,51 @@ with the engine suite green at 722 of 722 before its last review round
 **Files:**
 - Create: `docs/decisions/ADR-0024-the-toolchain-is-known-by-its-contents-on-this-machine.md`
 - Modify: `lib/mockup-engine/scripts/toolchain.mjs`, `lib/mockup-engine/scripts/lib/browsers.mjs`,
-  `lib/mockup-engine/DEPENDENCIES.md` and `CHANGELOG.md`
-- Test: `lib/mockup-engine/scripts/test/toolchain.test.mjs`
+  `lib/mockup-engine/scripts/lib/browsers-env.mjs`, `lib/mockup-engine/scripts/gate-sharded.sh` (its
+  own path reaches node as an argument, not as code), `lib/mockup-engine/DEPENDENCIES.md`,
+  `skills/mockup/SKILL.md`, `skills/convert-mockup/SKILL.md` and `CHANGELOG.md`
+- Test: `lib/mockup-engine/scripts/test/toolchain.test.mjs` and `test/gate-sharded.test.mjs`
 
 **Interfaces:**
 - `folderHash(dir, { links, skip })` in `lib/browsers.mjs`: with `links`, a symbolic link counts by
-  its target; `skip(name)` leaves out a file or folder of that name. Without them, as before: the
+  its target; `skip(path)` leaves out a file, never a link. Without them, as before: the
   hashes in `browsers.json` do not change.
 
 **Depends on:** none
 
 **Behaviours:**
 1. **`--install` records what it installed on the machine, and nothing in the project.** After it,
-   `<state>/keel/mockup-toolchains/` holds one file named by the hash, with `fingerprint`,
-   `installedAt`, `runtime` and `browser`, no path and no project name. `install.json` is not written.
-   `--project` then exits 0 and prints `S=`, and does so after the project folder is renamed.
-2. **`--project` refuses (exit 2) a toolchain with no record.** It prints
-   `the toolchain in this project is not one keel installed on this machine, or it changed since` and
-   the install command, and no `S=` line.
+   `<state>/keel/mockup-toolchains/` holds one file named by the hash, with `fingerprint`, `files`,
+   `installedAt`, `runtime` and `browser`, no path and no project name. `install.json` is not
+   written. `--project` then exits 0 and prints `S=`, and does so after the project folder is
+   renamed.
+2. **`--project` refuses (exit 2) a toolchain with no record.** It prints `the toolchain in this
+   project is not one keel installed on this machine, or it changed since` and the install command,
+   and no `S=` line.
    - A project that brings a genuine copy of the engine with an `install.json` holding the right
      fingerprint, and no record on the machine.
    - After an install: a changed script, a changed package file, a changed browser file, an added
      file, an added symbolic link, and a file replaced by a link to the same content.
-   - Not a change: `DEPENDENCIES_VALIDATED`, which Playwright writes at the first launch on Linux.
+   - After an install: a package's files folded into one whose name spells out the paths it
+     replaces, with a backslash or a line break.
+   - Not a change: `DEPENDENCIES_VALIDATED`, an empty file Playwright writes when it finds the
+     libraries the browser needs, at the install or a later launch. As a link, it is a change.
 3. **A toolchain from another engine version still says so,** with the install command: a record
    whose `fingerprint` is not this engine's.
-4. **Neither mode goes through a link.** With `.mockup-engine`, or `toolchain` in it, a symbolic link,
-   both exit 2 naming it, and nothing where it points is deleted or written. `npm-cache` and
+4. **Neither mode goes through a link.** With `.mockup-engine`, or `toolchain` in it, a symbolic
+   link, both exit 2 naming it, and nothing where it points is deleted or written. `npm-cache` and
    `npm-logs` are made afresh by an install, so a link there is not followed.
-5. **A browser that is not the recorded one, or is missing, leaves no record,** so `--project` refuses
-   it. The install still exits 1 on a mismatch and 2 on a missing one.
+5. **A browser that is not the recorded one, or is missing, leaves no record,** so `--project`
+   refuses it. The install still exits 1 on a mismatch and 2 on a missing one.
+6. **The project does not choose the packages** (found by the review). With a project `package.json`
+   whose `workspaces` names `.mockup-engine/toolchain/scripts`, `--install` installs the engine's own
+   packages. When npm leaves anything not as locked, it exits 2 before Playwright runs.
+7. **An install that cannot be recorded stops before it downloads,** with the folder it needs. A
+   record that cannot be read counts as none.
+8. **The toolchain loads no package from the project** (found while building this: a hash of the
+   toolchain does not cover what node finds in the folders above it). With
+   `<project>/node_modules/bufferutil` planted, neither `--install` nor any script that loads
+   Playwright runs it.
 
 **Done when:** `(cd lib/mockup-engine/scripts && node --test test/toolchain.test.mjs)` exits 0 with
 `fail 0` and `skipped 0`, and `tests/validate-citations.sh` exits 0.
@@ -84,6 +99,6 @@ with the engine suite green at 722 of 722 before its last review round
   documents. Break each decision line once and see a test fail. Then install for real into a scratch
   project, run a check from it, and run `--project` again: it must still pass.
 - [ ] **Step 1.2: Hand over**
-  Stage the named paths and stop for the review. Then commit with
-  `git commit -s -m "fix(mockup-engine): the toolchain is trusted by a record the project cannot supply"`,
-  run the suite, and record its tree here.
+  Stage the named paths and stop for the review. Then commit with `git commit -s -m
+  "fix(mockup-engine): the toolchain is trusted by a record the project cannot supply"`, run the
+  suite, and record its tree here.

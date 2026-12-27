@@ -100,6 +100,18 @@ Entries are terse by design; the narrative for each release is in this file's gi
   `127.0.0.1:<port>` and `localhost:<port>`, and gives any other `Host` a 403, so a site that points
   its own name at this machine reads nothing. A symbolic link out of the mockup is a 404. A mockup
   whose assets are links to a folder outside it needs them copied in.
+- The mockup engine's toolchain check no longer trusts what a project says about itself.
+  `toolchain.mjs --project` took the record of the install from the project's own folder, so a
+  repository could bring scripts of its own with a record to match, and they ran. The record is now
+  kept on the machine, under `~/.local/state/keel/mockup-toolchains/`, by a hash of everything
+  installed, and a toolchain that keel did not install there, or that changed since, exits 2. Every
+  toolchain installed before this one is installed once more, about 230 MB. `--install` and
+  `--project` refuse a `.mockup-engine` or `toolchain` that is a symbolic link, a project's npm
+  workspaces no longer decide what `--install` installs, and Playwright no longer loads a package
+  from the project's `node_modules/`. An install needs keel's state folder to be writable, and says
+  so before it downloads (ADR-0024).
+- The mockup engine's `gate-sharded.sh` runs from a folder whose path holds a quote, `%` or `#`. It
+  exited 2 with `the OUT check could not run`.
 - keel's scripts lose no output under macOS's own bash 3.2. A loop reading a process substitution
   could have a later write interrupted when that command exited, printing `write error: Interrupted
   system call`: `keel doctor` could drop a finding, and the pre-push scan a file that differed from
