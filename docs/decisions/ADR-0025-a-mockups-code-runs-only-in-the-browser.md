@@ -36,9 +36,18 @@ and Tailwind runs its plugins.** `lib/sheets.mjs` holds the rule. In a sheet tha
   are copied beside the sheet. One that starts with `//`, `http://`, `https://` or `data:`, in lower
   case and with no `..`, or that is empty or a `#fragment`, names no file. Vite opened
   `HTTPS://x/../../../o.png` as a path.
-- an `@import` or an `@reference` names a sheet beside it, a package, one `.css` file at a package's
-  top, or a remote sheet by `http://` or `https://`, never an image: a build reads what it names as
-  a sheet, whatever it is called. Tailwind opens `//etc/x.css` from the root of the disk.
+- an `@import` or an `@reference` names one of the four sheets that are copied, where the mockup has
+  it, a package, one `.css` file at a package's top, or a remote sheet by `http://` or `https://`.
+  Where Vite finds no such file beside the sheet it opens one by that path from the folder it runs
+  in, so `./mockups/m/assets/evil.css` brought in a sheet that no check had read, and with it a file
+  from outside the app, or through Less a script. Tailwind opens `//etc/x.css` from the root of the
+  disk.
+- a package is one that the app's `package.json` has. Vite, and a build with a `baseUrl`, look for
+  any other among the app's own files: `service-account.json` was published, and `@plugin "seed"`
+  ran the app's `seed.js`. `tailwindcss` itself is let through, for without it no such sheet builds.
+  The import asks this, for `check-config` and the sign-off do not know the app. The cure is in the
+  app, so it needs no new round. A block that `split-css` cuts names neither a sheet nor a package,
+  for no sheet is beside a module.
 - `@plugin` and `@config` name a package in quotes, with no path after it. npm links the packages of
   a workspace into `node_modules`, the app among them, so `app/mockups/m/assets/evil.mjs` is a
   script of the mockup's, and a build ran it.
@@ -46,10 +55,82 @@ and Tailwind runs its plugins.** `lib/sheets.mjs` holds the rule. In a sheet tha
   `../pages`, and `@source` names those two or a folder in one. Tailwind makes CSS of any text it
   scans, so `bg-[url(../../../notes.txt)]` in a page of the mockup or in its strings had the build
   publish that file. The last part of what is scanned is a folder, `**/*`, or files by an extension
-  that is no picture's: Tailwind passes over a picture in a folder, but not one that `img/*` names,
-  and it took a class from the bytes of one.
-- `@value`, `composes`, `:import` and `from "..."` are refused: they do nothing in a mockup in a
-  browser, and a build of CSS modules follows them.
+  that is no picture's: Tailwind passes over a picture in a folder, but not one that `img/*` names
+  or whose extension is in capitals, and it took a class from the bytes of one.
+- `@value`, `composes`, `compose-with`, `:import` and `from "..."` are refused: they do nothing in a
+  mockup in a browser, and a build of CSS modules follows them, also `:import (` with a space, which
+  webpack's own CSS takes and cssnano writes without one. It takes any at-rule with `value` in its
+  name for a `@value`, so a class may be under `@media`, `@supports`, `@container`, `@layer`,
+  `@starting-style` or `@scope` alone: `[@xvalue_a_from_'mockups/m/assets/x.css']:flex` in an
+  `@apply` ran a script of the mockup's on Tailwind 4. webpack follows `var(--x from "file")` as
+  well, in a class too.
+- A comment that holds `webpackX:`, for any name after `webpack`, is refused: webpack's own CSS runs
+  what follows as JavaScript when a `url()` comes after it.
+- In what the import writes of fixtures and strings a `//# sourceMappingURL` is refused for every
+  app: Vite's dev server opened the file it names, also from inside a string that ends in U+2028,
+  and source-map-loader takes a space before the `=`.
+- Nor has it `__next_internal`: Next.js finds its own comment in the text of a module, a string
+  included, and writes the names in it as code. A fixture with `/*
+  __next_internal_client_entry_do_not_use__ ... auto */` ran a script in `next build` on webpack, in
+  14, 15 and 16.
+- A string in a `theme()` is a plain path, `colors.red.500`, with at most a `/ 50%` or a `/
+  var(--x)` after it. Tailwind 4 takes its quotes off, undoes its escapes a second time and writes
+  what is after the `/` as CSS, so one closed the function and named a file outside the app, which
+  Vite and Next.js published.
+- A `data:` is a picture or a font in base64, or an SVG as text. Its type is `image/`, `font/`,
+  `application/font-*`, `application/x-font-*`, `application/vnd.ms-fontobject` or
+  `application/octet-stream`. webpack reads the types it knows, and with a page as its entry it
+  opened and published the files that a `data:application/manifest+json` named, in base64 that hid
+  them. An SVG as text ends in a `>`, holds no `&` but in `&amp;`, `&lt;` and `&gt;`, and has no
+  quote but round an attribute that holds none: cssnano 5 to 7 undoes the rest, takes elements out,
+  joins what is left and writes it in quotes of its own, so `&#39;),url&#40;`, and
+  `'),u<metadata/>rl(` in a `<style>`, became a `url()`, and Next.js, webpack and Vite published the
+  file. Vite 8 looks for an `image-set(` inside the string as well. So one as text is read as a
+  copied SVG is, and its text outside the tags has no bracket, slash, quote or `@`, and no comment.
+  It starts with a tag, has no `;base64` and no second `data:`, and is read with its tabs and line
+  ends taken out as well: cssnano takes those out, and joined `im`, a tab and `age-set(`. An SVG
+  that needs more goes in base64 or in a file. Rspack asks a rule's `test` of the whole address, so
+  one in base64 that ended in `.less` ran a script.
+- A `var()` has a space, a `,`, a `/` or an operator between it and what is beside it, and never
+  stands right after another function: `var(--a) var(--b)`, not `var(--a)var(--b)`. No custom
+  property and no fallback holds a word with `url` or `image-set` in it, but a plain `url()`.
+  `postcss-custom-properties`, which Create React App runs, writes the text of a property of `:root`
+  where its `var()` stood: `ur` and `l(../../x.json)` in two of them became a `url()`, and a build
+  with nothing added to it published a file from outside the app, and ran a picture of the mockup's
+  as a script. A minified sheet that has `var(--a)var(--b)`, as Lightning CSS writes, is refused,
+  honest or not: 2 of 2,625 published and built sheets had one.
+- In a selector only a selector's own functions have a bracket, `:is(`, `:nth-child(` and the others
+  on a list, in an `@custom-variant` and in a class of an `@apply` too. Nesting writes the parent's
+  selector where a `&` stands, so `:im{&port("x.css")}` became `:import("x.css")`, which a build of
+  CSS modules opens. Tailwind 4 does it by itself, in an `@apply [&port('x.css')]:flex` too, and
+  postcss-nested and Tailwind 3's nesting do it. A pseudo-class that is not on the list yet is
+  refused, honest or not.
+- A web address has a plain host, of letters, digits, `.`, `_` and `-` and a port, and no control
+  character. After the host an escape gives a space, a letter not in ASCII, or one of `# & + , / : ;
+  = ? @ [ ] { | }`. cssnano 5 to 7 undoes the escapes of a path, and turns the wide brackets of a
+  host into plain ones, and writes the address with no quotes:
+  `https://a.example/%29,url%28x.json%29` became a second `url()`. Next.js and webpack published a
+  file from outside the app, and ran a picture of the mockup's as a script. An address with a `%28`,
+  a `%25` or a `%61` in it is refused, honest or not.
+- An SVG that is copied is read tag by tag, and what is not plain is refused: attributes in quotes,
+  no entity but a number or XML's own five, no script, no element or namespace of a page, no
+  `<!ENTITY`. It has no `on...` attribute and no animation of one or of an `href`, which run where
+  someone opens the picture itself. A comment holds no `--`, a CDATA section and a `<?...?>` hold no
+  `<` or `>`, and a `<style>` holds no comment of XML, for Parcel's parser ends these elsewhere than
+  others do: `--!>` hid an `<image>`. A `<style>` and a `style=""` hold what a sheet may, with no
+  file. A link goes to an `#id`, a picture in base64 or an `http://` or `https://` address. Parcel
+  reads an SVG like a page: it published the file from outside that an `<image>` named, and ran a
+  script through Less, and a list of what to refuse was passed in five ways. Vite 6 to 8 write a
+  small SVG into the sheet as text and look there for an `image-set(`, so an SVG holds none, nor a
+  `url(` but of an `#id`, wherever it stands, and an `image-set()` names no SVG: a `<desc>`
+  published a file with no plugin at all.
+- `sourceMappingURL` stands in a sheet only in a comment that names a `.map` beside it. The dev
+  server of Vite, 5 to 8, and the build of Create React App look for it in the text, so one in a
+  string or an address opened a file, and in base64 no `..` showed. No other name is let through,
+  for a picture is copied beside the sheet.
+- A query on a file's name is a version alone, `?v=4.7.0`, `?t=1623`, `?x1y2z3` with a digit in it,
+  or `?#iefix`. Vite 5's dev server took `a.cur?x.less` for a sheet and ran a script through Less,
+  and vue-loader took `b.svg?vue&lang=js` for one.
 
 **The sheet is read strictly, and what is not on the list is refused with its line.** Searching for
 paths was tried twice, and got past each time with a real build: Vite resolves `a.png?/../../x`
@@ -133,13 +214,13 @@ an empty fallback, or `@theme` an empty value: with nothing between them, `/` an
 
 **What a build writes for a function touches no name or bracket.** `theme(--url).(../x.png)` gives
 `url.(../x.png)`, which css-loader follows, and an optimiser writes `rgb(205 133 63)rl(../x.png)` as
-`perurl(../x.png)`. So in a sheet no name and no bracket stands directly after a function's `)`,
-with two exceptions that optimisers write: `var(`, which ends no name, and a function on the list
-below after one that is not swapped for a value, as in `translate(1px)rotate(1deg)`. No name on that
-list makes `url(` with a colour or a number before it. After a `theme()` or a `color-mix()` a space,
-`,`, `/`, `;` or `:` stands before the next bracket. And where Tailwind may write a value before a
-bracket, in `@theme` and in a function that it swaps, no word has `url` or `image-set` in it, and in
-a class no word is one of them. Elsewhere `curl` and `data-url` are words like any other.
+`perurl(../x.png)`. So in a sheet no name and no bracket stands directly after a function's `)`, but
+a function on the list below, which `var(` is not, after one that is not swapped for a value, for
+optimisers write that, as in `translate(1px)rotate(1deg)`. No name on that list makes `url(` with a
+colour or a number before it. After a `theme()` or a `color-mix()` a space, `,`, `/`, `;` or `:`
+stands before the next bracket. And where Tailwind may write a value before a bracket, in a custom
+property and in a function that it swaps, no word has `url` or `image-set` in it, and in a class no
+word is one of them. Elsewhere `curl` and `data-url` are words like any other.
 
 **What Tailwind scans is written the one way it reads.** It finds the `source()` of its own sheet
 at a plain space and in no bracket, and scans the whole app when it finds none. So beside it stand
@@ -165,18 +246,42 @@ names. So all is read but `.css`. `.mockup-engine/` is read like the rest, but f
 is running. The bytes of a picture look like a class that calls a function now and then: a third of
 the honest ones do. So in a file that is not UTF-8 a word counts only when it has in it a name that
 a build follows, or a part of one: `url`, `image-set`, `src` or `theme` with a `(` later, `shadow`,
-`composes` or `import`. A comment may stand between the parts, and another class may close it, so
-the first part counts too, a `u` or an `im` with a `/*` after it. And a build writes a colour as
-`peru`, so a `rl` counts after a `)` or a comment. Of 40,253 honest pictures, fonts, PDFs and
-reports none is refused then. Of `.git` and `node_modules` only the files directly in them are read,
-which `mockup/*/*.html` reaches. The engine's own install leaves no cache of packages there, for one
-holds text that looks like such a class.
+`composes`, `@value` or `import`, and `sourceMappingURL`: postcss before 8.5.12 opens the source map
+that a comment names, wherever it is, and Tailwind writes that comment from a class. Tailwind writes
+an argument where a `color-mix()` or an `--alpha()` stood, so
+`color-mix(in_oklab,ur_50%,currentcolor)l(` is `url(`: both count, whatever part they hold. So does
+a `../` in any function, by the second rule's reason: it asks nothing about names. A comment may
+stand between the parts, and another class may close it, so the first part counts too, a `u` or an
+`im` with a `/*` after it. And a build writes a colour as `peru`, so a `rl` counts after a `)` or a
+comment. Of 40,253 honest pictures, fonts, PDFs and reports none was refused, before `color-mix`,
+`--alpha`, `@value`, `../` and the source map were added; of 2,557 files on another machine none is
+with them. Of `.git` and `node_modules` only the files directly in them are read, which
+`mockup/*/*.html` reaches. The engine's own install leaves no cache of packages there, for one holds
+text that looks like such a class.
 
 **Of an app on Tailwind 3 only what the import writes is covered.** Tailwind 3 takes more text for a
 class, `[x1:...]` and `text-sm/[a]url(...)` among it, and minified code has both. It scans only what
-its `content` names, and that is the app's source. So no word of a module the import writes has a
-`url()` or an `image-set()` after a `[`, but of the mockup's own picture. The mockup's folder is
-read as Tailwind 4 reads it, so an app on Tailwind 3 must not name that folder in its `content`.
+its `content` names, and that is the app's source. It writes what is after a `[` as it is, and takes
+a `` ` `` for a quote, so a class can end its rule and start another:
+``[x1:`}@import_'../x.js!./main.js';b{c:d]`` ran a script of the mockup's in a build with
+vue-loader. So how such a text is built is not followed. No word of a module the import writes has
+after a `[` what a build opens a file for: a `url()` but of the mockup's own picture, an
+`image-set()`, a `src()`, an `@import` or another at-rule that names a file, `composes`,
+`compose-with`, `:import`, a `from` before a file's name, a source map, a comment that webpack runs,
+an `<alpha-value>`, where Tailwind 3 writes what is after the `/` of a colour, or any at-rule after
+a `;`, a `{` or a `}`. Nor has it what makes a name of parts: a `theme()`, whose second argument
+Tailwind 3 writes where it does not know the first, a `screen()`, for with one of the two it looks
+every name up as a function and `constructor()` gives back what follows it, or the end of a name
+after a comment. An own `url()` is let through only when nothing in it ends a string or a comment,
+and is read for those names first: a `url('data:...')` held the `@import`. A class with a name that
+Tailwind 4 does not find, `[x1:...]`, is held to the functions on the list as well. Nor does
+Tailwind 3 see where a quote in a comment ends, `/*'*/`, so there a `[` and any `]:` after it in the
+word are a variant. The list is what css-loader, postcss-modules, postcss-import, vue-loader,
+webpack, Vite and Next.js look for, found by searching their code for it; a build tool that follows
+another name needs it added. Of 4,182 JSON and YAML files none is refused for it, and of 2,257
+scripts 18. The two commands that write a mockup's answers into an app as JSON ask the same. The
+mockup's folder is read as Tailwind 4 reads it, so an app on Tailwind 3 must not name that folder in
+its `content`.
 
 **A path that reaches a build starts with `./`.** Where Turbopack or Vite finds no `img/a.svg`
 beside the sheet, it looks for a package called `img`; with `./` neither does. That the import
@@ -200,8 +305,10 @@ selector (`[&:is(...)]:flex`) is held only to the names that do name a file, for
 path in one, and minified code is full of what looks like one.
 
 **The client is not asked to sign what the import would refuse.** `check-config`, which the check
-pass runs, and `signoff` apply the same rule. So does `split-css`, to the whole mockup, for it puts
-pictures in the app too, and may run before the import does.
+pass runs, and `signoff` apply the same rule, but for two things only the import knows: the packages
+of the app, and what it writes of the fixtures and strings, which Tailwind 3 takes more of for a
+class. A text refused there is changed in the mockup, and needs a new round. `split-css` applies the
+rule to the whole mockup too, for it puts pictures in the app, and may run before the import does.
 
 A path that starts with `/` used to be left alone. It named nothing the import had copied, and Vite
 opens it from the root of the disk.
@@ -277,24 +384,30 @@ With the first two alone, datagrams left some reads as the browser closed.
 
 **Harder for a mockup:** a sheet with an at-rule that is new, or CSS written in an unusual way, is
 refused until it is written plainly or the list in `lib/sheets.mjs` gains it. Of 1,405 published
-sheets on one machine, 52 are refused: for paths that leave their folder or start at the root, for
-Tailwind's own sheets with no `source(none)`, two for an escaped bracket in a class name, and two
-that are saved error pages. Of 137,258 published scripts, pages and documents, 43 are refused for a
-class, none of them a class someone wrote. A class that calls a function CSS gains later is refused
-until the list has it. A sheet in the app is no longer the mockup's byte for byte: a path gains
-`./`, and a byte that is not UTF-8 is written as the replacement character. A plugin that is reached
-only by a package's path has to be added to the app's own sheet instead. So has a package's sheet
-that is not at its top, as `leaflet/dist/leaflet.css`. A mockup in a folder called as a package it
-uses cannot name that package.
+sheets on one machine, 52 were refused, before an `@import` was held to the four sheets: for paths
+that leave their folder or start at the root, for Tailwind's own sheets with no `source(none)`, two
+for an escaped bracket in a class name, and two that are saved error pages. Of 137,258 published
+scripts, pages and documents, 43 were refused for a class, none of them a class someone wrote. A
+`theme()` in a class in a fixture, as `h-[calc(100dvh-theme(spacing.16))]`, is refused by the
+import, and so is an `if()` with a `;` in a sheet. A class that calls a function CSS gains later is
+refused until the list has it. A sheet in the app is no longer the mockup's byte for byte: a path
+gains `./`, and a byte that is not UTF-8 is written as the replacement character. A plugin that is
+reached only by a package's path has to be added to the app's own sheet instead. So has a package's
+sheet that is not at its top, as `leaflet/dist/leaflet.css`. A sheet of the mockup's own that is
+none of the four, as `./fonts.css`, is refused where one imports it: it was never copied. A mockup
+in a folder called as a package it uses cannot name that package.
 
-**Not covered:** what an app's own plugins and settings do with a sheet that is read plainly. A
-picture or a font that the app itself has beside its sheet or below it: a class can name one by
-`url(./...)`, and the build then publishes it. An app whose own sheet has Tailwind read further down
-the mockup's `node_modules` than its first folder: reading it all would refuse every mockup that has
-Tailwind installed, for Tailwind's own code looks like such a class. A flaw in the browser itself.
-Playwright starts it without the system's own sandbox, here as in every other check, because that
-sandbox does not start in many containers. Nor is there a time limit: a file that never ends holds
-the script until it is stopped, as it did before.
+**Not covered:** what an app's own plugins and settings do with a sheet that is read plainly. A file
+or a folder of the app's that is called as a package it declares: a build with a `baseUrl` may look
+there first, and Vite 8 with Tailwind's plugin took the app's own `declared.css` for `@import
+"declared"`. A mockup that someone changes while the import reads it. A picture or a font that the
+app itself has beside its sheet or below it: a class can name one by `url(./...)`, and the build
+then publishes it. An app whose own sheet has Tailwind read further down the mockup's `node_modules`
+than its first folder: reading it all would refuse every mockup that has Tailwind installed, for
+Tailwind's own code looks like such a class. A flaw in the browser itself. Playwright starts it
+without the system's own sandbox, here as in every other check, because that sandbox does not start
+in many containers. Nor is there a time limit: a file that never ends holds the script until it is
+stopped, as it did before.
 
 ## Verification
 

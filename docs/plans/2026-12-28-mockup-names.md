@@ -124,11 +124,12 @@ out stops every command, wherever it is. After the fifth review, so does one tha
 12. **A stylesheet handed to an app names only what goes with it, and no class in the mockup's text
    names a file but a plain one.** `import-mockup` and `split-css` exit 1, writing nothing, and
    `check-config` and `signoff` exit 1, on a path that leaves `assets/`, however it is written, on a
-   script, on a path after a package's name in `@plugin`, on `tailwindcss` without `source(none)`,
-   on CSS that is not on the reader's list, and on `bg-[url(../../x)]`, or a class that calls a
-   function not on the list, in any file but a `.css` that Tailwind would scan, a picture too, or in
-   what the import writes. There Tailwind 3 is asked as well as 4. So do the two commands that write
-   a mockup's answers into an app as JSON.
+   script, on a path after a package's name in `@plugin`, on an `@import` of a sheet that is not
+   copied beside it, on `tailwindcss` without `source(none)`, on CSS that is not on the reader's
+   list, and on `bg-[url(../../x)]`, or a class that calls a function not on the list, in any file
+   but a `.css` that Tailwind would scan, a picture too, or in what the import writes. There
+   Tailwind 3 is asked as well as 4. So do the two commands that write a mockup's answers into an
+   app as JSON. The import exits 1 as well on a package that the app's `package.json` does not have.
    `@import "./tokens.css"`, `@source "../components"`, `@plugin "@scope/name"`, `content: "/"`, a
    grain texture in a `data:` url and a remote url pass.
 13. **A walk ends.** `signoff` refuses by name a link inside to a folder it is in, and links that
@@ -510,3 +511,129 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   suite last passed on tree 0e75fdf5, before the rule for bytes changed; the run after it was
   stopped. On cb039ae5: `sheets`, `split-css` and `import-mockup` 36 of 36 on macOS, `sheets` and
   `split-css` 22 of 22 on Linux, shellcheck exit 0. Still to do: the review, its fixes, the suite.
+- [ ] **Step 1.16: The fifteenth review's findings, test first**
+  Reviews of the tree of 0d7f0d66 and of each fix after it, 2026-12-29, on Linux with real builds:
+  Next.js 16.5.3 on webpack and Turbopack, Vite 7.3.8 and 8.4.6, webpack 5.114.5 with vue-loader,
+  Tailwind 3.4.17, 3.4.19, 4.2.2, 4.2.4, 4.3.3 and 4.3.5. Thirty-seven findings blocked. Done,
+  each with a test that failed first:
+  1. In the bytes of a picture `bg-[color-mix(in_oklab,ur_50%,currentcolor)l(../x.png)]` and the
+     same with `--alpha()` published a file from outside in all six builds: Tailwind writes the
+     argument there. Both count now, and so does a `../` in any function.
+  2. `[x1:theme(zz,ur)l(../x.png)]` in a fixture, for Tailwind 3 writes a fallback, and
+     `[x1:ur/**/l(...)]`.
+  3. `@import "./mockups/m/assets/evil.css"`: Vite opens a sheet it does not find from the folder it
+     runs in, and Less ran a script. Only the four sheets that are copied may be named.
+  4. `@import url("service-account.json")` published the app's own file where a `baseUrl` is set,
+     and `@plugin "seed"` ran the app's `seed.js`. A package has to be in the app's `package.json`.
+  5. `[x1:screen(sm)constructor()l(../x.png)_ur]`: Tailwind 3 looks a function up on a plain object.
+  6. `/*# sourceMappingURL=../x.txt */` in a class: postcss before 8.5.12 opens that file, and an
+     error quoted its start. Refused in what the import writes and in a picture, as in a sheet.
+  7. ``[x1:`}@import_'../x.js!./main.js';b{c:d]`` ran a script of the mockup's in a build with
+     vue-loader. Tailwind 3 takes a backtick for a quote, so a class can end its rule.
+  8. `[@layer_a;@import_'../x.css'/*'x*/;b]:flex`: a quote in a comment hid the end of a variant.
+  9. ``[x1:/*_url('data:a/b,*/;}@import')/../../x.css';b{c:d]``: the `url()` was cut out as an own
+     one before the rest was read, and css-loader brought in a file from outside.
+  10. `bg-[ur<alpha-value>(x.key)]/[l]`: Tailwind 3 writes the `l` there, and with a `baseUrl` that
+      names a file of the app's.
+  11. `[@xvalue_a_from_'mockups/m/assets/x.css']:flex` in an `@apply`, on Tailwind 4: a build of CSS
+      modules takes any at-rule with `value` in its name for a `@value`, and the sheet it brought in
+      ran a script of the mockup's. In a picture, a file from outside. A class may be under six
+      at-rules alone now.
+  12. `src("../x.png")`, which webpack's own CSS opens, hidden by a quote in a comment.
+  13. `var(--x from "../x.css")`, which webpack's own CSS modules open. `compose-with` was found
+      then, by searching the code of the build tools for each name they follow.
+  14. `/* webpackX: ... */` before the sheet's own `url()`: webpack's own CSS (`experiments.css`)
+      ran it as JavaScript in a build of an imported app. The builds of Next.js, Vite and css-loader
+      do not.
+  15. `//# sourceMappingURL=../x.map` at the end of a fixture's string, with U+2028 after it: Vite's
+      dev server opened that map, and served the file from outside that the map named.
+  16. `url("data:application/manifest+json;base64,...")`: webpack, with a page as its entry, opened
+      and published the files that the manifest named. Only a picture's or a font's type is let
+      through.
+  17. `//# sourceMappingURL =../x.map`, with a space before the `=`, which source-map-loader takes,
+      in a fixture and in a sheet.
+  18. `url("a.cur?x.less")` and `url("b.PNG?v=1.css")`: Vite 5's dev server read the picture as a
+      sheet, ran a script of the mockup's through Less, and served a file from outside. vue-loader
+      ran a `b.svg?vue&lang=js`. A query is a version alone now.
+  19. `content: "//# sourceMappingURL=data:application/json;base64,..."`: Create React App's build
+      and Vite's dev server, 5 to 8, looked for a source map in a string and in an address as well,
+      and published or served the file from outside that it named. The comment may name a `.map`
+      alone now, for a copied picture could be the map.
+  20. `&#39;),url&#40;&#46;&#46;/x.png` in an SVG as `data:`: cssnano 7 undid the escapes, and
+      webpack and Next.js published the file.
+  21. `url("data:image/png;base64,....less")`: Rspack 2.3.7 matched it to the app's rule for Less,
+      and a script of the mockup's ran.
+  22. A string in a fixture with `/* __next_internal_client_entry_do_not_use__ ... auto */`: Next.js
+      14, 15 and 16 on webpack wrote what was in it as code, and `next build` ran it.
+  23. `theme("--color-red-500 / 50%);background:\\75 rl(...")` in a sheet: Tailwind 4 takes the
+      quotes off and writes the rest as CSS. Vite 5 to 8 and Next.js published a file from outside.
+  24. `@apply bg-[ur<alpha-value>(service-account.json)]/[l]`, finding 10 in a sheet: Next.js on
+      Turbopack with a `baseUrl` published the app's own file. An `@apply` of `[_x:...]` was not
+      read as a class at all.
+  25. `'),u<metadata/>rl(.<metadata/>./x.png),x('` in a `<style>` of an SVG as `data:`: cssnano 5 to
+      7 took the elements out and wrote a `url()`. webpack, Next.js and Vite 8 published the file.
+  26. `:import ("data:text/css;base64,...")`, with a space: webpack's own CSS published two files
+      from outside, and ran a copied picture as a loader.
+  27. A copied SVG with `<image href="../x.png">` or a `<style type="text/less">`: Parcel 2.16.4
+      published the file, and ran a script through Less. No other build is known to.
+  28. `image-set(url("img/a.svg") 1x)` with `),"../../x.png",url(#a` in the SVG's `<desc>`: Vite 6,
+      7 and 8, with no plugin, write a small SVG into the sheet as text and cut it into names. `vite
+      build` published the file.
+  29. `im<metadata/>age-set(` in an SVG as `data:`: Vite 8 with cssnano 5 to 7 published the file.
+  30. Finding 27 was closed by a list of what to refuse, and `url&lpar;`, `ur<!-- -->l(`,
+      `&commat;import`, a `srcset` with two names and `type="less"` passed it in Parcel. An SVG is
+      read by a list of what is let through now.
+  31. The reader of finding 30 ended a comment, a `<?...?>` and an attribute where Parcel's parser
+      does not: `<!-- --!><image href="../x.png"/><!-- -->` published the file, and with a `<style>`
+      there ran a script. Each has one spelling now, in which no two parsers differ.
+  32. `url("img/a.svg")` beside an `image-set()` of a picture, with `image-set(../../x.png)` in the
+      SVG's `<desc>`: Vite 6, 7 and 8, with no plugin, published the file. Finding 28 refused an SVG
+      only inside the `image-set()`.
+  33. `url(https://a.example/%29,url%28x.json%29,url%28#)`: cssnano 5 to 7 undoes the escapes of an
+      address's path and writes it with no quotes, so it becomes three. Next.js, webpack and Vite 8
+      published the file, from any folder in webpack, and Next.js and webpack ran a picture of the
+      mockup's as a script. A class did the same. Wide brackets in the host and `%29` there did it
+      too, which was found while fixing it.
+  34. A tab in an SVG as `data:`, `im<tab>age-set(`, with `;base64` anywhere in it: cssnano takes
+      the tab out, and Vite 8 published the file. Two line ends in an attribute of any SVG as text
+      did the same, found while fixing it. Fixed with it: an `image&#45;set(` in the text of a
+      copied SVG was let through.
+  35. `:im{&port("./img/a.png"){}}`: nesting makes `:import("./img/a.png")` of it, and webpack with
+      css-loader read the picture as a sheet of CSS modules, so an `@import` in it brought a file
+      from outside into the build. The reviewer had it with postcss-nested, and a script run in the
+      same way. Tailwind 4 with no other plugin did it for `@apply [&port('./img/a.png')]:flex` in a
+      rule of `:im`, found while fixing it. `split-css` writes such modules.
+  36. `--u:url` or `var(--u,ur)` with `var(--b)` right after it: `postcss-custom-properties` writes
+      the texts side by side. A stock Create React App build published a file from outside the app
+      and ran a picture of the mockup's as a script, and webpack, Next.js and Vite 8 with
+      `postcss-preset-env` published the file. The rule let a `var(` stand after a `)` on purpose,
+      for Lightning CSS writes it. `var(--u)+l(x.json)` and a class did the same.
+  37. `@custom-variant x (@media print, &port ("./a.png"))`: an `@` in the list switched the rule of
+      finding 35 off for all of it. With Tailwind 4.2, postcss-nested and webpack's own CSS a file
+      from outside was published.
+  Findings 2, 5, 7 to 10 and 12 were one: the rule for Tailwind 3 followed how a class is built. It
+  asks now for what a build opens a file for, wherever it stands after a `[`, and what makes such a
+  name.
+  Fixed as well: `bg-[url(./a.png)]` in a fixture, an `@apply` with a space after a function and the
+  margin boxes of `@page` were refused. Two inputs took more than the square of their size, up to 44
+  seconds at 950 KB, and take 1.2; a third came with finding 14 and was closed too. The two commands
+  that write JSON asked for Tailwind 4 only. A `package.json` that does not parse crashed the
+  import, also one that needs none of it. Documents: `check-config` cannot tell two things that the
+  import refuses, a skill did not say that a package has to be in the app first, and ADR-0025 gave
+  counts of an older rule.
+  A run of the generator found that Vite moves the text `@import` to the top of the built sheet,
+  also out of a class's own `url("data:...")`. That breaks how the page looks and opens no file, and
+  a sheet of the mockup's may do that anyway, so it stays.
+  Not changed: brackets in brackets take up to 3 seconds before they are refused. A mockup that
+  someone changes during the import, and a file of the app's called as a package it declares, are in
+  ADR-0025 as not covered.
+  Fixed as well, found by an automated review of the commit: a copied SVG could have an `onload` or
+  an animation of its `href`, which run where someone opens the picture itself.
+  Shown: the full suite and shellcheck are green on Linux with these fixes. Of 6,041 SVG files on
+  that machine 6 are refused, two of them inputs of the reviews.
+  Still open: no review has found nothing blocking. Fourteen were made and each found something. The
+  next one was stopped before it reported, so no independent review has read the fixes of findings
+  36 and 37, and more findings are likely. The build of finding 37 was not made again after its fix;
+  its tests are at the level of the sheet.
+  Not run: Windows, macOS, `npm audit signatures` (its host is blocked there), Rspack, Rsbuild and
+  Parcel on the last fixes, and `postcss-modules` and Lightning CSS's own CSS modules at all.

@@ -542,7 +542,7 @@ await import(join(S, 'lib/browsers-env.mjs')); // first: it names the browser's 
 const { chromium } = await import(join(S, 'node_modules/playwright/index.mjs'));
 const { openMockup, readMockupCode } = await import(join(S, 'lib/fixtures.mjs'));
 const { serveMockup } = await import(join(S, 'lib/serve.mjs'));
-const { classProblems } = await import(join(S, 'lib/sheets.mjs'));
+const { sourceProblems } = await import(join(S, 'lib/sheets.mjs'));
 
 const mockup = openMockup('mockup-oracle', folder); // stops at a link that leads out, or nowhere
 const files = readdirSync(join(mockup, 'strings')).filter((f) => f.endsWith('.js')).sort();
@@ -565,7 +565,7 @@ try {
   }), asked);
   // Tailwind scans this file too, and would open a file that a class in the mockup's text names
   const json = `${JSON.stringify(answers, null, 2)}\n`;
-  const refused = classProblems('tests/mockup-oracle.json', json);
+  const refused = sourceProblems('tests/mockup-oracle.json', json);
   if (refused.length) throw new Error(refused.join('\n'));
   writeFileSync('tests/mockup-oracle.json', json);
 } finally {

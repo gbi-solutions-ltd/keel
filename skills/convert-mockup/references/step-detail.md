@@ -90,7 +90,9 @@ scaffold is configuration, not the app's code.
 1. **Tokens and globals.** Copy `tokens.css` and `base.css` into the app's global styles
    (`import-mockup --only css`; with `utility-css` there is no `base.css` or `components.css`: it
    copies `tokens.css` and `tailwind.css`, which holds the base layer; with any kind, the font files
-   the sheets name). Never run `split-css.mjs` on a utility-css mockup.
+   the sheets name). First add each package the sheets name (`@plugin`, `@import`) to the app's
+   `package.json`: the import refuses one that is not there. Never run `split-css.mjs` on a
+   utility-css mockup.
    Add only app-specific globals after them (the example adds one rule for headings that take
    programmatic focus).
 2. **Contract and client.** The contract is the signed-off one, imported, never copied by hand:

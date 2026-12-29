@@ -136,34 +136,52 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - `import-mockup` and `split-css` refuse a stylesheet that names a file outside `assets/`, or a
   script by `@plugin` or `@config` (a package's name is fine, a path after it is not). The app's
   build opened the first, so a file from elsewhere on the machine could end in `dist/`, and ran the
-  second. A `url()` or `image-set()` names a font or an image, relative to the sheet, and what an
-  `image-set()` names is now copied too, with no comma or space in its name. `@value`, `composes`,
-  an at-rule keel does not know and CSS that builds read in different ways are refused, each with
-  its line. So is a part of a path that leaves its folder (`../`, `./`, `%2f`, `/etc/x`, `file:`,
-  `~pkg`, `x!a/b`) anywhere else in a sheet or a class, a string included, and in a comment when it
-  is in a bracket or in quotes. Also refused, for Tailwind replaces or drops text there: a `$`
-  before a quote, a backtick, `&` or `$`, an `!important` before the end of a value, a bracket or a
-  quote in a comment inside a custom property, a word with `url` in it in `@theme`, a block in a
-  `@plugin`, and a file in a `node_modules` folder of `assets/`. `tailwind.css` needs
-  `@import "tailwindcss" source(none);`, and its `@source` names `../components` or `../pages`: with
-  a wider scan, a class such as `bg-[url(../../../notes.txt)]` in any text published that file. A
-  class in any file Tailwind would scan is refused when it names a file but a picture by
-  `url(./...)`, or calls a function keel does not know (ADR-0025). Only `layer`, `theme()`,
-  `prefix()` and `important` may stand beside that `source()`, a plugin's options name no path, and
-  a package is not one of the folders the mockup is in. What the checks left in `.mockup-engine/` is
-  read for such a class too, and so are pictures and fonts: an `@source` that ends in `img/*` has
-  Tailwind read them, so one in a mockup's sheet ends in a folder, `**/*` or an extension that is no
-  picture's. For an app on Tailwind 3, which takes more for a class, only what the import writes is
-  covered: keep the mockup's folder out of its `content`. `split-css` holds the whole mockup to this
-  before it writes, not `components.css` alone.
+  second. A `url()` or `image-set()` names a font or an image, relative to the sheet, with no query
+  but a version (`?v=4.7.0`), or holds a picture or a font as `data:`. A web address has a plain
+  host and no escaped bracket, quote or letter. A copied SVG has no script and links to nothing but
+  an `#id`, a picture in base64 or a web address, and what an `image-set()` names is now copied too,
+  with no comma or space in its name, and is no SVG. `@value`, `composes`, a function in a selector
+  that is none of a selector's, a `var()` right after another function, an at-rule keel does not
+  know and CSS that builds read in different ways are refused, each with its line. So is a part of a
+  path that leaves its folder (`../`, `./`, `%2f`, `/etc/x`, `file:`, `~pkg`, `x!a/b`) anywhere else
+  in a sheet or a class, a string included, and in a comment when it is in a bracket or in quotes.
+  Also refused, for Tailwind replaces or drops text there: a `$` before a quote, a backtick, `&` or
+  `$`, an `!important` before the end of a value, a bracket or a quote in a comment inside a custom
+  property, a word with `url` in it in `@theme`, a block in a `@plugin`, and a file in a
+  `node_modules` folder of `assets/`. `tailwind.css` needs `@import "tailwindcss" source(none);`,
+  and its `@source` names `../components` or `../pages`: with a wider scan, a class such as
+  `bg-[url(../../../notes.txt)]` in any text published that file. A class in any file Tailwind would
+  scan is refused when it names a file but a picture by `url(./...)`, calls a function keel does not
+  know, or is under an at-rule but `@media`, `@supports`, `@container`, `@layer`, `@starting-style`
+  and `@scope` (ADR-0025). Only `layer`, `theme()`, `prefix()` and `important` may stand beside that
+  `source()`, a plugin's options name no path, and a package is not one of the folders the mockup is
+  in. What the checks left in `.mockup-engine/` is read for such a class too, and so are pictures
+  and fonts: an `@source` that ends in `img/*` has Tailwind read them, so one in a mockup's sheet
+  ends in a folder, `**/*` or an extension that is no picture's. For an app on Tailwind 3, which
+  takes more for a class, only what the import writes is covered: keep the mockup's folder out of
+  its `content`. No word of that has after a `[` an `@import`, `composes`, a `from "file"`, a source
+  map, a comment that webpack runs or a label of Next.js, a `src()`, a `theme()` or a `screen()`, or
+  an at-rule after a `;` or a brace, for there a text can end its rule and start another: one ran a
+  script of the mockup's. `split-css` holds the whole mockup to this before it writes, not
+  `components.css` alone.
+- `import-mockup` and `split-css` refuse an `@import` or an `@reference` of a sheet other than
+  `tokens.css`, `base.css`, `components.css` and `tailwind.css`, which alone are copied, and of one
+  of those that the mockup does not have. Vite opened one it did not find from the folder it runs
+  in, so `./mockups/m/assets/x.css` brought in a sheet no check had read. Put what `./fonts.css`
+  holds in `tokens.css`. A package that a sheet names, by `@import`, `@plugin` or `@config`, has to
+  be in the `dependencies` or `devDependencies` of the app's `package.json` when the sheet is
+  imported: a build could take another name for a file of the app's. `@page` margin boxes,
+  `bg-[url(./x.png)]` in a fixture and an `@apply` with a space after a function
+  (`bg-[color-mix(in_oklab,var(--a)_10%,transparent)]`) pass.
 - `import-mockup` and `split-css` write `./` before each file a sheet names: `url(img/x.png)` is
   written `url(./img/x.png)`. Without it a build that finds no such file takes `img` for a package.
   For an app imported before, `--check` says once that such a sheet would change: run the import
   again. `split-css` copies the fonts and images a block names beside its module, where the build
   looks for them, and exits 1 when one is not there. It wrote the block alone.
 - `check-config`, and so the check pass, and `signoff` report what `import-mockup` would refuse
-  (`hand over: base.css:12: ...`), so it is known before the client signs. A mockup signed off with
-  such a sheet needs it changed and a new round.
+  (`hand over: base.css:12: ...`), so it is known before the client signs. Two things only the
+  import can tell: a package the app does not have, and text of a fixture or a string that Tailwind
+  3 takes for a class. A mockup signed off with such a sheet needs it changed and a new round.
 - A named pipe in a mockup is refused by name, where the sign-off waited on it for ever, and so is a
   link to a folder it is in, which crashed the sign-off. So are links that lead to more than 10,000
   files, which took it minutes.

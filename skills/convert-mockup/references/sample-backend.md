@@ -131,7 +131,7 @@ repository), every finding fixed with a test.
    naming the source (the image must hold it). Only data comes from the mockup, never its code, so
    the engine reads `data/fixtures.js` in the browser. From the backend's folder, with absolute
    paths:
-   `node -e "Promise.all([import('S/lib/fixtures.mjs'), import('S/lib/sheets.mjs')]).then(([m, s]) => { const json = JSON.stringify(m.readFixtures('<mockup>'), null, 2); const no = s.classProblems('seed/fixtures.json', json); if (no.length) throw new Error(no); console.log(json); })" > seed/fixtures.json`
+   `node -e "Promise.all([import('S/lib/fixtures.mjs'), import('S/lib/sheets.mjs')]).then(([m, s]) => { const json = JSON.stringify(m.readFixtures('<mockup>'), null, 2); const no = s.sourceProblems('seed/fixtures.json', json); if (no.length) throw new Error(no); console.log(json); })" > seed/fixtures.json`
    It refuses a class that names a file, for an app's Tailwind may scan the seed.
    Hash seeded secrets as you insert them. Derive what the server computes (availability,
    `allowed_actions`) instead of copying the fixture's values; then test that the derived values
