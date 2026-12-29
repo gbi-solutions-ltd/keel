@@ -63,7 +63,7 @@ from the full example, `examples/paydesk-mockup/` (in the proving repository), w
   `tokens.css` (`direction-colour`), and a `type` family that is no token's first family
   (`direction-font`).
 
-Becomes: the app's `tokens.css`, copied unchanged.
+Becomes: the app's `tokens.css`, copied with `./` before each file it names.
 
 ## 2. Components: `components/*.js`
 

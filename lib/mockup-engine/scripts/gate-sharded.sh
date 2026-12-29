@@ -30,7 +30,8 @@
 # Exit with the highest code a merge returned: 1 when any merge fails, 2 when one could not run
 # (lib/args.mjs's rule; a 2 is never folded into 1). Exit 2 before anything runs when a shard count is not a
 # non-negative integer (BEH_WORKERS must be 1 or more when BEH_SHARDS is above 0, DIFF_SHARDS and
-# DIFF_WORKERS when BASELINE is set, APP_SHARDS when APP is set), or when no phase is enabled. The
+# DIFF_WORKERS when BASELINE is set, APP_SHARDS when APP is set), when no phase is enabled, or when a
+# symbolic link in the mockup does not lead to something inside it (openMockup, lib/fixtures.mjs). The
 # behaviours phase prints the merge's failing rows and shard problems, then its tally; the whole
 # merge is in beh-merge.log.
 set -u
@@ -76,6 +77,9 @@ qwarn=()
 refusal=$(node --input-type=module -e "import { pathToFileURL } from 'node:url'; const { outDirRefusal } = await import(pathToFileURL(process.argv[3]).href); const r = outDirRefusal(process.argv[1], { mockupDir: process.argv[2] }); if (r) console.log(r.replace(/^--out/, 'OUT'));" "$OUT" "$MOCKUP" "$HERE/lib/baseline-report.mjs") \
   || { print -u2 'gate-sharded.sh: the OUT check could not run'; exit 2; }
 if [[ -n $refusal ]]; then print -u2 "gate-sharded.sh: $refusal"; exit 2; fi
+# The mockup is opened as each shard opens it, before OUT is emptied: a refusal here is on the
+# terminal, where a shard's is in its log.
+node --input-type=module -e "import { pathToFileURL } from 'node:url'; const { openMockup } = await import(pathToFileURL(process.argv[2]).href); openMockup('gate-sharded.sh', process.argv[1]);" "$MOCKUP" "$HERE/lib/fixtures.mjs" || exit 2
 rm -rf $OUT && mkdir -p $OUT
 status_all=0
 # the gate's code is the highest a merge returned: 2 (a merge could not run) outranks 1 (a fail)

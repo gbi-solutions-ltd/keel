@@ -109,7 +109,78 @@ Entries are terse by design; the narrative for each release is in this file's gi
   `--project` refuse a `.mockup-engine` or `toolchain` that is a symbolic link, a project's npm
   workspaces no longer decide what `--install` installs, and Playwright no longer loads a package
   from the project's `node_modules/`. An install needs keel's state folder to be writable, and says
-  so before it downloads (ADR-0024).
+  so before it downloads (ADR-0024). It leaves no npm cache in `.mockup-engine/`.
+- The mockup engine no longer runs a mockup's own JavaScript in node. `inventory`, `import-mockup`,
+  `check-config` and the sign-off read its fixtures, strings, icon table and menu through node's
+  `vm`, which code in those files could leave to run as the person at the keyboard. They are now
+  read in the pinned browser, on an empty page with no network, at about 0.4 seconds a read
+  (ADR-0025).
+- The sample backend is seeded from `seed/fixtures.json`, the mockup's fixtures as data, and the
+  React reference tests `lib/format.ts` against answers recorded in the browser. Both ran the
+  mockup's code in node. A backend already made from the template keeps its copy until you change
+  it: `sample-backend.md` has the command that writes the JSON.
+- `import-mockup` refuses a locale code that is no locale code (`strings: "<code>" is not a locale
+  code`), which could name a file outside the app or put code in the generated modules, and a
+  message key such as `__proto__.x` no longer changes other objects in the script. A key ending in
+  `.constructor` now imports.
+- Every mockup engine command given a mockup looks through its folder first, and stops (exit 2, and
+  `signoff` 1) at a symbolic link that leads out, naming it: `<path> leads outside the mockup
+  through a symbolic link: copy it in`. The file such a link led to could be copied into the app,
+  frozen as the mockup's own, or quoted in a report or a log. Every folder is looked through, `.git`
+  and `node_modules` too. A mockup that shares files through such a link needs them copied in. A
+  link that leads nowhere is refused as well, as is one back to the mockup's own folder and a file
+  or folder whose name is not UTF-8 text. So a check stops while an editor that keeps its lock as a
+  link, such as Emacs, has a page open with unsaved changes (ADR-0026).
+- A config whose screen names a page outside the mockup (`../other.html`) is refused by name.
+  `dom-oracle` read the page.
+- `import-mockup` and `split-css` refuse a stylesheet that names a file outside `assets/`, or a
+  script by `@plugin` or `@config` (a package's name is fine, a path after it is not). The app's
+  build opened the first, so a file from elsewhere on the machine could end in `dist/`, and ran the
+  second. A `url()` or `image-set()` names a font or an image, relative to the sheet, and what an
+  `image-set()` names is now copied too, with no comma or space in its name. `@value`, `composes`,
+  an at-rule keel does not know and CSS that builds read in different ways are refused, each with
+  its line. So is a part of a path that leaves its folder (`../`, `./`, `%2f`, `/etc/x`, `file:`,
+  `~pkg`, `x!a/b`) anywhere else in a sheet or a class, a string included, and in a comment when it
+  is in a bracket or in quotes. Also refused, for Tailwind replaces or drops text there: a `$`
+  before a quote, a backtick, `&` or `$`, an `!important` before the end of a value, a bracket or a
+  quote in a comment inside a custom property, a word with `url` in it in `@theme`, a block in a
+  `@plugin`, and a file in a `node_modules` folder of `assets/`. `tailwind.css` needs
+  `@import "tailwindcss" source(none);`, and its `@source` names `../components` or `../pages`: with
+  a wider scan, a class such as `bg-[url(../../../notes.txt)]` in any text published that file. A
+  class in any file Tailwind would scan is refused when it names a file but a picture by
+  `url(./...)`, or calls a function keel does not know (ADR-0025). Only `layer`, `theme()`,
+  `prefix()` and `important` may stand beside that `source()`, a plugin's options name no path, and
+  a package is not one of the folders the mockup is in. What the checks left in `.mockup-engine/` is
+  read for such a class too, and so are pictures and fonts: an `@source` that ends in `img/*` has
+  Tailwind read them, so one in a mockup's sheet ends in a folder, `**/*` or an extension that is no
+  picture's. For an app on Tailwind 3, which takes more for a class, only what the import writes is
+  covered: keep the mockup's folder out of its `content`. `split-css` holds the whole mockup to this
+  before it writes, not `components.css` alone.
+- `import-mockup` and `split-css` write `./` before each file a sheet names: `url(img/x.png)` is
+  written `url(./img/x.png)`. Without it a build that finds no such file takes `img` for a package.
+  For an app imported before, `--check` says once that such a sheet would change: run the import
+  again. `split-css` copies the fonts and images a block names beside its module, where the build
+  looks for them, and exits 1 when one is not there. It wrote the block alone.
+- `check-config`, and so the check pass, and `signoff` report what `import-mockup` would refuse
+  (`hand over: base.css:12: ...`), so it is known before the client signs. A mockup signed off with
+  such a sheet needs it changed and a new round.
+- A named pipe in a mockup is refused by name, where the sign-off waited on it for ever, and so is a
+  link to a folder it is in, which crashed the sign-off. So are links that lead to more than 10,000
+  files, which took it minutes.
+- `spill-check` fails a screen whose page is not there. It said `0 spills`.
+- `merge-shards diff` and `app` take the expected-diffs entries from the shards' own reports and
+  open no file those name. Merge shards with the version that ran them: an older shard's report has
+  no entries, so none is listed as not needed.
+- A mockup's pages cannot load `.mockup-engine/`, where the checks write their logs and reports: the
+  engine's server answers 404 for it, also when the mockup came with a folder of that name in
+  another letter case.
+- `signoff` on a `docs/signoff.json` with no list of rounds says so beside its other refusals. It
+  crashed. `check-config` names a target repository's `package.json` that does not parse without
+  quoting it.
+- `signoff --freeze` copies a link that stays inside the mockup as the file it leads to. It made a
+  link back to the original mockup, which the frozen copy then changed with.
+- `vendor-library` refuses a copy whose record or links lead outside it: a resync could remove or
+  write a file elsewhere.
 - The mockup engine's `gate-sharded.sh` runs from a folder whose path holds a quote, `%` or `#`. It
   exited 2 with `the OUT check could not run`.
 - keel's scripts lose no output under macOS's own bash 3.2. A loop reading a process substitution

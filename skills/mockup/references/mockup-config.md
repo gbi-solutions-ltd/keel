@@ -66,7 +66,7 @@ built, tier 2 fields change only the port and may be deferred with an owner and 
 (`{ "deferred": { "owner": "...", "by": "2026-12-15" } }`; `by` is a real date, and `check-config`
 warns once it has passed). The schema says which is which (`x-tier`)
 and what each field takes. The reasons behind each answer go in the brief, not here.
-`check-config.mjs --ready-to-port` (no browser) and `inventory.mjs --ready-to-port` fail until every
+`check-config.mjs --ready-to-port` (opens no page) and `inventory.mjs --ready-to-port` fail until every
 tier 1 field is answered, every tier 2 field is decided or deferred, and the checklist is decided,
 and there is a valid sign-off ([signoff.md](signoff.md): a record, at least one screen, nothing
 changed since the last round, every mapped fixture valid); both print a `ready to port (decisions only):` line on every run,

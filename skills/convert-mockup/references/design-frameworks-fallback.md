@@ -13,7 +13,7 @@ not read the work as a breach:
   as designed.
 - Pixel parity (Step 7, "never raise a threshold") applies to unconverted pages only. Converted
   pages are reported, not gated, on pixels.
-- "Keep `components.css` global and byte-copied" (stacks/vue.md) applies while port components
+- "Keep `components.css` global and copied whole" (stacks/vue.md) applies while port components
   remain; the sheet shrinks as they go (about 80% went in the proven run).
 
 ## Adopting after a pixel port (the fallback)

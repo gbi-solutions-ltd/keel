@@ -19,7 +19,9 @@ behaviours are the audits' own `Fix` lines, not approved one by one.
 writer uses. M-01 names two writers; `quality-check`, `visual-diff`, `dom-oracle` and
 `gate-sharded.sh` write under `.mockup-engine` the same way and get the rule too. Left alone:
 `merge-shards.mjs`, which works in the folder `gate-sharded.sh` has just emptied, and those a person
-runs on a mockup of their own: `signoff.mjs`, `vendor-library.mjs` and `import-mockup.mjs`.
+runs on a mockup of their own: `signoff.mjs`, `vendor-library.mjs` and `import-mockup.mjs`, which
+`2026-12-28-mockup-names.md` covers after all: a mockup being signed off or imported may be a
+stranger's too.
 `toolchain.mjs` writes no report, and is left to a change of its own.
 **Implementer routing:** inline, by the coordinator, who had read every writer for the audits. The
 independent review is one `keel-reviewer` pass over the staged diff, for spec and quality.

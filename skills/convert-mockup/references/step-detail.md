@@ -87,7 +87,7 @@ scaffold is configuration, not the app's code.
 
 ## Convert, Step 6: the port, in order
 
-1. **Tokens and globals.** Copy `tokens.css` and `base.css` unchanged into the app's global styles
+1. **Tokens and globals.** Copy `tokens.css` and `base.css` into the app's global styles
    (`import-mockup --only css`; with `utility-css` there is no `base.css` or `components.css`: it
    copies `tokens.css` and `tailwind.css`, which holds the base layer; with any kind, the font files
    the sheets name). Never run `split-css.mjs` on a utility-css mockup.
@@ -97,7 +97,7 @@ scaffold is configuration, not the app's code.
    `import-mockup --only contract` writes `api/openapi.yaml` (byte for byte) and
    `api/contract-source.json` (the sign-off round it came from), refuses a mockup whose sign-off is
    not valid, and `--check` in CI catches an app built from an older round or a hand edit
-   (`--contract-out` for an existing repo's own path). A byte copy changed since the last import is
+   (`--contract-out` for an existing repo's own path). A copy changed since the last import is
    refused unless `--force`. Orval ignores the `x-mockup-fixture` marks.
    `package.json`, the build config, `orval.config.ts`, `biome.json` and `src/api/http.ts` (the
    mutator) come from the app scaffold,
@@ -115,13 +115,16 @@ scaffold is configuration, not the app's code.
 4. **Components, leaf first**: primitives, composites, domain, layout. Styles depend on the stack
    and the mockup. Count the mockup's cross-component selectors first (`.layout--rail .side-nav`,
    `.topbar .menu`, `.cell:has(> .badge)`): where there are many, keep `components.css` global and
-   byte-copied, as the Vue reference does, because splitting it changes the cascade. Otherwise,
+   copied whole, as the Vue reference does, because splitting it changes the cascade. Otherwise,
    for CSS Modules, `node S/split-css.mjs <mockup> src/components --inventory
    <app>/.mockup-engine/inventory/inventory.json` (Step 2's) writes each `/* Name */` block as
    that component's module (the `src/styles/components.css` copy `import-mockup` writes stays, not
-   imported: `import:check` keeps it level with the mockup), unchanged except for global utilities wrapped as `:global(.name)`; it
-   exits 1 when a block is not written (its component has no layer in the inventory), when rules
-   sit before the first block, or when nothing is written. Never copy blocks by hand. With a design framework chosen at intake the mockup is already
+   imported: `import:check` keeps it level with the mockup), unchanged except for global utilities
+   wrapped as `:global(.name)` and `./` before each file it names, which is copied beside the
+   module; it exits 1 when a block is not written (its component has no layer in the inventory),
+   when rules sit before the first block, when nothing is written, and, before it writes, when a
+   file it names is not there or the mockup is one the import refuses. Never copy blocks by hand.
+   With a design framework chosen at intake the mockup is already
    built in it: `utility-css` and `css-library` ports keep the same classes on the same CSS;
    `js-kit` ports build each kit component as an adapter with the mockup's props
    ([design-frameworks.md](../../mockup/references/design-frameworks.md)). Only on the fallback route (a framework named
@@ -148,9 +151,9 @@ scaffold is configuration, not the app's code.
    tours, fixtures, icons, the nav config) from the mockup's data with a script committed to the
    app's `scripts/`, never by hand: a rerun must be byte-identical, and the copy has one source.
    `S/import-mockup.mjs --mockup <mockup> --app <app>` (an existing folder) writes fixtures, icons,
-   the byte-copied CSS and the nav config, and records each file in `.import-mockup.json` (commit
+   the copied CSS and the nav config, and records each file in `.import-mockup.json` (commit
    it); exclude its outputs from Biome and run it with `--check` in CI, which also lists orphans.
-   With no record, or a record with no entry for the file (a part not imported before), a byte
+   With no record, or a record with no entry for the file (a part not imported before), a
    copy already there with other bytes is refused unless `--force`, and `--check` lists it as
    unrecorded.
 10. **Strings and locales**, with `project.i18n`: `import-mockup --only strings` writes

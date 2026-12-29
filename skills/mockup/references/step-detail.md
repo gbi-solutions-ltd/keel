@@ -51,7 +51,7 @@ and a screen whose layout moves some other way after a resize, with `--reload-ea
 To fix one finding, rerun only its check:
 
 ```bash
-node S/check-config.mjs <mockup>                               # the config and the open decisions, no browser
+node S/check-config.mjs <mockup>                               # the config and the open decisions, no page opened
 node S/inventory.mjs <mockup>                                  # conventions and the config schema; exits 1 on lint not accepted in docs/inventory-accepted.json, or no pages; 2 with no config, a config that is not a JSON object, or a bad accepted file
 node S/quality-check.mjs --mockup <mockup>                     # accessibility, contrast included
 node S/quality-check.mjs --mockup <mockup> --reload-narrow     # when a screen's layout is chosen by width at load or by its steps: the 320px case loaded afresh at 320px

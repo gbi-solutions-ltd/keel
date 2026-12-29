@@ -62,9 +62,15 @@ signed-off screen cannot change under a new release.
   `tokens.css` into `src/styles/`, where the same `@source "../components"` and `"../pages"` land on
   `src/components` and `src/pages`; the app builds it with the framework's bundler plugin at the same
   version. Same CSS on both sides is what makes 0% reachable and lets the DOM oracle compare class
-  lists exactly. On Next.js the App Router has no `src/pages`: the copied `@source "../pages"`
-  scans nothing, silently, so keep pages' class strings in components (or add an `@source` for
-  `src/app` in the app's own input).
+  lists exactly. The import refuses a sheet that names a file outside `assets/` or a script, or that
+  holds CSS it does not know, and `check-config` reports it first as `hand over: <file>:<line>: ...`.
+  Import `tailwindcss` with `source(none)`, name only those two folders in `@source`, write a plugin
+  as a package's name with no path after it (`@plugin "@scope/name"`), and keep a picture's path in
+  a sheet, never in a class (`bg-[url(../x.png)]`). A choice of pictures is
+  `image-set(url("img/x.png") 1x)`, for Next.js on webpack does not build a bare string there. On
+  Next.js the App Router has no `src/pages`: the copied `@source "../pages"` scans nothing,
+  silently, so keep pages' class strings in components (or add an `@source` for `src/app` in the
+  app's own input).
 - **Comments are scanned too.** Tailwind's scanner takes any word in a scanned file as a candidate,
   comments included: a comment saying "the filter's kept value" put a `.filter` utility in the
   app's sheet, and `static getDerivedStateFromError` put `.static` in tailwind-react's. Check the
