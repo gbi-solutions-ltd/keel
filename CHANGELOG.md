@@ -161,8 +161,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   host and no escaped bracket, quote or letter. A copied SVG has no script and links to nothing but
   an `#id`, a picture in base64 or a web address, and what an `image-set()` names is now copied too,
   with no comma or space in its name, and is no SVG. `@value`, `composes`, a function in a selector
-  that is none of a selector's, a `var()` right after another function, an at-rule keel does not
-  know and CSS that builds read in different ways are refused, each with its line. So is a part of a
+  that is none of a selector's, a `var()` right after another function, an at-rule or a
+  function keel does not know, an `image-set()` in a custom property or beside a string or a `var()`,
+  and CSS that builds read in different ways are refused, each with its line. So is a part of a
   path that leaves its folder (`../`, `./`, `%2f`, `/etc/x`, `file:`, `~pkg`, `x!a/b`) anywhere else
   in a sheet or a class, a string included, and in a comment when it is in a bracket or in quotes.
   Also refused, for Tailwind replaces or drops text there: a `$` before a quote, a backtick, `&` or

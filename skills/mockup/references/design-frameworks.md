@@ -69,7 +69,8 @@ signed-off screen cannot change under a new release.
   each package the sheets name to the app's `package.json` before the import, import no other sheet
   of the mockup's than `tokens.css`, `base.css` and `components.css`, for no other is copied, and
   keep a picture's path in a sheet, never in a class (`bg-[url(../x.png)]`). A choice of pictures is
-  `image-set(url("img/x.png") 1x)`, for Next.js on webpack does not build a bare string there. On
+  `image-set(url("img/x.png") 1x)`, for Next.js on webpack does not build a bare string there, in a
+  declaration with no string or `var()` in it and in no custom property. On
   Next.js the App Router has no `src/pages`: the copied `@source "../pages"` scans nothing,
   silently, so keep pages' class strings in components (or add an `@source` for `src/app` in the
   app's own input).
