@@ -24,6 +24,12 @@ for a conversion from `examples/paydesk-react/` (in the proving repository), the
 Add each copied component's `/* Name */` block from the example's `components.css`, its shell
 parts to your `AppLayout.js`, and its screens to your config.
 
+**Module screens follow the direction.** Once copied in, a module's pages are rebuilt to
+`project.direction`'s five construction points like every other screen, keeping their component
+names and class prefixes, so Convert still maps them and the inventory finds no orphan block. Every
+module screen is added to `project.direction.keyScreens`, so the direction review before round 1
+([step-detail.md](step-detail.md), Step 4) judges it with the rest.
+
 ## Where the files are: a minimal starter, a full example
 
 Decided 2026-11-05. `templates/mockup-starter/` is a **minimal core**, and a new mockup starts

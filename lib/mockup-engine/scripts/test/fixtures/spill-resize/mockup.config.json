@@ -1,0 +1,6 @@
+{
+  "name": "spill-check resize fixture",
+  "screens": [
+    { "name": "resize", "page": "pages/resize.html", "route": "/resize" }
+  ]
+}

@@ -94,7 +94,7 @@ check_patterns() {
         rc=$?
         # 0 matched, 1 did not match: both mean the regex compiled. 2 and above is a rejection.
         [ "$rc" -ge 2 ] && report "rule '$id' has a regex this grep rejects, so it matches nothing: $pat"
-    done < <(rules)
+    done <<< "$(rules)"
     return 0
 }
 
@@ -252,18 +252,29 @@ printf 'x\n' | grep -H --null x >/dev/null 2>&1 \
 # and structural-invisible now reuses ALL_LIST directly since its own filtering was identical to it.
 ALL_LIST="$(mktemp)"; EXEC_LIST="$(mktemp)"; PROMPT_LIST="$(mktemp)"
 FULL_LIST="$(mktemp)"; BINARY_LIST="$(mktemp)"
-trap 'rm -f "$ALL_LIST" "$EXEC_LIST" "$PROMPT_LIST" "$FULL_LIST" "$BINARY_LIST"' EXIT
+# The NUL-separated input of a loop below, which a here-string cannot hold: the index, the walk and
+# one rule's hits.
+INDEX_LIST="$(mktemp)"; WALK_LIST="$(mktemp)"; HITS="$(mktemp)"
+trap 'rm -f "$ALL_LIST" "$EXEC_LIST" "$PROMPT_LIST" "$FULL_LIST" "$BINARY_LIST" "$INDEX_LIST" "$WALK_LIST" "$HITS"' EXIT
+
+# A list cut short by a full disk reads as a tree with less in it, and an empty one as a clean tree,
+# so a write that fails stops the scan. Each list below ends in a byte its reader ignores, written
+# last: a command's own status does not tell a failed write from grep finding nothing.
+unwritten() { report "the scan could not write its temporary files (is the disk full?), so it cannot say this tree is clean"; exit 1; }
+note() { printf '%s\n' "$2" >> "$1" || unwritten; }
 
 # Every path the index records as executable, one per line between newlines, for in_scope. Read once
 # and NUL-separated, for the reason list_files is; a name holding a newline is refused in the walk
 # below, so it never needs matching here.
 EXEC_INDEX=$'\n'
 if git rev-parse --git-dir >/dev/null 2>&1; then
+    { git ls-files -s -z; printf '\0'; } > "$INDEX_LIST" || unwritten
     while IFS= read -r -d '' e; do
         if [ "${e%% *}" = 100755 ]; then EXEC_INDEX="$EXEC_INDEX${e#*$'\t'}"$'\n'; fi
-    done < <(git ls-files -s -z)
+    done < "$INDEX_LIST"
 fi
 
+{ list_files; printf '\0'; } > "$WALK_LIST" || unwritten
 while IFS= read -r -d '' f; do
     [ -n "$f" ] || continue
     f="${f#./}"
@@ -272,22 +283,24 @@ while IFS= read -r -d '' f; do
     case "$f" in
         *$'\n'*) report "$(printf '%q' "$f") has a newline in its name, which this scan cannot read. Rename it"; continue ;;
     esac
-    printf '%s\n' "$f" >> "$FULL_LIST"
+    note "$FULL_LIST" "$f"
     [ -f "$f" ] || continue
     # ./ so that a file named - is a file and not grep's stdin, which here is this loop's own
     # input, and a name like -x.sh is not read as options.
     if LC_ALL=C grep -qI . "./$f" 2>/dev/null; then
         skip_file "$f" && continue
-        printf '%s\n' "$f" >> "$ALL_LIST"
-        in_scope exec "$f"   && printf '%s\n' "$f" >> "$EXEC_LIST"
-        in_scope prompt "$f" && printf '%s\n' "$f" >> "$PROMPT_LIST"
+        note "$ALL_LIST" "$f"
+        in_scope exec "$f"   && note "$EXEC_LIST" "$f"
+        in_scope prompt "$f" && note "$PROMPT_LIST" "$f"
     else
-        printf '%s\n' "$f" >> "$BINARY_LIST"
+        note "$BINARY_LIST" "$f"
     fi
-done < <(list_files)
+done < "$WALK_LIST"
 
+rules_read=0
 while IFS=$'\t' read -r id scope flags pat why; do
     [ -n "$id" ] || continue
+    rules_read=$((rules_read+1))
     case "$scope" in
         all)    list="$ALL_LIST" ;;
         exec)   list="$EXEC_LIST" ;;
@@ -301,6 +314,9 @@ while IFS=$'\t' read -r id scope flags pat why; do
     # --null ends the name with a NUL, so a name holding colons cannot move the split: split at the
     # first colon, docs/x:y:supply-chain-scan: allow z.md read its own payload line as a suppression.
     # Names go to grep as ./path, so one named - is a file and not grep's stdin.
+    # -a, since every file here already passed the walk's text test: GNU grep 3.4 and older print
+    # "Binary file matches" to stdout with no NUL, which would join the next hit's name and lose it.
+    { sed 's|^|./|' "$list" | tr '\n' '\0' | xargs -0 grep -a "$gflags" --null -- "$pat" 2>/dev/null; printf '\n'; } > "$HITS" || unwritten
     while IFS= read -r -d '' f && IFS= read -r rest; do
         f="${f#./}"
         line="${rest%%:*}"; text="${rest#*:}"
@@ -317,10 +333,10 @@ while IFS=$'\t' read -r id scope flags pat why; do
         esac
         report "$f:$line [$id] $why
       $(printf '%s' "$text" | sed 's/^[[:space:]]*//' | cut -c1-100)"
-    # -a, since every file here already passed the walk's text test: GNU grep 3.4 and older print
-    # "Binary file matches" to stdout with no NUL, which would join the next hit's name and lose it.
-    done < <(sed 's|^|./|' "$list" | tr '\n' '\0' | xargs -0 grep -a "$gflags" --null -- "$pat" 2>/dev/null)
-done < <(rules)
+    done < "$HITS"
+done <<< "$(rules)"
+# bash keeps a here-string in a temporary file too, and skips the loop when it cannot write it.
+[ "$rules_read" -gt 0 ] || unwritten
 
 # ---- structural rules ------------------------------------------------------
 
@@ -381,7 +397,7 @@ if [ -f .claude-plugin/plugin.json ] && git rev-parse --git-dir >/dev/null 2>&1;
         f="${e#*$'\t'}"
         allowed_executable "$f" && continue
         report "$f [structural-executable] has the executable bit and is not in the allowed set. Add it to allowed_executable with a reason, or clear the bit"
-    done < <(git ls-files -s -z)
+    done < "$INDEX_LIST"
 fi
 
 # structural-invisible: bidirectional and zero-width characters. This is the one rule here a careful
@@ -408,7 +424,7 @@ if [ -f hooks/hooks.json ]; then
         [ "$base" = hooks.json ] && continue
         grep -qF "$base" hooks/hooks.json \
           || report "hooks/$base [structural-orphan-hook] is not referenced by hooks/hooks.json. Register it there, or delete it"
-    done < <(find hooks -maxdepth 1 -type f 2>/dev/null)
+    done <<< "$(find hooks -maxdepth 1 -type f 2>/dev/null)"
 fi
 
 # ---- summary ---------------------------------------------------------------

@@ -541,7 +541,7 @@ $p
                 sev=warn
                 printf '%s\t%s\n' "$sev" "$f links '$p', which exists here but is not committed. A fresh clone cannot open it until it is."
             fi
-        done < <(grep -oE '\]\([^)[:space:]]+' "$f" 2>/dev/null | sed 's/^](//')
+        done <<< "$(grep -oE '\]\([^)[:space:]]+' "$f" 2>/dev/null | sed 's/^](//')"
     done
 }
 
@@ -1336,7 +1336,7 @@ cmd_doctor_text() {
               warn\|*) warn "${line#warn|}" ;;
               ok\|*)   good "${line#ok|}" ;;
             esac
-        done < <(harness_doctor_findings "$1")
+        done <<< "$(harness_doctor_findings "$1")"
     }
 
     [ -f .keel/profile.json ] || { fail "no .keel/profile.json. Run 'keel init'."; return 1; }
@@ -1449,7 +1449,7 @@ PY
         [ -n "$msg" ] || continue
         refs=$((refs+1))
         case "$sev" in fail) fail "$msg" ;; warn) warn "$msg" ;; esac
-    done < <(referenced_docs_findings "$root")
+    done <<< "$(referenced_docs_findings "$root")"
     [ "$refs" -eq 0 ] && good "every referenced document is in HEAD" || true
 
     for f in $(harness_context_file); do
@@ -1483,13 +1483,13 @@ PY
             local key path; key="${line%%=*}"; path="${line#*=}"
             [ -e "$path" ] && good "artifacts.$key -> $path" \
               || fail "artifacts.$key points at '$path', which does not exist"
-        done < <(python3 -c "
+        done <<< "$(python3 -c "
 import json
 d=json.load(open('.keel/profile.json')).get('artifacts',{})
 for k,v in d.items():
     if k.startswith('_') or not v: continue
     print(f'{k}={v}')
-" 2>/dev/null | tr -d '\r')
+" 2>/dev/null | tr -d '\r')"
     fi
 
     # The other half of the map: a key that is null while its default is sitting there. The profile
@@ -1736,7 +1736,7 @@ for k,v in d.items():
     fi
 
     # Give the harness a chance to fill any cache its readers share, here, in this shell. Claude
-    # Code's readers sit in a `< <( )`, which is a subshell: it inherits a variable already full,
+    # Code's readers sit in a `"$( )"`, which is a subshell: it inherits a variable already full,
     # but anything it loads itself dies with it, so without this each would start its own
     # interpreter.
     harness_doctor_findings prime >/dev/null
@@ -2087,6 +2087,7 @@ scan_push() {   # scan_push <remote> <commit>
     tree="$work/tree"
     mkdir "$tree" || die "could not create a temporary directory for the scan."
     say "scanning $sha, as pushed to $remote"
+    git ls-tree -r -z "$sha" > "$work/entries" || die "could not list $sha's files. Nothing was scanned."
     while IFS= read -r -d '' entry; do
         meta="${entry%%$'\t'*}"; p="${entry#*$'\t'}"
         read -r mode type oid <<< "$meta"
@@ -2102,7 +2103,7 @@ scan_push() {   # scan_push <remote> <commit>
         [ "$type" = blob ] || continue
         paths+=("$p"); oids+=("$oid")
         if [ "$p" = .keel/scan-allow ]; then allow_mode="$mode"; fi
-    done < <(git ls-tree -r -z "$sha")
+    done < "$work/entries"
     # The copy gets a repository of its own, outside the copy, whose index is the commit's own tree:
     # names and modes come from the commit, never from what the disk kept, so A.key beside a.KEY on
     # a case-folding disk still reaches the key rule by its own name. checkout-index writes the
@@ -2114,11 +2115,11 @@ scan_push() {   # scan_push <remote> <commit>
     # beside a directory a.sh, and cannot be scanned.
     scan_push_in "$work" "$tree" scan_push_checkout "$sha" "$objects" "$fmt" \
       || die "could not write $sha's tree for the scanner. git refuses to write a path it will not check out, such as one it reads as .git on this filesystem, and that is the likely reason. Nothing was scanned."
-    while IFS= read -r i; do fix+=("$i"); done < <(scan_push_mismatches "$tree")
+    for i in $(scan_push_mismatches "$tree"); do fix+=("$i"); done
     for i in "${!fix[@]}"; do
         scan_push_blob "$tree" "${paths[${fix[$i]}]}" "${oids[${fix[$i]}]}"
     done
-    while IFS= read -r i; do bad+=("${paths[$i]}"); done < <(scan_push_mismatches "$tree")
+    for i in $(scan_push_mismatches "$tree"); do bad+=("${paths[$i]}"); done
     if [ "${#bad[@]}" -gt 0 ]; then
         err "$sha holds paths this filesystem cannot keep apart, such as two that differ only in case, so not all of them can be scanned. Refused rather than scanned in part:"
         for p in "${bad[@]}"; do err "  $p"; done
@@ -2175,7 +2176,7 @@ scan_push() {   # scan_push <remote> <commit>
         while IFS= read -r h; do
             [ "$h" = "blob ${loids[$i]}" ] || scan_push_gone "${look[$i]}" "${loids[$i]}"
             i=$((i+1))
-        done < <(for p in "${look[@]}"; do printf '%s:%s\n' "$sha" "$p"; done | git cat-file --batch-check='%(objecttype) %(objectname)' 2>/dev/null)
+        done <<< "$(for p in "${look[@]}"; do printf '%s:%s\n' "$sha" "$p"; done | git cat-file --batch-check='%(objecttype) %(objectname)' 2>/dev/null)"
         while [ "$i" -lt "${#look[@]}" ]; do
             scan_push_gone "${look[$i]}" "${loids[$i]}"
             i=$((i+1))
@@ -2277,7 +2278,7 @@ leak_push() {
         # A tag is checked and then peeled, and so is a tag of a tag.
         while [ "$type" = tag ] && [ "$steps" -lt 20 ]; do
             tagids+=("$id")
-            read -r _ next < <(git cat-file tag "$id" 2>/dev/null)
+            read -r _ next <<< "$(git cat-file tag "$id" 2>/dev/null)"
             id="$(git rev-parse --verify --quiet "${next:-x}^{object}" 2>/dev/null)"
             type=""
             [ -z "$id" ] || type="$(git cat-file -t "$id" 2>/dev/null)"
@@ -2614,10 +2615,10 @@ scan_push_mismatches() {
     done
     [ "${#hidx[@]}" -gt 0 ] || return 0
     n=0
-    while IFS= read -r h; do
+    for h in $(for i in "${hidx[@]}"; do printf '%s/%s\n' "$dir" "${paths[$i]}"; done | git hash-object --no-filters --stdin-paths 2>/dev/null); do
         [ "$h" = "${oids[${hidx[$n]}]}" ] || printf '%s\n' "${hidx[$n]}"
         n=$((n+1))
-    done < <(for i in "${hidx[@]}"; do printf '%s/%s\n' "$dir" "${paths[$i]}"; done | git hash-object --no-filters --stdin-paths 2>/dev/null)
+    done
     while [ "$n" -lt "${#hidx[@]}" ]; do
         printf '%s\n' "${hidx[$n]}"
         n=$((n+1))
@@ -3693,8 +3694,9 @@ plan_report() {
     # tree reports the same; --full-name makes it one `git show <commit>:<path>` takes. Every path
     # is literal, never a pattern (d/p[1].md is not d/p1.md), and -z hands it back unquoted, so a
     # name with non-ASCII characters is exact.
-    rel=""
-    IFS= read -r -d '' rel < <(git --literal-pathspecs -C "$dir" ls-files -z --full-name -- "$base" 2>/dev/null) || true
+    # The dot keeps a newline that ends the name, which "$( )" would drop.
+    rel="$(git --literal-pathspecs -C "$dir" ls-files -z --full-name -- "$base" 2>/dev/null | { IFS= read -r -d '' rel; printf '%s.' "$rel"; })"
+    rel="${rel%.}"
     list=""
     [ -z "$rel" ] || [ -z "$top" ] || list="$(git --literal-pathspecs -C "$top" rev-list --full-history --topo-order --reverse HEAD -- "$rel" 2>/dev/null)"
     if [ -z "$list" ]; then

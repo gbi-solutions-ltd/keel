@@ -298,9 +298,15 @@ under review.
 **Reads:** existing records for the project's decisions (intake), the starter and the opted-in
 modules in `lib/mockup-engine/templates/`.
 **Writes:** a plain HTML mockup that is framework shaped, its `mockup.config.json`,
-`docs/behaviours.json`, and the sign-off record that freezes it by hash.
-**Does:** asks the intake's questions before the first screen, builds to the conventions, runs
-the engine's checks (inventory, quality, spill, behaviours, a pinned baseline), and signs off.
+`docs/behaviours.json`, the direction previews in `previews/`, the brief with its Direction
+section, and the sign-off record that freezes it by hash. Outside the project it writes one file
+only: this machine's history of chosen directions, `~/.local/state/keel/mockup-directions.jsonl`,
+one line each with no names.
+**Does:** asks the intake's questions before the first screen, the last of them the direction (how
+regions, figures, tables, the page header and navigation are built), settled on previews of the
+client's main screen: three to pick from for an open brand, one proposal for a fixed one. Builds to
+the conventions, handing every build and fix agent the direction verbatim, runs the engine's checks
+(inventory, quality, spill, behaviours, a pinned baseline), and signs off.
 
 ### `convert-mockup`
 

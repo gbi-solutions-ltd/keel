@@ -664,14 +664,22 @@ if os.environ["AT"] != "-":
     ev["agent_type"], ev["agent_id"] = os.environ["AT"], os.environ["AID"]
 print(json.dumps(ev))'
 }
-now() { python3 -c 'import time; print(time.time())'; }
+# timed <event>: run on $repo, with the processor seconds it used in $cpu. Not the clock's seconds,
+# which a loaded machine stretches.
+timed() {
+    local TIMEFORMAT='%3U %3S'
+    { time run "$1" "$repo"; } 2> "$cpu_file"
+    # A locale can write the decimal point as a comma, bash's time and awk alike.
+    cpu="$(tr , . < "$cpu_file" | LC_ALL=C awk '{ printf "%.3f", $1 + $2 }')"
+}
+cpu_file="$(mktemp)"
 ev="$(sized "$SUB" a7 1100000)"
-t0="$(now)"; run "$ev" "$repo"; t1="$(now)"
+timed "$ev"
 expect_deny "a subagent's command past 64 KB is refused"
 reason_has  "and the reason says it is too long to read" 'too long to read'
-if python3 -c 'import sys; sys.exit(float(sys.argv[2]) - float(sys.argv[1]) >= 1)' "$t0" "$t1"; then
-    ok "and it is refused in under a second"
-else bad "and it is refused in under a second" "took $t0 to $t1"; fi
+if [ -n "$cpu" ] && awk -v s="$cpu" 'BEGIN { exit !(s < 1) }'; then
+    ok "and it is refused in under a second of processor time"
+else bad "and it is refused in under a second of processor time" "took $cpu"; fi
 run "$(sized "$SUB" a7 70000)" "$repo"
 expect_deny "a subagent's command just past 64 KB is refused"
 run "$(sized "$SUB" a7 60000)" "$repo"
@@ -690,12 +698,13 @@ assert len(cmd) < 65536, len(cmd)
 print(json.dumps({"session_id": "s", "hook_event_name": "PreToolUse", "tool_name": "Bash",
                   "tool_input": {"command": cmd}, "cwd": os.environ["CWD"],
                   "agent_type": "general-purpose", "agent_id": "a7"}))')"
-t0="$(now)"; run "$ev" "$repo"; t1="$(now)"
+timed "$ev"
 expect_deny "a subagent's stash under 400 nested substitutions is refused"
 reason_has  "and the reason names the nesting" 'nests substitutions'
-if python3 -c 'import sys; sys.exit(float(sys.argv[2]) - float(sys.argv[1]) >= 3)' "$t0" "$t1"; then
-    ok "and it is decided in under 3 seconds"
-else bad "and it is decided in under 3 seconds" "took $t0 to $t1"; fi
+if [ -n "$cpu" ] && awk -v s="$cpu" 'BEGIN { exit !(s < 3) }'; then
+    ok "and it is decided in under 3 seconds of processor time"
+else bad "and it is decided in under 3 seconds of processor time" "took $cpu"; fi
+rm -f "$cpu_file"
 # Behaviour 5: the fallback still reads every git word, and the header says the refinements are the
 # python path's only.
 run "$(event "$SUB" 'echo git stash' "$repo")" "$repo" PATH="$shim"

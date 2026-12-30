@@ -594,6 +594,9 @@ real_git="$(command -v git)"
 mkdir -p "$tmp/shim"
 printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "$tmp/shim/calls" "$real_git" > "$tmp/shim/git"
 chmod +x "$tmp/shim/git"
+# Warmed before the hook runs it: macOS checks a new executable on its first run, and under load
+# those checks queue for longer than the 5 seconds the hook gives git.
+"$tmp/shim/git" --version >/dev/null
 { row_user "go"; row_cmd "ls"; } > "$tmp/noedit.jsonl"
 : > "$tmp/shim/calls"
 out="$(PATH="$tmp/shim:$PATH" send "$mr" "$tmp/noedit.jsonl" Stop)"; rc=$?
@@ -641,18 +644,18 @@ fi
 # Telling a bare token from a quoted one is linear in the command. A fixed time limit fails a
 # correct hook on a slow runner and passes a quadratic one on a fast machine, so the case times a
 # heredoc of N lines and one of 4N and asserts on how the time grows: linear gives at most 4,
-# quadratic at most 16 (fixed costs pull both lower, about 13 measured), and 8 sits between.
+# quadratic at most 16 (fixed costs pull both lower, about 13 measured), and 8 sits between. The time
+# is the processor time the hook used, not the clock's, which a busy machine stretches in one run and
+# not the other.
 # Each row is written by python, since one argument that size is over Linux's per-argument limit.
-heredoc_run() {   # heredoc_run <lines> <transcript>; prints the seconds, the output goes to <transcript>.out
+heredoc_run() {   # heredoc_run <lines> <transcript>; prints the CPU seconds, the output goes to <transcript>.out
     { row_user "go"; row_edit "$begins/lib/foo.sh" ""; } > "$2"
     python3 -c 'import json,sys
 cmd = "cat > f <<'"'"'EOF'"'"'\n" + "a line\n" * int(sys.argv[1]) + "EOF\n; tests/x.sh"
 print(json.dumps({"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Bash","input":{"command":cmd}}]}}))' "$1" >> "$2"
-    local t0 t1
-    t0="$(python3 -c 'import time; print(time.time())')"
-    send "$begins" "$2" Stop > "$2.out"
-    t1="$(python3 -c 'import time; print(time.time())')"
-    python3 -c 'import sys; print("%.3f" % (float(sys.argv[2]) - float(sys.argv[1])))' "$t0" "$t1"
+    local TIMEFORMAT='%3U %3S'
+    # A locale can write the decimal point as a comma, bash's time and awk alike.
+    { time send "$begins" "$2" Stop > "$2.out"; } 2>&1 | tr , . | LC_ALL=C awk '{ printf "%.3f\n", $1 + $2 }'
 }
 small="$(heredoc_run 40000 "$begins/big1.jsonl")"
 expect "a 280 KB heredoc followed by a run is judged a run" quiet "$(cat "$begins/big1.jsonl.out")"

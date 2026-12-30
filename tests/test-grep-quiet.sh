@@ -531,5 +531,29 @@ expect "keel_tmpdir stores a directory in the variable it names" "$out13" "dir"
 # 13.3 The tree: every test file, as it stands, checks every call.
 expect "mktemp rule: no test file uses a ${MK_D} result unchecked" "$(res mk_tree "$ROOT")" "rc=0"
 
+# 14. No shipped script reads a process substitution. Nothing waits for its child, which can exit
+#     while a later printf is asleep writing to a pipe. bash 3.2, the bash macOS ships, does not
+#     restart that write: it prints "write error: Interrupted system call" and the line is lost, a
+#     doctor finding or a path the push guard had to scan. Read "$(command)" through a here-string,
+#     which waits for the command, or a file where the list is NUL-separated.
+ps_rule() { grep -nE '(^|[^[:alnum:]_($])[<>]\(' "$1" | grep -vE '^[0-9]+:[[:space:]]*#' | sed -E 's/^([0-9]+):.*/\1/' | tr '\n' ' '; }
+# shellcheck disable=SC2016  # fixture lines, not expansions
+expect "process substitution rule: a loop that reads one is found, a comment is not" \
+  "$(ps_rule "$(fx ps.sh '# done < <(x)' 'while read -r l; do :; done < <(x)' 'cat > >(y)' 'done <<< "$(x)"' 'diff <(x) y')")" "2 3 5 "
+ps_found=""; ps_read=""
+while IFS= read -r f; do
+  f="$ROOT/$f"
+  [ -f "$f" ] || continue
+  # review-guard is Python inside a shell file, and names the syntax to refuse it.
+  case "$f" in *.json | */review-guard) continue ;; esac
+  ps_read="$ps_read ${f#"$ROOT"/}"
+  ps_lines="$(ps_rule "$f")"
+  [ -z "$ps_lines" ] || ps_found="$ps_found${f#"$ROOT"/}:$ps_lines"
+done <<< "$(cd "$ROOT" && git ls-files --cached --others --exclude-standard -- bin hooks 'lib/*.sh' \
+  tests/supply-chain-scan.sh tests/no-internal-leaks.sh)"
+expect "process substitution rule: no shipped script reads one" "$ps_found" ""
+case "$ps_read" in *lib/harness/claude.sh*lib/mockup-engine/scripts/gate-sharded.sh*) ps_nested=yes ;; *) ps_nested="read:$ps_read" ;; esac
+expect "process substitution rule: scripts in nested folders under lib/ are read" "$ps_nested" "yes"
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

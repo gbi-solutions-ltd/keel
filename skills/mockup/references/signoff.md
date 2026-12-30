@@ -38,6 +38,14 @@ component maps for a design framework ([design-frameworks.md](design-frameworks.
    right for a menu or a role table, wrong for API data.
 5. The person who signs off has seen every screen, state, role and viewport in the config. Say so
    in the note when they saw a subset in a round.
+6. Every symbolic link in the mockup leads to something inside it: copy in what one that leads out
+   leads to, and remove one that leads nowhere, such as an editor's lock file. A frozen link would
+   hand a file from elsewhere to whoever gets the copy. A link that stays inside is fine, and is
+   frozen as the file it leads to. Every folder is looked through, `.git` and `node_modules` too,
+   and every other command given the mockup refuses such a link as well (exit 2).
+7. With previews, delete each declined one, `previews/<recipe>/` for each recipe in
+   `project.direction.declined`, before `signoff.mjs`. The chosen preview stays, and neither the
+   checks nor the freeze read it.
 
 Then:
 
@@ -46,11 +54,11 @@ node scripts/signoff.mjs <mockup> --by "<who signed off>" --docs <docs_root>/moc
   [--date YYYY-MM-DD] [--note "<what this round covered>"] [--freeze <dir>]
 ```
 
-It refuses (exit 1), writing nothing, while the config lists no screen or any of 2 to
-4 is open, and prints each reason; a `--date` that is not a real calendar date exits 2. On success it
-appends round 1, prints the screens and files frozen, and warns about unmapped fixtures. Run again
-on an unchanged mockup, it records no round ("unchanged since round N; no new round") but still
-writes `--docs` and makes the `--freeze` copy.
+It refuses (exit 1), writing nothing, while the config lists no screen, any of 2 to 4 is open or a
+link breaks 6, and prints each reason; a `--date` that is not a real calendar
+date exits 2. On success it appends round 1, prints the screens and files frozen, and warns about
+unmapped fixtures. Run again on an unchanged mockup, it records no round ("unchanged since round N;
+no new round") but still writes `--docs` and makes the `--freeze` copy.
 
 ## A mockup signed off before this record existed
 
@@ -74,15 +82,22 @@ A port already finished does not need it: the gate guards the next Convert, not 
   unchanged, and `not ready: signoff: <problem>` otherwise, naming the files; a config that lists no
   screen is never signed off. Dotfiles are frozen
   too (never `.git`, `.DS_Store`, `.tools`, `.mockup-engine`, `node_modules`); a round recorded
-  before this (no `manifestVersion`) is verified under the old rule, which skipped them. The gate
-  never reads markdown, only the record.
+  before this (no `manifestVersion`) is verified under the old rule, which skipped them. The
+  mockup's top-level `previews/` is never frozen from manifest version 3, so keeping the chosen
+  preview or deleting the declined ones changes nothing signed off; a round recorded under version
+  1 or 2 is verified under its own rule, which hashed `previews/`. The gate never reads markdown,
+  only the record.
 - **The config is frozen by its design part only**: screens (without app-side overrides such as
-  `appName`), roles, viewports, modules, checklist, pins, zone, locale and the tier 1 answers,
-  compared key by key. Answering a deferred tier 2 question at Convert, or tuning `diff`,
-  `quality`, `spill` or `domOracle` during the port, is not a design change and needs no round.
+  `appName`), roles, viewports, modules, checklist, pins, zone, locale, the tier 1 answers and
+  `project.direction`, compared key by key, so a change to the direction after sign-off shows as
+  `mockup.config.json project.direction` and is a new round. Answering a deferred tier 2 question
+  at Convert, or tuning `diff`, `quality`, `spill` or `domOracle` during the port, is not a design
+  change and needs no round.
 - **A change after sign-off is a new round**, never an edit of the record: change the mockup, run
   the checks, have the change approved, run `signoff.mjs` again. The round lists what changed. A
-  tier 1 answer that changes is also a change log row in the brief.
+  tier 1 answer that changes is also a change log row in the brief. A changed `project.direction`
+  is also a change log row, and the brief's `## Direction` section is quoted again from it before
+  any agent builds the next round.
 - **A contract change is its own kind**: when the backend amends the agreed contract, the gate says
   "contract changed", not "mockup changed". Agree it, check the fixtures still validate, sign it off
   as the next round with a note.

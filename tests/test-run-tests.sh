@@ -60,15 +60,22 @@ else bad "longest-first: the durations file holds a total line" "$(cat "$d/durat
 if printf '%s\n' "$out" | grep -q '^== lint'; then bad "KEEL_TEST_FILES: no lint job runs" "$out"
 else ok "KEEL_TEST_FILES: no lint job runs"; fi
 
-# 3. The job count. Each stub adds an entry to a shared directory, records how many it sees, holds
-#    for a second and removes its entry, so the largest count recorded is the most that ran at once.
-# peak <jobs>: the largest count any of four such stubs records under KEEL_TEST_JOBS=<jobs>, then
-# the runner's exit code and anything it said about an integer.
+# 3. The job count. Each stub adds an entry to a shared directory, waits until it sees <want>
+#    entries, records how many it sees, holds for a second and removes its entry, so the largest
+#    count recorded is the most that ran at once. It waits for the second stub rather than for a
+#    fixed time, since a loaded machine can start two jobs over a second apart; it stops waiting
+#    once any stub has recorded <want>, or after 60 seconds, when they never overlap.
+# peak <jobs> <want>: the largest count any of four such stubs records under KEEL_TEST_JOBS=<jobs>,
+# then the runner's exit code and anything it said about an integer.
 peak() {
   local w="$TMP/jobs-$1" s files="" body
   mkdir -p "$w/live"
   for s in 1 2 3 4; do
-    body="touch '$w/live/$s'; ls '$w/live' | wc -l | tr -d ' ' >> '$w/counts'"
+    body="touch '$w/live/$s'; n=0; seen() { ls '$w/live' | wc -l | tr -d ' '; }
+until [ \"\$(seen)\" -ge $2 ] || grep -qx $2 '$w/counts' 2>/dev/null || [ \$n -ge 600 ]; do
+  sleep 0.1; n=\$((n+1))
+done
+seen >> '$w/counts'"
     stub "$w/s$s.sh" "$body; sleep 1; rm -f '$w/live/$s'"
     files="$files $w/s$s.sh"
   done
@@ -77,9 +84,9 @@ peak() {
     tests/run-tests.sh > "$w/out" 2>&1 || rc=$?
   printf '%s rc=%s %s\n' "$(sort -n "$w/counts" | tail -1)" "$rc" "$(grep -c 'integer' "$w/out")"
 }
-expect "job count: KEEL_TEST_JOBS=2 runs exactly 2 at once" "$(peak 2)" "2 rc=0 0"
-expect "job count: KEEL_TEST_JOBS=1 runs 1 at once" "$(peak 1)" "1 rc=0 0"
-got=$(peak abc)
+expect "job count: KEEL_TEST_JOBS=2 runs exactly 2 at once" "$(peak 2 2)" "2 rc=0 0"
+expect "job count: KEEL_TEST_JOBS=1 runs 1 at once" "$(peak 1 1)" "1 rc=0 0"
+got=$(peak abc 1)
 expect "job count: KEEL_TEST_JOBS=abc falls back to the CPU rule without error" "${got#* }" "rc=0 0"
 
 # 4. The slow-run warning: over twice the recorded total says so, no recorded total says nothing.

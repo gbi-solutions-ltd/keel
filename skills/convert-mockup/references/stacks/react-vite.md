@@ -166,8 +166,9 @@ and `src/locales/index.ts` with `LOCALES`, `DEFAULT_LOCALE` and `messages`. The 
   (React escapes). The mockup's `{name}` placeholders become i18next's `{{name}}` in the import.
 - **Sets `<html lang dir>`** from the active locale on start and on every change, as mk.js does.
 - **Formats through the active locale**: `lib/format.ts` takes the locale i18next reports, so dates,
-  numbers and money change with it, as `MK.format` does. Test it against `MK.format` itself, loaded
-  in a vm, and every key at counts 0, 1, 2 and 5 against `MK.t`: that is what proves the strings
+  numbers and money change with it, as `MK.format` does. Test it against what `MK.format`
+  itself answers in the browser, and every key at counts 0, 1, 2 and 5 against `MK.t`: that is what
+  proves the strings
   ([the test, and its gotchas](react-vite-patterns.md#format-helpers-against-the-mockup-runtime)).
 - **Honours `?locale=<code>` and `?locale=pseudo` where mocks run** (dev and the mocked build), never
   in production. Pseudo is built at start as a resource set: each message of the default locale

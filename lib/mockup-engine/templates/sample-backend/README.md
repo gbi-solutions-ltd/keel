@@ -13,7 +13,7 @@ catcher, for the production bar's staging run. How to write, run and read it: th
   set `name`, and add a dependency only pinned, with the lockfile. `.gitignore` keeps out
   `node_modules/`, `.env` and `.env.api`.
 - `backend.config.mjs` and `.env.example` ship as skeletons to fill. `migrations/` (the app's
-  tables), `handlers.mjs`, `seed/` (`fixtures.js`, a byte copy of the mockup's, and `source.json`
+  tables), `handlers.mjs`, `seed/` (`fixtures.json`, the mockup's fixtures as data, and `source.json`
   naming where from), `api/openapi.yaml` and the rest of `test/` are not shipped: the app writes
   them, the tables and the handlers from the contract's descriptions, never from the app's mock
   handlers.

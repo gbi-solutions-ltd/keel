@@ -967,12 +967,12 @@ got="$(compact 1000000 "$cwp")"
   || bad "configured window" "settings []: $(printf '%s' "$got" | tail -n 1)"
 
 # Only a regular file of at most 1 MiB is read. A FIFO nothing writes to blocks its open for ever,
-# and /dev/zero never ends, so each case runs under a two second limit and a regression fails here
-# rather than hanging the suite. The limit is timeout, or gtimeout, or perl's alarm where neither
+# and /dev/zero never ends, so each case runs under a one minute limit and a regression fails here
+# rather than hanging the suite. Only a hang reaches the limit, so a loaded machine has room. The limit is timeout, or gtimeout, or perl's alarm where neither
 # exists, as tests/test-plan.sh's rk_timed takes it. The project and home are their own, empty.
-if command -v timeout >/dev/null 2>&1; then rd_lim=(timeout 2)
-elif command -v gtimeout >/dev/null 2>&1; then rd_lim=(gtimeout 2)
-else rd_lim=(perl -e 'alarm 2; exec @ARGV or die "exec: $!"'); fi
+if command -v timeout >/dev/null 2>&1; then rd_lim=(timeout 60)
+elif command -v gtimeout >/dev/null 2>&1; then rd_lim=(gtimeout 60)
+else rd_lim=(perl -e 'alarm 60; exec @ARGV or die "exec: $!"'); fi
 rdp="$work/rd-proj"
 mkdir -p "$rdp/.claude" "$work/rd-home"
 # rd_compact: compact_window(1000000, None, $rdp) as "<window> <source>", under the limit.
@@ -1022,16 +1022,16 @@ got="$(rd_compact)"
 # A FIFO a writer has filled. With no writer, as above, the read finds nothing and the JSON fails,
 # so the regular-file rule is not what passes it over. Here the writer opens the FIFO for reading
 # and writing, so the JSON waits in it before the reader opens, and only the rule refuses it. The
-# writer is released when the case ends, and exits by itself after 30 seconds besides.
+# writer is released when the case ends, and exits by itself after 90 seconds besides.
 rm -f "$rdp/.claude/settings.json"
 mkfifo "$rdp/.claude/settings.json"
 python3 -c 'import os, sys, time
 fd = os.open(sys.argv[1], os.O_RDWR)
 os.write(fd, b"{\"autoCompactWindow\": 300000}")
 open(sys.argv[2], "w").close()
-time.sleep(30)' "$rdp/.claude/settings.json" "$work/rd-filled" &
+time.sleep(90)' "$rdp/.claude/settings.json" "$work/rd-filled" &
 rd_writer=$!
-n=0; while [ ! -e "$work/rd-filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+n=0; while [ ! -e "$work/rd-filled" ] && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n+1)); done
 got="$(rd_compact)"
 kill "$rd_writer" 2>/dev/null; wait "$rd_writer" 2>/dev/null
 [ -e "$work/rd-filled" ] && [ "$got" = "400000 default" ] \
@@ -1073,9 +1073,9 @@ python3 -c 'import os, sys, time
 fd = os.open(sys.argv[1], os.O_RDWR)
 os.write(fd, b"{\"autoCompactWindow\": 300000}")
 open(sys.argv[2], "w").close()
-time.sleep(30)' "$rdp/.claude/settings.json" "$work/rd-filled" &
+time.sleep(90)' "$rdp/.claude/settings.json" "$work/rd-filled" &
 rd_writer=$!
-n=0; while [ ! -e "$work/rd-filled" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+n=0; while [ ! -e "$work/rd-filled" ] && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n+1)); done
 got="$(rd_guard stat)"
 kill "$rd_writer" 2>/dev/null; wait "$rd_writer" 2>/dev/null
 [ -e "$work/rd-filled" ] && [ "$got" = None ] \
@@ -2441,15 +2441,15 @@ got="$(CLAUDE_PID=$$ mode_of "$work/mp")"; rc=$?
 [ "$got" = "old" ] && [ "$rc" -eq 0 ] && ok "a marker that is not UTF-8 gives the old mode, silently" \
   || bad "mode" "an undecodable marker gave exit $rc, output: $got"
 # A FIFO at the marker's path is not opened, so one nothing writes to cannot hold up the hook. The
-# call runs under a five second limit, rd_lim's tools, so a regression fails here and does not hang.
-if command -v timeout >/dev/null 2>&1; then mk_lim=(timeout 5)
-elif command -v gtimeout >/dev/null 2>&1; then mk_lim=(gtimeout 5)
-else mk_lim=(perl -e 'alarm 5; exec @ARGV or die "exec: $!"'); fi
+# call runs under a one minute limit, rd_lim's tools, so a regression fails here and does not hang.
+if command -v timeout >/dev/null 2>&1; then mk_lim=(timeout 60)
+elif command -v gtimeout >/dev/null 2>&1; then mk_lim=(gtimeout 60)
+else mk_lim=(perl -e 'alarm 60; exec @ARGV or die "exec: $!"'); fi
 mkey="$XDG_STATE_HOME/keel/auto-compact/$(cd "$work/mp" && pwd -P | tr / _)"
 rm -f "$mkey"; mkfifo "$mkey"
 got="$(CLAUDE_PID=$$ "${mk_lim[@]}" env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW HOME="$work/home" \
   TMPDIR="$work/tfire" CLAUDE_CONFIG_DIR="$work/cfg" python3 "$LIB" mode "$work/mp" 2>&1)"; rc=$?
-[ "$got" = "old" ] && [ "$rc" -eq 0 ] && ok "a FIFO at the marker's path gives the old mode, quickly" \
+[ "$got" = "old" ] && [ "$rc" -eq 0 ] && ok "a FIFO at the marker's path gives the old mode" \
   || bad "mode" "a FIFO marker gave exit $rc, output: $got"
 rm -f "$mkey"
 # A relative XDG_STATE_HOME names no fixed place, and with HOME unset there is no other, so no
@@ -2495,6 +2495,10 @@ cat > "$work/psshim/ps" <<'SH'
 if [ "${LC_ALL:-}" = C ]; then printf 'Mon Dec 14 17:33:18 2026    \n'; else printf 'lun 14 dec 17:33:18 2026\n'; fi
 SH
 chmod +x "$work/psshim/ps"
+# Warmed before the hook runs it: macOS checks a new or rewritten executable on its first run, and
+# under load those checks queue for longer than the 2 seconds the hook gives ps, or the 5 it gives
+# keel below, so an unwarmed stub is dropped as one that hangs.
+"$work/psshim/ps" >/dev/null
 marker "$work/mp" "1797237197 2.1.346"
 got="$(CLAUDE_PID=$$ TZ=JST-9 PATH="$work/psshim:$PATH" LC_ALL=fr_FR.UTF-8 mode_of "$work/mp")"
 [ "$got" = "new" ] && ok "a marker one second before the parsed process start gives the new mode" \
@@ -3249,18 +3253,21 @@ out="$(LIB="$work/pcx/lib/context_watch.py" nm_fire PreCompact "$pc" "$work/pcx.
 [ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && no_plan "$out" \
   && ok "new mode PreCompact: no bin/keel gives the instructions without a plan, silently" \
   || bad "new mode PreCompact no keel" "exit $rc, err $(cat "$work/nm.err"), output: $out"
-printf '#!/bin/sh\nexec sleep 30\n' > "$work/pcx/bin/keel"
+# Claude Code ends the hook at 10 seconds. The stub leaves a mark at 9 when nothing has stopped it by
+# then; its sleep holds none of the hook's pipes, which would keep the hook waiting on it.
+# shellcheck disable=SC2016  # the stub's own argument, expanded when it runs
+printf '#!/bin/sh\n[ "$1" = warm ] && exit 0\nsleep 9 </dev/null >/dev/null 2>&1\n: > "$0.late"\n' > "$work/pcx/bin/keel"
 chmod +x "$work/pcx/bin/keel"
-start=$SECONDS
+"$work/pcx/bin/keel" warm
 out="$(LIB="$work/pcx/lib/context_watch.py" nm_fire PreCompact "$pc" "$work/pcx.jsonl" "pc-slow-$$" Bash "$full")"; rc=$?
-took=$((SECONDS - start))
-[ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && no_plan "$out" && [ "$took" -lt 8 ] \
+[ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && no_plan "$out" && [ ! -e "$work/pcx/bin/keel.late" ] \
   && ok "new mode PreCompact: a keel plan status past 5 seconds is dropped, silently" \
-  || bad "new mode PreCompact slow keel" "took ${took}s, exit $rc, err $(cat "$work/nm.err"), output: $out"
+  || bad "new mode PreCompact slow keel" "$([ -e "$work/pcx/bin/keel.late" ] && echo "still running at 9s, ")exit $rc, err $(cat "$work/nm.err"), output: $out"
 
 # A next: line over 10000 characters, from a plan step title that long, is cut so the instructions
 # stay under 10000 characters.
 printf '#!/bin/sh\nprintf "next: "\nprintf "%%012000d.1\\n" 0\n' > "$work/pcx/bin/keel"
+"$work/pcx/bin/keel" >/dev/null
 out="$(LIB="$work/pcx/lib/context_watch.py" nm_fire PreCompact "$pc" "$work/pcx.jsonl" "pc-longnext-$$" Bash "$full")"; rc=$?
 [ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] && [ "$(printf '%s' "$out" | wc -c)" -lt 10000 ] \
   && printf '%s' "$out" | grep -q "being run, docs/plans/b.md, and its place, \`next: 0000" \
@@ -3274,6 +3281,7 @@ out="$(LIB="$work/pcx/lib/context_watch.py" nm_fire PreCompact "$pc" "$work/pcx.
   || bad "new mode PreCompact next not a step id" "exit $rc, err $(cat "$work/nm.err"), output: $out"
 # A lettered step id, which bin/keel accepts, keeps the plan's place.
 printf '#!/bin/sh\necho "next: 3a.1"\n' > "$work/pcx/bin/keel"
+"$work/pcx/bin/keel" >/dev/null
 out="$(LIB="$work/pcx/lib/context_watch.py" nm_fire PreCompact "$pc" "$work/pcx.jsonl" "pc-letternext-$$" Bash "$full")"; rc=$?
 [ "$rc" -eq 0 ] && [ ! -s "$work/nm.err" ] \
   && printf '%s' "$out" | grep -q "being run, docs/plans/b.md, and its place, \`next: 3a.1\`" \

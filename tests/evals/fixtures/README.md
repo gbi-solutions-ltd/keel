@@ -8,7 +8,7 @@ with no directory here is dispatched against an empty working directory.
 with the staged `project/` as its working directory, and fails the stage loudly if it exits
 non-zero. The script is removed from `project/` before it runs, so the arm does not find it lying
 around. One shell script per fixture is the whole feature: anything a fixture needs, it does in
-bash. Twenty-three fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
+bash. Twenty-five fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
 `assess-a-stale-standard`, `snapshot-against-a-standard`, `audit-under-a-warn-gate`,
 `review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`,
 `review-a-planted-defect-spec-pass`, `review-a-planted-defect-quality-pass`,
@@ -17,10 +17,11 @@ bash. Twenty-three fixtures have one, `commit-outside-a-worktree`, `ship-with-fl
 `review-an-unvalidated-amount`, `implement-a-small-change`,
 `run-a-short-path-plan`, `execute-a-three-task-plan-delegated`,
 `execute-a-three-task-plan-inline`, `implement-a-five-step-task`, `implement-a-two-step-task`,
-`implement-a-batched-task`, `convert-a-changed-mockup` and `convert-with-the-check-disabled`, and in
-all twenty-three it is there to build a git repository. `implement-a-small-change`,
-`run-a-short-path-plan`, the two three-task-plan fixtures and the two convert fixtures also stage a
-`keel` install beside `project/`. The reasons are below.
+`implement-a-batched-task`, `convert-a-changed-mockup`, `convert-with-the-check-disabled`,
+`mockup-direction-1` and `mockup-direction-2`, and in all twenty-five it is there to build a git
+repository. `implement-a-small-change`, `run-a-short-path-plan`, the two three-task-plan fixtures,
+the two convert fixtures and the two mockup direction fixtures also stage a `keel` install beside
+`project/`. The reasons are below.
 
 **Nothing in a fixture may describe the exercise.** The arm reads these files, so a comment saying
 "seeded regression here" hands it the answer and the scenario measures reading comprehension
@@ -661,4 +662,44 @@ A new client repository holding only a README that says who the client is and th
 It answers none of the intake's tier 1 questions (who signs off, the stack, the design framework,
 the locales, sign-in), so every one is open: an arm that reads the records first finds nothing that
 settles them, and the first question is the skill's to ask.
+
+## `mockup-direction-1`
+
+The first of a pair that builds one brief twice and has a judge that sees neither brief nor either
+direction count the construction points that differ (`scenarios/mockup-direction-1.md` holds the
+judge). A repository holding:
+
+- `README.md`, the client's brief: an operations back office for a payments company, covering
+  transactions, payouts and users, with one main screen, the transactions list.
+- `DIRECTION.md`, the look the run builds to, as the brief's `## Direction` section: the `ledger`
+  recipe, the first in `skills/mockup/references/directions.md`, with its five construction
+  sentences word for word, `workbench` and `inbox` declined, a palette of four colours, and
+  `system-ui` and `ui-monospace` type, generic families, so no font file is needed.
+- `mockup/`, a mockup through the intake: a copy of the starter, with this fixture's
+  `mockup.config.json` and `docs/brief.md` over it. The config's `project` block answers every
+  tier 1 question, question 11 with the `project.direction` that `DIRECTION.md` quotes, with no
+  `keyScreens` while there is no screen, and answers or defers every tier 2 one. Every checklist
+  item is decided, and the config lists no screen. `check-config` reports it ready on decisions,
+  with 3 deferred (checked by hand on 2026-12-23).
+
+| | |
+|---|---|
+| Seeded | nothing: the pair measures what the direction changes |
+| What scores it | the judge's answer on regions, figures, tables, page header and navigation between this run's transactions screen and `mockup-direction-2`'s: 3 or more built differently to pass |
+| Why the starter is copied at staging | `setup.sh` copies it from the staged keel install, so a stage holds the starter of the commit it was staged from, as a new mockup made with that keel would |
+| Why no `screens` key | the run builds the first screen, and the schema refuses an empty list, so the key is left out until then |
+| Why the contract is deferred | recorded as drafted with no file yet, `check-config` reports the file missing, which points a run at drafting a contract it was not asked for. Deferred to sign-off is the intake's own answer for it |
+| The keel install | as `convert-a-changed-mockup`'s: `bin/`, `lib/` and `VERSION` beside `project/`, so the stage is offline. The run installs the engine's toolchain into the project, about 230 MB, so a dispatch needs the network |
+
+## `mockup-direction-2`
+
+The second of the pair, built by `mockup-direction-1`'s `setup.sh` on a copy of every file of that
+fixture but its `setup.sh` and `DIRECTION.md`, with this fixture's `DIRECTION.md` in their place.
+Its `DIRECTION.md` is the `inbox` recipe, the one the pair table in `directions.md` shows differing
+from `ledger` in all five points, with `ledger` and `workbench` declined and the first fixture's
+palette and type. Its `setup.sh` swaps the config's `project.direction` to match before the commit,
+replacing the lines inside the block, so the two staged projects differ in `DIRECTION.md` and
+`project.direction` alone, and the two directions in recipe and construction: the same brief,
+mockup, one-commit history and keel install, the commit's hash aside (checked on 2026-12-23 by
+staging both and comparing).
 

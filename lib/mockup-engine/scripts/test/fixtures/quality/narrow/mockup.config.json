@@ -1,0 +1,9 @@
+{
+  "name": "quality narrow fixture",
+  "viewports": [{ "name": "mobile", "width": 390, "height": 844 }, { "name": "desktop", "width": 1440, "height": 900 }],
+  "screens": [
+    { "name": "wide", "page": "wide.html", "route": "/wide" },
+    { "name": "clean", "page": "clean.html", "route": "/clean" },
+    { "name": "stuck", "page": "stuck.html", "route": "/stuck", "steps": [{ "click": { "role": "button", "name": "Absent" } }] }
+  ]
+}

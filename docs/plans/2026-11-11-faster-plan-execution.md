@@ -71,9 +71,11 @@ wrong, behaviours without examples, path comparison) and three to consider. All 
 - **Each implementer runs the whole suite twice.** `skills/tdd/SKILL.md:38-40`: the first unit's
   start record "costs one `verify.test`", and `skills/tdd/SKILL.md:84-86` ends the unit with
   `verify.test` when no `test_affected` is set. An implementer is a fresh `tdd` session, so both
-  happen per task. posta's suite is ~300 s, of which `api/v1test` is 244 s (session `07cd31ed`).
-- **The posta window is 200k for real.** Largest context in session `07cd31ed`: 162,732 tokens, on
-  `claude-opus-5-5`; posta's profile sets `gates.context_window` 200000, stop at the default 85%.
+  happen per task. The postal client's suite is ~300 s, of which `api/v1test` is 244 s (session
+  `07cd31ed`).
+- **The postal client's window is 200k for real.** Largest context in session `07cd31ed`: 162,732
+  tokens, on `claude-opus-5-5`; the postal client's profile sets `gates.context_window` 200000, stop
+  at the default 85%.
 - **Notifications are the coordinator's largest context item.** Session `07cd31ed`: 186,525
   characters in 42 task notifications, 62,385 in Bash results, 46,522 in dispatch prompts.
 - **The stop already lets a session go once the handoff is written.**
@@ -373,7 +375,7 @@ checked by a reader against the diff and by the greps in `Done when:`.
    still running, because the coordinator reads your stop as your report. Example: the rule appears
    in all three prompts, and `agents/keel-implementer.md` and `agents/keel-reviewer.md` each carry
    it as one bullet, with their rule counts corrected ("Five rules" at
-   `agents/keel-implementer.md:11` becomes "Six rules", "Four rules" at `agents/keel-reviewer.md:14`
+   `agents/keel-implementer.md:11` becomes "Six rules", "Four rules" at `agents/keel-reviewer.md:15`
    becomes "Five rules").
 2. "Running the loop" says the coordinator dispatches a review only on a report whose last line is
    the `git status --porcelain` paste; a notification that the agent is waiting on its own
@@ -508,7 +510,8 @@ by a reader and by the commands in `Done when:`.
    - Each implementer is handed the last checkpoint's record (its commit and the reds still on it)
      as its first start record, so it runs no `verify.test` for one, and its unit boundary is the
      task's `Done when:` and the lint command, plus `verify.test_affected` where the profile sets
-     it. Example: a posta task stops paying two ~300 s suite runs and pays its `Done when:` only.
+     it. Example: a postal client's task stops paying two ~300 s suite runs and pays its
+     `Done when:` only.
    - Order at a checkpoint task: its review passes, then the coordinator runs `verify.test` on the
      tree with that task staged, then ticks its last step with the note
      `rounds: <n>; routing: <profile>; loop: <light|full>; suite: pass` (or `suite: red <names>`
@@ -534,8 +537,8 @@ by a reader and by the commands in `Done when:`.
    new commit rather than a rejected attempt; and `done-guard` now counts a scoped test run (task
    1), so it no longer proves the suite ran. It names the measured gain (idea record, item 1).
    Example: the Consequences section contains `up to N tasks late` and `done-guard`.
-5. Alternatives considered: a Go `test_affected` recipe (rejected as the whole answer: posta's
-   `api/v1test` is in nearly every selection), and running the suite at the plan's end only
+5. Alternatives considered: a Go `test_affected` recipe (rejected as the whole answer: the postal
+   client's `api/v1test` is in nearly every selection), and running the suite at the plan's end only
    (rejected: a break found after ten tasks has ten candidates). Example: the section has two
    subsections, as ADR-0009's does.
 6. ADR-0006 and ADR-0009 change in their header tables only, each gaining an "Amended by" row

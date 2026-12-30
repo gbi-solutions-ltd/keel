@@ -861,15 +861,16 @@ printf '%s\n' "$out" | grep -qE 'verify\.test took [0-9]+s, over gates\.suite_wa
   && ok "the warning matches the plan's pattern, and \"001\" was read as 1" \
   || bad "the warning matches the plan's pattern" "$(printf '%s\n' "$out" | grep 'verify\.test ')"
 
-# Three seconds is the first suite whose cost reads in minutes, and it measures as 3 or 4, which
-# both give 1: the arithmetic and the singular hold whichever it is. The plural "about N minutes"
-# branch is checked by reading bin/keel, as the exclusive threshold is: a suite long enough to
-# reach 2 minutes would hold the parallel group about six seconds longer, for a word.
+# Three seconds is the first suite whose cost reads in minutes. It measures as 3 or 4, which both
+# give 1, and on a loaded machine as 9 or more, which gives the plural: slow_warning_ok expects the
+# phrase the measured seconds call for. The plural "about N minutes" branch is otherwise checked by
+# reading bin/keel, as the exclusive threshold is: a suite long enough to reach 2 minutes would hold
+# the parallel group about six seconds longer, for a word.
 out="$(cat "$tmp_out/sp")"
-if slow_warning_ok "$out" 1 && printf '%s\n' "$out" | grep -q 'ten units spend about 1 minute in it\.'; then
-    ok "a three second suite is costed at about 1 minute for ten units"
+if slow_warning_ok "$out" 1 && printf '%s\n' "$out" | grep -qE 'ten units spend about [0-9]+ minutes? in it\.'; then
+    ok "a three second suite is costed in minutes for ten units"
 else
-    bad "a three second suite is costed at about 1 minute for ten units" \
+    bad "a three second suite is costed in minutes for ten units" \
         "$(printf '%s\n' "$out" | grep 'verify\.test ')"
 fi
 

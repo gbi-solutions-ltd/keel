@@ -15,10 +15,10 @@ its own commit, each task records the docs search behind its `Files`, citations 
 survive the run, answered questions leave no dead options, and a spec review cannot fail correct
 code over a report the coordinator trimmed.
 **Stories:** none. Source: the 2026-11-16 review of four plans written under 0.28.0
-(sms-gateway `2026-11-13-catalog-and-accounts.md`, `2026-11-13-send-path.md`,
-`2026-11-16-idempotency-and-rate-limit.md`; posta-accounts-billing-api `2026-11-13-counter-sales.md`)
-against two written before it. Bernard directed on 2026-11-16: "yes and proceed as you would
-recommend", to items 1 to 6 as scoped below.
+(the SMS gateway client's `2026-11-13-catalog-and-accounts.md`, `2026-11-13-send-path.md`,
+`2026-11-16-idempotency-and-rate-limit.md`; the postal client's billing API
+`2026-11-13-counter-sales.md`) against two written before it. Bernard directed on 2026-11-16: "yes
+and proceed as you would recommend", to items 1 to 6 as scoped below.
 **ADRs:** ADR-0017 (suite checkpoints; task 1 amends it), ADR-0012 (a task carries two steps),
 ADR-0001 (skill body word ceiling: new detail goes in references), ADR-0011 (bodies hold
 instructions, references the rest).
@@ -212,8 +212,8 @@ plan at approval, unchanged), `docs/02-skill-catalog.md` (the approval question,
    alone as `docs(plans): <slug> <what>` before the next dispatch, with
    `git commit -m <msg> -- <plan>` when the task's paths are already staged, while ticks, tick
    notes and the follow-up list still ride with the task's commit. Example evidence the section
-   cites: in sms-gateway's catalog plan, coordinator `Files` additions landed inside feature commits
-   `30b7494` and `c5cb8d8`. Pinned by grep on `committed alone as` in both files.
+   cites: in the SMS gateway client's catalog plan, coordinator `Files` additions landed inside
+   feature commits `30b7494` and `c5cb8d8`. Pinned by grep on `committed alone as` in both files.
 3. `subagent-prompts.md`'s checkpoint rule that appends a fix task on an earlier task's red, and
    `delivery.md`'s "The run", where the person may add tasks from `review-code` or audit findings
    instead of the one fix pass, each point to the new section by name; the one fix pass itself is
@@ -390,9 +390,9 @@ touch, say so and leave it unstaged.
    trimmed porcelain paste) is not a ground for DEVIATES; questions 5 and 6 are unchanged. Pinned
    by grep on `run \`git status --porcelain\` yourself`.
 2. The text under the spec prompt says the coordinator pastes the implementer's report whole, its
-   last line included, citing the evidence: sms-gateway catalog task 7 got a spec DEVIATES on
-   correct code because the coordinator's brief left out the porcelain line the report held.
-   Pinned by grep on `its last line included`.
+   last line included, citing the evidence: the SMS gateway client's catalog task 7 got a spec
+   DEVIATES on correct code because the coordinator's brief left out the porcelain line the report
+   held. Pinned by grep on `its last line included`.
 
 **Done when:** `tests/test-plan.sh` passes, and `tests/test-agents.sh` and
 `tests/validate-skills.sh` exit 0.
