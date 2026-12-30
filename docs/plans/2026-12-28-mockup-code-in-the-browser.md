@@ -94,3 +94,17 @@ before its review
   `git commit -s -m "fix(mockup-engine): a mockup's code, names and links reach nothing outside it"`,
   one commit with `2026-12-28-mockup-names.md` because `import-mockup.mjs` holds both. Run the
   suite, and record its tree here.
+- [x] **Step 1.4: The code review of the pull request, test first** Note: each case watched failing, and each decision line of the reader, the stop and the previews rule broken once and caught; Linux, Node 24; not witnessed: macOS, Windows; suite: pass at tree df3634f1
+  Six findings, 2026-12-30, over the whole branch but `lib/sheets.mjs`. Each case is watched failing,
+  then the code, then the documents:
+  1. A mockup's script that never ends held `inventory`, `import-mockup` and the sign-off for good,
+     and its browser went on after the command was stopped (`lib/mockup-code.mjs`, security).
+  2. `check-mockup` stopped left the checks it had started running (`lib/check-pass.mjs`).
+  3. The spill check missed a menu that a step opens and the page closes on a resize. Loading every
+     screen with steps at each width was tried first: it took a copy of the starter from 7s to 29s,
+     against FR-02 and NFR-01. So only a screen that is seen to have lost what its steps opened is
+     loaded again.
+  4. A path from the root, or through `..`, passed both rules on `previews/` (`underPreviews`,
+     `lib/screens.mjs`).
+  5. `direction.mjs` recorded a primary colour that is not `#rrggbb` as red.
+  6. A font held as `data:` was reported as not loaded.

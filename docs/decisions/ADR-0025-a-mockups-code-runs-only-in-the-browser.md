@@ -24,7 +24,9 @@ the mockup's runtime. A mockup is often someone else's.
 **Nothing evaluates a mockup's code in node: no engine script, and no code a skill hands an app.**
 `lib/mockup-code.mjs` opens an empty page in the pinned browser, with no network, evaluates the
 source there and prints the result as JSON. It is a process of its own, started and waited for by
-`readMockupCode` in `lib/fixtures.mjs`. An app gets answers, as JSON it keeps: `seed/fixtures.json`
+`readMockupCode` in `lib/fixtures.mjs`. It ends by itself, its browser with it: when a file is still
+running after 30 seconds, which is an error that names the file, and when the command that started it
+is gone. An app gets answers, as JSON it keeps: `seed/fixtures.json`
 for the backend, `tests/mockup-oracle.json` for the format test. The command that writes each reads
 its text for classes first, for an app's Tailwind may scan it (below).
 
@@ -406,14 +408,16 @@ then publishes it. An app whose own sheet has Tailwind read further down the moc
 than its first folder: reading it all would refuse every mockup that has Tailwind installed, for
 Tailwind's own code looks like such a class. A flaw in the browser itself. Playwright starts it
 without the system's own sandbox, here as in every other check, because that sandbox does not start
-in many containers. Nor is there a time limit: a file that never ends holds the script until it is
-stopped, as it did before.
+in many containers. On Windows a reader whose command was stopped is not told so, and ends at its 30
+seconds.
 
 ## Verification
 
 `scripts/test/mockup-code.test.mjs` puts code in each of the four files that writes a file through
 any node object it can reach and asks a local server for a page, and shows neither happens from the
-import, the inventory or the sign-off. Another case holds the page open and tries WebRTC over TCP
+import, the inventory or the sign-off. A file that never ends is stopped at the limit and named, and
+`stop-signal.test.mjs` stops the inventory in the middle of one and finds no reader and no browser
+left. Another case holds the page open and tries WebRTC over TCP
 and UDP. Datagrams that leave as the browser closes come too seldom for a test to wait for, so a
 third asks the page which addresses WebRTC gathered, and there are none. It also fails where a
 script, a template or a skill's reference uses `node:vm`. `import-strings.test.mjs` has pages that

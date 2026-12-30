@@ -33,7 +33,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   itself, for at most 2 seconds. A page still moving then is named after the summary, and its later
   widths are waited for half a second at most. `--reload-each-width` loads afresh at each width, for
   such a page, and for a screen whose layout is set by script at load or moves some other way after
-  a resize. A line after the summary counts the pages the browser loaded.
+  a resize. A screen whose steps open something the page closes on a resize, a menu for one, is
+  loaded and stepped afresh at each width without the flag. A line after the summary counts the
+  pages the browser loaded.
 - The mockup engine's `quality-check.mjs` and `check-behaviours.mjs` run their cases on a pool of
   `--workers N` (default 4, `lib/pool.mjs`) in one browser, printing each case's lines in serial
   order and writing the same report: on a copy of the starter `quality-check.mjs` takes 22s
@@ -70,7 +72,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup engine's `check-mockup.mjs` exits 2 when a signal ended a check, instead of 1, and
   prints `killed by SIGKILL` instead of `exit null`. A check of the pass stopped by SIGTERM, SIGINT
   or SIGHUP while its browser is open ends at once, with exit 143, 130 or 129, instead of reading
-  every page as failed, writing that report and exiting 1. An empty `--baseline` or
+  every page as failed, writing that report and exiting 1. `check-mockup.mjs` stopped so stops the
+  checks it is running, waits for them and exits with the same code. An empty `--baseline` or
   `--write-baseline`, as an unset shell variable gives, exits 2 before any check runs, instead of
   leaving the pixel comparison out of a pass that could exit 0; so do a `--mockup` that is not a
   folder, which is no longer created, and packages not installed as locked, under which every check
@@ -114,7 +117,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   `check-config` and the sign-off read its fixtures, strings, icon table and menu through node's
   `vm`, which code in those files could leave to run as the person at the keyboard. They are now
   read in the pinned browser, on an empty page with no network, at about 0.4 seconds a read
-  (ADR-0025).
+  (ADR-0025). A file still running after 30 seconds is stopped and named, and a command that is
+  stopped leaves no reader or browser behind.
 - The sample backend is seeded from `seed/fixtures.json`, the mockup's fixtures as data, and the
   React reference tests `lib/format.ts` against answers recorded in the browser. Both ran the
   mockup's code in node. A backend already made from the template keeps its copy until you change
@@ -232,10 +236,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
   `keyScreens` naming no screen or a name that is not a screen.
 - With a `project.direction`, the mockup engine's inventory fails a `--font-*` token holding a
   family list whose first family is neither generic nor loaded by an `@font-face` in
-  `assets/tokens.css` with its `url()` file in the mockup (`font-not-loaded`); a `--font-*` token
-  whose value starts with a `var()` or other function, a number, or a keyword of a CSS Fonts
-  Level 4 property or of font smoothing (`bold`, `italic`, `auto`, `antialiased`) is not checked.
-  It also fails a direction colour not in `tokens.css`, compared case-insensitively
+  `assets/tokens.css` with its `url()` file in the mockup, or as `data:` (`font-not-loaded`); a
+  `--font-*` token whose value starts with a `var()` or other function, a number, or a keyword of
+  a CSS Fonts Level 4 property or of font smoothing (`bold`, `italic`, `auto`, `antialiased`) is
+  not checked. It also fails a direction colour not in `tokens.css`, compared case-insensitively
   (`direction-colour`), and a direction `type` family that is no `--font-*` token's first family
   (`direction-font`). Without a direction these rules do not run. The starter's `--font-sans` is
   `system-ui, -apple-system, "Segoe UI", sans-serif`, no longer naming `"Inter"` first with no
@@ -248,7 +252,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   with `repeats a direction from <day>: ...` when the config's direction, or a `--direction`
   candidate file, matches a past line in all four fields, and fails open on a missing or unreadable
   history, or a line that is not JSON. `check` and `record` refuse a recipe or layout type outside
-  the catalogue (exit 2). `preview` serves the mockup and prints one URL per `previews/` folder.
+  the catalogue, or a primary colour that is not `#rrggbb` (exit 2). `preview` serves the mockup and
+  prints one URL per `previews/` folder.
 - The mockup skill's `references/directions.md`, a catalogue of six construction recipes (ledger,
   workbench, editorial, inbox, query and portal), each one sentence on how regions, figures,
   tables, the page header and navigation are built, a `layoutType`, and when it suits and when it

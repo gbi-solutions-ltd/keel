@@ -85,6 +85,11 @@ Scenario: the same findings as the old way
   When the spill check runs in its default mode and with the flag that restores one load per width
   Then both report the same spills at the same widths
 
+Scenario: a menu the page closes on a resize
+  Given a screen whose step opens a menu, and a page that closes it when the window is resized
+  When the spill check runs in its default mode
+  Then that screen alone is loaded once per width, and the menu is measured at each
+
 Scenario: the larger-text and pseudo-locale runs still work
   Given the eval fixture
   When the spill check runs with --text 1.25 and with --locale pseudo

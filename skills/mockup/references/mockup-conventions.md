@@ -49,7 +49,8 @@ from the full example, `examples/paydesk-mockup/` (in the proving repository), w
 - Breakpoints are listed here as reference values (`--breakpoint-md: 768px`) and written literally in
   `min-width` queries: a custom property cannot appear in a media query.
 - A font is loaded here: an `@font-face` in `tokens.css` whose `url()` file is in the mockup
-  (`url(fonts/display.woff2)` is `assets/fonts/display.woff2`), never from a font service. Each
+  (`url(fonts/display.woff2)` is `assets/fonts/display.woff2`) or holds the font as `data:`, never
+  from a font service. Each
   `--font-*` token that holds a family list names a loaded family or a generic one (`system-ui`,
   `serif`) first; the families after it are the fallback. A `--font-*` token whose value starts
   with a `var()` or other function, a number, or a keyword of a CSS Fonts Level 4 property or of

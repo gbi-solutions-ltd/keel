@@ -47,7 +47,9 @@ when its steps run, run quality-check again alone with `--reload-narrow`, and sp
 `--reload-each-width`. After each resize spill-check waits, for at most 2 seconds, for a debounced
 listener (a `setTimeout` of half a second or less) and for transitions. A screen its last line names
 as `kept moving` (in the pass, the last line of its log) was measured while it moved: run that one,
-and a screen whose layout moves some other way after a resize, with `--reload-each-width` too.
+and a screen whose layout moves some other way after a resize, with `--reload-each-width` too. A
+screen whose steps open something the page closes on a resize, a menu for one, needs no flag:
+spill-check sees that and loads that screen afresh at each width.
 To fix one finding, rerun only its check:
 
 ```bash
