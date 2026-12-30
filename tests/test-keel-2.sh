@@ -31,13 +31,13 @@ case "$out" in *FAIL*test_one*) bad "no tests" "doctor FAILs on test_one where t
 rm -rf "$d"
 
 # ---- documents a fresh clone cannot read ----------------------------------
-# Both pilots hit this from opposite ends: forex ignored its whole docs root, agroplex ignores 25 of
+# Both pilots hit this from opposite ends: one ignored its whole docs root, the other ignores 25 of
 # its 28 documents and links three of them from the README. The author never sees it, because the
 # files are on their disk, and `git status` is structurally blind to ignored files so the natural
 # check comes back clean.
 #
-# Baselined before this check existed. Two agents reviewed agroplex's documentation, one of them
-# asked outright what a fresh clone gets. Both read the unreadable files and reported them as
+# Baselined before this check existed. Two agents reviewed the second pilot's documentation, one of
+# them asked outright what a fresh clone gets. Both read the unreadable files and reported them as
 # content problems: "those three linked docs are ~6 months stale" for files that are not in HEAD at
 # all, the date coming from `git log`, which answers happily for a path HEAD does not carry. The
 # second went on to recommend linking a fourth document that is also ignored.
@@ -54,8 +54,8 @@ p.write_text(json.dumps(d,indent=2)+"\n")
 PY
 }
 
-# The agroplex shape exactly: a directory ignored wholesale, one document committed before the rule
-# and so still tracked, another removed from the index and now unreachable.
+# The second pilot's shape exactly: a directory ignored wholesale, one document committed before the
+# rule and so still tracked, another removed from the index and now unreachable.
 d="$(fixture node-ts)"
 ( cd "$d" || exit 1
   mkdir -p project_documentation
