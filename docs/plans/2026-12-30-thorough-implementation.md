@@ -492,7 +492,7 @@ touch, say so and leave it unstaged.
 
 **Done when:** `tests/validate-skills.sh` prints no warning for the skill, and `tests/test-plan.sh` passes.
 
-- [ ] **Step 8.1: There is no new test for this**
+- [x] **Step 8.1: There is no new test for this**
 
 This task adds no case: `tests/validate-skills.sh` already warns from 671, and a second enforced
 number is what `docs/standards.md` warns against. Its red is the line `WARN  execute-plan: body is 694
@@ -502,7 +502,7 @@ Global constraints names. Expected: PASS, with every case that pinned a moved se
 against its new file. If 670 cannot be reached without losing an instruction that exists only in
 the body, stop at the lowest count that keeps them all and say which sentences held it there.
 
-- [ ] **Step 8.2: Hand over**
+- [x] **Step 8.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; reverts: none, only documents changed
 
 ```bash
 git add skills/execute-plan/SKILL.md skills/execute-plan/references tests/test-plan.sh

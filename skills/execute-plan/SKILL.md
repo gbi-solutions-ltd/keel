@@ -22,8 +22,6 @@ Read the plan, the profile, and any ADR the plan cites.
 Read [references/preconditions.md](references/preconditions.md) and **refuse to start when any
 condition in its table holds**, and say which. Two carry exceptions, which it states.
 
-These are not obstacles to route around.
-
 Ask an open question as a choice
 ([../keel/references/asking-questions.md](../keel/references/asking-questions.md)), do not just
 report it.
@@ -55,9 +53,9 @@ prompt, are in [references/subagent-prompts.md](references/subagent-prompts.md).
 first dispatch.
 
 **Tasks the plan declares as a concurrent batch may be dispatched together**, each in its own
-worktree. A batch is eligible only where the plan says so and its tasks meet the conditions in
+worktree, only if they meet the conditions in
 [references/parallel-batches.md](references/parallel-batches.md); everything else is one task at a
-time, and never the next while the previous is unreviewed.
+time.
 
 ## Step 4: Execute, one task at a time
 
