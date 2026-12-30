@@ -591,7 +591,7 @@ ask, then allow, first match wins (`code.claude.com/docs/en/permissions`, "Manag
 the mode decides only what would otherwise prompt.
 
 This corroborates, from a second source, the live-session check already recorded at
-`bin/keel:552-555` and `docs/03-install-and-distribution.md`, at "Verified against a live session".
+`cli/keel:552-555` and `docs/03-install-and-distribution.md`, at "Verified against a live session".
 **So the risk is bounded and the split is sound**, and the finding that would have stopped this
 decision, that init disables keel's own guardrails, does not hold.
 
@@ -603,7 +603,7 @@ still large, and it is a **machine-level** residual rather than a repository-lev
 
 | Not reached | Why |
 | --- | --- |
-| **Any file read through a subprocess** | Vendor documentation is explicit that Read and Edit deny rules cover the file tools and recognised Bash file commands, and "don't apply to arbitrary subprocesses that read or write files indirectly, like a Python or Node script that opens files itself". `bin/keel:565-568` already says the same of `sh -c`, `xargs`, `env` and here-docs |
+| **Any file read through a subprocess** | Vendor documentation is explicit that Read and Edit deny rules cover the file tools and recognised Bash file commands, and "don't apply to arbitrary subprocesses that read or write files indirectly, like a Python or Node script that opens files itself". `cli/keel:565-568` already says the same of `sh -c`, `xargs`, `env` and here-docs |
 | **Anything outside the repository** | Every `Read` rule is `./`-scoped, so a cloud CLI's credentials file under the home directory matches none of them. The `id_rsa` Bash rule reaches a key outside the tree only by the shape of the string, incidentally |
 | **Network egress** | No rule covers `curl`, `wget` or `nc`. Whatever a session can read, it can send. The vendor's own hardening guidance names denying these as the way to close it |
 | **Destructive filesystem work** | `rm` and `rmdir` are circuit-broken on critical paths in every mode, which is why no rule duplicates that. `rm -rf src/` is not a critical path and nothing here prompts for it |

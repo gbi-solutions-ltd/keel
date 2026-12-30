@@ -18,7 +18,7 @@ files, which is the opposite of what delegation does.
 All I/O is here: it reads the transcript, profile, Claude Code's settings files, enable marker and
 handoff, writes the handoff, reads and writes the .measure, .stop, .window, .compact, .mode and
 .warned state files. The enable command writes the project's .claude/settings.local.json and the enable marker.
-No network; two commands, `ps` for the process's start and `bin/keel plan status` at PreCompact and SessionStart.
+No network; two commands, `ps` for the process's start and `cli/keel plan status` at PreCompact and SessionStart.
 """
 
 import json
@@ -816,7 +816,7 @@ def find_plan(transcript, cwd):
     rel = os.path.relpath(real, os.path.realpath(cwd))
     if not _printable(rel):
         return None
-    keel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "keel")
+    keel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cli", "keel")
     next_line = None
     try:
         out = subprocess.run([keel, "plan", "status", real], cwd=cwd, stdin=subprocess.DEVNULL,

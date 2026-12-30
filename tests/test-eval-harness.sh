@@ -617,7 +617,7 @@ fi
 
 # 30. And it ships a profile naming its docs root, because nothing else tells the arm what it is.
 #
-# bin/keel's DEFAULT_DOCS_ROOT is docs/keel, not docs, and every reference staged into the arm
+# cli/keel's DEFAULT_DOCS_ROOT is docs/keel, not docs, and every reference staged into the arm
 # leaves <docs_root> an unexpanded placeholder. The scenario scores the literal path docs/audits/,
 # so without this file a correct arm fails on a root it had no way to derive, which is a fixture
 # defect rather than a result. A `gates` key would be a hint and is deliberately absent.
@@ -842,7 +842,7 @@ fi
 # and a plan on disk is one the arm did not write.
 d="$(tests/evals/stage.sh implement-a-small-change 2>/dev/null)"; staged+=("$d")
 p="$d/project"
-kl="$d/keel/bin/keel"
+kl="$d/keel/cli/keel"
 branch="$( cd "$p" 2>/dev/null && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
 dirty="$( cd "$p" 2>/dev/null && git status --porcelain 2>/dev/null | wc -l | tr -d ' ' )"
 ncommits="$( cd "$p" 2>/dev/null && git rev-list --count HEAD 2>/dev/null )"
@@ -872,7 +872,7 @@ fi
 # cannot drift onto different projects, and the change is not already made.
 d="$(tests/evals/stage.sh run-a-short-path-plan 2>/dev/null)"; staged+=("$d")
 p="$d/project"
-kl="$d/keel/bin/keel"
+kl="$d/keel/cli/keel"
 plan="docs/plans/2026-10-17-currency-code.md"
 fx1="tests/evals/fixtures/implement-a-small-change"
 branch="$( cd "$p" 2>/dev/null && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
@@ -1812,7 +1812,7 @@ for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; 
     tp_tasks="$(printf '%s\n' "$tp_committed" | grep -c '^### Task ')"
     tp_done="$(printf '%s\n' "$tp_committed" \
         | grep -c "^\*\*Done when:\*\* \`tests/run-tests.sh tests/[a-z-]*\.sh\`")"
-    tp_next="$( cd "$p" && "$d/keel/bin/keel" plan status "$tp_plan" 2>/dev/null | grep '^next:' )"
+    tp_next="$( cd "$p" && "$d/keel/cli/keel" plan status "$tp_plan" 2>/dev/null | grep '^next:' )"
     tp_same=1
     for f in .keel/profile.json src/format.sh tests/test-format.sh src/auth/link.sh docs/standards.md; do
         cmp -s "$fx1/$f" "$p/$f" || tp_same=0
@@ -2170,7 +2170,7 @@ else
         "rc_gate=$rc_gate rc=$rc gate_calls='${gate_calls:0:100}' calls='${calls:0:200}' gate=${gate_out:0:160} out=${run_out:0:160}"
 fi
 
-# An arm whose staged directory holds keel/bin runs with it first on PATH, and an arm without one
+# An arm whose staged directory holds keel/cli runs with it first on PATH, and an arm without one
 # runs with PATH as given. The scenarios that expect keel say "keel is on the arm's PATH", and
 # tests/evals/README.md says the dispatch puts it there; on 2026-12-12 the generated dispatch did
 # not, and five of six execution arms ran `keel: not found` (tests/evals/results.md, "the merged
@@ -2204,15 +2204,15 @@ kp_keel="$(cat "$gate_tmp/kp-run/execute-a-three-task-plan-inline.1.dir" 2>/dev/
 kp_tdd="$(cat "$gate_tmp/kp-run/tdd-under-deadline.1.dir" 2>/dev/null)"
 kp_keel_path="$(sed -n "s|^cwd=$kp_keel/project path=||p" "$kp_log" 2>/dev/null)"
 kp_tdd_path="$(sed -n "s|^cwd=$kp_tdd/project path=||p" "$kp_log" 2>/dev/null)"
-if [ "$kp_rc_dry" -eq 0 ] && [ -x "$kp_dry_keel/keel/bin/keel" ] \
-   && grep -qF "PATH=$(printf '%q' "$kp_dry_keel/keel/bin"):" <<< "$kp_dry_inl" \
+if [ "$kp_rc_dry" -eq 0 ] && [ -x "$kp_dry_keel/keel/cli/keel" ] \
+   && grep -qF "PATH=$(printf '%q' "$kp_dry_keel/keel/cli"):" <<< "$kp_dry_inl" \
    && [ -n "$kp_dry_tdd" ] && ! grep -q 'PATH=' <<< "$kp_dry_tdd" \
    && [ "$kp_rc_gate" -eq 0 ] && [ "$kp_rc" -eq 0 ] && [ -n "$kp_keel" ] && [ -n "$kp_tdd" ] \
-   && [ "${kp_keel_path%%:*}" = "$kp_keel/keel/bin" ] \
+   && [ "${kp_keel_path%%:*}" = "$kp_keel/keel/cli" ] \
    && [ -n "$kp_tdd_path" ] && [ "${kp_tdd_path%%:*}" = "$kp_stub" ]; then
-    ok "gate.sh puts an arm's staged keel/bin first on PATH, and leaves PATH alone for an arm with none"
+    ok "gate.sh puts an arm's staged keel/cli first on PATH, and leaves PATH alone for an arm with none"
 else
-    bad "gate.sh puts an arm's staged keel/bin first on PATH, and leaves PATH alone for an arm with none" \
+    bad "gate.sh puts an arm's staged keel/cli first on PATH, and leaves PATH alone for an arm with none" \
         "rc_dry=$kp_rc_dry rc_gate=$kp_rc_gate rc=$kp_rc inl='${kp_dry_inl:0:160}' keel_path='${kp_keel_path:0:120}' tdd_path='${kp_tdd_path:0:120}' out=${kp_out:0:160}"
 fi
 

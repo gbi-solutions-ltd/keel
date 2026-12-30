@@ -27,7 +27,7 @@ _harness_present() {
 
 # Resolved once, when this file is sourced. Every resolver call reads the manifest path, and working
 # it out per call cost a subshell and a dirname each time: half of what one `keel doctor` spent here,
-# measured 2026-10-25. Through symlinks the way bin/keel resolves itself, because the manifest sits
+# measured 2026-10-25. Through symlinks the way cli/keel resolves itself, because the manifest sits
 # beside the file a link names and not beside the link, and with CDPATH emptied for the cd, because
 # one that finds its directory through CDPATH prints it and the capture would hold two lines.
 _harness_src="${BASH_SOURCE[0]}"

@@ -137,7 +137,7 @@ in `hooks/review-guard`: every Bash call a keel reviewer made on stock macOS exi
 job, on bash 5, passed; only its macOS job failed.
 
 **Example:** `tests/test-review-guard.sh` runs the hook under `/bin/bash` by name. The other
-`$( ... <<'PY'` sites in `bin/keel` and `lib/` parse today only because their bodies happen to
+`$( ... <<'PY'` sites in `cli/keel` and `lib/` parse today only because their bodies happen to
 balance.
 
 ## Evidence about the tooling comes from the tooling, not from the shell around it
@@ -309,7 +309,7 @@ change even when it is a one-line change.
 | The managed CLAUDE.md block meets its 450-token target | This repository renders it at about 469 tokens, over the target and under the 700 ceiling | See below. Recorded 2026-08-16, narrowed 2026-08-19 when the template itself came inside the target |
 
 The eval gap is temporary and has an end condition, tracked in `CHANGELOG.md`. The `python3`
-departure is permanent and scoped to one command; nothing else in `bin/keel` gained a hard
+departure is permanent and scoped to one command; nothing else in `cli/keel` gained a hard
 dependency. The subagent status line, inlined from `lib/subagent_statusline.py` into
 `settings.json`, also runs on `python3` and is not a hard dependency: without it the command exits
 non-zero, and the 2.1.296 client answers by showing the default rows (read from its source, not
@@ -505,7 +505,7 @@ design.
 
 ## A shipped script reads no process substitution
 
-**Rule:** no process substitution, `<(command)` or `>(command)`, in `bin/`, `hooks/`, `lib/` or the
+**Rule:** no process substitution, `<(command)` or `>(command)`, in `cli/`, `hooks/`, `lib/` or the
 two scanners in `tests/`. Read `"$(command)"` through a here-string, use `for` over `$(command)`
 where the output is numbers or hashes, or a file where the list is NUL-separated.
 

@@ -9,6 +9,7 @@ Minimum Claude Code version: 2.1.302, the highest version a gate's primitive was
 | Gate | claude |
 |---|---|
 | session-start | yes <!-- keel:claim gate=session-start harness=claude --> |
+| cli-path | yes <!-- keel:claim gate=cli-path harness=claude --> |
 | done-guard | yes <!-- keel:claim gate=done-guard harness=claude --> |
 | context-watch | yes <!-- keel:claim gate=context-watch harness=claude --> |
 | sensitive-guard | yes <!-- keel:claim gate=sensitive-guard harness=claude --> |
@@ -37,3 +38,4 @@ Minimum Claude Code version: 2.1.302, the highest version a gate's primitive was
 | claude | pretooluse_on_failure_block | vendor:code.claude.com/docs/en/hooks onFailure block on a timed-out PreToolUse command hook | 2.1.295 | 2026-11-02 <!-- keel:claim property=pretooluse_on_failure_block harness=claude --> |
 | claude | plugin_output_style_setting | probe:outputStyle keel:keel terse in a project .claude/settings.json loaded the plugin style and {} did not, docs/plans/2026-11-02-adopt-the-agreed-claude-code-features.md | 2.1.316 | 2026-11-02 <!-- keel:claim property=plugin_output_style_setting harness=claude --> |
 | claude | local_auto_compact_window | vendor:github.com/anthropics/claude-code CHANGELOG.md 2.1.329, Fixed sessions started from a pre-warmed process ignoring the autoCompactWindow setting in the project's .claude/settings.json | 2.1.329 | 2026-12-14 <!-- keel:claim property=local_auto_compact_window harness=claude --> |
+| claude | session_env_file | probe:a plugin SessionStart hook with no matcher, loaded with --plugin-dir, appended a PATH line to CLAUDE_ENV_FILE and the session's Bash tool then ran the plugin's own command by bare name, on a new session and on one continued with --continue, and the same again on 2.1.358; vendor page code.claude.com/docs/en/hooks CLAUDE_ENV_FILE | 2.1.302 | 2026-12-29 <!-- keel:claim property=session_env_file harness=claude --> |

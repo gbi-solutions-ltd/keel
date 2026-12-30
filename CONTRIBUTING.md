@@ -80,7 +80,7 @@ you are covered for.
 - `templates/profile.schema.json` cannot change shape without `SCHEMA_VERSION` moving, because
   `doctor` compares the version and not the fields, so a silent schema change is one it stays quiet
   about.
-- **Write prose about a stale citation without using the citation form.** "line 1207 of `bin/keel`",
+- **Write prose about a stale citation without using the citation form.** "line 1207 of `cli/keel`",
   or a fenced block, never the colon form. `tests/validate-citations.sh` cannot tell a claim from a
   quotation and must not try, so a document that lists broken citations makes them: this happened
   three times in one afternoon on 2026-09-09, including in the sentence recording it.
@@ -96,9 +96,9 @@ you are covered for.
   `unread:<path>` naming the record that decided nothing reads it, `observed:<path>` naming the
   record that measured a model reading it unprompted. The path is followed by
   `:<line>`, or by `#<phrase>` where the phrase is matched literally anywhere in the file.
-  **Prefer the phrase for `bin/keel`, `tests/validate-skills.sh`, `tests/test-keel.sh` and its parts
+  **Prefer the phrase for `cli/keel`, `tests/validate-skills.sh`, `tests/test-keel.sh` and its parts
   `tests/test-keel-2.sh` to `tests/test-keel-5.sh`**, which
-  take insertions in most weeks: 47 lines landed in `bin/keel` in one commit on 2026-09-09 and moved
+  take insertions in most weeks: 47 lines landed in `cli/keel` in one commit on 2026-09-09 and moved
   32 citations that had been correct, with every check green. A phrase here carries no backtick and no
   pipe, because `docs/profile-keys.md` renders these citations inside a markdown table; elsewhere, a
   phrase holding a backtick goes in a double-backtick span, `` path#phrase ``, and is checked the

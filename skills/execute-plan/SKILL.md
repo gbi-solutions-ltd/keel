@@ -1,6 +1,6 @@
 ---
 name: execute-plan
-description: Use when an implementation plan exists and the user wants it built: says to start building, execute the plan, or go ahead.
+description: Use when an implementation plan exists and the user wants it built, and says to start building, execute the plan, or go ahead.
 allowed-tools: [Read, Write, Edit, Bash, Grep, Glob, Agent, AskUserQuestion]
 ---
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The shared half of the tests for bin/keel: counters, reporting helpers and fixtures, sourced by
+# The shared half of the tests for cli/keel: counters, reporting helpers and fixtures, sourced by
 # tests/test-keel.sh and tests/test-keel-2.sh to tests/test-keel-5.sh. Fixtures are generated per
 # case rather than committed, so they cannot go stale against the code they exercise.
 #
@@ -18,7 +18,7 @@
 set -uo pipefail; . "$(dirname "${BASH_SOURCE[0]}")/grep-quiet.sh"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-KEEL="$ROOT/bin/keel"
+KEEL="$ROOT/cli/keel"
 pass=0
 fail=0
 
@@ -85,7 +85,7 @@ fixture() {
     printf '%s' "$dir"
 }
 
-# gates.coding_standards defaults to required (bin/keel#gates.coding_standards is a promise about a
+# gates.coding_standards defaults to required (cli/keel#gates.coding_standards is a promise about a
 # document), so a fixture that never runs coding-standards fails doctor on that alone. Cases that are
 # not about coding_standards itself call this right after `init -y` so their own assertion is not
 # confounded by a second, unrelated FAIL; the dedicated required/warn/off coverage lives in the
@@ -342,7 +342,7 @@ P
 # whole `keel init`. Used only where a case asserts on what detection returns; anything asserting on
 # a file init writes, on its output, or on doctor keeps the real CLI call.
 #
-# have_python belongs to bin/keel, not to the library, and pkg_scripts_load returns empty-handed
+# have_python belongs to cli/keel, not to the library, and pkg_scripts_load returns empty-handed
 # without it: every npm script would read as absent and every declared command as a guess. It is
 # defined here the same way the pkg_scripts_load probe further down defines it.
 detect_in() {   # detect_in <dir> <expression>

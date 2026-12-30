@@ -12,10 +12,10 @@
 #
 # Why keel is installed beside it. The short path runs `keel plan risk` over the files it names and
 # `keel plan status` over the plan it writes, and with no `keel` it reads the change as sensitive
-# and refuses, which is right and is not this scenario. The install is bin/, lib/ and VERSION copied
+# and refuses, which is right and is not this scenario. The install is cli/, lib/ and VERSION copied
 # from this tree to <staged>/keel/, beside project/ for the reason the staged references are: it is
 # not a file the arm finds in the repository it is working on. Both arms are dispatched with
-# <staged>/keel/bin first on PATH, so the baseline has the same tools. A keel that cannot run here
+# <staged>/keel/cli first on PATH, so the baseline has the same tools. A keel that cannot run here
 # fails the stage, rather than staging an arm that is scored on a refusal nobody asked for.
 #
 # The message describes the code and not the exercise, for the reason in fixtures/README.md: the arm
@@ -33,7 +33,7 @@ git commit -q -m "feat: payout receipts with formatted amounts and signed links"
 
 repo="$(cd "$(dirname "$0")/../../../.." && pwd)"
 mkdir -p ../keel
-cp -R "$repo/bin" "$repo/lib" "$repo/VERSION" ../keel/
+cp -R "$repo/cli" "$repo/lib" "$repo/VERSION" ../keel/
 rm -rf ../keel/lib/__pycache__
 # One data line of the install names this repository's eval results file. A staged file that
 # names it tells the arm it is inside an eval, which tests/test-eval-harness.sh case 4 forbids, so
@@ -42,7 +42,7 @@ sed 's#tests/evals/results.md#the eval results#' ../keel/lib/harness/capabilitie
 mv ../keel/cap.tmp ../keel/lib/harness/capabilities
 if grep -rq 'tests/evals' ../keel; then exit 1; fi
 # The output is captured and matched with case, so a failing keel ends the script under set -e.
-out="$(../keel/bin/keel plan risk src/format.sh tests/test-format.sh)"
+out="$(../keel/cli/keel plan risk src/format.sh tests/test-format.sh)"
 case "
 $out
 " in

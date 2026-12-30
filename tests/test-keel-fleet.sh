@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for bin/keel-fleet. Run from the repository root.
+# Tests for cli/keel-fleet. Run from the repository root.
 #
 # The `condition && report_pass || report_fail` idiom is used throughout. It is safe here, and only
 # here, because every reporting helper returns 0 explicitly: see the `return 0` on each below.
@@ -7,8 +7,8 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-KEEL="$ROOT/bin/keel"
-FLEET="$ROOT/bin/keel-fleet"
+KEEL="$ROOT/cli/keel"
+FLEET="$ROOT/cli/keel-fleet"
 pass=0
 fail=0
 
@@ -36,7 +36,7 @@ repo_a="$a/proj"
 b="$(mktemp -d)"; [ -d "$b" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; ( cd "$b" && "$KEEL" new proj --stack minimal >/dev/null 2>&1 )
 repo_b="$b/proj"
 
-# No PATH prefix: the script finds bin/keel as its sibling, which is the install shape it exists for.
+# No PATH prefix: the script finds cli/keel as its sibling, which is the install shape it exists for.
 out="$("$FLEET" "$repo_a" "$repo_b" 2>&1)"
 lines="$(printf '%s\n' "$out" | grep -c "$repo_a\|$repo_b")"
 [ "$lines" -eq 2 ] && ok "fleet reports one row per repository" \
@@ -81,7 +81,7 @@ esac
 # a repository whose `keel doctor --json` output is malformed gets the same (unreadable) row,
 # not a broken row or a python traceback, and the run's exit code reflects the failure
 #
-# keel-fleet always prefers a sibling bin/keel over PATH, so the stub keel needs a keel-fleet
+# keel-fleet always prefers a sibling cli/keel over PATH, so the stub keel needs a keel-fleet
 # copy sitting next to it in order to be picked up.
 stub_dir="$(mktemp -d)"; [ -d "$stub_dir" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 cat > "$stub_dir/keel" <<'EOF'
@@ -145,7 +145,7 @@ rm -rf "$c"
 # whatever keel was on PATH. With none on PATH, every row failed, so PATH here drops every
 # directory holding a keel, or a developer's own install would hide the failure.
 nokeel="$(printf '%s' "$PATH" | tr ':' '\n' | while IFS= read -r p; do [ -x "$p/keel" ] || printf '%s:' "$p"; done)"
-out="$( cd "$ROOT" && CDPATH="$ROOT" PATH="${nokeel%:}" bin/keel-fleet "$repo_a" 2>&1 )"
+out="$( cd "$ROOT" && CDPATH="$ROOT" PATH="${nokeel%:}" cli/keel-fleet "$repo_a" 2>&1 )"
 got="$(printf '%s\n' "$out" | awk -F'\t' -v r="$repo_a" '$1 == r { print $2 }')"
 [ "$got" = "$(cat "$ROOT/VERSION")" ] && ok "run by a relative path with CDPATH set, fleet still finds its own keel" \
   || bad "keel-fleet" "with CDPATH set the row was: $out"

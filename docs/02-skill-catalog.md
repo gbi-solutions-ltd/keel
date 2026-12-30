@@ -1,6 +1,6 @@
 # Skill Catalog
 
-25 skills. Each row below is a build specification: the name, the trigger conditions that
+27 skills. Each row below is a build specification: the name, the trigger conditions that
 go in the `description` frontmatter, what it reads, what it writes, and which of the 14
 founding requirements it satisfies.
 

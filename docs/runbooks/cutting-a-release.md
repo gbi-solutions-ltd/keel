@@ -273,7 +273,7 @@ built. The API shows what people can read.
 | Any other test red at bump time | Not the bump | Stop. Fix it in its own change |
 | `gh pr checks` green but the release commit was never built | The check ran against the previous head | Read `headSha` on the run, not the PR |
 | The push prints `leak guard: WARNING no deny list` | The deny list is absent on this machine, so only the 2 generic patterns ran | Do not push. Restore `~/.config/keel/internal-deny-list.txt` and push again |
-| The push is refused with `keel is not on PATH` | The leak guard cannot find `keel` | Put this working copy's `bin/keel` on PATH and push again |
+| The push is refused with `keel is not on PATH` | The leak guard cannot find `keel` | Put this working copy's `cli/keel` on PATH and push again |
 | The `DCO sign-off` check fails on the pull request | A commit on the branch has no `Signed-off-by` line | `git rebase --signoff main`, then push the branch again |
 | A validator reports a broken citation into `docs/audits/` on the owner's machine | The private clone is behind, or missing a file | Pull it |
 | The sweep prints `OK` with "generic patterns only" | The deny list is absent on this machine | Do not push. Restore `~/.config/keel/internal-deny-list.txt` and re-sweep |

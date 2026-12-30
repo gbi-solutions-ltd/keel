@@ -9,7 +9,7 @@
 # shellcheck disable=SC2016
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-KEEL="$ROOT/bin/keel"
+KEEL="$ROOT/cli/keel"
 pass=0; fail=0
 ok()  { printf '  PASS  %s\n' "$1"; pass=$((pass+1)); return 0; }
 bad() { printf '  FAIL  %s\n' "$1"; fail=$((fail+1)); return 0; }
@@ -148,7 +148,7 @@ grep -Eq "$pat" <<<"$line" && bad "the pipe check flags grep -q on a file" || ok
 hits="$(grep -En "$pat" "${BASH_SOURCE[0]}")"
 [ -z "$hits" ] && ok "no command's output is piped into grep -q" || bad "a pipe into grep -q: $hits"
 
-# 11. A write that fails is not reported as a success. bin/keel runs without set -e, so an unchecked
+# 11. A write that fails is not reported as a success. cli/keel runs without set -e, so an unchecked
 # mkdir, cp or sed redirect printed "wrote" and exited 0 with no file written. Both the cp path and
 # the sed path (--oauth) are covered.
 write_fails() {
@@ -181,10 +181,10 @@ done
 
 # 12. A keel install without its template says so and writes nothing. That is a different problem
 # from a directory that cannot be written, and the message has to name which. The tree below is a
-# copy of bin/keel with the real lib/ and VERSION and no templates/, so HERE resolves to it.
-tk="$(mktemp -d)"; [ -d "$tk" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; mkdir "$tk/bin"; cp -p "$KEEL" "$tk/bin/keel"; ln -s "$ROOT/lib" "$tk/lib"; cp "$ROOT/VERSION" "$tk/VERSION"
+# copy of cli/keel with the real lib/ and VERSION and no templates/, so HERE resolves to it.
+tk="$(mktemp -d)"; [ -d "$tk" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; mkdir "$tk/cli"; cp -p "$KEEL" "$tk/cli/keel"; ln -s "$ROOT/lib" "$tk/lib"; cp "$ROOT/VERSION" "$tk/VERSION"
 t="$(repo)"
-out="$(cd "$t" && "$tk/bin/keel" ci-review install 2>&1)"; rc=$?
+out="$(cd "$t" && "$tk/cli/keel" ci-review install 2>&1)"; rc=$?
 if [ "$rc" -ne 0 ] && [[ "$out" == *"templates/ci-review.yml is missing from this keel install"* ]] && [ ! -e "$t/$W" ]; then
     ok "install without the template says the keel install is missing it, and writes nothing"
 else

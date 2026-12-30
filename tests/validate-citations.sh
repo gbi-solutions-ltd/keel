@@ -34,7 +34,7 @@
 # line count.
 #
 # WHAT IT SCANS. Every document under docs/ and skills/, the top-level markdown, and the whole-line
-# comments of bin/, hooks/, lib/ and the two eval scripts. The code trees were added on 2026-09-07
+# comments of cli/, hooks/, lib/ and the two eval scripts. The code trees were added on 2026-09-07
 # after this file shipped without them: they carried 28 comment citations that nothing checked, two
 # of them already stale.
 #
@@ -77,7 +77,7 @@ done < <({ find docs skills -name '*.md' 2>/dev/null
 # Globs rather than a recursive find, because every directory left out below was left out for a
 # reason and a find would quietly take them back.
 code_files=()
-for f in bin/* hooks/* lib/*.sh lib/harness/* lib/*.py tests/*.sh tests/evals/*.sh; do
+for f in cli/* hooks/* lib/*.sh lib/harness/* lib/*.py tests/*.sh tests/evals/*.sh; do
     # The two files below are this checker and its tests, and they are the only two in the tree
     # whose subject is stale citations. Their worked examples have to be stale to be examples: the
     # header of this file quotes `tests/evals/results.md:181` as the citation that earned it, line
@@ -100,10 +100,10 @@ done
 # shellcheck disable=SC2016
 # The braces and $0 below are awk's, not the shell's.
 # An extensioned path, as before, or any path with a directory in it. The second alternative is what
-# reaches bin/keel and hooks/*, which carry no extension: 420 citations in this tree point at such a
-# file, 351 of them at bin/keel, and until this alternative existed the checker read none of them
+# reaches cli/keel and hooks/*, which carry no extension: 420 citations in this tree point at such a
+# file, 351 of them at cli/keel, and until this alternative existed the checker read none of them
 # while reporting a count that sounded exhaustive. That is the real reason a 47 line insertion into
-# bin/keel moved 32 correct citations in silence on 2026-09-09; the blank-line limit below was the
+# cli/keel moved 32 correct citations in silence on 2026-09-09; the blank-line limit below was the
 # second reason, not the first.
 #
 # A bare word with no slash and no extension is not matched, so "10:30" is not a citation. "70/30:1"
@@ -135,7 +135,7 @@ while IFS=$'\t' read -r citing cline cit; do
         #
         # A path with no extension is exempt from this branch, and only from this branch. An
         # extensionless path that resolves is checked in full, which is the 351 citations into
-        # bin/keel this file could not see until 2026-09-09. One that does not resolve is shorthand
+        # cli/keel this file could not see until 2026-09-09. One that does not resolve is shorthand
         # or a fixture name, not a rename: `docs/03:177` means doc 03 in a plan that names four
         # documents that way, and `code:bin/reader:0` is a validator fixture quoted by the plan that
         # added the rule. Reporting those two shapes as missing files is the too-strict failure
@@ -149,7 +149,7 @@ while IFS=$'\t' read -r citing cline cit; do
     fi
 
     # A file that changes often, cited by line, from a document that says what is true now. These
-    # take insertions in most weeks: 47 lines landed in bin/keel in one commit on 2026-09-09 and
+    # take insertions in most weeks: 47 lines landed in cli/keel in one commit on 2026-09-09 and
     # moved 32 citations that had been correct. tests/test-keel-2.sh to tests/test-keel-5.sh are the
     # parts tests/test-keel.sh was split into, and take its insertions. hooks/done-guard and
     # lib/context_watch.py joined on 2026-11-12: on the 2026-11-11 plan run, repairing citations into
@@ -158,7 +158,7 @@ while IFS=$'\t' read -r citing cline cit; do
     # commits is one nobody can predict, and a check people cannot predict is the one they learn to
     # ignore.
     case "$target" in
-        bin/keel|tests/validate-skills.sh|tests/test-keel.sh|tests/test-keel-2.sh|tests/test-keel-3.sh|\
+        cli/keel|tests/validate-skills.sh|tests/test-keel.sh|tests/test-keel-2.sh|tests/test-keel-3.sh|\
         tests/test-keel-4.sh|tests/test-keel-5.sh|hooks/done-guard|lib/context_watch.py)
             case "$citing" in
                 # Records. Each says when it was written, and that date is what tells a reader how
@@ -257,7 +257,7 @@ fi
 # ------------------------------------------------------------------ the phrase form
 # `path#phrase` rather than `path:line`. A line number into a file that changes often has a half
 # life of about one task, measured on the branch that added this: one insertion of 47 lines into
-# bin/keel moved 32 citations that resolved correctly before it, and nothing went red. The three
+# cli/keel moved 32 citations that resolved correctly before it, and nothing went red. The three
 # rules above are every claim a line number can support. A phrase supports the one a reader wants,
 # which is that the text this sentence names is still there.
 #
@@ -305,7 +305,7 @@ while IFS=$'\t' read -r citing cline cit; do
     fi
 
     # A placeholder names the form, not text in the file: plans quote this checker's own advice as
-    # `` bin/keel#<text from the line> ``. It is words in angle brackets; anything else in them, such
+    # `` cli/keel#<text from the line> ``. It is words in angle brackets; anything else in them, such
     # as `<!-- keel:begin -->`, is real text and is checked. A one-word tag such as `<details>` reads
     # as a placeholder too, and is not checked.
     case "$phrase" in

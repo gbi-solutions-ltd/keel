@@ -234,7 +234,7 @@ def emit(reason):
 # A null hard_block_paths reads as no list, as an absent key does, because null is how JSON says a
 # value is unset; asking on every commit of a repository that wrote it would be the prompt that gets
 # a gate deleted. `keel plan risk` is stricter there: it reads null as a list that cannot be read
-# and exits 3 (`bin/keel#Only a missing key or [] is no list`).
+# and exits 3 (`cli/keel#Only a missing key or [] is no list`).
 patterns = []
 unreadable = ("this repository's profile could not be read"
               if os.environ.get("KEEL_PROFILE_UNREADABLE") else "")

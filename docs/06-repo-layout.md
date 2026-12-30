@@ -8,7 +8,7 @@ exist when Phase 6 is done" and listed files that were never created: `lib/write
 `tests/test-init.sh`, `tests/test-doctor.sh`, per-stack `tests/fixtures/`, and two references under
 names the skills never used. A layout that lists files nobody wrote is worse than none: it sends a
 reader hunting for helpers that do not exist. Regenerated from `git ls-files` on 2026-09-01, and
-hand-corrected since, because that output left out four top-level entries with `bin/` among them.
+hand-corrected since, because that output left out four top-level entries with `cli/` among them.
 
 **The top level is asserted and the interior is curated.** `tests/test-doc-claims.sh` fails if
 `git ls-files` produces a top-level entry the tree below does not show, so the part of this document
@@ -25,7 +25,7 @@ keel/
 │   ├── marketplace.json                # the repo is its own marketplace
 │   └── plugin.json                     # plugin manifest. Its version keys the install cache
 │
-├── bin/
+├── cli/                                # not bin/: claude.ai refuses a plugin with a top-level bin/
 │   └── keel                            # the CLI. Every `keel` subcommand lives in this one file
 │
 ├── agents/
@@ -36,7 +36,7 @@ keel/
 │   └── keel-reviewer.md                # what every judging dispatch runs as. hooks/review-guard holds
 │                                       # its git (ADR-0010) and every subagent's stash (ADR-0016)
 │
-├── skills/                             # 25 skills, flat namespace
+├── skills/                             # 27 skills, flat namespace
 │   ├── apex-export/
 │   │   ├── SKILL.md
 │   │   └── references/connection-and-privileges.md
@@ -154,6 +154,7 @@ keel/
 │       └── references/story-template.md
 │
 ├── hooks/                         # session-start injects the router; the guards fire per tool call
+│   ├── cli-path                    # puts cli/ on the Bash tool's PATH
 │   ├── context-watch
 │   ├── done-guard
 │   ├── hooks.json
@@ -197,6 +198,7 @@ keel/
 │   ├── test-ci-review.sh
 │   ├── test-context-watch.sh
 │   ├── test-doc-claims.sh
+│   ├── test-claude-ai-install.sh
 │   ├── test-done-guard.sh
 │   ├── test-eval-harness.sh
 │   ├── test-grep-quiet.sh
@@ -340,7 +342,7 @@ citations this repository makes about itself a thousand times over. The cited fi
 lines are inside it, and the first cited line is not blank. Nothing checked them until 2026-09-07,
 when two entries prepended to `tests/evals/results.md` shifted it by 479 lines and moved every
 citation into it off its content in silence. It scans every document under `docs/` and `skills/`,
-the top-level markdown, and the whole-line comments of `bin/`, `hooks/`, `lib/` and the two eval
+the top-level markdown, and the whole-line comments of `cli/`, `hooks/`, `lib/` and the two eval
 scripts. The code trees were added the same day, after the first version shipped without them and
 left 28 comment citations checked by nobody, two of them already stale. A path inside executing code
 is an argument to a command rather than a claim, so only comments are read.

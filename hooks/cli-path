@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# SessionStart hook. Puts the plugin's cli/ on the PATH of the session's Bash commands, so a skill
+# can call `keel` by name.
+#
+# A plugin's top-level bin/ gets this from Claude Code for free, and claude.ai and Cowork refuse to
+# install a plugin that has one (claude.com/docs/plugins/build). So the CLI lives in cli/ and this
+# hook does what bin/ did.
+#
+# Claude Code runs the file named by CLAUDE_ENV_FILE before every Bash command of the session. It
+# is appended to, because other hooks write to it as well, and only when the line is not there yet:
+# this hook runs again on resume, clear and compact, and a resumed session keeps its file.
+#
+# Prints nothing: a SessionStart hook's output goes into the context. Never fails the session:
+# without the file or the directory there is nothing to do, and the skills say what to do without
+# `keel`.
+set -uo pipefail; unset CDPATH  # a cd that finds its directory through CDPATH prints it
+
+[ -n "${CLAUDE_ENV_FILE:-}" ] || exit 0
+root="${CLAUDE_PLUGIN_ROOT:-}"
+[ -n "$root" ] || root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)" || exit 0
+[ -x "$root/cli/keel" ] || exit 0
+
+# After the person's own PATH, where Claude Code puts a plugin's bin/, so a `keel` of their own
+# still wins. %q because the install path is not ours and may hold a space.
+# shellcheck disable=SC2016  # $PATH is for the session's shell to expand, not this one
+line="$(printf 'export PATH="$PATH":%q' "$root/cli")"
+env_text=""
+[ -r "$CLAUDE_ENV_FILE" ] && env_text="$(<"$CLAUDE_ENV_FILE")"
+case $'\n'"$env_text"$'\n' in
+    *$'\n'"$line"$'\n'*) ;;
+    *) printf '%s\n' "$line" 2>/dev/null >> "$CLAUDE_ENV_FILE" || true ;;
+esac
+exit 0

@@ -15,7 +15,7 @@
 # checkout's machine, so each checkout learns its own.
 .keel/test-durations
 
-# Node, once bin/ and tests/ arrive
+# Node, once cli/ and tests/ arrive
 node_modules/
 *.log
 # Eval fixtures are synthetic and committed on purpose, the same carve-out tests/fixtures/apex has.

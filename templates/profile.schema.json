@@ -15,12 +15,12 @@
     "keel_version": {
       "type": "string",
       "description": "Version of keel that last wrote this file.",
-      "x-keel-read-by": "code:bin/keel#pv=\"$(json_get .keel/profile.json keel_version"
+      "x-keel-read-by": "code:cli/keel#pv=\"$(json_get .keel/profile.json keel_version"
     },
     "schema_version": {
       "type": "integer",
       "description": "Which set of profile fields this file has. Written by `keel init`, bumped only when a field is added, removed, renamed or moved. Absent means the file predates the field, which doctor treats as stale.",
-      "x-keel-read-by": "code:bin/keel#sv=\"$(json_get .keel/profile.json schema_version"
+      "x-keel-read-by": "code:cli/keel#sv=\"$(json_get .keel/profile.json schema_version"
     },
     "project": {
       "type": "object",
@@ -45,7 +45,7 @@
             "docs"
           ],
           "description": "`docs` means pre-implementation: no stack and no source files. doctor then skips the verify checks rather than failing on commands a documents-only repo cannot have.",
-          "x-keel-read-by": "code:bin/keel#echo service"
+          "x-keel-read-by": "code:cli/keel#echo service"
         },
         "description": {
           "type": "string",
@@ -76,7 +76,7 @@
         "package_manager": {
           "type": "string",
           "description": "How dependencies are installed and scripts are run, such as pnpm, poetry or cargo. A project with no package manager gets the string none rather than null.",
-          "x-keel-read-by": "code:bin/keel#local pmn; pmn=\"$(json_get .keel/profile.json stack.package_manager"
+          "x-keel-read-by": "code:cli/keel#local pmn; pmn=\"$(json_get .keel/profile.json stack.package_manager"
         },
         "also": {
           "type": "array",
@@ -98,7 +98,7 @@
           "type": "boolean",
           "description": "When true, the project has a user interface of some kind. It is read by three callers that each ask a different question of it, so each gates on it plus what it needs: the frontend standard applies when this is true and stack.framework is not flutter, because that reference is about the browser. See skills/coding-standards/references/frontend.md.",
           "x-keel-read-by": [
-            "code:bin/keel#if have_python && [ \"$(json_get .keel/profile.json stack.has_ui",
+            "code:cli/keel#if have_python && [ \"$(json_get .keel/profile.json stack.has_ui",
             "advisory:skills/coding-standards/references/house-defaults.md#profile.stack.has_ui"
           ]
         }
@@ -120,7 +120,7 @@
           ],
           "description": "The command that runs the whole test suite, exactly as a shell would run it. Read from what the project declares rather than inferred from the stack, because the real command is frequently not the idiomatic one. null means the project genuinely has none, and a skill asks instead of substituting a guess.",
           "x-keel-read-by": [
-            "code:bin/keel#t0=\"$(json_get .keel/profile.json verify.test",
+            "code:cli/keel#t0=\"$(json_get .keel/profile.json verify.test",
             "code:hooks/done-guard#test_cmd = verify.get(\"test\")"
           ]
         },
@@ -131,7 +131,7 @@
           ],
           "description": "Single test. `{path}` or `{name}` is substituted. Required by tdd and by the optional commit guard.",
           "x-keel-read-by": [
-            "code:bin/keel#t1=\"$(json_get .keel/profile.json verify.test_one",
+            "code:cli/keel#t1=\"$(json_get .keel/profile.json verify.test_one",
             "code:hooks/done-guard#for k in (\"test_affected\", \"test_one\")"
           ]
         },
@@ -142,7 +142,7 @@
           ],
           "description": "The command the tdd unit boundary runs in place of `verify.test`, selecting only the tests the unit's change affects. `{base}` is replaced with the commit the unit started from, the one tdd's start record names, for example `npx vitest run --changed {base}` or `npx jest --changedSince={base}`. It must select uncommitted and untracked changes since `{base}` too, because under execute-plan an implementer stages and does not commit, so every unit of a task shares one HEAD. A value without `{base}` is accepted, for a runner that tracks changes itself. null, the default, means the boundary runs `verify.test`. Set by hand: keel init writes null and detects no runner. `verify.test` still runs in review-code, ship and CI, and a break outside what the runner selects surfaces there (ADR-0009). Read by keel doctor, which shows the value and never runs it, because it needs a commit only a tdd unit has.",
           "x-keel-read-by": [
-            "code:bin/keel#ta=\"$(json_declared .keel/profile.json verify.test_affected",
+            "code:cli/keel#ta=\"$(json_declared .keel/profile.json verify.test_affected",
             "code:hooks/done-guard#for k in (\"test_affected\", \"test_one\")",
             "advisory:skills/tdd/SKILL.md#verify.test_affected"
           ]
@@ -161,7 +161,7 @@
             "null"
           ],
           "description": "Must be check-only. A command that rewrites files cannot gate.",
-          "x-keel-read-by": "code:bin/keel#local c; c=\"$(json_get .keel/profile.json \"verify.$k\""
+          "x-keel-read-by": "code:cli/keel#local c; c=\"$(json_get .keel/profile.json \"verify.$k\""
         },
         "format": {
           "type": [
@@ -169,7 +169,7 @@
             "null"
           ],
           "description": "Must be check-only, like lint. `prettier --check .`, not `prettier --write .`.",
-          "x-keel-read-by": "code:bin/keel#cmd=\"$(field \"verify.$k\""
+          "x-keel-read-by": "code:cli/keel#cmd=\"$(field \"verify.$k\""
         },
         "format_fix": {
           "type": [
@@ -178,7 +178,7 @@
           ],
           "description": "The writing counterpart of format. Never run by a gate, except ship's formatting exception on the files a diff touches: it is what a refusal names as the remedy, so the person committing runs it and reads what it changed.",
           "x-keel-read-by": [
-            "code:bin/keel#fix=\"$(field verify.format_fix",
+            "code:cli/keel#fix=\"$(field verify.format_fix",
             "advisory:skills/ship/SKILL.md#verify.format_fix"
           ]
         },
@@ -188,7 +188,7 @@
             "null"
           ],
           "description": "The command that checks types without producing a build. null for a language with no separate typecheck step, which is most of them.",
-          "x-keel-read-by": "code:bin/keel#local c; c=\"$(json_get .keel/profile.json \"verify.$k\""
+          "x-keel-read-by": "code:cli/keel#local c; c=\"$(json_get .keel/profile.json \"verify.$k\""
         },
         "build": {
           "type": [
@@ -196,7 +196,7 @@
             "null"
           ],
           "description": "The command that produces the deployable artifact. null where there is nothing to build, such as an interpreted service run from source.",
-          "x-keel-read-by": "code:bin/keel#local c; c=\"$(json_get .keel/profile.json \"verify.$k\""
+          "x-keel-read-by": "code:cli/keel#local c; c=\"$(json_get .keel/profile.json \"verify.$k\""
         },
         "e2e": {
           "type": [
@@ -204,7 +204,7 @@
             "null"
           ],
           "description": "The command that runs end-to-end tests against a running system. Read by `keel doctor`, which names it and deliberately does not run it: it needs a running system that doctor has no way to provide.",
-          "x-keel-read-by": "code:bin/keel#local dc; dc=\"$(json_get .keel/profile.json verify.e2e"
+          "x-keel-read-by": "code:cli/keel#local dc; dc=\"$(json_get .keel/profile.json verify.e2e"
         },
         "security": {
           "type": [
@@ -212,7 +212,7 @@
             "null"
           ],
           "description": "The command that runs a security scanner, such as a dependency audit. keel init detects one from a single npm, pnpm or yarn 2+ lockfile, and null is the ordinary value elsewhere. Run by full `keel doctor`, which then reaches the network; `keel doctor --fast` only checks that it is set. security-audit does its own reading either way. To keep a different audit, or a no-op, set it to that command: keel init keeps any value that is not null, and detects one again where it is null.",
-          "x-keel-read-by": "code:bin/keel#for k in test lint typecheck build security; do"
+          "x-keel-read-by": "code:cli/keel#for k in test lint typecheck build security; do"
         }
       }
     },
@@ -235,7 +235,7 @@
             "null"
           ],
           "description": "Path to an existing repository snapshot, where the project already has one under a different name. Skills read the mapped path instead of the default under docs_root, so a repository with its own naming convention is not duplicated. null means use the default.",
-          "x-keel-read-by": "generic:bin/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
+          "x-keel-read-by": "generic:cli/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
         },
         "prd": {
           "type": [
@@ -243,7 +243,7 @@
             "null"
           ],
           "description": "Path to an existing requirements document, where the project already has one under a different name. null means use the default under docs_root.",
-          "x-keel-read-by": "generic:bin/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
+          "x-keel-read-by": "generic:cli/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
         },
         "stories": {
           "type": [
@@ -251,7 +251,7 @@
             "null"
           ],
           "description": "Path to an existing backlog or stories document. null means use the default under docs_root.",
-          "x-keel-read-by": "generic:bin/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
+          "x-keel-read-by": "generic:cli/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
         },
         "architecture": {
           "type": [
@@ -259,7 +259,7 @@
             "null"
           ],
           "description": "Path to an existing architecture document. null means use the default under docs_root.",
-          "x-keel-read-by": "generic:bin/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
+          "x-keel-read-by": "generic:cli/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
         },
         "decisions": {
           "type": [
@@ -267,7 +267,7 @@
             "null"
           ],
           "description": "Path to an existing decision record directory, such as an adr/ folder the project already keeps. null means use the default under docs_root.",
-          "x-keel-read-by": "generic:bin/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
+          "x-keel-read-by": "generic:cli/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
         },
         "plans": {
           "type": [
@@ -275,7 +275,7 @@
             "null"
           ],
           "description": "Path to an existing implementation plans directory. null means use the default under docs_root.",
-          "x-keel-read-by": "generic:bin/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
+          "x-keel-read-by": "generic:cli/keel#d=json.load(open('.keel/profile.json')).get('artifacts',{})"
         }
       }
     },
@@ -299,7 +299,7 @@
           "description": "Whether a change must follow the conventions in the project's standards document. Read by ship at its gate item 5, through skills/ship/references/standards-gate.md, advisorily: required refuses the ship while a review-code finding that cites a coding-standards reference file is unaddressed, warn reports it and continues, off adds no check. A profile with no key reads as off. An eval arm was also measured acting on this key unprompted, which is what the observed: marker cites. Read by keel doctor, which fails a required project with no `<docs_root>/standards.md` to check against.",
           "x-keel-read-by": [
             "advisory:skills/ship/references/standards-gate.md#gates.coding_standards",
-            "code:bin/keel#cs=\"$(json_get .keel/profile.json gates.coding_standards",
+            "code:cli/keel#cs=\"$(json_get .keel/profile.json gates.coding_standards",
             "observed:tests/evals/results.md#read by nothing and acted on anyway"
           ]
         },
@@ -322,7 +322,7 @@
             "off"
           ],
           "description": "The pre-commit hook `keel guard install` writes. off, the default, makes it inert, so installing the guard for its push protections does not impose a commit gate nobody asked for. required runs verify.format, verify.lint and verify.typecheck before each commit and refuses on a failure; warn reports and lets the commit through.",
-          "x-keel-read-by": "code:bin/keel#local cg; cg=\"$(json_get .keel/profile.json gates.commit_guard 2>/dev/null"
+          "x-keel-read-by": "code:cli/keel#local cg; cg=\"$(json_get .keel/profile.json gates.commit_guard 2>/dev/null"
         },
         "done_verified": {
           "enum": [
@@ -362,7 +362,7 @@
           "type": "integer",
           "minimum": 1,
           "description": "Seconds a passing `verify.test` run may take before full `keel doctor` warns that tdd runs it at every unit boundary, and says what that costs over ten units. keel init writes 60, and an absent key still reads as 60, for a profile written before schema 6. A run exactly at the number does not warn, and none does where `verify.test_affected` is set to a different command. Raise it where the suite's honest cost is higher, or set `verify.test_affected` to stop paying it per unit. A value that is not a whole number from 1 to 999999999 (0, \"fast\", null) is named by doctor and 60 is used instead; a string of digits reads as that number. Read by full doctor only: --fast runs no suite, so it has no time to compare.",
-          "x-keel-read-by": "code:bin/keel#sw=\"$(json_declared .keel/profile.json gates.suite_warn_seconds"
+          "x-keel-read-by": "code:cli/keel#sw=\"$(json_declared .keel/profile.json gates.suite_warn_seconds"
         }
       }
     },
@@ -374,7 +374,7 @@
       "description": "Path patterns where a security finding cannot be overridden in conversation. Intended for auth, money movement, and personal data. Enforced by hooks/sensitive-guard, which asks a human before a commit touching one. Matched with fnmatch against repository-root-relative paths, where * crosses directory separators, and a bare directory such as 'src/auth' also matches everything under it. Read second by keel plan risk, which chooses a task's review loop in execute-plan from it: a change touching none of these paths gets the light loop, as does a profile with no list, and any change that touches one gets the full loop, and a change that includes .keel/profile.json is always the full loop. review-code runs keel plan risk too and hands the sensitive files it prints to its rubric pass, which makes one mutant per changed decision line in them, where a surviving mutant blocks; security-audit takes its match for a diff touching one of these paths from the same command, or from its rule applied by hand where keel cannot run, through skills/security-audit/references/sensitive-match.md. Both are prose the model follows, not code that asserts it.",
       "x-keel-read-by": [
         "code:hooks/sensitive-guard#get(\"hard_block_paths\") or []",
-        "code:bin/keel#patterns = data[\"hard_block_paths\"] if \"hard_block_paths\" in data else []",
+        "code:cli/keel#patterns = data[\"hard_block_paths\"] if \"hard_block_paths\" in data else []",
         "advisory:skills/review-code/references/rubric-pass.md#every changed decision line on a sensitive path",
         "advisory:skills/security-audit/SKILL.md#never by reading one profile"
       ]
@@ -391,13 +391,13 @@
         "default_branch": {
           "type": "string",
           "description": "The repository's default branch, which is frequently not the checked-out one. Skills refuse to implement here, repo-snapshot compares HEAD against it, and the CI workflow keel init generates runs on pushes to it.",
-          "x-keel-read-by": "code:bin/keel#protected=\"$(sed -n 's/.*\"default_branch\": *\"\\([^\"]*\\)\".*/\\1/p' .keel/profile.json 2>/dev/null"
+          "x-keel-read-by": "code:cli/keel#protected=\"$(sed -n 's/.*\"default_branch\": *\"\\([^\"]*\\)\".*/\\1/p' .keel/profile.json 2>/dev/null"
         },
         "protect_default_branch": {
           "type": "boolean",
           "default": true,
           "description": "false lets the push guard allow a push straight to default_branch. Read by the pre-push hook from `keel guard install`, which otherwise refuses one, since work lands through a pull request. `git push --no-verify` is the one-off escape hatch. keel doctor warns when this is not false and the guard is not installed.",
-          "x-keel-read-by": "code:bin/keel#protect=\"$(sed -n 's/.*\"protect_default_branch\": *\\([a-z]*\\).*/\\1/p' .keel/profile.json 2>/dev/null"
+          "x-keel-read-by": "code:cli/keel#protect=\"$(sed -n 's/.*\"protect_default_branch\": *\\([a-z]*\\).*/\\1/p' .keel/profile.json 2>/dev/null"
         },
         "response_style": {
           "enum": [
@@ -421,7 +421,7 @@
           "type": "boolean",
           "default": false,
           "description": "true means this repository's commit messages carry a title and a body only. The prepare-commit-msg hook `keel guard install` writes then adds no Keel-Version trailer. Set by hand; keel init does not write it.",
-          "x-keel-read-by": "code:bin/keel#footers=\"$(sed -n"
+          "x-keel-read-by": "code:cli/keel#footers=\"$(sed -n"
         }
       }
     },
@@ -519,7 +519,7 @@
       "type": "string",
       "default": "docs/keel",
       "description": "Must not be gitignored. keel init refuses when it is, because a skill would write there successfully and be invisible to every teammate.",
-      "x-keel-read-by": "code:bin/keel#[ -f .keel/profile.json ] && r=\"$(json_get .keel/profile.json docs_root"
+      "x-keel-read-by": "code:cli/keel#[ -f .keel/profile.json ] && r=\"$(json_get .keel/profile.json docs_root"
     },
     "notes": {
       "type": "array",

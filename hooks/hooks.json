@@ -24,6 +24,17 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/cli-path\"",
+            "shell": "bash",
+            "async": false,
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

@@ -41,7 +41,7 @@ a missing file complains about itself, which is the signature this check reads a
 
 **Do not delegate this to `keel doctor`.** It runs the commands rather than reading the profile,
 which is why it looks like the right instrument, and it discards their output
-(`bin/keel#Output is discarded, so a suite taking eleven minutes`), so the exit code is the only
+(`cli/keel#Output is discarded, so a suite taking eleven minutes`), so the exit code is the only
 thing it keeps. An exit code cannot separate a verdict about the code from a complaint about the
 tool, which is the whole of the question here. Doctor answers "is this project healthy". It cannot
 answer this one, and rewording it would not change that.

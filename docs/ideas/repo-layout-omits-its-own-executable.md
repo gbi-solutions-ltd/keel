@@ -38,7 +38,7 @@ about.
 
 | Absent from the tree | Tracked files | What it holds |
 |---|---|---|
-| `bin/` | 1 | [`bin/keel`](../../bin/keel), 2,020 lines. The CLI, and the fourth largest tracked file in the repository |
+| `bin/` | 1 | [`bin/keel`](../../cli/keel), 2,020 lines. The CLI, and the fourth largest tracked file in the repository |
 | `.github/` | 1 | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), the file that makes "runs on every commit" true |
 | `.keel/` | 1 | [`.keel/profile.json`](../../.keel/profile.json), which the CI job reads to get the lint command rather than restating it |
 | `.claude/` | 2 | `.claude/settings.json`, which enables the five plugins the wiring map depends on, and `.claude/keel-nudge`, the SessionStart hook it registers |

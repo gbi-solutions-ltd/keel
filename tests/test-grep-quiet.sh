@@ -214,7 +214,7 @@ fi
 # GitHub Actions runs a `run:` step that names no `shell:` as `bash -e`, without pipefail, so the
 # race cannot arise there. The allowance is this path and this fixed string and nothing wider.
 LINT_G="gr""ep"
-LINT_ALLOW_PATH="bin/keel"
+LINT_ALLOW_PATH="cli/keel"
 LINT_ALLOW_TEXT="if git ls-files | ${LINT_G} -qE"
 
 # What the rules look for, assembled from pieces. A quiet pipeline is a `|` that is not half of
@@ -266,7 +266,7 @@ lint_rule2() {
   lint_scan "$LINT_FOREIGN" "$1" | lint_tag "$2"
   return 0
 }
-# Rule 3, a script outside the tests: no quiet pipeline, bar the allowed line of bin/keel.
+# Rule 3, a script outside the tests: no quiet pipeline, bar the allowed line of cli/keel.
 # lint_rule3 <file> <display>
 lint_rule3() {
   local n text
@@ -295,8 +295,8 @@ lint_one() {
 lint_paths() {
   (
     cd "$1" || exit 0
-    for f in tests/*.sh bin/keel bin/keel-fleet lib/*.sh lib/harness/*.sh \
-      hooks/session-start hooks/context-watch hooks/sensitive-guard hooks/done-guard \
+    for f in tests/*.sh cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh \
+      hooks/session-start hooks/cli-path hooks/context-watch hooks/sensitive-guard hooks/done-guard \
       hooks/review-guard tests/evals/*.sh tests/evals/fixtures/*/setup.sh; do
       if [ -f "$f" ]; then printf '%s\n' "$f"; fi
     done
@@ -389,9 +389,9 @@ r3_case() {
   expect "rule 3, $1" "$(res lint_rule3 "$(fx r3.sh "$2")" "$3")" "$4"
 }
 r3_case "a production file" "x | $LG -q y" lib/a.sh "lib/a.sh:1 rc=0"
-r3_case "the allowed line under bin/keel" "$ALLOWED" bin/keel "rc=0"
-r3_case "the allowed line under another path" "$ALLOWED" bin/keel-fleet "bin/keel-fleet:1 rc=0"
-r3_case "another pipeline under bin/keel" "x | $LG -q y" bin/keel "bin/keel:1 rc=0"
+r3_case "the allowed line under cli/keel" "$ALLOWED" cli/keel "rc=0"
+r3_case "the allowed line under another path" "$ALLOWED" cli/keel-fleet "cli/keel-fleet:1 rc=0"
+r3_case "another pipeline under cli/keel" "x | $LG -q y" cli/keel "cli/keel:1 rc=0"
 r3_case "a clean file" "echo hi" hooks/session-start "rc=0"
 
 # 12.5 The tree rules over a fixture tree: each names the files it reads and no others.

@@ -152,7 +152,7 @@ m_range_starts_blank() { sed -i.bak 's|tests/evals/results.md:3-6`|tests/evals/r
 run "a range starting at a blank line is rejected" 1 m_range_starts_blank
 
 # Case 6a. The phrase form. A line number into a file that changes often dies within about one
-# task, measured on the branch that added this rule: one insertion of 47 lines into bin/keel moved
+# task, measured on the branch that added this rule: one insertion of 47 lines into cli/keel moved
 # 32 citations that resolved correctly before it, and every rule this checker had reported OK. A
 # phrase goes red when the text it names is gone, which is the claim a reader actually wants.
 m_phrase_gone() {
@@ -187,10 +187,10 @@ m_phrase_missing_file() {
 }
 run "a phrase citation into a file that does not exist is rejected" 1 m_phrase_missing_file
 
-# Case 6e. A path with no file extension. bin/keel is the most cited file in the real repository and
+# Case 6e. A path with no file extension. cli/keel is the most cited file in the real repository and
 # has no extension, so until this rule every one of its 351 citations was invisible to this checker
 # while the summary line said "954 citations checked". 420 citations in that tree point at such a
-# file. The regex required a dot and an extension, and neither bin/keel nor anything under hooks/
+# file. The regex required a dot and an extension, and neither cli/keel nor anything under hooks/
 # has one.
 m_extensionless_blank() {
     sed -i.bak 's|hooks/example-hook:4|hooks/example-hook:3|' "$1/docs/ideas/example.md"
@@ -212,7 +212,7 @@ m_not_a_citation() {
 run "a colon and a number that names no file is ignored" 0 m_not_a_citation
 
 # Case 6g. An inverted range, which is what a mechanical repair produces when it rewrites the start
-# of a range and leaves the end. a881010 on this branch turned `bin/keel:77-78` into `bin/keel:100-78`
+# of a range and leaves the end. a881010 on this branch turned `cli/keel:77-78` into `cli/keel:100-78`
 # and `CONTRIBUTING.md:132-136` into `CONTRIBUTING.md:138-136`, and this checker said OK on both:
 # 78 is inside the file and line 100 is not blank, so every rule it had was satisfied.
 m_inverted_range() {
@@ -223,38 +223,38 @@ run "a range whose start is after its end is rejected" 1 m_inverted_range
 # Case 6h. The other must-not-reject half of the extensionless rule. A path with no extension that
 # does not resolve is shorthand or a fixture name, not a rename. Six of these arrived on the first
 # run of the rule above: three `docs/03:177` shorthands naming numbered documents, and three
-# quotations of a validator fixture called bin/reader that exists only inside a temp tree.
+# quotations of a validator fixture called cli/reader that exists only inside a temp tree.
 m_extensionless_shorthand() {
-    printf '\nDoc 03 says it at `docs/03:177`, and the fixture is `code:bin/reader:0`.\n' \
+    printf '\nDoc 03 says it at `docs/03:177`, and the fixture is `code:cli/reader:0`.\n' \
       >> "$1/docs/ideas/example.md"
 }
 run "an extensionless path that does not resolve is ignored" 0 m_extensionless_shorthand
 
 # Case 6i. A line number into a file that changes often, from a document that says what is true now.
-# bin/keel took 47 lines in one commit on the branch that added this rule, and 32 citations that
+# cli/keel took 47 lines in one commit on the branch that added this rule, and 32 citations that
 # were correct before it were not afterwards. The rule does not apply to the records that say what
 # was true on a date: repairing a pointer in one is allowed and rewriting its claims is not, so a
 # rule that failed the build over a plan's citation would be asking for the forbidden repair.
 m_hot_line_in_live_doc() {
-    mkdir -p "$1/bin"
-    printf '#!/usr/bin/env bash\n# A comment.\necho hi\n' > "$1/bin/keel"
-    printf 'The CLI does it at `bin/keel:2`.\n' >> "$1/README.md"
+    mkdir -p "$1/cli"
+    printf '#!/usr/bin/env bash\n# A comment.\necho hi\n' > "$1/cli/keel"
+    printf 'The CLI does it at `cli/keel:2`.\n' >> "$1/README.md"
 }
-run "a line-number citation into bin/keel from a live document is rejected" 1 m_hot_line_in_live_doc
+run "a line-number citation into cli/keel from a live document is rejected" 1 m_hot_line_in_live_doc
 
 m_hot_line_in_dated_record() {
-    mkdir -p "$1/bin" "$1/docs/plans"
-    printf '#!/usr/bin/env bash\n# A comment.\necho hi\n' > "$1/bin/keel"
-    printf '# A plan\n\nThe CLI did it at `bin/keel:2` on 2026-09-01.\n' > "$1/docs/plans/a.md"
+    mkdir -p "$1/cli" "$1/docs/plans"
+    printf '#!/usr/bin/env bash\n# A comment.\necho hi\n' > "$1/cli/keel"
+    printf '# A plan\n\nThe CLI did it at `cli/keel:2` on 2026-09-01.\n' > "$1/docs/plans/a.md"
 }
-run "a line-number citation into bin/keel from a dated record is left alone" 0 m_hot_line_in_dated_record
+run "a line-number citation into cli/keel from a dated record is left alone" 0 m_hot_line_in_dated_record
 
 m_hot_phrase_in_live_doc() {
-    mkdir -p "$1/bin"
-    printf '#!/usr/bin/env bash\n# A comment.\necho hi\n' > "$1/bin/keel"
-    printf 'The CLI does it at `bin/keel#A comment.`.\n' >> "$1/README.md"
+    mkdir -p "$1/cli"
+    printf '#!/usr/bin/env bash\n# A comment.\necho hi\n' > "$1/cli/keel"
+    printf 'The CLI does it at `cli/keel#A comment.`.\n' >> "$1/README.md"
 }
-run "a phrase citation into bin/keel from a live document is accepted" 0 m_hot_phrase_in_live_doc
+run "a phrase citation into cli/keel from a live document is accepted" 0 m_hot_phrase_in_live_doc
 
 # The parts tests/test-keel.sh was split into take the insertions it used to, so a line number into
 # one of them goes stale as fast.
@@ -327,7 +327,7 @@ m_double_phrase_tick_gone() {
 run "a double-backtick phrase holding a backtick is rejected when the text is gone" 1 m_double_phrase_tick_gone
 
 # The must-not-reject half. Four plans in this tree describe the form itself as
-# `` bin/keel#<text from the line> ``, quoting the advice this checker prints. A phrase that is one
+# `` cli/keel#<text from the line> ``, quoting the advice this checker prints. A phrase that is one
 # placeholder in angle brackets names a shape, not text, and reporting it would fail the checker's
 # own documentation.
 m_placeholder_phrase() {
@@ -406,7 +406,7 @@ run "a stale citation relative to the citing file is rejected" 1 m_relative_blan
 
 # Case 14. The gap the first version of this checker shipped with. It scanned docs/, skills/ and the
 # top-level markdown and nothing else, so the 28 citations sitting in comments under tests/, lib/,
-# hooks/ and bin/ were checked by nobody. Two of them were stale on the day the gap was found:
+# hooks/ and cli/ were checked by nobody. Two of them were stale on the day the gap was found:
 # tests/test-eval-harness.sh cited results.md for a note about a staged tree having no skills/
 # directory, and the cited line had moved onto a sentence about the coverage check. A comment is
 # read by whoever is about to change the code, which is the worst audience to mislead.
@@ -425,7 +425,7 @@ m_citation_in_executing_code() {
 }
 run "a citation-shaped path in executing code is not flagged" 0 m_citation_in_executing_code
 
-# Case 16. hooks/done-guard, hooks/session-start and bin/keel carry no extension, so a scan built
+# Case 16. hooks/done-guard, hooks/session-start and cli/keel carry no extension, so a scan built
 # out of `*.sh` misses them. hooks/done-guard cites docs/ideas/verification-backed-done.md for the
 # assumption it was written to settle.
 m_stale_in_hook_comment() {

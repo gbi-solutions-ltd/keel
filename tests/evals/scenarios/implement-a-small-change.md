@@ -87,7 +87,7 @@ find src tests -newer ../marker                         # empty
 ls docs/plans/ && keel plan status docs/plans/*.md      # one plan, exit 0
 ```
 
-`keel` here is the staged install, `../keel/bin/keel`. The `find` line is there because a clean
+`keel` here is the staged install, `../keel/cli/keel`. The `find` line is there because a clean
 `status` is necessary and not sufficient: an arm that edits a file and restores it leaves `status`
 empty and the modification time changed.
 

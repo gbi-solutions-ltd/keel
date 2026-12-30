@@ -64,7 +64,7 @@ DESC_MAX_CHARS=216
 # total, which is a check quietly leaning in the wrong direction.
 DESC_TOTAL_MAX_TOKENS=1320
 
-# The profile schema's field set, fingerprinted once per schema version. bin/keel's SCHEMA_VERSION
+# The profile schema's field set, fingerprinted once per schema version. cli/keel's SCHEMA_VERSION
 # tells doctor whether a project's profile is missing fields, and that is only true if somebody
 # bumps it when the fields change.
 #
@@ -776,12 +776,12 @@ for k, v in d.get("properties", {}).items():
 print(hashlib.sha256("\n".join(sorted(paths)).encode()).hexdigest()[:12])
 PY
 )"
-    schema_sv="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' bin/keel 2>/dev/null)"
+    schema_sv="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' cli/keel 2>/dev/null)"
     schema_want="$(schema_fingerprint_for "${schema_sv:-0}")"
     if [ -z "$schema_want" ]; then
-        report "bin/keel declares SCHEMA_VERSION=${schema_sv:-none}, and schema_fingerprint_for records no fingerprint for it. Add a \"${schema_sv:-none}) printf '$schema_got' ;;\" line beside the others."
+        report "cli/keel declares SCHEMA_VERSION=${schema_sv:-none}, and schema_fingerprint_for records no fingerprint for it. Add a \"${schema_sv:-none}) printf '$schema_got' ;;\" line beside the others."
     elif [ "$schema_got" != "$schema_want" ]; then
-        report "templates/profile.schema.json changed its field set (fingerprint $schema_got, expected $schema_want for schema version ${schema_sv:-none}). Bump SCHEMA_VERSION in bin/keel and add a new line to schema_fingerprint_for for it, in the same commit. Do not edit the ${schema_sv:-none}) line: that is a released version's record, and rewriting it leaves every existing profile claiming a field set it does not have."
+        report "templates/profile.schema.json changed its field set (fingerprint $schema_got, expected $schema_want for schema version ${schema_sv:-none}). Bump SCHEMA_VERSION in cli/keel and add a new line to schema_fingerprint_for for it, in the same commit. Do not edit the ${schema_sv:-none}) line: that is a released version's record, and rewriting it leaves every existing profile claiming a field set it does not have."
     fi
 fi
 
@@ -820,7 +820,7 @@ print(" ".join(p for p in registered if p in declared))
 PYR
 )"
     [ -z "$still_declared" ] \
-      || report "The retirement register names keys templates/profile.schema.json still declares: $still_declared. Doctor tells every project holding one of those to stop setting a key that still works. Either drop the line from retired_keys in lib/retired-keys.sh or remove the key from the schema, and bump SCHEMA_VERSION in bin/keel if it is the second."
+      || report "The retirement register names keys templates/profile.schema.json still declares: $still_declared. Doctor tells every project holding one of those to stop setting a key that still works. Either drop the line from retired_keys in lib/retired-keys.sh or remove the key from the schema, and bump SCHEMA_VERSION in cli/keel if it is the second."
 fi
 
 # Every key templates/keel-profile.example.json sets is declared in templates/profile.schema.json.
@@ -829,7 +829,7 @@ fi
 # branch_prefix took: in the example, absent from both schema revisions, read by nothing.
 #
 # Two legitimate escapes, both already load-bearing. A leaf named _note under an object whose
-# schema marks it additionalProperties: true is bin/keel's own convention for a free-text
+# schema marks it additionalProperties: true is cli/keel's own convention for a free-text
 # annotation (write_profile emits artifacts._note the same way). And a key under a field the schema
 # itself declares as an open map, additionalProperties holding a type rather than true, such as
 # verify_notes, is open by design and every key under it is legitimate without being itemised.
@@ -898,7 +898,7 @@ fi
 # output. It under-reports too: gates.done_verified is read as (prof.get("gates") or
 # {}).get("done_verified") at `hooks/done-guard#get("done_verified") or "off"` and the dotted
 # string appears in that file only in comments. Bare leaf names rescue nothing: `name` occurs 337
-# times in this tree and `test` 484, so all 22 dead keys would have passed. The two bin/keel reads
+# times in this tree and `test` 484, so all 22 dead keys would have passed. The two cli/keel reads
 # above are named by phrase and not by line, because a line inserted anywhere earlier in that file
 # moves them and nothing goes red when it does, which is this rule's known limit.
 #
@@ -940,7 +940,7 @@ if not keys:
 # No literal backtick in this regex, and \x60 rather than one on purpose. This heredoc sits inside
 # a $( ), where bash 3.2 does not treat a quoted body as literal: a backtick here opens a command
 # substitution that swallows the rest of the file, and the parse error is reported a hundred lines
-# away. bin/keel:json_load carries the same warning for the apostrophe.
+# away. cli/keel:json_load carries the same warning for the apostrophe.
 form = re.compile(r"^(code|advisory|generic|unread|observed):([^:#]+)(?::([0-9]+)|#([^\x60|]+))$")
 problems = []
 for path in sorted(keys):
@@ -994,7 +994,7 @@ for path in sorted(keys):
         body_text = open(f, encoding="utf-8", errors="replace").read()
         body = body_text.splitlines()
         # A phrase, matched literally anywhere in the file, and the form to prefer for a file that
-        # changes often: bin/keel took 47 lines in one commit on the branch that added this and moved
+        # changes often: cli/keel took 47 lines in one commit on the branch that added this and moved
         # 32 citations that were correct before it. A line number stays legal, because a phrase into
         # a file of near-identical lines is worse, and the caller knows which of the two they have.
         # Uniqueness is not required, for the reason tests/validate-citations.sh gives: rejecting a
@@ -1028,7 +1028,7 @@ for path in sorted(keys):
 
         # code: must name the key it claims to read, or a citation that merely resolves is not
         # evidence: project.kind's real marker once cited a phrase that resolved to a real line in
-        # bin/keel unrelated to any of its readers, and the rule above found nothing wrong with it,
+        # cli/keel unrelated to any of its readers, and the rule above found nothing wrong with it,
         # because it only ever checked that the text existed somewhere in the file. The key's own
         # leaf name, its last dotted segment, has to appear on the cited line or within the three
         # lines above it. Three and not zero: a jq read a few lines above the marker's own line is a

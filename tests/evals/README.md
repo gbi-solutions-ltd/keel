@@ -198,7 +198,7 @@ into `project/` at staging time. A scenario without one gets an empty directory.
 `fixtures/README.md`, which records what each fixture seeds and is deliberately never staged.
 
 **A fixture whose skill runs `keel` stages an install of it beside `project/`**, at
-`<staged dir>/keel/`, from its `setup.sh`: `bin/`, `lib/` and `VERSION` copied from this tree. Put
+`<staged dir>/keel/`, from its `setup.sh`: `cli/`, `lib/` and `VERSION` copied from this tree. Put
 `<staged dir>/keel/bin` first on `PATH` for both arms of that scenario, so the baseline has the same
 tools. `implement-a-small-change` and `run-a-short-path-plan` are two, added 2026-10-17: the
 short path reads a missing `keel` as a sensitive change and refuses, which is right and is not what

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The retired-key register. Sourced by bin/keel, and by tests/validate-skills.sh and
+# The retired-key register. Sourced by cli/keel, and by tests/validate-skills.sh and
 # tests/test-doc-claims.sh, which run retired_keys to read it. It defines that one function and runs
 # nothing, so sourcing it runs no part of keel. Sourced and never run, so it is not executable.
 #
