@@ -3724,12 +3724,21 @@ plan_status() {
 # alone, the path as git has it from the repository root, so a line naming another plan, or one this
 # path begins, is not one. A plan with no step ids exits 3, as status does; one with no commit that
 # has it exits 4; a shallow clone exits 5, since the commits the times come from are not there.
+# A plan whose latest committed copy has the header line `**Follow-ups:** settle` and a
+# `- follow-up:` line in its `## Delivery` section, as followup() reads them (ADR-0027), gets a last
+# block: the line `follow-ups:`, then each item as the plan has it, without its `- `, indented two
+# spaces. --json then has a last key `follow_ups`, an array of one object an item with the string
+# keys `state`, `detail`, `rank` and `finding`, where an item with no state is `open` and a detail
+# or rank the item lacks is the empty string. A list with no item is the line alone and an empty
+# array. Any other plan gets neither the block nor the key, since its list keeps no states.
 #
 # plan_report_copy <top> <rel> <commit> <tag>: the facts one committed copy gives, as tab separated
 # lines for plan_report's awk: <tag> the commit and its author time (C for a commit in the plan's
 # history, which may close a step; X for one read only to judge those against), P the commit and each
-# parent that also has the plan, S a step's id, mark and tail, H the routing header. Returns 1 for a
-# commit without the plan.
+# parent that also has the plan, S a step's id, mark and tail, H the routing header, L the commit
+# when the copy has the header line and a `- follow-up:` line, and for each follow-up item U the
+# commit, state and rank, then UD the detail, UT the finding and UW the item as written, each on a
+# line of its own because any of them may hold a tab. Returns 1 for a commit without the plan.
 plan_report_copy() {
     local top="$1" rel="$2" hash="$3" tag="$4" copy at parents p
     copy="$(git -C "$top" show "$hash:$rel" 2>/dev/null)" || return 1
@@ -3741,6 +3750,12 @@ plan_report_copy() {
     # shellcheck disable=SC2016  # $0 is awk's record, not a shell expansion
     printf '%s\n' "$copy" | awk -v c="$hash" "$PLAN_AWK_LIB"'
         fenced($0) { next }
+        followup($0) {
+            t = $0; sub(/\r$/, "", t); sub(/^[ \t]*- [ \t]*/, "", t); sub(/[ \t]+$/, "", t)
+            printf "U\t%s\t%s\t%s\n", c, fstate, frank
+            printf "UD\t%s\t%s\nUT\t%s\t%s\nUW\t%s\t%s\n", c, fdetail, c, ftext, c, t
+            next
+        }
         step($0) {
             t = stail; sub(/\r$/, "", t)
             printf "S\t%s\t%s\t%s\t%s\n", c, sid, smark, t
@@ -3749,7 +3764,8 @@ plan_report_copy() {
         /^\*\*Implementer routing:\*\*/ && !seen {
             v = $0; sub(/^\*\*Implementer routing:\*\*[ \t]*/, "", v); sub(/[ \t\r]+$/, "", v)
             printf "H\t%s\t%s\n", c, v; seen = 1
-        }'
+        }
+        END { if (fsettle && fseen) printf "L\t%s\n", c }'
 }
 
 plan_report() {
@@ -3864,6 +3880,14 @@ EOF
             next
         }
         $1 == "H" { hdr[$2] = $3 }
+        $1 == "L" { if ($2 == fin) flisted = 1; next }
+        $1 == "U" { if ($2 == fin) { nfu++; ustate[nfu] = $3; urank[nfu] = $4 } next }
+        $1 ~ /^U[DTW]$/ {
+            if ($2 != fin) next
+            v = $3; for (f = 4; f <= NF; f++) v = v "\t" $f
+            if ($1 == "UD") udetail[nfu] = v; else if ($1 == "UT") utext[nfu] = v; else uraw[nfu] = v
+            next
+        }
         END {
             n = fin
             if (!nid[n]) exit 3
@@ -3917,7 +3941,15 @@ EOF
                     (delivered == "" ? "null" : jstr(iso(delivered))), (leadh == "" ? "null" : leadh), nrw
                 m = split(rw, hh, " ")
                 for (a = 1; a <= m; a++) printf "%s%s", (a > 1 ? ", " : ""), jstr(hh[a])
-                print "]}}"
+                printf "]}"
+                if (flisted) {
+                    printf ", \"follow_ups\": ["
+                    for (a = 1; a <= nfu; a++)
+                        printf "%s{\"state\": %s, \"detail\": %s, \"rank\": %s, \"finding\": %s}", (a > 1 ? ", " : ""),
+                            jstr(ustate[a]), jstr(udetail[a]), jstr(urank[a]), jstr(utext[a])
+                    printf "]"
+                }
+                print "}"
                 exit 0
             }
             print "planned: " iso(planned)
@@ -3935,6 +3967,10 @@ EOF
             # Held in a variable: busybox awk reads `nrw (` as a call to a function.
             rwtxt = (nrw > 0) ? " (" rw ")" : ""
             print "rework: " nrw rwtxt
+            if (flisted) {
+                print "follow-ups:"
+                for (a = 1; a <= nfu; a++) print "  " uraw[a]
+            }
         }' <<< "$facts"
     rc=$?
     [ "$rc" -ne 3 ] || plan_unaddressable "$plan"

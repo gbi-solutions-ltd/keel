@@ -275,7 +275,7 @@ listed: `skills/ship/references/step-detail.md` (task 8).
 
 **Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
 
-- [ ] **Step 3.1: Build it test first**
+- [x] **Step 3.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5: write their cases in `tests/test-plan.sh` beside the
 existing report cases, run it, and watch them fail because the report has no follow-ups block.
@@ -288,7 +288,7 @@ output in your report.
 Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: red at tree 3350305 tests/test-context-watch.sh (the start record's red, no other)
 
 ```bash
 git add cli/keel tests/test-plan.sh docs/03-install-and-distribution.md

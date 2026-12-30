@@ -579,6 +579,31 @@ any characters. It reports the same from any directory in the repository, by a r
 Renames are not followed: the history is that of the plan's present path, so a plan moved or
 renamed is planned, for this report, when it appeared under its present name.
 
+A plan that settles its follow-ups, one whose header has the line `**Follow-ups:** settle` and whose
+`## Delivery` section has a `- follow-up:` line, ends its report with the list, each item as the
+plan has it, so a reader of the pull request sees what became of every finding:
+
+```text
+rework: 0
+follow-ups:
+  fixed: task 2; should fix: the retry loop never sleeps (lib/retry.sh)
+  declined: a preference; consider: rename the helper (lib/retry.sh)
+```
+
+With `--json` the object then has a last key `follow_ups`, an array with one object for each item,
+its keys `state`, `detail`, `rank` and `finding`, all strings:
+
+```json
+"follow_ups": [{"state": "fixed", "detail": "task 2", "rank": "should fix", "finding": "the retry loop never sleeps (lib/retry.sh)"}]
+```
+
+`state` is `open`, `fixed`, `declined` or `deferred`, and an item with no state is `open`. `detail`
+is what fixed the item or the reason it was declined or deferred, empty for an open item. `rank` is
+`should fix` or `consider`, empty for an item with neither. The list is read from the committed
+copy, as the rest of the report is, and by the rules `keel plan status` counts it by. A list with
+no item, `- follow-up: none` included, prints `follow-ups:` alone and an empty array. Any other
+plan prints no block and has no `follow_ups` key, since its list keeps no states.
+
 ```bash
 keel plan risk [--staged | --range <a>..<b> | <path>...]
 ```

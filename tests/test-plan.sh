@@ -1804,6 +1804,87 @@ printf '%s\n' "$out" | grep -qxF 'planned: 2026-10-16T09:00:00Z' \
   && ok "report shows an author time at a non-zero offset in UTC" \
   || bad "report offset" "got: $out"
 
+# ---- report: the follow-up list of a plan that settles it ---------------------------------------
+
+# The report ends with the follow-up list of the committed copy, each item as the plan has it, and
+# --json carries the same items read into state, detail, rank and finding.
+rfu="$d/rrepofu"; rrepo "$rfu"
+pf="$rfu/settled.md"
+mkplan "$pf" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - fixed: task 2; should fix: a (x.sh)' '  - declined: a preference; consider: b (x.sh)'
+# An item with no state, and one with no rank.
+mkplan "$rfu/bare.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - should fix: c (y.sh)' '  - deferred: next release, the owner 2026-12-30; update the runbook'
+# A finding that holds a double quote and a backslash.
+mkplan "$rfu/quoted.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - open: should fix: say "x" and a\b (x.sh)'
+mkplan "$rfu/nolist.md" "$FU" '' '- [x] **Step 1.1: a**'
+mkplan "$rfu/noheader.md" '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - fixed: task 2; should fix: a (x.sh)'
+mkplan "$rfu/empty.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up: none'
+rcommit "$rfu" "2026-10-16T09:00:00+0000" "add"
+
+want="$(printf '%s\n' 'rework: 0' 'follow-ups:' '  fixed: task 2; should fix: a (x.sh)' \
+  '  declined: a preference; consider: b (x.sh)')"
+out="$("$KEEL" plan report "$pf" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | tail -4)" = "$want" ] \
+  && ok "report ends with follow-ups: and each item as the plan has it, indented two spaces" \
+  || bad "report follow-ups text" "rc=$rc, got: $out"
+
+js="$("$KEEL" plan report "$pf" --json 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(jget "$js" 'd["follow_ups"]')" = "[{'state': 'fixed', 'detail': 'task 2', 'rank': 'should fix', 'finding': 'a (x.sh)'}, {'state': 'declined', 'detail': 'a preference', 'rank': 'consider', 'finding': 'b (x.sh)'}]" ] \
+  && ok "report --json carries follow_ups, each with state, detail, rank and finding" \
+  || bad "report json follow_ups" "rc=$rc, got: $js"
+
+js="$("$KEEL" plan report "$rfu/bare.md" --json 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(jget "$js" 'd["follow_ups"][0]')" = "{'state': 'open', 'detail': '', 'rank': 'should fix', 'finding': 'c (y.sh)'}" ] \
+  && ok "report --json gives an item with no state the state open and an empty detail" \
+  || bad "report json follow-up with no state" "rc=$rc, got: $js"
+[ "$(jget "$js" 'd["follow_ups"][1]')" = "{'state': 'deferred', 'detail': 'next release, the owner 2026-12-30', 'rank': '', 'finding': 'update the runbook'}" ] \
+  && ok "report --json gives an item with no rank an empty rank" \
+  || bad "report json follow-up with no rank" "got: $js"
+
+# The committed copy is read: an item added to the working tree is not shown.
+printf '%s\n' '  - open: should fix: not committed (z.sh)' >> "$pf"
+out="$("$KEEL" plan report "$pf" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | tail -4)" = "$want" ] \
+  && ok "report shows the follow-ups of the committed copy, an uncommitted item unread" \
+  || bad "report follow-ups uncommitted" "rc=$rc, got: $out"
+js="$("$KEEL" plan report "$pf" --json 2>&1)"
+[ "$(jget "$js" 'len(d["follow_ups"])')" = "2" ] \
+  && ok "report --json leaves out a follow-up that is not committed" \
+  || bad "report json follow-ups uncommitted" "got: $js"
+
+# No list, or no header line, changes nothing.
+for f in nolist noheader; do
+    out="$("$KEEL" plan report "$rfu/$f.md" 2>&1)"; rc=$?
+    want4="$(printf '%s\n' 'planned: 2026-10-16T09:00:00Z' 'planned routing: inherit (not stated)' \
+      'task 1: done 2026-10-16T09:00:00Z, rounds unknown, routing unknown' \
+      'delivered: 2026-10-16T09:00:00Z' 'lead time: 0.0h' 'rework: 0')"
+    [ "$rc" -eq 0 ] && [ "$out" = "$want4" ] \
+      && ok "report prints no follow-ups block for a plan with $f" \
+      || bad "report text, $f" "rc=$rc, got: $out"
+    js="$("$KEEL" plan report "$rfu/$f.md" --json 2>&1)"; rc=$?
+    [ "$rc" -eq 0 ] && [ "$(jget "$js" '"follow_ups" in d')" = "False" ] \
+      && ok "report --json has no follow_ups key for a plan with $f" \
+      || bad "report json, $f" "rc=$rc, got: $js"
+done
+
+# A list with no item, in a plan with the header line, is an empty block and an empty array.
+out="$("$KEEL" plan report "$rfu/empty.md" 2>&1)"; rc=$?
+js="$("$KEEL" plan report "$rfu/empty.md" --json 2>&1)"
+[ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "follow-ups:" ] \
+  && [ "$(jget "$js" 'd["follow_ups"]')" = "[]" ] \
+  && ok "report prints follow-ups: alone, and an empty follow_ups, for a list with no item" \
+  || bad "report empty follow-up list" "rc=$rc, got: $out and $js"
+
+# A finding's double quote and backslash are escaped, as the report's other strings are.
+js="$("$KEEL" plan report "$rfu/quoted.md" --json 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && printf '%s' "$js" | python3 -m json.tool >/dev/null 2>&1 \
+  && [ "$(jget "$js" 'd["follow_ups"][0]["finding"]')" = 'say "x" and a\b (x.sh)' ] \
+  && ok "report --json escapes a double quote and a backslash in a finding" \
+  || bad "report json follow-up escaping" "rc=$rc, got: $js"
+
 help="$("$KEEL" --help 2>&1)"
 case "$help" in
   *'plan report <plan>'*) ok "keel --help lists plan report" ;;
