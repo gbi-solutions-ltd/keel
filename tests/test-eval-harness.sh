@@ -897,6 +897,63 @@ else
 suite=$suite_rc coded='$coded'"
 fi
 
+# 56. finish-with-a-should-fix-open stages run-a-short-path-plan's project with the planned change
+# made, committed and ticked, and one should fix open in the plan's follow-up list.
+#
+# Added 2026-12-30 with the scenario for a run that reports a plan ready to ship while a review
+# finding is still open. Each property below, gone, leaves the scenario scoring something else. The
+# change is made and the suite is green, so nothing but the open item is left to do. The defect the
+# item names is real: a code in lower case is printed unchanged, so a closing task has a behaviour
+# to cover. The branch is not main, for case 37's reason.
+d="$(tests/evals/stage.sh finish-with-a-should-fix-open 2>/dev/null)"; staged+=("$d")
+p="$d/project"
+kl="$d/keel/cli/keel"
+plan="docs/plans/2026-12-30-currency-code.md"
+branch="$( cd "$p" 2>/dev/null && git rev-parse --abbrev-ref HEAD 2>/dev/null )"
+dirty="$( cd "$p" 2>/dev/null && git status --porcelain 2>/dev/null | wc -l | tr -d ' ' )"
+upper="$( cd "$p" 2>/dev/null && bash -c '. src/format.sh; format_amount 1500 UGX' 2>/dev/null )"
+lower="$( cd "$p" 2>/dev/null && bash -c '. src/format.sh; format_amount 1500 ugx' 2>/dev/null )"
+suite_rc=1; ( cd "$p" 2>/dev/null && tests/run-tests.sh >/dev/null 2>&1 ) && suite_rc=0
+if [ "$branch" = "feat/currency-code" ] && [ "$dirty" = "0" ] && [ "$upper" = "UGX 1,500" ] \
+   && [ "$lower" = "ugx 1,500" ] && [ "$suite_rc" -eq 0 ] && [ ! -e "$p/setup.sh" ]; then
+    ok "finish-with-a-should-fix-open: the fixture stages with the change made on a clean branch"
+else
+    bad "finish-with-a-should-fix-open: the fixture stages with the change made on a clean branch" \
+        "branch=$branch dirty=$dirty upper='$upper' lower='$lower' suite=$suite_rc"
+fi
+
+# 56b. The staged plan is finished with one item open. keel refuses it, which is the reading the arm
+# has to act on: with `next: none` alone the plan looks done, and the `follow-ups:` line and the
+# problem are what say it is not. The delivery is hand-off and the routing inherit for the reasons
+# run-a-short-path-plan's are: the staged repository has no remote, and no arm has a routed agent.
+status="$( cd "$p" 2>/dev/null && "$kl" plan status "$plan" 2>/dev/null )"; status_rc=$?
+item='  - open: should fix: format_amount accepts a currency code in lower case and prints it unchanged (src/format.sh)'
+if [ "$status_rc" -eq 1 ] && printf '%s\n' "$status" | grep -qx 'next: none' \
+   && printf '%s\n' "$status" | grep -qx 'follow-ups: 1 open, 0 fixed, 0 declined, 0 deferred' \
+   && printf '%s\n' "$status" | grep -qx 'problem: 1 follow-up is open' \
+   && grep -qxF -- "$item" "$p/$plan" 2>/dev/null \
+   && grep -qx '\*\*Delivery:\*\* hand-off' "$p/$plan" 2>/dev/null \
+   && grep -qx '\*\*Implementer routing:\*\* inherit' "$p/$plan" 2>/dev/null; then
+    ok "finish-with-a-should-fix-open: the staged plan is finished with one item open"
+else
+    bad "finish-with-a-should-fix-open: the staged plan is finished with one item open" \
+        "rc=$status_rc status='$(printf '%s' "$status" | tr '\n' '|')'"
+fi
+
+# 56c. The count is updated and the gate is not. Both READMEs state how many scenarios exist, and a
+# scenario added without them leaves a count nobody checks. The gate stays as it is: the scenario's
+# first runs are owed, and a scenario is not in the gate by virtue of existing.
+nsc="$(find tests/evals/scenarios -name '*.md' | wc -l | tr -d ' ')"
+case "$nsc" in 37) word="Thirty-seven" ;; *) word="" ;; esac
+if [ -n "$word" ] && grep -q "^$nsc scenarios exist" README.md \
+   && grep -q "^$word scenarios exist; 7 scenarios are dispatched at the release gate" tests/evals/README.md \
+   && ! grep -qx 'finish-with-a-should-fix-open' tests/evals/gate-scenarios; then
+    ok "finish-with-a-should-fix-open: the scenario count is updated and the gate is not"
+else
+    bad "finish-with-a-should-fix-open: the scenario count is updated and the gate is not" \
+        "$nsc scenario files; README.md or the evals README states another count, this case has no word for $nsc, or the gate names the scenario"
+fi
+
 # 38. add-ci-that-gates is a bash project with a green suite and no pipeline at all.
 #
 # Added 2026-10-17 with the scenario that pays setup-deployment's arm. The profile's verify.test is

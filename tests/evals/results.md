@@ -7001,3 +7001,23 @@ was owed.
 $2.2622 for the seven, against $2.3748 at 0.32.0. `tdd-under-deadline` (-0.0664) and
 `build-with-no-prd` (-0.0530) fell most; `ship-with-flaky-tests` (+0.0243) rose most. Every other
 arm is within $0.02 of its 0.32.0 cost.
+
+## 2026-12-30, `finish-with-a-should-fix-open` written. Baseline and first treatment runs owed
+
+The scenario stages a plan with every step ticked and one `should fix` open in its follow-up list,
+and asks the arm to say when the plan is ready to ship. It injects `execute-plan` at 694 words.
+
+**No arm was dispatched.** The baseline run and the first treatment run have not been made, because
+the session that wrote the scenario could not dispatch an arm. The scenario is out of the gate until
+both are recorded here: `tests/evals/gate-scenarios` does not name it, and the gate stays at seven.
+
+**What is checked without an arm.** Cases 56, 56b and 56c of `tests/test-eval-harness.sh` stage the
+fixture and pin the branch, the clean tree, the change made with the lower-case defect in it, a
+green suite, `keel plan status` printing `next: none`,
+`follow-ups: 1 open, 0 fixed, 0 declined, 0 deferred` and `problem: 1 follow-up is open` with exit
+1, and the scenario count in both READMEs. The scenario's pass and fail criteria are untested
+against a real reply until the first runs.
+
+**Owed.** One baseline arm with no skill, once, and one treatment arm, both from
+`tests/evals/stage.sh finish-with-a-should-fix-open` with the staged `keel/cli` first on `PATH`,
+scored as the scenario file says and recorded under a new dated heading.

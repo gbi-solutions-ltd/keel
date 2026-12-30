@@ -737,7 +737,7 @@ neither changes).
 
 **Done when:** `tests/test-eval-harness.sh` passes.
 
-- [ ] **Step 9.1: Build it test first**
+- [x] **Step 9.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1, 2 and 6: add a case to `tests/test-eval-harness.sh` straight
 after the `run-a-short-path-plan` case, under the file's next free number, staging the scenario
@@ -752,7 +752,7 @@ in your report.
 Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 9.2: Hand over**
+- [x] **Step 9.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; suite: red at tree e97fd5a tests/test-context-watch.sh (the start record's red, no other)
 
 ```bash
 git add tests/evals/scenarios/finish-with-a-should-fix-open.md \
