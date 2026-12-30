@@ -10,10 +10,15 @@ Entries are terse by design; the narrative for each release is in this file's gi
 ## Unreleased
 
 - **The CLI moves from `bin/` to `cli/`.** claude.ai and Cowork refuse a plugin with a top-level
-  `bin/`; an install there has not been tried yet. A new SessionStart hook, `cli-path`, puts `cli/`
-  on the Bash tool's PATH, so `keel` still works by name in Claude Code. **If you linked `keel` into
+  `bin/`. A new SessionStart hook, `cli-path`, puts `cli/` on the Bash tool's PATH, so `keel` still
+  works by name in Claude Code. **If you linked `keel` into
   your own terminal, link it again:** `ln -sfn <clone>/cli/keel ~/.local/bin/keel`. Until then the
   link is broken, and a pre-push hook that uses it refuses the push.
+- **The subagent status line's command in `settings.json` is 1,935 characters, down from 5,886.**
+  claude.ai refuses a plugin whose command there is over 2,000, and refused keel for it after the
+  move to `cli/`. The generator now leaves comments and docstrings out of the inlined script, and
+  the script is shorter. The rows it draws are the same. `tests/test-subagent-statusline.sh` fails
+  above 2,000. An install on claude.ai with this change has not been tried yet.
 - `execute-plan`'s description no longer holds an unquoted `: `, which was not valid YAML.
   `tests/test-claude-ai-install.sh` checks every skill and agent for that, checks that there is no
   top-level `bin/`, and tests the hook.
