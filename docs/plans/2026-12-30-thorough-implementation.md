@@ -28,6 +28,7 @@ Last, text leaves three skill bodies for their references.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
 **Follow-ups:** settle
+**Suite start:** red at 1300f24 tests/test-context-watch.sh ("event window: unreadable window file", which fails when the suite runs as root)
 **Commits that ask:** none
 **Delivery:** hand-off
 **Concurrent batches:** none
