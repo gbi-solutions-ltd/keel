@@ -369,6 +369,7 @@ export path beyond the one line above, and whether the frontmatter overlaps mis-
 |---|---|---|
 | `verify.test` | `tests/run-tests.sh` | detected, matches CI (.github/workflows/ci.yml) |
 | `verify.test_one` | `tests/{name}` | as declared |
+| `verify.test_affected` | `tests/affected.sh {base}` | as declared; the test files `tests/affected-map.txt` names for a change since `{base}`, or the whole suite for a path it does not map |
 | `verify.lint` | the shellcheck string above | detected, exits 0; CI reads it from the profile |
 | `verify.typecheck` | `null` | none exists |
 | `verify.build` | `null` | nothing to compile |

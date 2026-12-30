@@ -806,8 +806,8 @@ PY
   || bad "the example profile shows both keys" "got '$got'"
 
 # keel's own profile is at the schema cli/keel declares and carries both keys, so keel's doctor does
-# not call it stale. verify.test_affected stays null there: no runner of this repository selects
-# affected tests, and the suite warning doctor prints for keel's own suite is true.
+# not call it stale. verify.test_affected names tests/affected.sh, which runs the tests its map gives
+# for a change since {base}, so doctor calls keel's own slow suite managed instead of warning.
 sv_now="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' "$ROOT/cli/keel")"
 got="$(python3 - "$ROOT/.keel/profile.json" <<'PY' 2>&1
 import json, sys
@@ -815,9 +815,9 @@ d = json.load(open(sys.argv[1]))
 print(d["schema_version"], d["verify"]["test_affected"], d["gates"]["suite_warn_seconds"])
 PY
 )"
-[ "$got" = "$sv_now None 60" ] \
+[ "$got" = "$sv_now tests/affected.sh {base} 60" ] \
   && ok "keel's own profile is at the current schema and carries both keys" \
-  || bad "keel's own profile is at the current schema and carries both keys" "got '$got', want '$sv_now None 60'"
+  || bad "keel's own profile is at the current schema and carries both keys" "got '$got', want '$sv_now tests/affected.sh {base} 60'"
 
 # ---- behaviours 3 to 6: the suites that take real seconds are started together, then read
 # Each needs a suite that really runs longer than its threshold, and $SECONDS has one second

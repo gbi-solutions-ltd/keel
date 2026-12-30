@@ -442,7 +442,7 @@ touch, say so and leave it unstaged.
 
 **Done when:** `tests/test-affected.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
 
-- [ ] **Step 7.1: Build it test first**
+- [x] **Step 7.1: Build it test first**
 
 Follow `keel:tdd`: write `tests/test-affected.sh` for behaviours 1 to 6 against a throwaway git
 repository and a map file of its own, run it, and watch it fail because `tests/affected.sh` does
@@ -452,7 +452,7 @@ Expected before: FAIL. Expected after: PASS. Quote the failing output in your re
 checks Global constraints names. This task changes `.keel/profile.json`, so it is reviewed in the
 full loop (CON-06).
 
-- [ ] **Step 7.2: Hand over**
+- [x] **Step 7.2: Hand over** Note: rounds: 2; routing: inherit; loop: full; reverts: 4 of 4
 
 ```bash
 git add tests/affected.sh tests/affected-map.txt tests/test-affected.sh tests/run-tests.sh tests/test-keel-5.sh .keel/profile.json docs/snapshot.md docs/06-repo-layout.md
@@ -703,3 +703,5 @@ of every existing line citation (out of scope in the PRD).
   - open: consider: `**Files**` with no colon, `files:` and `### Modified files` beside a good list still hide their paths (cli/keel)
   - open: consider: a citation inside a submodule is searched or not by a personal git setting (cli/keel)
   - open: consider: an unreadable plan exits 2 with awk's own message from `keel plan cites` and `keel plan batches`, a code neither documents (cli/keel)
+  - open: consider: no case requires `tests/test-harness-claims.sh`, the other whole-tree test, on every mapped path (tests/test-affected.sh)
+  - open: consider: one test runs the plugin validator over skills, agents, hooks and output styles, and none of those paths select it (tests/affected-map.txt)
