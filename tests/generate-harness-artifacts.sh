@@ -87,6 +87,9 @@ support_page() {
 # inside a JSON string is the one that goes stale. tests/test-subagent-statusline.sh diffs this
 # output against the committed file.
 #
+# claude.ai refuses a plugin whose command here is over 2000 characters, so the copy leaves out what
+# does not run: docstrings, comment lines and blank lines, and three of every four indent spaces.
+#
 # The source must be ASCII. The command crosses a shell and an argument list, and what a non-ASCII
 # byte does there depends on the locale, so the generator refuses it rather than guess. Each single
 # quote in the source is closed, escaped and reopened, which is how a shell single-quotes it.
@@ -97,8 +100,17 @@ support_page() {
 # drops the working directory from the import path and ignores the PYTHON* environment variables.
 subagent_settings() {
     python3 -I - "$ROOT/lib/subagent_statusline.py" <<'PY'
-import json, sys
-code = open(sys.argv[1], encoding="ascii").read()
+import ast, json, sys
+src = open(sys.argv[1], encoding="ascii").read()
+doc = set()
+for n in ast.walk(ast.parse(src)):
+    if isinstance(n, (ast.Module, ast.FunctionDef)) and ast.get_docstring(n) is not None:
+        doc.update(range(n.body[0].lineno, n.body[0].end_lineno + 1))
+code = ""
+for i, line in enumerate(src.splitlines(), 1):
+    text = line.lstrip()
+    if text and i not in doc and not text.startswith("#"):
+        code += " " * ((len(line) - len(text)) // 4) + text + "\n"
 cmd = "python3 -I -c '" + code.replace("'", "'\\''") + "'"
 print(json.dumps({"subagentStatusLine": {"type": "command", "command": cmd}}, indent=2))
 PY

@@ -178,6 +178,13 @@ then ok "settings.json registers one inline command and nothing else"
 else bad "settings.json registers one inline command and nothing else" "see the assertion above"
 fi
 
+# 14b. claude.ai refuses the whole plugin when this command is over 2000 characters, because its
+#      review screen could not show all of it ("plugin_upload_settings_invalid", 2026-12-30). Claude
+#      Code has no such limit and `claude plugin validate` does not report it. The generator leaves
+#      comments and docstrings out of the command for this reason, so only code counts here.
+[ -n "$CMD" ] && [ "${#CMD}" -le 2000 ] && ok "the command is short enough for claude.ai" \
+  || bad "the command is short enough for claude.ai" "${#CMD} characters, and claude.ai accepts 2000. Shorten the code in lib/subagent_statusline.py"
+
 # 15. The file is the generator's output for the current source, byte for byte. Without this a
 #     person edits lib/subagent_statusline.py, every case above still passes against the old
 #     inlined copy, and what ships is not what was reviewed.

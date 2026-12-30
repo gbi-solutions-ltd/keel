@@ -438,12 +438,14 @@ inlined, generated from `lib/subagent_statusline.py` by
 `tests/generate-harness-artifacts.sh subagent-settings`, because `${CLAUDE_PLUGIN_ROOT}` does not
 resolve in a plugin `settings.json` and a path to the script would have nothing to start from. A
 user's own `subagentStatusLine` taking precedence over the plugin's is from the vendor docs and was
-not probed. Observed on macOS with `--plugin-dir`, in a captured pseudo-terminal session, for
+not probed. claude.ai refuses a plugin whose command here is over 2,000 characters, so the generator
+leaves comments and docstrings out, and `tests/test-subagent-statusline.sh` fails above that length.
+Observed on macOS with `--plugin-dir`, in a captured pseudo-terminal session, for
 background agents. A run by hand did not show the model while the agents ran, and why is
 unexplained; foreground agents, a named agent, an installed plugin and Windows were not observed.
 The probe ran an earlier version of the script as a plain `python3 -c` command with a logging
-prelude; the shipped command adds `-I`, the text cleaning (of the description, name, agent type and
-model), the label gate and the narrow-pane order, which have run only under `sh -c` in the test
+prelude; the shipped command leaves out comments and docstrings, and adds `-I`, the text cleaning (of
+the description, name, agent type and model), the label gate and the narrow-pane order, which have run only under `sh -c` in the test
 suite.
 
 **On Claude Code the `keel-fanout` agent file denies the `Edit`, `Write` and `NotebookEdit` tools, since 2026-10-13.** <!-- keel:claim property=agent_tool_denylist harness=claude -->

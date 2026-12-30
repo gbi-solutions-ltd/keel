@@ -7,18 +7,17 @@ observed). It names only the rows whose description starts with a label that a k
 writes: an override replaces the whole row, so naming a subagent of another plugin, or one the user
 started, would cost it the elapsed time, live progress and queued count of its default row.
 Anything it cannot read prints nothing, so the panel falls back to the default rows.
+
+The code is written short because it ships inline in settings.json, where claude.ai accepts at most
+2000 characters. Comments and docstrings are left out of that copy, so they cost nothing.
 """
 import json
 import sys
 
 SEP = " " + chr(0xB7) + " "
-ELLIPSIS = "..."
 # The labels docs/standards.md ("A dispatch names its model, and says so") has a dispatch lead its
 # description with, as written there: the profile, a colon and a space.
 LABELS = ("inherit: ", "keel-fanout: ", "keel-implementer: ")
-# Fewest characters of the lead worth showing before its ellipsis. Fewer say nothing about which
-# agent it is, and the room is better spent on the label.
-LEAD_KEEP = 3
 
 
 def _clean(value):
@@ -29,18 +28,14 @@ def _clean(value):
     printed after it. Cleaning where the text is read also keeps the width arithmetic honest: the
     lengths below count what is drawn.
     """
-    if not isinstance(value, str):
-        return ""
-    return "".join(ch for ch in value if ch.isprintable())
+    return "".join(filter(str.isprintable, value)) if isinstance(value, str) else ""
 
 
 def _tokens(n):
     if isinstance(n, bool) or not isinstance(n, (int, float)) or n < 0:
         return ""
     n = int(n)
-    if n >= 1000:
-        return f"{n / 1000:.1f}k tokens"
-    return "1 token" if n == 1 else f"{n} tokens"
+    return f"{n / 1000:.1f}k tokens" if n >= 1000 else "1 token" if n == 1 else f"{n} tokens"
 
 
 def render(task, columns):
@@ -48,12 +43,12 @@ def render(task, columns):
     tid = task.get("id")
     model = _clean(task.get("model"))
     if not (isinstance(tid, str) and tid and model):
-        return None
+        return
     # The label is judged as it is drawn, so on the cleaned text. A row that does not start with a
     # keel label was not dispatched by keel: leave its default row alone.
     label = _clean(task.get("description"))
     if not label.startswith(LABELS):
-        return None
+        return
     # The default row leads with the subagent name, or its agent type when it has none. Keep that:
     # an override replaces the whole row. For an unnamed agent the agent type is how a keel-fanout:
     # label is checked against the agent that actually carries it. A named agent leads with its
@@ -72,50 +67,41 @@ def render(task, columns):
     # it whole, which means a wider pane never shortens it. Each tail is tried with the label
     # whole: the row as it is, then the lead shortened to the room the label and tail leave it
     # (with an ellipsis, if that keeps enough of it to say which agent it is), then the lead
-    # dropped.
+    # dropped. Six is the ellipsis and the fewest characters of the lead worth showing before it:
+    # under three say nothing about which agent it is, and the room is better spent on the label.
     for tail in tails:
         if len(head) + len(label) + len(tail) <= columns:
             return head + label + tail
         if lead:
             spare = columns - len(label) - len(tail) - len(SEP)
-            if spare >= LEAD_KEEP + len(ELLIPSIS):
-                return lead[: spare - len(ELLIPSIS)] + ELLIPSIS + SEP + label + tail
+            if spare >= 6:
+                return lead[: spare - 3] + "..." + SEP + label + tail
             if len(label) + len(tail) <= columns:
                 return label + tail
     # No form of the row holds the whole label, so cut its end beside the model alone, which is the
     # last tail. A bare ellipsis says nothing, so with room for less than one character and the
     # ellipsis the row is the model.
     room = columns - len(tails[-1])
-    if room >= len(ELLIPSIS) + 1:
-        return label[: room - len(ELLIPSIS)] + ELLIPSIS + tails[-1]
-    return model
+    return label[: room - 3] + "..." + tails[-1] if room > 3 else model
 
 
 def main():
     try:
         data = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except ValueError:
-        return 0
-    if not isinstance(data, dict):
-        return 0
-    tasks = data.get("tasks")
-    if not isinstance(tasks, list):
-        return 0
-    columns = data.get("columns")
+        return
+    if not isinstance(data, dict) or not isinstance(data.get("tasks"), list):
+        return
     lines = []
-    for task in tasks:
-        if not isinstance(task, dict):
-            continue
-        content = render(task, columns)
-        if content is not None:
+    for task in data["tasks"]:
+        content = render(task, data.get("columns")) if isinstance(task, dict) else None
+        if content:
             lines.append(json.dumps({"id": task["id"], "content": content}, ensure_ascii=False))
     if lines:
         # Bytes, not text: under a C locale a text write of the middle dot raises. A lone surrogate
         # cannot be encoded strictly, and one bad row must not lose the others in the same tick, so
         # it is replaced. _clean already drops one from a label, so what reaches here is the id.
         sys.stdout.buffer.write(("\n".join(lines) + "\n").encode("utf-8", "replace"))
-    return 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+main()
