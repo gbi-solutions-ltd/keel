@@ -52,8 +52,10 @@ behaviours with examples, on a project whose profile has `verify.test` and `veri
    `execute-plan`, `keel plan status` and `keel plan report` read it unchanged:
    - The header is the template's, with `**Stories:** none, short path: behaviours approved by
      <person>, <date>`, `**ADRs:**` from the decisions step 1 read (`none` when none govern the
-     change), then `**Implementer routing:**` and `**Delivery:**`. The Stories, routing and delivery
-     lines are filled when the person answers (step 5), and nothing else is left open.
+     change), then `**Implementer routing:**`, `**Delivery:**` and `**Follow-ups:** settle`. The
+     Stories, routing and delivery lines are filled when the person answers (step 5), and nothing
+     else is left open. The Follow-ups line is written as it stands: it is not a question for the
+     person.
    - **Global constraints** copied in full from the profile and `<docs_root>/standards.md`, as the
      template says, because a task is read by someone who sees nothing else. They include this
      line, in bold: **Delegated mode only: do not run inline, because the spec pass is this plan's

@@ -341,7 +341,7 @@ lines the question carries; the Follow-ups line is not asked, so the body is unc
 
 **Done when:** `tests/test-plan.sh` passes and `tests/validate-skills.sh` passes.
 
-- [ ] **Step 4.1: Build it test first**
+- [x] **Step 4.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 5: add one `grep -qF` case per behaviour to the section of
 `tests/test-plan.sh` headed "the skills name the commands, and the fallback", run it, and watch
@@ -353,7 +353,7 @@ your report.
 Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add skills/write-plan/references/plan-template.md \

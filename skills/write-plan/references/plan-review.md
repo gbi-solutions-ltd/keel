@@ -76,8 +76,10 @@ Answer eight questions.
    such line.
 8. Name any citation by line into a file a task changes, any text kept for an option not taken,
    and any decision stated both before task 1 and in a task. Say whether the text before task 1 is
-   longer than the tasks need; in one reviewed plan it was 36% of 796 lines. These findings are
-   should fix or consider, never blocking.
+   longer than the tasks need; in one reviewed plan it was 36% of 796 lines. Check that
+   the header has `**Follow-ups:** settle` outside a fence, and name a plan without it: its run
+   would leave review findings open and still read as finished. These findings are should fix or
+   consider, never blocking.
 
 Rank findings: blocking, should fix, consider. If nothing blocks, say so in the first line.
 ```

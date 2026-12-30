@@ -36,6 +36,7 @@ that has loaded nothing else.
 **Architecture:** two or three sentences on the approach.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Follow-ups:** settle
 **Commits that ask:** none
 **Delivery:** hand-off
 
@@ -91,6 +92,13 @@ name `verify.test`, or `verify.test_affected` where set, as the boundary run. `e
 such a plan checkpoints when it has 3 or more open tasks, and on a yes rewrites those steps to the
 checkpoint form below. An open task has a step not done, deferred or not applicable, as
 `keel plan status` counts it.
+
+**The follow-ups line** is `settle` in every plan, and nobody is asked for it. With it, each item
+of the follow-up list in the plan's `## Delivery` section carries one of four states, `open`,
+`fixed`, `declined` or `deferred`, and an item with none is open. `keel plan status` counts them on
+a `follow-ups:` line and exits 1 at `next: none` while one is open, so a finished plan with a review
+finding still open does not read as finished. A plan without the line is read as it was: its list
+is not counted and changes no exit code.
 
 **The commits that ask line** names each task that stages a `hard_block_paths` path, with those
 paths, or says `none`. `hooks/sensitive-guard` asks the person at each such commit, and only the
@@ -430,7 +438,9 @@ is worse than an honest gap because it reads as coverage.
 
 A task added after approval, by the coordinator, the person or a review, carries a line under its
 heading, `**Task <id> added:** <date>, <source and who decided>`, for example
-`**Task 4a added:** 2026-11-16, from the task-6 checkpoint red, decided by the coordinator`. In the
+`**Task 4a added:** 2026-11-16, from the task-6 checkpoint red, decided by the coordinator`. The
+task that closes the follow-up list is one more source:
+`**Task 9 added:** 2026-12-30, closing the follow-up list, decided by the coordinator`. In the
 same edit, every header line that names tasks is rewritten to match: `**Commits that ask:**` names
 the new task when it stages a `hard_block_paths` path, `**Concurrent batches:**` is rewritten from a
 fresh `keel plan batches` run, and a new last task moves the plan-end checkpoint to it.

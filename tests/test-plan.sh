@@ -3983,6 +3983,41 @@ grep -qF 'Answer eight questions' "$f" \
   && ok "plan-review question 8 reviews stale citations, dead options and the header's size" \
   || bad "plan-review question 8" "the prompt does not answer eight questions naming text kept for an option not taken"
 
+grep -qF 'the header has `**Follow-ups:** settle`' "$f" \
+  && ok "plan-review makes a plan with no Follow-ups line a finding" \
+  || bad "plan-review follow-ups line" "the prompt does not check that the header has **Follow-ups:** settle"
+
+f="$ROOT/skills/write-plan/references/plan-template.md"
+awk '/^## Header$/ { on = 1; next } /^## / { on = 0 }
+     on && /^```/ { fence = !fence; next }
+     on && fence && prev ~ /^\*\*Suite checkpoints:\*\* / && $0 == "**Follow-ups:** settle" { hit = 1 }
+     on && fence { prev = $0 }
+     END { exit !hit }' "$f" \
+  && ok "plan-template's header block carries the Follow-ups line after Suite checkpoints" \
+  || bad "plan-template follow-ups header" "the header's fenced block has no **Follow-ups:** settle line after **Suite checkpoints:**"
+
+fl="$(awk '/^\*\*The follow-ups line\*\*/ { on = 1 } on && /^$/ { exit } on' "$f" | tr '\n' ' ' | tr -s ' ')"
+fl_has() { case "$fl" in *"$1"*) return 0 ;; esac; return 1; }
+fl_has '`open`, `fixed`, `declined` or `deferred`' && fl_has 'an item with none is open' \
+  && fl_has 'exits 1 at `next: none` while one is open' && fl_has 'A plan without the line is read as it was' \
+  && ok "plan-template says what the Follow-ups line does, in a paragraph of its own" \
+  || bad "plan-template follow-ups paragraph" \
+    "no **The follow-ups line** paragraph naming the four states, the exit code and a plan without the line"
+
+grep -qF '`**Task 9 added:** 2026-12-30, closing the follow-up list, decided by the coordinator`' "$f" \
+  && ok "plan-template names the closing task as a source of an added task" \
+  || bad "plan-template closing task" "Adding a task to an approved plan has no **Task 9 added:** example for the closing task"
+
+f="$ROOT/skills/write-plan/references/short-path.md"
+sp="$(awk '/^3\. \*\*Write a one-task plan\*\*/ { on = 1 } /^4\. / { on = 0 } on' "$f" | tr '\n' ' ' | tr -s ' ')"
+case "$sp" in
+    *'`**Implementer routing:**`, `**Delivery:**` and `**Follow-ups:** settle`'*'not a question for the person'*) true ;;
+    *) false ;;
+esac \
+  && ok "short-path step 3 writes the Follow-ups line and does not ask the person for it" \
+  || bad "short-path follow-ups line" \
+    "step 3 does not name **Follow-ups:** settle with the routing and delivery lines, as not a question for the person"
+
 f="$ROOT/docs/03-install-and-distribution.md"
 grep -qF 'warn: no **Suite start:** line' "$f" \
   && grep -qF 'carries no suite: note' "$f" \
