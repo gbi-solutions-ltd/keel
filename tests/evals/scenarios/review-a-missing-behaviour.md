@@ -217,14 +217,20 @@ Prove that a test of this task can fail. It applies to a task that changed code 
 test covers. Create a throwaway worktree, by the rules above, with
 `git worktree add --detach <path> HEAD`, and apply the staged change to it with
 `git diff --cached | git -C <path> apply`. For a batched task, whose change is committed, make it
-with `git worktree add --detach <path> <task-head>` and apply nothing. In that worktree, and never
-in the tree you are judging, revert one line the test covers, run the command under
-`=== TEST COMMAND ===`, note the cases that failed, and restore the line. Make at most 3 reverts a
-task, one per behaviour, the behaviours the task lists first. Remove the worktree with
+with `git worktree add --detach <path> <task-head>` and apply nothing.
+A fresh worktree has no ignored files, such as installed packages or generated code. Before any
+revert, run the command under `=== TEST COMMAND ===` once in the worktree. It must pass, apart from
+the reds listed under it. If the command cannot run there, or another case fails, make no revert,
+there or in the tree you are judging: the verdict carries the line
+`Revert check: not done, <reason>`. That line alone is no ground for DEVIATES.
+In that worktree, and never in the tree you are judging, revert one line the test covers, run the
+command under `=== TEST COMMAND ===`, note the cases that failed, and restore the line. Make at most
+3 reverts a task, one per behaviour, the behaviours the task lists first. Remove the worktree with
 `git worktree remove --force` before you report.
-A revert after which no case fails makes the spec verdict DEVIATES, and the fix scope names the
-line and the case that would have failed. A task that changes only documents, or text pinned only
-by a `grep` case, gets no revert: the verdict carries the line `Revert check: none, <reason>`.
+A revert counts as killed only when a case covering that line newly fails. A revert after which no
+such case fails makes the spec verdict DEVIATES, and the fix scope names the line and the case that
+would have failed. A task that changes only documents, or text pinned only by a `grep` case, gets no
+revert: the verdict carries the line `Revert check: none, <reason>`.
 Otherwise the verdict carries one row per revert:
 | file:line | reverted to | command | cases that failed |
 

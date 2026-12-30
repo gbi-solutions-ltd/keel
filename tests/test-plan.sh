@@ -4483,9 +4483,9 @@ for rv in 'spec prompt|## 2. Spec compliance review' 'full-loop prompt|## 3. Ful
       && ok "revert check, $rv_name: at most 3 reverts a task, one per behaviour, the first listed" \
       || bad "revert check cap, $rv_name" "the prompt does not cap the check at 3 reverts a task, one per behaviour"
 
-    pr_has 'A revert after which no case fails makes the spec verdict DEVIATES' \
+    pr_has 'A revert after which no such case fails makes the spec verdict DEVIATES' \
       && pr_has 'the fix scope names the line and the case that would have failed' \
-      && ok "revert check, $rv_name: a revert no case fails after is DEVIATES, the fix scope naming line and case" \
+      && ok "revert check, $rv_name: a revert no covering case fails after is DEVIATES, the fix scope naming line and case" \
       || bad "revert check survivor, $rv_name" "the prompt does not make a surviving revert a spec DEVIATES with a fix scope"
 
     pr_has 'A task that changes only documents, or text pinned only by a `grep` case, gets no revert' \
@@ -4503,6 +4503,20 @@ for rv in 'spec prompt|## 2. Spec compliance review' 'full-loop prompt|## 3. Ful
       && ok "revert check, $rv_name: question 4 excepts it, the word cap leaves the table out, a block carries the command" \
       || bad "revert check room, $rv_name" \
         "question 4 does not except the revert check, the word cap counts the table, or no filled === TEST COMMAND === block"
+
+    while IFS='|' read -r what want; do
+        pr_has "$want" \
+          && ok "revert check, $rv_name: $what" \
+          || bad "revert check, $rv_name: $what" "the prompt does not say: $want"
+    done <<'PINS'
+the command runs once before any revert|Before any revert, run the command under `=== TEST COMMAND ===` once in the worktree
+that run passes but for the listed reds|It must pass, apart from the reds listed under it
+a kill is a covering case that newly fails|A revert counts as killed only when a case covering that line newly fails
+no revert where the command cannot run|If the command cannot run there, or another case fails, make no revert, there or in the tree you are judging
+a check not made is reported with its reason|the verdict carries the line `Revert check: not done, <reason>`
+a check not made is no deviation|That line alone is no ground for DEVIATES
+the block carries the known reds|<paste the reds the start record lists, or `none`>
+PINS
 done
 
 rl="$(awk '/^## Running the loop$/{f=1; next} /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' ')"
@@ -4641,6 +4655,51 @@ case "$cl" in *'committed with it, and dispatched after the checkpoint review'*)
 case "$cl" in *'An item that review leaves open is added to the closing task, or the task is written for it, in the plan edit that records the review'*) true ;; *) false ;; esac \
   && ok "an item the checkpoint review leaves open goes to the closing task" \
   || bad "checkpoint review closing task items" "Closing the follow-up list does not add the checkpoint review's open items to the closing task"
+
+# One sentence a case, so that removing any one of them turns a case red. Each row is the text the
+# sentence is read from, what it settles, and the words that must be there.
+rec="$(awk '/^## The record$/{s=1; next} /^## /{s=0} s' "$ROOT/skills/execute-plan/references/delivery.md" \
+         | tr '\n' ' ' | tr -s ' ')"
+while IFS='|' read -r where what want; do
+    case "$where" in
+        loop)   text="$rl" ;;
+        suite)  text="$sc" ;;
+        review) text="$cr" ;;
+        record) text="$rec" ;;
+        *)      text="" ;;
+    esac
+    case "$text" in *"$want"*) true ;; *) false ;; esac \
+      && ok "$what" || bad "$what" "the $where text does not say: $want"
+done <<'PINS'
+loop|the review dispatch carries the start record's reds|with the reds the start record lists, or `none`, below it
+loop|the tick note has a value for a revert check not made|`reverts: not done, <reason>`
+loop|a task may be ticked on a revert check not made|The task may still be ticked on `not done`, because the review's other questions stand
+loop|step 6's report names each task whose revert check was not made|Step 6's report names each such task
+loop|the end review's revert check is then the only one|`review-code`'s own revert check at the end is then the only one that task gets
+review|a stopped checkpoint review commits its record line|On that stop, commit the record line all the same, carrying the re-review's verdict and the word `stopped`
+review|a stopped checkpoint review's line names a blocking finding|name any `blocking` finding in the line
+review|a stopped checkpoint review appends its should fix findings|append each `should fix` as `open: should fix: <finding> (<path>)`
+review|a session that finds a stopped line dispatches nothing|A session that resumes and finds a `stopped` line dispatches no task until the person has answered
+review|the person's answer ends the stopped line|write the answer at the end of that line as `answered: <answer>`
+review|a ticked checkpoint with no record line has its review run|no `- checkpoint review after task <N>:` line: the review has not been recorded, so run it
+review|a committed fix with no record line has its re-review run|The same with a `fix: ... (checkpoint review)` commit after that task's commit: the fix is committed and its re-review is not recorded
+review|resuming after a committed fix runs step 4, then the re-review|run step 4 where its suite result is unknown, then the re-review, over the fix commit
+review|the closing task's own tick is no unrecorded review|The closing task's tick is not such a trace
+review|a plan older than the section reviews from the resumed checkpoint|only checkpoints from the resumed one, the last ticked, on get a review
+suite|an earlier task's red is fixed before the checkpoint review|That fix comes before the checkpoint's review
+suite|the checkpoint review's diff includes the red's fix|the review then runs over a diff that includes the fix task's commit
+suite|a checkpoint fix is the last record an implementer is handed|After a checkpoint review's fix, the fix commit and its suite result are the last record, wherever this file says which record and commit an implementer is handed
+review|step 4 makes the fix the last record|The fix commit and this result are then the last record
+review|the checkpoint review goes to the rubric pass file's model and agent type|with the model and agent type that file names
+review|a checkpoint fix goes to the plan's implementer routing|a fresh implementer on the plan's `**Implementer routing:**`
+review|a checkpoint fix's implementer is given the findings|given those findings
+review|the tree of a checkpoint fix's record is HEAD's|`git rev-parse 'HEAD^{tree}'`
+review|the reverts: notes are pasted for the checkpoint review|so paste those notes
+review|a plan with no Delivery section gets one for the record|a plan without that section gets one
+review|an all-full plan without checkpoints records that it had no review|records that as a checkpoint does
+record|the checkpoint review lines go above the follow-up list|The `- checkpoint review after task <N>:` lines, as "The checkpoint review" in [subagent-prompts.md](subagent-prompts.md) writes them, and both review lines, the `- review-code round 1:` line below and the `- review-code:` line, go above the follow-up list
+record|the follow-up list holds the checkpoint reviews' consider findings|the consider findings from the checkpoint reviews
+PINS
 
 rm -rf "$d"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"

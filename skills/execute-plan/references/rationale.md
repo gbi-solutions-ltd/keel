@@ -74,9 +74,11 @@ reverts left the tests green, in tasks whose spec reviews had each passed
 (`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`).
 
 The revert is made in a throwaway worktree because the reviewer may not change the tree it judges.
-It is capped at 3 a task because each revert runs the test command once, which is slow where one
-test file is slow. A task that changes only documents, or text pinned only by a `grep` case, gets
-none because such a case restates the sentence it pins, so reverting the sentence shows only that
+The command runs there once before any revert because a fresh worktree has no ignored files, and a
+command that fails for want of an installed package would count every revert as killed.
+The check is capped at 3 reverts a task because each runs the test command once, which is slow where
+one test file is slow. A task that changes only documents, or text pinned only by a `grep` case,
+gets none because such a case restates the sentence it pins, so reverting the sentence shows only that
 `grep` works. The count goes in the tick note because the plan is the only record of what a review
 proved.
 

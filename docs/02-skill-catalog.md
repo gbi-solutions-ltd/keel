@@ -287,15 +287,17 @@ explain, or an instruction it does not understand. Never starts on the default b
 consent. A plan approved for a pull request runs on through `review-code` and `ship`.
 
 Each task's review proves that a test can fail. In a throwaway worktree the reviewer reverts a line
-the task's new test covers, at most 3 a task, and runs the one-test command: a revert that leaves
-every case passing is a spec deviation. The tick note records the count as `reverts:`
+the task's new test covers, at most 3 a task, and runs the one-test command: a revert after which
+no case covering the line newly fails is a spec deviation. Where the command cannot run there, the
+check is not done and the task may still be ticked. The tick note records which as `reverts:`
 (`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`).
 
 At each suite checkpoint after the plan's start, one quality review reads the tasks since the last
 one, leaving out those the full loop reviewed. A `blocking` or `should fix` finding is fixed and
-re-reviewed once before the next task; a `consider` waits for the closing task. A run without
-checkpoints gets the review once, before the closing task, and `review-code` still reads the whole
-change at the end (the same ADR).
+re-reviewed once before the next task, and a re-review that finds either stops the run until the
+person answers; a `consider` waits for the closing task. A run without checkpoints gets the review
+once, before the closing task, and `review-code` still reads the whole change at the end (the same
+ADR).
 
 A run closes its follow-up list, in a plan whose header has `**Follow-ups:** settle`. Each
 `should fix` and `consider` finding from a task's review, and each `consider` from a checkpoint
