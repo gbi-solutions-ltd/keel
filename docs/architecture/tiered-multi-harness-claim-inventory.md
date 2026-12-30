@@ -39,7 +39,7 @@ Remedy classes:
 | 14 | `docs/02-skill-catalog.md:65` | Requirement 5 satisfied by "`security-audit` + `security-guidance` plugin hooks + `ship` gate" | **W** |
 | 15 | `docs/02-skill-catalog.md:387` | `security-audit`'s plugin calls: `security-guidance` hooks and the built-in `/security-review` | **W**, and it moves with "Step 5: Plugin and gate" in `skills/security-audit/SKILL.md` or `tests/validate-skills.sh:391-464` fails |
 | 16 | `docs/02-skill-catalog.md`, the `context-budget` entry | `context-budget` "Reads: `CLAUDE.md`, `.claude/settings.json`, `.keel/`, skill sizes" | **W** |
-| 17 | `docs/02-skill-catalog.md:611` | `context-budget`'s plugin call to `claude-md-management` | **W** |
+| 17 | `docs/02-skill-catalog.md`, the `context-budget` entry | `context-budget`'s plugin call to `claude-md-management` | **W** |
 | 18 | `docs/04-plugin-strategy.md:11` | `security-guidance` as "Install, required... Hook-based, so it runs without being asked" | **A**, and see the note below: the whole document is Claude-marketplace-shaped |
 
 ## Three things the count of eighteen hides

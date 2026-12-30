@@ -476,6 +476,7 @@ two feature commits, where the plan change read as part of the feature.
    test, whose `<task>.1` is the human check.
 8. Every behaviour has an example a test, or for a no-test task a check command or a reader, can
    assert.
+9. The header has `**Follow-ups:** settle`.
 
 Fix inline. Then report coverage and hand off.
 

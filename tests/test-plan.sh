@@ -624,6 +624,20 @@ want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 1 fixed, 1 declined
   && ok "status refuses a follow-up state with no detail, one of spaces and tabs included" \
   || bad "status follow-up state with no detail" "rc=$rc, got: $out"
 
+# A `;` with nothing after it still ends the detail, so an empty detail before it is a problem. The
+# items are lines 13 to 15; the last has no rank, so declining it is a problem of its own.
+p="$d/fu-bare-semicolon.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' \
+  '- follow-up:' '  - fixed: task 2; should fix: a (x.sh)' '  - fixed: ;' '  - declined: ;'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 2 fixed, 1 declined, 0 deferred' \
+  'problem: line 14 is fixed with nothing naming what fixed it' \
+  'problem: line 15 is declined with no reason' \
+  'problem: line 15 declines an item that is not a consider, which only the person can defer')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status refuses a state whose detail is empty before a ; that nothing follows" \
+  || bad "status follow-up state with a bare semicolon" "rc=$rc, got: $out"
+
 # The detail ends at the rank, not at its own first `; `: read short, this item would have no rank
 # and would be refused as a declined should fix.
 p="$d/fu-detail-semicolon.md"
@@ -1818,6 +1832,9 @@ mkplan "$rfu/bare.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- fo
 # A finding that holds a double quote and a backslash.
 mkplan "$rfu/quoted.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
   '  - open: should fix: say "x" and a\b (x.sh)'
+# A detail that holds a `;`.
+mkplan "$rfu/semi.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - declined: a preference; not a standard; consider: a (x.sh)'
 mkplan "$rfu/nolist.md" "$FU" '' '- [x] **Step 1.1: a**'
 mkplan "$rfu/noheader.md" '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
   '  - fixed: task 2; should fix: a (x.sh)'
@@ -1843,6 +1860,12 @@ js="$("$KEEL" plan report "$rfu/bare.md" --json 2>&1)"; rc=$?
 [ "$(jget "$js" 'd["follow_ups"][1]')" = "{'state': 'deferred', 'detail': 'next release, the owner 2026-12-30', 'rank': '', 'finding': 'update the runbook'}" ] \
   && ok "report --json gives an item with no rank an empty rank" \
   || bad "report json follow-up with no rank" "got: $js"
+
+js="$("$KEEL" plan report "$rfu/semi.md" --json 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(jget "$js" 'd["follow_ups"][0]["detail"]')" = 'a preference; not a standard' ] \
+  && [ "$(jget "$js" 'd["follow_ups"][0]["rank"]')" = 'consider' ] \
+  && ok "report --json reads a detail that holds a semicolon whole, and the rank after it" \
+  || bad "report json follow-up detail with a semicolon" "rc=$rc, got: $js"
 
 # The committed copy is read: an item added to the working tree is not shown.
 printf '%s\n' '  - open: should fix: not committed (z.sh)' >> "$pf"
@@ -4076,6 +4099,12 @@ printf '%s' "$dl_never" | grep -qF 'Decline a should fix. Only the person defers
   && ok "the run never declines a should fix, nor runs a second closing task or fix pass" \
   || bad "never does" "What the run never does lacks the lines on declining a should fix and on second rounds"
 
+printf '%s' "$rec" | grep -qF 'A `- review-code:` line whose verdict is blocking' \
+  && printf '%s' "$rec" | grep -qF 'in a plan with `**Follow-ups:** settle`, a re-review that returned a `should fix`, whose item is `open` in the list' \
+  && ok "the record names a re-review's should fix among what ends the run before ship" \
+  || bad "re-review should fix ends the run" \
+    "The record's paragraph on what ends the run before ship does not name a re-review that returned a should fix"
+
 grep -qxF -- '- review-code round 1: 1 blocking, 2 should fix (2026-10-16, base 57c1bc4)' "$f" \
   && printf '%s' "$rec" | grep -qF 'naming the first review'"'"'s blocking and should fix findings' \
   && printf '%s' "$rec" | grep -qF 'A `- review-code round 1:` line and no `- review-code:` line means the fix is committed and the re-review is not.' \
@@ -4192,6 +4221,11 @@ fl_has '`open`, `fixed`, `declined` or `deferred`' && fl_has 'an item with none 
   && ok "plan-template says what the Follow-ups line does, in a paragraph of its own" \
   || bad "plan-template follow-ups paragraph" \
     "no **The follow-ups line** paragraph naming the four states, the exit code and a plan without the line"
+
+awk '/^## Self-review$/{f=1; next} /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' ' \
+    | grep -qE '[0-9]+\. The header has `\*\*Follow-ups:\*\* settle`' \
+  && ok "plan-template's Self-review checks the header has the Follow-ups line" \
+  || bad "plan-template self-review follow-ups" "Self-review has no item saying the header has **Follow-ups:** settle"
 
 grep -qF '`**Task 9 added:** 2026-12-30, closing the follow-up list, decided by the coordinator`' "$f" \
   && ok "plan-template names the closing task as a source of an added task" \

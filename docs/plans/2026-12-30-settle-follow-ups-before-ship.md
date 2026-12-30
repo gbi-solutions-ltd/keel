@@ -875,7 +875,7 @@ rule; no line names the cases changed here).
 **Done when:** `tests/test-plan.sh` passes, `tests/validate-skills.sh` passes,
 `tests/test-doc-claims.sh` passes and `tests/validate-citations.sh` passes.
 
-- [ ] **Step 11.1: Build it test first**
+- [x] **Step 11.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 4: write a case for each in `tests/test-plan.sh` beside the
 cases of the task it came from, run it, and watch them fail: behaviour 1 because `fixed: ;` is not
@@ -892,7 +892,7 @@ name it in your report.
 Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 11.2: Hand over**
+- [x] **Step 11.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: red at tree 92a9cdf tests/test-context-watch.sh (the start record's red, no other)
 
 ```bash
 git add cli/keel tests/test-plan.sh skills/write-plan/references/plan-template.md \

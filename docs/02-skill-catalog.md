@@ -256,7 +256,8 @@ Every task has two steps: build it test first, following `keel:tdd`, and hand ov
 failing run quoted in the report; only a task in a declared concurrent batch commits, in its own
 worktree. Each task carries a `Depends on:` line, which lets
 `execute-plan` overlap work; the plan declares every batch `keel plan batches` prints, so the
-approver sees the overlap they approve. It also runs a short path for small work.
+approver sees the overlap they approve. It also runs a short path for small work. The template and
+the short path write `**Follow-ups:** settle` into every new plan's header.
 
 Ends with a self-review pass: does every story map to a task, are there placeholders left, do the
 type names used in task 7 match what task 3 defined. Those four are mechanical and run inline. A
@@ -537,16 +538,17 @@ anything is red.
    values
 4. `review-code` run and blocking findings resolved
 5. Docs updated when behaviour changed
-6. `keel plan status <plan>` prints `next: none` and exits 0. The plan check fails while a
-   follow-up is open, as it does on an unticked step, and the report quotes the `follow-ups:` line.
+6. `keel plan status <plan>` prints `next: none` and exits 0. In a plan with
+   `**Follow-ups:** settle` the plan check fails while a follow-up is open, as it does on an
+   unticked step, and the report quotes the `follow-ups:` line.
    Where `keel` cannot run, the plan is read by hand: every checkbox ticked and no follow-up open,
    or the remainder explicitly deferred
 7. Commit message follows the convention, with no attribution footers
 
 Then it writes a PR body from the plan and the diff: what changed, why, how it was tested,
 risk, and rollback. When the branch changed a plan, the body carries `keel plan report <plan>`'s
-output, whose `follow-ups:` block shows each follow-up with its state and, for a `declined` or
-`deferred` one, its reason.
+output, whose `follow-ups:` block, there for a plan with `**Follow-ups:** settle`, shows each
+follow-up with its state and, for a `declined` or `deferred` one, its reason.
 
 ---
 

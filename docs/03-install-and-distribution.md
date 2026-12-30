@@ -465,8 +465,8 @@ continues the item above it, a list inside a fence or outside the section is not
 `- follow-up: none` is an empty list. An item is `<state>: <detail>; <rank>: <finding>`, with the
 state `open`, `fixed`, `declined` or `deferred` and the rank `should fix` or `consider`; `open` has
 no detail, an item with no state is open, and the detail ends at the first `; should fix: ` or
-`; consider: `, or with neither at the first `; `, which leaves the item without a rank. It exits 1,
-with a `problem:` line for each:
+`; consider: `, or with neither at the first `; ` or at a `;` that ends the item, which leaves the
+item without a rank. It exits 1, with a `problem:` line for each:
 `problem: <n> follow-up is open`, or `follow-ups are open` for more than one, only at `next: none`,
 since a run adds its findings while steps are still open;
 `problem: line <N> is declined with no reason` and `problem: line <N> is deferred with no reason`,

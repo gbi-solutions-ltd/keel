@@ -191,7 +191,9 @@ a second fix pass this file allows no one, and lose the first report.
 
 A `- review-code:` line whose verdict is blocking, or that leaves a standards violation open, ends
 the run before `ship`, with both reports to the person (the first from the round 1 line), because
-`ship` would only refuse it at check 5 without them.
+`ship` would only refuse it at check 5 without them. So does, in a plan with
+`**Follow-ups:** settle`, a re-review that returned a `should fix`, whose item is `open` in the
+list: `ship` would refuse that at its plan check.
 
 ## What the run never does
 
