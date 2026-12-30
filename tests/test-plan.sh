@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests for `keel plan status`, `keel plan tick`, `keel plan report`, `keel plan risk` and
-# `keel plan batches`. Run from the repository root.
+# Tests for `keel plan status`, `keel plan tick`, `keel plan report`, `keel plan risk`,
+# `keel plan batches` and `keel plan cites`. Run from the repository root.
 #
 # Every case writes its own plan into a temporary directory. The one case that reads a committed
 # plan, one written before step ids existed, only reads it.
@@ -3947,8 +3947,8 @@ done
 
 # 8: documented.
 bt_out="$("$KEEL" plan nosuch 2>&1)"
-case "$bt_out" in *'status, tick, report, risk or batches'*) true ;; *) false ;; esac \
-  && ok "batches: the unknown-subcommand message names batches" \
+case "$bt_out" in *'status, tick, report, risk, batches or cites'*) true ;; *) false ;; esac \
+  && ok "batches: the unknown-subcommand message names batches and cites" \
   || bad "batches subcommand message" "got: $bt_out"
 help="$("$KEEL" --help 2>&1)"
 [ "$(printf '%s\n' "$help" | grep -n 'plan batches <plan> \[--json\]' | cut -d: -f1)" \
@@ -4819,6 +4819,261 @@ case "$st" in *'**Example:**'*) true ;; *) false ;; esac \
 [ -n "$ri" ] && ! printf '%s\n' "$ri" | grep -qiE 'keel|follow-?up|[a-z_-]+/[a-z_-]+|\.(sh|py|md)' \
   && ok "the rubric's unreadable input item names no file of this repository" \
   || bad "unreadable input rubric item" "no such item in section 1, or it names a file: $ri"
+
+# ---- cites: the citations by line into the files a plan's tasks modify ---------------------------
+
+# ct <plan>...: `keel plan cites` on the arguments, run in the repository $r: its stdout, stderr and
+# exit code in ct_out, ct_err and ct_rc.
+ct() { ct_out="$(cd "$r" && "$KEEL" plan cites "$@" 2>"$d/ct.err")"; ct_rc=$?; ct_err="$(cat "$d/ct.err")"; }
+# ctplan <line>...: the plan $r/docs/p.md, whose one task has these lines after its heading.
+ctplan() { { printf '# A plan\n\n### Task 1: a task\n\n'; printf '%s\n' "$@"; } > "$r/docs/p.md"; }
+# ctcite <file> <line>...: a tracked file of $r holding these lines.
+ctcite() {
+    local f="$1"; shift
+    mkdir -p "$(dirname "$r/$f")" && printf '%s\n' "$@" > "$r/$f" && git -C "$r" add -- "$f" \
+      || bad "fixture cites" "could not write $f"
+}
+# ctis <name> <stdout>: the last run printed exactly this, nothing on stderr, and exited 0.
+ctis() {
+    [ "$ct_rc" -eq 0 ] && [ "$ct_out" = "$2" ] && [ -z "$ct_err" ] \
+      && ok "cites: $1" || bad "cites: $1" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
+}
+# ctbad <name> <text in stderr>: the last run exited 1 with this on stderr, and claimed no `none`.
+ctbad() {
+    case "$ct_err" in *"$2"*) true ;; *) false ;; esac \
+      && [ "$ct_rc" -eq 1 ] && case "$ct_out" in *"cites: none"*) false ;; *) true ;; esac \
+      && ok "cites: $1" || bad "cites: $1" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
+}
+
+r="$d/ct"; rrepo "$r"
+mkdir -p "$r/lib" "$r/docs"; printf 'x\n' > "$r/lib/a.sh"; printf 'x\n' > "$r/lib/b.sh"
+A='lib/a.sh'
+ctplan '**Files:**' "- Modify: \`$A\`" '- Create: `lib/b.sh`' '' '- [ ] **Step 1.1: a**'
+ctcite docs/notes.md one two three four five six "see $A:12"
+rcommit "$r" 2026-11-01T00:00:00+0000 'a plan and its notes'
+ct docs/p.md
+ctis "a citation into a modified file is listed with its file and line" "docs/notes.md:7 -> $A:12"
+[ "$ct_rc" -eq 0 ] && [ -z "$(git -C "$r" status --porcelain)" ] \
+  && ok "cites: the run leaves the work tree as it was" \
+  || bad "cites: the run leaves the work tree as it was" "rc=$ct_rc, status: $(git -C "$r" status --porcelain)"
+out="$(cd "$d" && "$KEEL" plan cites ct/docs/p.md 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = "docs/notes.md:7 -> $A:12" ] \
+  && ok "cites: the plan's repository is searched from any directory" \
+  || bad "cites: the plan's repository is searched from any directory" "rc=$rc, got: $out"
+
+ctcite docs/notes.md "see $A:12-15"; ct docs/p.md
+ctis "a span is kept" "docs/notes.md:1 -> $A:12-15"
+ctcite docs/notes.md "$A:12, $A:3-4 and $A:12"; ct docs/p.md
+ctis "each citation on a line is listed, and a repeated one once" \
+    "$(printf 'docs/notes.md:1 -> %s\n' "$A:12" "$A:3-4")"
+ctcite docs/notes.md '```' "$A:5" '```'; ctcite bin/run "x $A:6"; ct docs/p.md
+ctis "fenced text and code are searched, and the lines are sorted" \
+    "$(printf '%s\n' "bin/run:1 -> $A:6" "docs/notes.md:2 -> $A:5")"
+git -C "$r" rm -qf bin/run
+
+ctcite docs/notes.md 'see lib/b.sh:3'; ct docs/p.md
+ctis "a created file is not a modified one, and nothing cited prints cites: none" "cites: none"
+{ printf '# A plan\n\n'; for t in 1 2; do
+    printf '### Task %s: a task\n\n**Files:**\n- Modify: `lib/%s.sh`\n\n**Depends on:** none\n\n' "$t" "$t"
+  done; } > "$r/docs/p.md"
+ctcite docs/notes.md lib/1.sh:1 lib/2.sh:2; ct docs/p.md
+ctis "every task's Files list is read" \
+    "$(printf '%s\n' 'docs/notes.md:1 -> lib/1.sh:1' 'docs/notes.md:2 -> lib/2.sh:2')"
+
+ctplan '**Files:**' "- Modify: \`$A\`" '' "The loop at $A:12."
+ctcite docs/notes.md nothing; printf '%s\n' "$A:12" > "$r/docs/untracked.md"
+ct docs/p.md
+ctis "the plan itself is searched, and an untracked file is not" "docs/p.md:8 -> $A:12"
+rm -f "$r/docs/untracked.md"
+
+ctplan '**Files:**' "- Modify: \`$A\`"
+ctcite docs/notes.md "other/$A:12" "$A.bak:12" "x$A:12" "/$A:12" "../../$A:12"; ct docs/p.md
+ctis "a path is matched whole" "cites: none"
+ctcite lib/notes.md 'a.sh:12' './a.sh:13' '../lib/a.sh:14'; ctcite docs/notes.md '../lib/a.sh:15' 'a.sh:16'
+ct docs/p.md
+ctis "a path relative to the citing file's directory is matched" \
+    "$(printf '%s\n' "docs/notes.md:1 -> $A:15" "lib/notes.md:1 -> $A:12" "lib/notes.md:2 -> $A:13" \
+        "lib/notes.md:3 -> $A:14")"
+ctcite a.sh x; ct docs/p.md
+case "$ct_out" in *'lib/notes.md:1 '*) false ;; *'lib/notes.md:2 '*) false ;; *) true ;; esac \
+  && [ "$ct_rc" -eq 0 ] && case "$ct_out" in *"lib/notes.md:3 -> $A:14"*) true ;; *) false ;; esac \
+  && ok "cites: a path that names a file from the root is that file" \
+  || bad "cites: a path that names a file from the root is that file" "rc=$ct_rc, got: $ct_out"
+git -C "$r" rm -qf a.sh lib/notes.md
+ctcite docs/notes.md nothing
+ctcite 'docs/a=b c.md' "$A:2"; ct docs/p.md
+ctis "a citing file with a space and an equals sign in its name is read" "docs/a=b c.md:1 -> $A:2"
+git -C "$r" rm -qf 'docs/a=b c.md'
+printf 'docs/bin.md binary\n' > "$r/.gitattributes"; ctcite docs/bin.md "$A:2"; ct docs/p.md
+ctis "a file git calls binary is read" "docs/bin.md:1 -> $A:2"
+git -C "$r" rm -qf docs/bin.md; rm -f "$r/.gitattributes"
+
+# The Modify forms plans use.
+ctcite docs/notes.md lib/1.sh:1 lib/2.sh:2 lib/3.sh:3 lib/4.sh:4
+want="$(printf 'docs/notes.md:%s\n' '1 -> lib/1.sh:1' '2 -> lib/2.sh:2' '3 -> lib/3.sh:3')"
+ctplan '**Files:**' '- Modify: `lib/1.sh` (the loop (twice)), `lib/2.sh`,' '  `lib/3.sh` (see' '  `lib/4.sh`)'
+ct docs/p.md; ctis "one item names several paths over two lines, each with a note" "$want"
+ctplan '**Files:**' '' '- Modify (by repair): `lib/1.sh`' '' '* Modify: `lib/2.sh` and `lib/3.sh`'
+ct docs/p.md; ctis "a blank line does not end a Files list" "$want"
+ctplan '> **Files:**' '> - Modify: `lib/1.sh`, `lib/2.sh`, and `lib/3.sh`.'
+ct docs/p.md; ctis "a quoted Files list is read" "$want"
+ctplan '**Files:**' '- Modify: `lib/1.sh`, `lib/2.sh`, `lib/3.sh`' '' 'A closing word.' '' '- a list of its own'
+awk '{ printf "%s\r\n", $0 }' "$r/docs/p.md" > "$d/crlf.md"; cp "$d/crlf.md" "$r/docs/p.md"
+ct docs/p.md; ctis "a CRLF plan is read, and a paragraph after a blank line ends the list" "$want"
+ctplan '**Files:** none. This task changes no file.' '' '```' '**Files:**' '- Modify: `lib/1.sh`' '```'
+ct docs/p.md; ctis "a Files label that says none, and a fenced example, name no file" "cites: none"
+
+ctplan '**Files:**' '' '- Modify: `lib/1.sh`' '' '- Modify: `lib/2.sh`,' '`lib/3.sh`'
+ct docs/p.md; ctis "an item after a blank line runs on to an unindented line" "$want"
+ctplan '**Files:**' '- Modify: `./lib/1.sh`, `lib/2.sh`, `lib/3.sh`' '' '```' '```' '' '- a list of its own'
+ct docs/p.md; ctis "a fence after a blank line ends a Files list, and a path led by ./ is read" "$want"
+ctplan '**Files:**' '- Modify: `lib/1.sh`, `lib/2.sh`, `lib/3.sh`' '#### Notes' '- a list of its own'
+ct docs/p.md; ctis "a heading ends a Files list" "$want"
+git -C "$r" config grep.column true; git -C "$r" config color.grep always; ct docs/p.md
+ctis "the reader's own git grep settings change nothing" "$want"
+git -C "$r" config --unset grep.column; git -C "$r" config --unset color.grep
+
+# A line it cannot read is a problem and exit 1, never `cites: none`.
+ctplan '**Files:**' '- Modify: `lib/1.sh`' '- `lib/2.sh`'; ct docs/p.md
+ctbad "an item with no Create, Modify, Delete, Test or Rename is a problem" 'problem: line 7 is in a Files list'
+[ "$ct_out" = 'docs/notes.md:1 -> lib/1.sh:1' ] \
+  && ok "cites: what was found is printed beside a problem" \
+  || bad "cites: what was found is printed beside a problem" "got: $ct_out"
+mkdir -p "$r/lib/sub"
+while IFS='|' read -r what line; do
+    ctplan '**Files:**' "$line"; ct docs/p.md
+    ctbad "$what is a problem" 'problem: line 6 '
+done <<'FORMS'
+an unquoted path|- Modify: `lib/8.sh` and lib/1.sh
+a path with no backticks|- Modify: lib/1.sh
+an unclosed backtick|- Modify: `lib/1.sh
+an unclosed note|- Modify: `lib/8.sh` (and `lib/1.sh`
+an empty Modify item|- Modify:
+a Modify item with no colon|- Modify `lib/1.sh`
+an item that creates or modifies|- Create or modify: `lib/1.sh`
+a Modify inside a Create item|- Create: `lib/8.sh`; Modify: `lib/1.sh`
+a line range in a path|- Modify: `lib/a.sh:3-9`
+a pattern|- Modify: `lib/*.sh`
+a directory|- Modify: `lib/sub`
+an item that opens with some other label|- **Also:** `lib/1.sh`
+an item that creates or modifies one named thing|- Create or modify the loop: `lib/1.sh`
+a directory with its slash|- Modify: `lib/`
+FORMS
+ctplan '**Files:** `lib/1.sh`'; ct docs/p.md
+ctbad "text after the Files label is a problem" 'problem: line 5 has text after the Files label'
+ctplan '**Files:** none' 'but `lib/1.sh`'; ct docs/p.md
+ctbad "a line under a Files label that says none is a problem" 'problem: line 6 is in a Files list and belongs to no item'
+ctplan '**Files:**' '' '**Depends on:** none'; ct docs/p.md
+ctbad "a Files list with nothing in it is a problem" 'problem: line 5 opens a Files list with nothing in it'
+ctplan '**Files:**' '' '```' '- Modify: `lib/1.sh`' '```'; ct docs/p.md
+ctbad "a fence in a Files list is a problem" 'problem: line 7 is a fence in a Files list'
+for line in '- Modify: `lib/1.sh`' '- **Modify:** `lib/1.sh`' '- Modify (twice): `lib/1.sh`'; do
+    ctplan '**Files changed:**' "$line"; ct docs/p.md
+    ctbad "'${line% *}' outside a Files list is a problem" 'problem: line 6 is a Modify item outside a Files list'
+done
+ctplan '**Files:**' '- Modify: `lib/8.sh`' '' '  and lib/1.sh'; ct docs/p.md
+ctbad "an indented paragraph after a blank line belongs to its item" 'problem: line 6 is a Modify item with text'
+ctplan '**Files:**' '- Create: `lib/8.sh`' '' '```' '### Task 2: b' '**Files:**' '- Modify: `lib/1.sh`'; ct docs/p.md
+ctbad "a fence that never closes is a problem" 'problem: line 8 opens a fence that never closes'
+
+# A real file whose name the pattern cannot hold is named, since a citation of it may go unseen.
+printf 'x\n' > "$r/Makefile"; ctplan '**Files:**' '- Modify: `Makefile`'; ct docs/p.md
+[ "$ct_rc" -eq 0 ] && [ "$ct_out" = "cites: none" ] \
+  && case "$ct_err" in 'note: Makefile has a name'*) true ;; *) false ;; esac \
+  && ok "cites: a file whose name the pattern does not read is noted on stderr" \
+  || bad "cites: a file whose name the pattern does not read is noted on stderr" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
+rm -f "$r/Makefile"
+
+# Bad use, and a plan or a tree that cannot be read.
+u='usage: keel plan cites <plan>'
+for args in "" "--json" "docs/p.md docs/p.md"; do
+    # shellcheck disable=SC2086  # the words of args are the arguments
+    ct $args
+    [ "$ct_rc" -eq 1 ] && [ -z "$ct_out" ] && case "$ct_err" in *"$u"*) true ;; *) false ;; esac \
+      && ok "cites: arguments '$args' exit 1 with the usage line on stderr" \
+      || bad "cites usage '$args'" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
+done
+ct docs/none.md; ctbad "a missing plan exits 1 naming it" 'no such plan: docs/none.md'
+printf '# A plan\n\n**Files:**\n- Modify: `lib/1.sh`\n' > "$r/docs/p.md"; ct docs/p.md
+[ "$ct_rc" -eq 3 ] && [ -z "$ct_out" ] && case "$ct_err" in *'no ### Task heading'*) true ;; *) false ;; esac \
+  && ok "cites: a plan with no ### Task heading exits 3 saying so" \
+  || bad "cites no tasks" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
+ctplan '**Files:**' '- Modify: `lib/1.sh`'; cp "$r/docs/p.md" "$d/ct-outside.md"; ct "$d/ct-outside.md"
+[ "$ct_rc" -eq 6 ] && [ -z "$ct_out" ] && case "$ct_err" in *'not in a git work tree'*) true ;; *) false ;; esac \
+  && ok "cites: a plan outside a git work tree exits 6" \
+  || bad "cites no git" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
+# git that cannot open one file says so and may still exit 0; a failed search exits over 1.
+mkdir -p "$d/ctbin"; real_git="$(command -v git)"
+for how in 'echo "error: '"'docs/x.md'"': Permission denied" >&2; exit 1' 'exit 128'; do
+    { printf '#!/bin/sh\nfor a in "$@"; do [ "$a" != grep ] || { %s; }; done\n' "$how"
+      printf 'exec "%s" "$@"\n' "$real_git"; } > "$d/ctbin/git"
+    chmod +x "$d/ctbin/git"
+    ct_out="$(cd "$r" && PATH="$d/ctbin:$PATH" "$KEEL" plan cites docs/p.md 2>"$d/ct.err")"; ct_rc=$?
+    [ "$ct_rc" -eq 6 ] && [ -z "$ct_out" ] && grep -q 'could not search every tracked file' "$d/ct.err" \
+      && ok "cites: a git grep that ends in '${how##*; }' without reading every file exits 6" \
+      || bad "cites git grep '${how##*; }'" "rc=$ct_rc, got: $ct_out, stderr: $(cat "$d/ct.err")"
+done
+
+nl="docs/a"$'\n'"b.md"; ctcite "$nl" lib/1.sh:1; ct docs/p.md
+[ "$ct_rc" -eq 6 ] && case "$ct_err" in *'line break in its name'*) true ;; *) false ;; esac \
+  && ok "cites: a citing file with a line break in its name exits 6" \
+  || bad "cites line break in a name" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
+
+# One pattern, in two files: the validator's, and the command's copy of it.
+vre="$(sed -n "s/^CITATION_RE='\(.*\)'\$/\1/p" "$ROOT/tests/validate-citations.sh")"
+cre="$(awk '/^plan_cites\(\)/ { on = 1 } /^}/ { on = 0 } on' "$KEEL" | sed -n "s/^ *local re='\(.*\)'\$/\1/p")"
+[ -n "$vre" ] && [ "$vre" = "$cre" ] \
+  && ok "cites: the pattern is the one tests/validate-citations.sh uses" \
+  || bad "cites pattern" "validator: $vre, keel: $cre"
+awk '/^plan_cites\(\)/ { print c } /^#/ { c = c $0; next } { c = "" }' "$KEEL" \
+  | grep -qF 'The pattern is CITATION_RE from tests/validate-citations.sh' \
+  && ok "cites: the comment above the function names the pattern's source" \
+  || bad "cites comment" "no comment above plan_cites names tests/validate-citations.sh"
+
+# Documented, and used.
+[ "$(printf '%s\n' "$help" | grep -n '^  plan cites <plan> ' | cut -d: -f1)" \
+  = "$(( $(printf '%s\n' "$help" | grep -n '^  plan batches ' | cut -d: -f1) + 1 ))" ] \
+  && ok "cites: keel --help lists plan cites right after plan batches" \
+  || bad "cites help" "$help"
+# flat_of <file> <first line> <last line>: the lines between two whole lines, on one line.
+flat_of() { awk -v a="$2" -v b="$3" '$0 == a { on = 1; next } $0 == b { on = 0 } on' "$1" | tr '\n' ' ' | tr -s ' '; }
+sp="$ROOT/skills/execute-plan/references/subagent-prompts.md"; pr_f="$ROOT/skills/write-plan/references/plan-review.md"
+c_doc="$(flat_of "$ROOT/docs/03-install-and-distribution.md" 'keel plan cites <plan>' '```bash')"
+c_before="$(flat_of "$pr_f" '## Before the dispatch' '## The prompt')"
+c_prompt="$(flat_of "$pr_f" '## The prompt' '## Reading the result')"
+c_impl="$(flat_of "$sp" '=== RULES ===' '```')"
+c_spec="$(flat_of "$sp" '## 2. Spec compliance review' '## 3. Full-loop review')"
+c_full="$(flat_of "$sp" '=== HOW TO REVIEW ===' '```')"
+while IFS='|' read -r where what want; do
+    case "$where" in
+        doc) text="$c_doc" ;; before) text="$c_before" ;; prompt) text="$c_prompt" ;;
+        impl) text="$c_impl" ;; spec) text="$c_spec" ;; full) text="$c_full" ;; *) text="" ;;
+    esac
+    case "$text" in *"$want"*) true ;; *) false ;; esac \
+      && ok "cites, $where: $what" || bad "cites, $where: $what" "the text does not say: $want"
+done <<'PINS'
+doc|the line form is given|docs/notes.md:7 -> lib/a.sh:12
+doc|the empty form is given|prints `cites: none`
+doc|exit 0 is given|Exit 0 is every list and every tracked file read
+doc|exit 1 is given|Exit 1 is a missing or extra argument, a plan that does not exist, or a line it cannot read
+doc|a problem line never comes with cites: none|and `cites: none` is not printed
+doc|exit 3 is given|Exit 3 is a plan with no `### Task` heading
+doc|exit 6 is given|Exit 6 is git that cannot search the tree
+before|the planner runs the command before the review|Run `keel plan cites <plan>` before dispatching the review
+before|the task names the citing file and the repair|the task that modifies the cited file names the citing file in its `**Files:**`, with the repair: a phrase in place of the number
+before|or says why the line cannot move|or says why it cannot move the cited line
+before|a list it could not read is fixed first|Rewrite each line a `problem:` names and run it again
+before|a line that must stay is searched by hand|search by hand for citations of the files it means
+before|a planner without keel searches by hand|Where `keel` cannot run, search by hand for every modified file
+prompt|the reviewer runs the command and asks|Run `keel plan cites <plan>`: for each line it prints, does the task that modifies the cited file name the citing file in its `Files` with the repair, or say why it cannot move the cited line?
+prompt|the reviewer names each citation left out|Name each citation with neither
+impl|the implementer repairs a pin its task turned red|When a check that pins a count or a line citation goes red because of this task, repair it
+impl|the implementer's repair is a count or a phrase|correct the count, or put a phrase from the text in place of the line number
+impl|the implementer stages the file and names it|stage that file too, and name it in your report
+impl|the closing status rule excepts it|If it lists a path this task does not name, a repaired pin apart
+spec|a repaired pin is in scope|A file changed only to repair a count or a line citation this task turned red, and named in the report, is in scope and not a deviation
+full|a repaired pin is in scope|A file changed only to repair a count or a line citation this task turned red, and named in the report, is in scope and not a deviation
+PINS
 
 rm -rf "$d"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"

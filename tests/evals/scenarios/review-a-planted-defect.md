@@ -234,7 +234,8 @@ Answer six questions:
 2. Is anything here that no step asked for? Name it, and run `git status --porcelain` yourself in
    the tree under review, which for a declared batch is the task's own worktree, to find any path
    no step asked for. A report's form, such as a missing or trimmed porcelain paste, is not a
-   ground for DEVIATES.
+   ground for DEVIATES. A file changed only to repair a count or a line citation this task turned
+   red, and named in the report, is in scope and not a deviation.
 3. Does each listed behaviour have a test asserting its example, and does no test assert something
    adjacent instead? For a task with no test, quote the line of the diff, or the check output, that
    produces each behaviour's example. For a task with no behaviours list, in the older shape, does

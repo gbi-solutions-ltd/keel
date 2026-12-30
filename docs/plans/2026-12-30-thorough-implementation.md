@@ -381,7 +381,7 @@ touch, say so and leave it unstaged.
 
 **Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
 
-- [ ] **Step 6.1: Build it test first**
+- [x] **Step 6.1: Build it test first**
 
 Follow `keel:tdd`: write the cases for behaviours 1 to 8 with a throwaway git repository (the file has helpers for one, used by the `plan report` cases), and 10 and 11 as text cases in `tests/test-plan.sh`, run it, and watch them
 fail because `keel plan cites` is not a command. Then make the change. Run: `tests/test-plan.sh`
@@ -389,7 +389,7 @@ Expected before the change: FAIL on the new cases. Expected after: PASS. Quote t
 in your report. Then run the checks Global constraints names.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 6.2: Hand over**
+- [x] **Step 6.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; reverts: 3 of 3; suite: red at tree 1b76601 tests/test-context-watch.sh (root only, as at the start)
 
 ```bash
 git add cli/keel tests/test-plan.sh docs/03-install-and-distribution.md skills/write-plan/references/plan-review.md skills/execute-plan/references/subagent-prompts.md
@@ -696,3 +696,4 @@ of every existing line citation (out of scope in the PRD).
   - open: should fix: `keel plan status` still breaks the new standard: an item written with `* ` under `- follow-up:` gives 0 open and exit 0 (cli/keel)
   - open: consider: an `open:` bullet indented under another item reads as that item's continuation, as documented, so it is not counted (cli/keel)
   - open: consider: one record cites the renderer row of the standards file by a line number that now names another row (docs/ideas/standards-assessment-remedies.md)
+  - open: consider: the `keel plan cites` entry does not list an unknown option among its exit 1 causes (docs/03-install-and-distribution.md)

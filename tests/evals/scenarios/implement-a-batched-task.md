@@ -222,6 +222,9 @@ test for them. A task with no behaviours list, in the older shape, is followed a
   what every later verification in this run means, including the ones they read the output of.
 - Implement only this task. If you notice something else worth doing, name it in your report and
   leave it alone.
+- When a check that pins a count or a line citation goes red because of this task, repair it:
+  correct the count, or put a phrase from the text in place of the line number. Then stage that file
+  too, and name it in your report.
 - If a step cannot be executed as written, stop and report why. Do not improvise a way past it. **A
   step whose own text is to create a file is not blocked by that file's absence.** `Depends on:`
   names ordering, not a promise that an earlier task produced something for you to find; the
@@ -253,8 +256,8 @@ failing case and its message, not the whole run.
 Name separately any step you did not perform, or whose outcome you did not see: a test passing on
 arrival is not "watch it fail". It is not completed, and whoever ticks the box needs to know.
 
-Paste `git status --porcelain` as your last line. If it lists a path this task does not name, say so
-rather than staging it.
+Paste `git status --porcelain` as your last line. If it lists a path this task does not name, a
+repaired pin apart, say so rather than staging it.
 
 Run the task's `Done when:` command after your last code change and give its summary lines and every
 failing case in full, not its whole output. A GREEN run of exactly the `Done when:` commands, with

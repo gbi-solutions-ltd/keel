@@ -902,6 +902,43 @@ Exit 0 when it printed. Exit 1 is a usage error (no argument, an unknown option,
 missing plan, naming it. Exit 3 is a plan with no `### Task` heading.
 
 ```bash
+keel plan cites <plan>
+```
+
+Lists the citations by line into the files a plan's tasks modify, because an edit above a cited line
+moves it. `write-plan` runs it before the plan review, so each repair is in the task that causes it.
+It prints one line for each citation, sorted, the citing file and line first:
+
+```text
+docs/notes.md:7 -> lib/a.sh:12
+docs/notes.md:9 -> lib/a.sh:12-15
+```
+
+With no citation it prints `cites: none`. It changes nothing.
+
+It searches every line of every tracked file in the plan's repository, the plan itself, code and
+fenced text included. The pattern is the one `tests/validate-citations.sh` uses, and a path is
+resolved as it is there: from the root of the repository, else from the directory of the citing
+file. That check reads fewer lines, so not every line printed here can turn it red. The pattern
+reads a path that has a directory, or one that ends in an extension it lists (`md`, `sh`, `json`,
+`yml`, `yaml`, `txt`, `toml`). A modified file it cannot read everywhere, such as `Makefile` at the
+root, gets a `note:` on stderr, and the exit code is unchanged.
+
+Only `Modify:` items in a `**Files:**` list count, from every task. An item is backticked paths, any
+of them followed by a note in parentheses, which is not read. A task that changes no file says
+`**Files:** none`. A line in a list that is neither such an item nor a `Create:`, `Delete:`, `Test:`
+or `Rename:` item is reported on stderr as `problem: line <N> ...`, and so are a path that is a
+pattern, a directory or a line range, a `Modify:` item outside a list, an empty list, and a fence in
+a list or one that never closes. The citations found are still printed then, and `cites: none` is
+not printed, since the file the line hides may be cited. A path that names no file is not reported,
+since an earlier task may create it.
+
+Exit 0 is every list and every tracked file read, with citations or without. Exit 1 is a missing or
+extra argument, a plan that does not exist, or a line it cannot read. Exit 3 is a plan with no
+`### Task` heading outside a fence, as for `keel plan batches`. Exit 6 is git that cannot search the
+tree, a plan outside a git work tree included.
+
+```bash
 keel guard install [--leak-guard | --no-leak-guard] | status | uninstall
 ```
 

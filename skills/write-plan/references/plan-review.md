@@ -30,6 +30,19 @@ and I only glanced at it... I noted it and moved on because no checklist item as
 
 So the reviewer is briefed on dimensions, not on items, and it is told to read the repository.
 
+## Before the dispatch
+
+Run `keel plan cites <plan>` before dispatching the review. It prints each citation by line into a
+file a task modifies, as `<citing file>:<line> -> <cited path>:<span>`. For each line printed, the
+task that modifies the cited file names the citing file in its `**Files:**`, with the repair: a
+phrase in place of the number, or says why it cannot move the cited line. In one plan run such
+citations turned `tests/validate-citations.sh` red in the middle of a task that had not named them
+(`docs/prd/thorough-implementation.md`).
+
+Exit 1 is a list it could not read whole. Rewrite each line a `problem:` names and run it again.
+Where the line must stay as it is, such as "one or more files under" a directory, search by hand for
+citations of the files it means. Where `keel` cannot run, search by hand for every modified file.
+
 ## The prompt
 
 ```
@@ -73,7 +86,9 @@ Answer eight questions.
    documents that say what is true now, not records such as plans, ideas, decisions or released
    changelog entries, for the behaviour each task changes, and name each hit no task lists. Read
    each task's `**Docs searched:**` line, search the terms it missed, and name any task with no
-   such line.
+   such line. Run `keel plan cites <plan>`: for each line it prints, does the task that modifies the
+   cited file name the citing file in its `Files` with the repair, or say why it cannot move the
+   cited line? Name each citation with neither.
 8. Name any citation by line into a file a task changes, any text kept for an option not taken,
    and any decision stated both before task 1 and in a task. Say whether the text before task 1 is
    longer than the tasks need; in one reviewed plan it was 36% of 796 lines. Check that
