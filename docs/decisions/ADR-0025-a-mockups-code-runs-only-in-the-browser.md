@@ -65,7 +65,7 @@ and Tailwind runs its plugins.** `lib/sheets.mjs` holds the rule. In a sheet tha
   name for a `@value`, so a class may be under `@media`, `@supports`, `@container`, `@layer`,
   `@starting-style` or `@scope` alone: `[@xvalue_a_from_'mockups/m/assets/x.css']:flex` in an
   `@apply` ran a script of the mockup's on Tailwind 4. webpack follows `var(--x from "file")` as
-  well, in a class too.
+  well, so a `var()` has one name before its comma or its end, in a class too.
 - A comment that holds `webpackX:`, for any name after `webpack`, is refused: webpack's own CSS runs
   what follows as JavaScript when a `url()` comes after it.
 - In what the import writes of fixtures and strings a `//# sourceMappingURL` is refused for every
@@ -101,6 +101,15 @@ and Tailwind runs its plugins.** `lib/sheets.mjs` holds the rule. In a sheet tha
   with nothing added to it published a file from outside the app, and ran a picture of the mockup's
   as a script. A minified sheet that has `var(--a)var(--b)`, as Lightning CSS writes, is refused,
   honest or not: 2 of 2,625 published and built sheets had one.
+- A value calls only functions on a list, a custom function (`--x()`) among them, and has a bracket
+  with no function before it only round plain numbers or inside a function, as in `calc((1px + 2px) *
+  2)`. An optimiser or a prefixer drops a word, a slash or a space from some properties, and what
+  stood on each side of it is one name then. Real builds with `autoprefixer` or
+  `postcss-preset-env` published a file of the app's that way.
+- An `image-set()` stands in a declaration with no string beside it, nor a `var()`, a `theme()` or a
+  `--x()` that may give one, and in no custom property. `autoprefixer` writes a `url()` round each
+  string with a number after it in such a declaration. webpack, Vite 8 and Next.js on webpack
+  published a file of the app's that way, and webpack with a page as its entry one from outside it.
 - In a selector only a selector's own functions have a bracket, `:is(`, `:nth-child(` and the others
   on a list, in an `@custom-variant` and in a class of an `@apply` too. Nesting writes the parent's
   selector where a `&` stands, so `:im{&port("x.css")}` became `:import("x.css")`, which a build of
@@ -391,13 +400,15 @@ that leave their folder or start at the root, for Tailwind's own sheets with no 
 for an escaped bracket in a class name, and two that are saved error pages. Of 137,258 published
 scripts, pages and documents, 43 were refused for a class, none of them a class someone wrote. A
 `theme()` in a class in a fixture, as `h-[calc(100dvh-theme(spacing.16))]`, is refused by the
-import, and so is an `if()` with a `;` in a sheet. A class that calls a function CSS gains later is
-refused until the list has it. A sheet in the app is no longer the mockup's byte for byte: a path
-gains `./`, and a byte that is not UTF-8 is written as the replacement character. A plugin that is
-reached only by a package's path has to be added to the app's own sheet instead. So has a package's
-sheet that is not at its top, as `leaflet/dist/leaflet.css`. A sheet of the mockup's own that is
-none of the four, as `./fonts.css`, is refused where one imports it: it was never copied. A mockup
-in a folder called as a package it uses cannot name that package.
+import, and so is an `if()` with a `;` in a sheet. A class or a sheet that calls a function CSS
+gains later is refused until the list has it. Holding a sheet's values to that list, and an
+`image-set()` to a declaration of its own, refused none of 1,913 published sheets that passed
+before. A sheet in the app is no longer the mockup's byte for byte: a path gains `./`, and a byte
+that is not UTF-8 is written as the replacement character. A plugin that is reached only by a
+package's path has to be added to the app's own sheet instead. So has a package's sheet that is not
+at its top, as `leaflet/dist/leaflet.css`. A sheet of the mockup's own that is none of the four, as
+`./fonts.css`, is refused where one imports it: it was never copied. A mockup in a folder called as
+a package it uses cannot name that package.
 
 **Not covered:** what an app's own plugins and settings do with a sheet that is read plainly. A file
 or a folder of the app's that is called as a package it declares: a build with a `baseUrl` may look
