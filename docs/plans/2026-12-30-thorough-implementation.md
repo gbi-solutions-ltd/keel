@@ -318,14 +318,14 @@ touch, say so and leave it unstaged.
 **Behaviours:**
 
 1. The standard has the form the file uses: **Rule**, **Why**, **Example**. Example: the rule says a check, gate or parser that reads a hand-written format reports, and exits non-zero on, a line it cannot read, and never counts it as empty or absent.
-2. The reason is the scar. Example: **Why** says that on 2026-12-30 three review rounds each found a follow-up list form (`- follow-up: two items`, a nested list, an item under `- follow-up: none`) that `keel plan status` read as nothing open, so a gate passed with work open.
+2. The reason is the scar. Example: **Why** says that over three review rounds on 2026-12-30 forms of the follow-up list came up (`- follow-up: two items`, a nested list, an item under `- follow-up: none`) that `keel plan status` read as nothing open, so a gate passed with work open.
 3. The example names code. Example: it points at `followup()` in `cli/keel` and its `problem: line <N> ...` lines, by name and not by line number.
 4. The rubric asks. Example: section 1 gains an item: where the diff adds or changes a check, gate or parser, feed it input in a form it does not expect (trailing text, wrong nesting, an empty marker with content under it, CRLF, a tab) and say what it printed and its exit code; input it cannot read that passes silently is Blocking.
 5. The rubric item is generic. Example: it names no file of this repository.
 
 **Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
 
-- [ ] **Step 5.1: Build it test first**
+- [x] **Step 5.1: Build it test first**
 
 Follow `keel:tdd`: write the cases for behaviours 1, 2 and 4 (the section heading and its rule sentence; the date and the three forms; the rubric item) in `tests/test-plan.sh`, run it, and watch them
 fail because neither text exists. Then make the change. Run: `tests/test-plan.sh`
@@ -333,7 +333,7 @@ Expected before the change: FAIL on the new cases. Expected after: PASS. Quote t
 in your report. Then run the checks Global constraints names.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; reverts: none, text pinned by grep cases (2 of 2 negative conditions went red)
 
 ```bash
 git add docs/standards.md skills/review-code/references/rubric.md tests/test-plan.sh
@@ -693,3 +693,6 @@ of every existing line citation (out of scope in the PRD).
   - open: consider: a plan without checkpoints has no resume trace for its one review (skills/execute-plan/references/subagent-prompts.md)
   - open: consider: "the only one that task gets" overstates the end review's revert item, which asks for one test in the diff (skills/execute-plan/references/subagent-prompts.md)
   - open: should fix: a checkpoint re-review that finds a should fix and nothing blocking stops the run, and by the person's choice it appends the item as open for the closing task and carries on; only a blocking finding stops, and ADR-0028 records the choice (skills/execute-plan/references/subagent-prompts.md, rationale.md, docs/02-skill-catalog.md, docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md)
+  - open: should fix: `keel plan status` still breaks the new standard: an item written with `* ` under `- follow-up:` gives 0 open and exit 0 (cli/keel)
+  - open: consider: an `open:` bullet indented under another item reads as that item's continuation, as documented, so it is not counted (cli/keel)
+  - open: consider: one record cites the renderer row of the standards file by a line number that now names another row (docs/ideas/standards-assessment-remedies.md)

@@ -4774,6 +4774,52 @@ record|the checkpoint review lines go above the follow-up list|The `- checkpoint
 record|the follow-up list holds the checkpoint reviews' consider findings|the consider findings from the checkpoint reviews
 PINS
 
+# ---- a check fails on what it cannot read: the standard and the rubric item ------------------
+
+# Each text is flattened to one line, since the prose wraps.
+st="$(awk '/^## /{s = ($0 == "## A check fails on what it cannot read")} s' "$ROOT/docs/standards.md" \
+        | tr '\n' ' ' | tr -s ' ')"
+st_prev="$(awk '$0 == "## A check fails on what it cannot read" {print prev; exit} /^## /{prev=$0}' \
+             "$ROOT/docs/standards.md")"
+# The one item of the rubric's section 1 that is about a check, gate or parser.
+ri="$(awk '/^## /{s = ($0 == "## 1. Correctness"); i=0} s && /^- /{i = /^- Where the diff adds or changes a check, gate or parser/} s && i' \
+        "$ROOT/skills/review-code/references/rubric.md" | tr '\n' ' ' | tr -s ' ')"
+
+[ "$st_prev" = '## A check is never stricter than correct output' ] \
+  && ok "the standard on unreadable input follows the one on correct output" \
+  || bad "unreadable input standard" "no section A check fails on what it cannot read after A check is never stricter than correct output"
+
+while IFS='|' read -r where what want; do
+    case "$where" in
+        standard) text="$st" ;;
+        rubric)   text="$ri" ;;
+        *)        text="" ;;
+    esac
+    case "$text" in *"$want"*) true ;; *) false ;; esac \
+      && ok "$what" || bad "$what" "the $where text does not say: $want"
+done <<'PINS'
+standard|a check reports a line it cannot read and exits non-zero on it|**Rule:** a check, gate or parser that reads a hand-written format reports a line it cannot read, and exits non-zero on it.
+standard|a check never counts an unreadable line as empty or absent|It never counts that line as empty or absent.
+standard|the unreadable input rule's reason is dated and gives its three review rounds|**Why:** over three review rounds on 2026-12-30
+standard|the reason names text after the follow-up marker|`- follow-up: two items`
+standard|the reason names a nested follow-up list|a nested list
+standard|the reason names an item under an empty follow-up list|an item under `- follow-up: none`
+standard|the reason says the gate passed with work open|`keel plan status` read each as nothing open, so a gate passed with work open
+standard|the unreadable input example names followup() and its problem lines|**Example:** `followup()` in `cli/keel` finds each of those forms, and `keel plan status` prints it as a `problem: line <N> ...` line and exits 1.
+rubric|the rubric has a changed check fed input in a form it does not expect|feed it input in a form it does not expect (trailing text, wrong nesting, an empty marker with content under it, CRLF, a tab)
+rubric|the rubric asks what the check printed and its exit code|say what it printed and its exit code
+rubric|the rubric makes unreadable input that passes silently Blocking|Input it cannot read that passes silently is Blocking.
+PINS
+
+case "$st" in *'**Example:**'*) true ;; *) false ;; esac \
+  && ! printf '%s\n' "$st" | grep -qE 'cli/keel:[0-9]' \
+  && ok "the unreadable input example gives no line number" \
+  || bad "unreadable input example" "no example, or it cites cli/keel by line number"
+
+[ -n "$ri" ] && ! printf '%s\n' "$ri" | grep -qiE 'keel|follow-?up|[a-z_-]+/[a-z_-]+|\.(sh|py|md)' \
+  && ok "the rubric's unreadable input item names no file of this repository" \
+  || bad "unreadable input rubric item" "no such item in section 1, or it names a file: $ri"
+
 rm -rf "$d"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
