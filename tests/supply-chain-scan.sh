@@ -43,7 +43,7 @@ report() { printf 'FAIL  %s\n' "$1"; errors=$((errors+1)); return 0; }
 #
 # Scopes, because a pattern that is hostile in a hook is ordinary prose in a runbook:
 #   all     every tracked text file
-#   exec    cli/, hooks/, lib/, tests/, .github/workflows/, the root settings.json of a plugin
+#   exec    bin/, cli/, hooks/, lib/, tests/, .github/workflows/, a root settings.json of a plugin
 #           repository only, and anything with the executable bit
 #   prompt  skills/ and templates/ markdown, which are instructions an agent will follow
 #
@@ -140,7 +140,7 @@ in_scope() {  # in_scope <scope> <file>
             # the executable-bit check like any other file.
             [ "$2" = settings.json ] && [ -f .claude-plugin/plugin.json ] && return 0
             case "$2" in
-                cli/*|hooks/*|lib/*|tests/*|.github/workflows/*) return 0 ;;
+                bin/*|cli/*|hooks/*|lib/*|tests/*|.github/workflows/*) return 0 ;;
                 *)
                     # The index's mode first, then the disk's bit: a noexec mount, or a copy written
                     # without modes, reads every file as not executable, and the mode git records
