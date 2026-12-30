@@ -9,6 +9,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- The app scaffold's lockfiles no longer pin packages with high or critical advisories: `vite`
+  8.3.7 and `cross-spawn` 7.1.1 on all three stacks, `vue-i18n` 11.4.22, `glob` 14.0.6 and
+  `minimatch` 11.0.10 on Vue. An app already created keeps its own lockfile and needs the same
+  update. One moderate advisory stays open on Vue, in the development-only `minimatch`, until its
+  fix is 14 days old (`lib/mockup-engine/DEPENDENCIES.md`).
 - CI's `Tests on macOS` runs the suite once, under bash 3.2, instead of twice: on the macOS
   runner `#!/usr/bin/env bash` already resolves to `/bin/bash` 3.2, so the job ran the same suite
   under the same bash twice, and at a median of 17 minutes was the slowest job. Its log prints the

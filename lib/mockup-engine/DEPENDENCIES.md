@@ -9,7 +9,7 @@ lockfile:
 |---|---|---|---|
 | The scripts | `scripts/` | 13 | `npm ci --ignore-scripts` into the project, after the preflight asks |
 | The sample backend | `templates/sample-backend/` (copied into each backend) | 69 | `npm ci --omit=dev --ignore-scripts` in its image |
-| The apps the scaffold seeds | `templates/app-scaffold/<stack>/` | 343 (React), 461 (Vue), 374 (Next.js) | the app's own `npm ci` |
+| The apps the scaffold seeds | `templates/app-scaffold/<stack>/` | 350 (React), 468 (Vue), 380 (Next.js) | the app's own `npm ci` |
 
 The package counts are recorded in `scripts/lockfiles.json` and held by `check-lock.mjs`.
 
@@ -134,6 +134,31 @@ example's lockfile with the placeholder name. `scripts/test/app-scaffold.test.mj
 `check-lock.test.mjs` hold both. The proven examples are `examples/equipment-loans-app` (in the proving repository) (React),
 `examples/equipment-loans-vue` (in the proving repository) and `examples/equipment-loans-next`. A version moves in the example
 first, through its gates, and then into the scaffold.
+
+**Ahead of the examples since 2026-12-30.** These moved in the scaffold first, for published
+advisories, and the examples have still to follow, each at the smallest version at least 14 days
+old that has the fix:
+
+| Package | Stacks | Pinned | Advisories fixed |
+|---|---|---|---|
+| `vite` | all | 8.3.7 (2026-11-09) | GHSA-p4f5-76q4-ffq7 |
+| `cross-spawn` | all, through `orval`, held by the lockfile | 7.1.1 (2026-11-28) | GHSA-w3gc-668g-rf8f, GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh |
+| `vue-i18n` | Vue | 11.4.22 (2026-11-17) | GHSA-786j-gfwp-vhm5, GHSA-9qc3-h48f-7h96, GHSA-7356-3q55-jvxm |
+| `glob`, an override | Vue | 14.0.6 (2026-11-12) | GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g |
+| `minimatch`, an override | Vue | 11.0.10 (2026-11-30) | GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75 |
+
+`minimatch` 11.0.8 already has those fixes; 11.0.10 is pinned because 11.0.6 to 11.0.9 have
+GHSA-3924-r96c-gp9w.
+
+Vite 8.3.7 needs `rolldown` 1.2.18 or later, which lists its WebAssembly binding again: that
+binding and its dependencies are the packages the counts rose by (7 on React and Vue, 6 on
+Next.js). They are optional, for `wasm32` only, and no other platform installs them.
+
+**One moderate advisory is open on Vue:** GHSA-p9q2-3w37-w9wr in `minimatch`, a development
+dependency through `@testing-library/vue`, fixed in 11.0.25 (2026-12-25). That release also needs
+`@isaacs/nonrecursive-glob-match` 1.1.13 and `brace-expansion` 5.1.6, both under 14 days old and
+neither named by the advisory, so the exception below, which is for one package, does not cover
+it. All three are old enough from 2027-01-09.
 
 ## Updating
 
