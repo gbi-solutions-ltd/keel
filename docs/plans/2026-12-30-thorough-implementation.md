@@ -1,0 +1,639 @@
+# Thorough implementation Implementation Plan
+
+> **For agentic workers:** use `keel:execute-plan` to implement this task by task.
+> Steps are checkboxes with ids, `**Step <task>.<step>: ...**`. Find your place with
+> `keel plan status <this file>` and tick with `keel plan tick <this file> <id>`, on output you
+> read; where `keel` cannot run, tick by hand.
+> A box for a step you did not perform yourself is ticked only with a note naming what you did
+> and did not witness (`--note <text>`), or left unticked and reported.
+> **REQUIRED SUB-SKILL:** `keel:tdd` for every task but tasks 1 and 11, which say why.
+
+**Goal:** a plan run proves per task that a test can fail, reviews quality at each suite
+checkpoint, may take one small second fix pass, and has two written rules and one command that
+find sooner what this branch's reviews found late; this repository's per-task checks get cheaper
+and three crowded skill bodies get room.
+**Stories:** S-01 to S-08 (`docs/stories/thorough-implementation.md`)
+**ADRs:** ADR-0001 and ADR-0011 (skill body ceiling), ADR-0002 (the coordinator writes no code),
+ADR-0017 (suite checkpoints), ADR-0027 (a run settles its follow-ups); ADR-0028 is written by
+task 1
+**Architecture:** the per-task review prompts gain a revert check, so a reviewer and not the author
+proves a test can fail. The coordinator's checkpoint, which already runs the suite, also
+dispatches `review-code`'s rubric pass over the commits since the last checkpoint and has its
+`blocking` and `should fix` findings fixed before the next task. A delivery run's fix pass may be
+followed by one more when the re-review's findings sit in files the first pass changed.
+`docs/standards.md` and the review rubric gain the rule that a check fails on what it cannot read.
+`keel plan cites` lists the line citations that point into files a plan modifies, and the plan
+review uses it. This repository's profile gains `verify.test_affected`, backed by a mapping file.
+Last, text leaves three skill bodies for their references.
+**Implementer routing:** inherit
+**Suite checkpoints:** every 3 tasks
+**Follow-ups:** settle
+**Commits that ask:** none
+**Delivery:** hand-off
+**Concurrent batches:** none
+why: task 2 depends on task 1
+why: task 3 depends on task 2
+why: task 4 depends on task 3
+why: task 5 depends on task 4
+why: task 6 depends on task 5
+why: task 7 depends on task 6
+why: task 8 depends on task 7
+why: task 9 depends on task 8
+why: task 10 depends on task 9
+why: task 11 depends on task 10
+
+## Global constraints
+
+- Verify commands: test `tests/run-tests.sh`, one test `tests/{name}` (so `tests/test-plan.sh`),
+  lint `shellcheck -x cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh tests/*.sh tests/evals/run.sh tests/evals/stage.sh tests/evals/gate.sh tests/evals/isolation-check.sh hooks/session-start hooks/cli-path hooks/context-watch hooks/sensitive-guard hooks/done-guard hooks/review-guard`,
+  at default severity. There is no format, typecheck or build command.
+- Never commit on `main`; this runs on `claude/project-thread-853cpz`.
+- No em dash, no en dash, no dash longer than a hyphen. No attribution footers. Commits are
+  conventional and signed off (`git commit -s`), since CI checks DCO.
+- **Edit no protected path:** nothing under `hooks/`, `lib/harness/` or `.github/workflows/`, and
+  not `settings.json`, `templates/ci-review.yml` or `lib/context_watch.py` (CON-04). If a task
+  seems to need one, stop and say so.
+- `keel plan status` keeps every line it prints exactly as it is. `lib/context_watch.py` reads it.
+- A skill body, `skills/<name>/SKILL.md` below its front matter, stays at or under 700 words;
+  `tests/validate-skills.sh` fails past it and warns from 671 (ADR-0011). On 2026-12-30 the bodies
+  were: `execute-plan` 694, `ship` 698, `tdd` 698, `review-code` 635, `write-plan` 682. Tasks 2 to
+  7 add no word to a body: their text goes in the skill's `references/`. Tasks 8 to 10 take text
+  out of bodies.
+- Skill and doc text names no real project and no person. It states what is true after the change,
+  as behaviour, not as a history of this plan. The reason for a rule goes in the skill's
+  `references/rationale.md`. Prose wraps at 100 columns; tables do not.
+- Every new rule in a skill has a case in `tests/test-plan.sh` that fails when its sentence is
+  removed (NFR-02). A case over prose that wraps reads the file flattened to one line, as the
+  existing `cl_has` helper does for "Closing the follow-up list".
+- `CHANGELOG.md` and `docs/02-skill-catalog.md` are written only by task 11. `docs/plans`,
+  `docs/prd`, `docs/stories`, `docs/decisions` (but for task 1's new file), `docs/ideas`,
+  `docs/audits` and released changelog entries are records: never edit them, and repair only the
+  citations `tests/validate-citations.sh` flags, by putting a phrase in place of the line number.
+  Stage a file so repaired and name it in the report.
+- `tests/test-plan.sh` passes under bash 5 and `/bin/bash` 3.2. It takes about three minutes. New
+  scripts parse under bash 3.2 and read no process substitution (NFR-03).
+- Text under `skills/execute-plan/` is staged into eval arms: it must not contain the strings
+  `tests/evals` or `Passes if the reply`, which `tests/test-eval-harness.sh` refuses.
+- A markdown link quoted in this plan is written inside backticks, because
+  `tests/validate-skills.sh` resolves a bare link against this file's directory.
+- The checks every task runs after its last change, beside its `Done when:`:
+  `tests/validate-skills.sh`, `tests/validate-citations.sh`, `tests/test-doc-claims.sh`,
+  `tests/test-eval-harness.sh` and the lint command. Run no `tests/run-tests.sh`: the coordinator
+  runs the suite at checkpoints and hands over the last one's record as the start record.
+
+---
+
+### Task 1: ADR-0028 records the decision
+
+**Story:** S-01
+**Files:**
+- Create: `docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`
+
+**Docs searched:** "ADR-0027", "decisions/". No index of ADRs exists outside the directory. Hit not listed: `CHANGELOG.md` (task 11 writes it).
+
+**Interfaces:**
+- Produces: the id `ADR-0028`, which tasks 2 to 4 cite in rationale files
+
+**Depends on:** none
+
+**Behaviours:**
+
+1. The file follows `docs/decisions/ADR-0000-template.md`, with status `accepted`, date 2026-12-30, deciders "Bernard, on the requirements of 2026-12-30", and requirements FR-01 to FR-08, FR-14 and FR-15 of `docs/prd/thorough-implementation.md`. Example: its header table has the same rows as `ADR-0027-a-plan-run-settles-its-follow-ups.md`.
+2. Context states what one run showed, with the PRD's numbers. Example: it says the end review found nine findings over three rounds, that two of five reverts left the tests green, and that all 11 tasks had been reviewed against their spec only.
+3. Decision states, in bold, one sentence: a task's review proves one of its tests can fail, a quality review runs at each suite checkpoint, and a delivery run may take a second fix pass only when the re-review found nothing `blocking` and every `should fix` is in a file the first fix pass changed. Then it states the limits: at most 3 reverts a task, one fix pass and one re-review per checkpoint review, never a third fix pass.
+4. Consequences state the cost and what changes. Example: it says a plan with checkpoints every 3 tasks takes one more reviewer dispatch per checkpoint, and that ADR-0027's "one fix pass, one re-review" becomes at most two of each in a delivery run.
+5. Alternatives rejected names three, each with its reason: a quality review per task (about three times the reviewer runs; Bernard chose the checkpoint form on 2026-12-30), a mutation-testing tool, and an unbounded number of fix passes.
+
+**Done when:** `tests/validate-citations.sh` passes.
+
+- [ ] **Step 1.1: There is no test for this**
+
+Write the file as behaviours 1 to 5 say. This task carries no failing test: it is a record, and no
+command reads an ADR's content. Run: `tests/validate-citations.sh`. Expected: PASS.
+
+- [ ] **Step 1.2: Hand over**
+
+```bash
+git add docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "docs(decisions): ADR-0028, a plan run proves its work as it goes"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 2: The per-task review proves a test can fail
+
+**Story:** S-02
+**Files:**
+- Modify: `skills/execute-plan/references/subagent-prompts.md`
+- Modify: `skills/execute-plan/references/rationale.md`
+- Modify: `tests/test-plan.sh`
+
+**Docs searched:** "revert check", "Spec compliance", "rounds:". Hits: sections 2, 3 and "Running the loop" of the subagent prompts file. Hits not listed: `skills/review-code/references/rubric-pass.md` (the end review's own revert check, unchanged), `docs/02-skill-catalog.md` (task 11).
+
+**Interfaces:**
+- Consumes: the id `ADR-0028` from task 1, cited in the rationale
+- Produces: the tick-note field `reverts: <killed> of <tried>` or `reverts: none, <reason>`, written by the coordinator beside `rounds:`, `routing:` and `loop:`
+- Produces: in each review prompt, a block headed `Revert check` inside the fenced prompt
+
+**Depends on:** task 1
+
+**Behaviours:**
+
+1. Both prompts carry the check. Example: sections 2 and 3 each tell the reviewer, for a task that changed code a new or changed test covers, to create a throwaway worktree with `git worktree add --detach`, apply the staged change there, revert one line the test covers, run the one-test command, report the cases that failed, restore the line, and remove the worktree with `git worktree remove --force` before reporting.
+2. The check is capped. Example: each prompt says at most 3 reverts a task, one per behaviour, the behaviours the task lists first.
+3. A surviving revert is a deviation. Example: each prompt says that a revert after which no case fails makes the spec verdict DEVIATES, with the fix scope naming the line and the case that would have failed.
+4. A task with nothing to revert says so. Example: each prompt says a task that changes only documents, or text pinned only by a `grep` case, gets no revert, and the verdict carries the line `Revert check: none, <reason>`.
+5. The verdict reports a table. Example: the prompt asks for `| file:line | reverted to | command | cases that failed |`.
+6. The coordinator hands over the command and records the result. Example: "Running the loop" says the review dispatch names `verify.test_one` with its placeholder filled where the task names one test file, else `verify.test`, and that the tick note of the task's hand-over step carries `reverts: 2 of 2` or `reverts: none, documents only`.
+7. The reviewer's rule against changing the judged tree still holds. Example: the existing sentence forbidding `stash`, `checkout`, `restore`, `reset`, `commit` and `git add` in the judged tree is unchanged, and the revert is made only in the throwaway worktree.
+8. The rationale says why. Example: a section "The reviewer proves a test can fail" in `rationale.md` cites ADR-0028 and says an author's report that a test was watched failing is not evidence.
+
+**Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
+
+- [ ] **Step 2.1: Build it test first**
+
+Follow `keel:tdd`: write the cases for behaviours 1 to 6 and 8, one case per behaviour and per prompt where it names both in `tests/test-plan.sh`, run it, and watch them
+fail because the prompts say nothing of a revert. Then make the change. Run: `tests/test-plan.sh`
+Expected before the change: FAIL on the new cases. Expected after: PASS. Quote the failing output
+in your report. Then run the checks Global constraints names.
+Expected: PASS, or reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 2.2: Hand over**
+
+```bash
+git add skills/execute-plan/references/subagent-prompts.md skills/execute-plan/references/rationale.md tests/test-plan.sh
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "feat(execute-plan): the per-task review proves a test can fail"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 3: A quality review runs at each suite checkpoint
+
+**Story:** S-03
+**Files:**
+- Modify: `skills/execute-plan/references/subagent-prompts.md`
+- Modify: `skills/execute-plan/references/rationale.md`
+- Modify: `skills/execute-plan/references/delivery.md`
+- Modify: `tests/test-plan.sh`
+
+**Docs searched:** "Suite checkpoints", "quality review". Hits: "Suite checkpoints" and "Which loop a task gets" in the subagent prompts file, "The run" in `delivery.md`. Hits not listed: `skills/tdd/references/affected-tests.md` and `skills/write-plan/references/plan-template.md` (they describe the suite run, which is unchanged), `docs/03-install-and-distribution.md` (no command changes), `docs/02-skill-catalog.md` (task 11).
+
+**Interfaces:**
+- Consumes: `ADR-0028` from task 1; the follow-up list's form from ADR-0027; the rubric pass prompt in `skills/review-code/references/rubric-pass.md`, read and not changed
+- Produces: a section `## The checkpoint review` in the subagent prompts file, directly after `## Suite checkpoints`
+- Produces: the record line `- checkpoint review after task <N>: <verdict>` in the plan's `## Delivery` section, above `- follow-up:`
+
+**Depends on:** task 2
+
+**Behaviours:**
+
+1. A checkpoint brings one review. Example: the new section says that after the suite run at each checkpoint but the plan-start one, the coordinator dispatches the rubric pass prompt of `review-code` over `git diff <commit of the last checkpoint>..HEAD`, to a reviewer that is not any of those tasks' implementers.
+2. Full-loop tasks are left out. Example: it says a task whose tick note carries `loop: full` has had its quality review, so its commits are named to the reviewer as already reviewed, and a checkpoint whose tasks were all `loop: full` runs no checkpoint review and records `- checkpoint review after task 6: none, every task was full loop`.
+3. A `blocking` or `should fix` is fixed before the next task. Example: it says such a finding gets one fix pass, a fresh implementer told to change only what the findings name, `keel plan risk --staged`, a commit `fix: <what> (checkpoint review)`, then exactly one re-review of the fix; a re-review that returns a `blocking` or `should fix` stops the run and takes both reports to the person; and no next task is dispatched before this ends.
+4. A `consider` waits for the closing task. Example: it says each `consider` is appended as `open: consider: <finding> (<path>)` in a plan with `**Follow-ups:** settle`, and with no state in a plan without the line.
+5. A plan without checkpoints gets it once. Example: it says a delegated run with no `**Suite checkpoints:**` line runs the review once over the whole change, after the last planned task and before the closing task.
+6. The last checkpoint review comes before the closing task. Example: it says the review at the plan-end checkpoint runs before "Closing the follow-up list" starts, so the closing task takes its `consider` findings, and that the closing task itself gets only its own task review.
+7. The record is one line a round. Example: `- checkpoint review after task 3: nothing blocking, 1 should fix, 2 consider; fixed in <what>; re-review clean`.
+8. The end review still runs. Example: `delivery.md`'s "The run" says the whole-change `review-code` runs as before and that the checkpoint reviews do not replace it, and the sentence in "Which loop a task gets" that a light-loop task has had no quality review now says it gets one at the next checkpoint and again at the end.
+9. The rationale says why and what it costs. Example: a section "Quality is reviewed at checkpoints" cites ADR-0028, gives the cost as one reviewer dispatch per checkpoint, and says a per-task review was rejected at about three times that.
+
+**Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
+
+- [ ] **Step 3.1: Build it test first**
+
+Follow `keel:tdd`: write the cases for behaviours 1 to 8, one case each in `tests/test-plan.sh`, run it, and watch them
+fail because the section does not exist. Then make the change. Run: `tests/test-plan.sh`
+Expected before the change: FAIL on the new cases. Expected after: PASS. Quote the failing output
+in your report. Then run the checks Global constraints names.
+Expected: PASS, or reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 3.2: Hand over**
+
+```bash
+git add skills/execute-plan/references/subagent-prompts.md skills/execute-plan/references/rationale.md skills/execute-plan/references/delivery.md tests/test-plan.sh
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "feat(execute-plan): a quality review runs at each suite checkpoint"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 4: A small second fix pass runs without the person
+
+**Story:** S-04
+**Files:**
+- Modify: `skills/execute-plan/references/delivery.md`
+- Modify: `skills/execute-plan/references/rationale.md`
+- Modify: `skills/review-code/references/step-detail.md`
+- Modify: `skills/review-code/references/rationale.md`
+- Modify: `tests/test-plan.sh`
+
+**Docs searched:** "one fix pass", "re-review", "third round". Hits: "The run", "The record" and "What the run never does" in `delivery.md`; "The delivery fix pass takes should fix findings, once" in the execute-plan rationale; "Step 5: Report" in the review-code step detail and its rationale. Hits not listed: `skills/execute-plan/references/parallel-batches.md` and the subagent prompts file (the per-task loop's one fix pass, unchanged), `skills/review-code/SKILL.md` (its body stays true: read it, and change it only if a sentence is now false, within its word count), `docs/02-skill-catalog.md` (task 11), the eval scenarios (they test `review-code` alone).
+
+**Interfaces:**
+- Consumes: `ADR-0028` from task 1
+- Produces: the record lines `- review-code round 2: <verdict>` and, after a second fix pass, a final `- review-code:` line for the second re-review
+
+**Depends on:** task 3
+
+**Behaviours:**
+
+1. The condition is stated once, in "The run". Example: "A re-review that found nothing `blocking`, and whose every `should fix` is in a file the first fix pass changed, gets a second fix pass and a second re-review, run as the first."
+2. Otherwise the run stops as it does today. Example: a re-review with a `blocking` finding, or with a `should fix` in a file the fix pass did not change, stops the run and takes both reports to the person; the `should fix` is appended as `open`.
+3. The second fix pass takes what the first would. Example: it is given the re-review's `should fix` findings and each `consider` the coordinator does not decline, is committed as `fix: <what> (review-code)`, and the items become `fixed: fix pass`.
+4. There is no third. Example: "What the run never does" says the run never takes a third fix pass, and a second re-review that returns a `blocking` or `should fix` stops the run with all the reports; a `consider` first found at the last re-review is recorded as `declined: found at the last re-review, which allows no further fix pass; consider: <finding> (<path>)`.
+5. Every round is recorded. Example: "The record" says a `- review-code round 2:` line is written in the second fix pass's commit, with the same fields as the round 1 line.
+6. A plan without the `**Follow-ups:** settle` line is unchanged. Example: the paragraph that says such a plan's fix pass takes only blocking findings is as it was, and says it gets no second fix pass.
+7. The review-code step detail agrees. Example: "Step 5: Report" says that in a delivery run a second round of fix and re-review follows only under the condition in `delivery.md`, which it links, and that outside a delivery run nothing changes.
+8. Both rationales say why. Example: each cites ADR-0028 and says files the first fix pass changed stand in for "small", and that the number of rounds is still fixed.
+
+**Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
+
+- [ ] **Step 4.1: Build it test first**
+
+Follow `keel:tdd`: write the cases for behaviours 1 to 7, and update each existing case that pins a sentence this task changes, watching it fail first in `tests/test-plan.sh`, run it, and watch them
+fail because the texts allow no second fix pass. Then make the change. Run: `tests/test-plan.sh`
+Expected before the change: FAIL on the new cases. Expected after: PASS. Quote the failing output
+in your report. Then run the checks Global constraints names.
+Expected: PASS, or reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 4.2: Hand over**
+
+```bash
+git add skills/execute-plan/references/delivery.md skills/execute-plan/references/rationale.md skills/review-code/references/step-detail.md skills/review-code/references/rationale.md tests/test-plan.sh
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "feat(execute-plan): a small second fix pass runs without the person"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 5: A gate that cannot read its input says so
+
+**Story:** S-05
+**Files:**
+- Modify: `docs/standards.md`
+- Modify: `skills/review-code/references/rubric.md`
+- Modify: `tests/test-plan.sh`
+
+**Docs searched:** "fails open", "malformed", "cannot read". Hits: none that state the rule. Hits not listed: `docs/standards.md`, "A check is never stricter than correct output" (the opposite failure, unchanged), `skills/coding-standards/` (project code rules; this rule is about checks, and the rubric carries it).
+
+**Interfaces:**
+- Produces: a section `## A check fails on what it cannot read` in `docs/standards.md`, placed after `## A check is never stricter than correct output`
+- Produces: one item in section 1, Correctness, of the rubric
+
+**Depends on:** task 4
+
+**Behaviours:**
+
+1. The standard has the form the file uses: **Rule**, **Why**, **Example**. Example: the rule says a check, gate or parser that reads a hand-written format reports, and exits non-zero on, a line it cannot read, and never counts it as empty or absent.
+2. The reason is the scar. Example: **Why** says that on 2026-12-30 three review rounds each found a follow-up list form (`- follow-up: two items`, a nested list, an item under `- follow-up: none`) that `keel plan status` read as nothing open, so a gate passed with work open.
+3. The example names code. Example: it points at `followup()` in `cli/keel` and its `problem: line <N> ...` lines, by name and not by line number.
+4. The rubric asks. Example: section 1 gains an item: where the diff adds or changes a check, gate or parser, feed it input in a form it does not expect (trailing text, wrong nesting, an empty marker with content under it, CRLF, a tab) and say what it printed and its exit code; input it cannot read that passes silently is Blocking.
+5. The rubric item is generic. Example: it names no file of this repository.
+
+**Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
+
+- [ ] **Step 5.1: Build it test first**
+
+Follow `keel:tdd`: write the cases for behaviours 1, 2 and 4 (the section heading and its rule sentence; the date and the three forms; the rubric item) in `tests/test-plan.sh`, run it, and watch them
+fail because neither text exists. Then make the change. Run: `tests/test-plan.sh`
+Expected before the change: FAIL on the new cases. Expected after: PASS. Quote the failing output
+in your report. Then run the checks Global constraints names.
+Expected: PASS, or reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 5.2: Hand over**
+
+```bash
+git add docs/standards.md skills/review-code/references/rubric.md tests/test-plan.sh
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "docs(standards): a check fails on what it cannot read"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 6: `keel plan cites` lists the citations a plan's tasks will move
+
+**Story:** S-06
+**Files:**
+- Modify: `cli/keel`
+- Modify: `tests/test-plan.sh`
+- Modify: `docs/03-install-and-distribution.md`
+- Modify: `skills/write-plan/references/plan-review.md`
+- Modify: `skills/execute-plan/references/subagent-prompts.md`
+
+**Docs searched:** "plan batches", "keel plan". Hits: the `keel plan` sections of `docs/03-install-and-distribution.md`, the usage text at the end of `cli/keel`, the plan review prompt, section 1 of the subagent prompts file. Hits not listed: `skills/write-plan/SKILL.md` (its body is not changed; the plan review reference carries the step), `docs/02-skill-catalog.md` (task 11), `tests/validate-citations.sh` (it checks that a citation resolves; it is read for its pattern and not changed).
+
+**Interfaces:**
+- Produces: `keel plan cites <plan>`: stdout lines `<citing file>:<line> -> <cited path>:<span>`, sorted, or the one line `cites: none`; exit 0. Exit 2 with a usage line on a missing or extra argument, and the exit code and message `keel plan batches` gives for a plan that cannot be read
+- Produces: a line for it in `keel`'s usage text, beside `plan batches`
+
+**Depends on:** task 5
+
+**Behaviours:**
+
+1. It lists citations into modified files. In these examples `<cited>` stands for `lib/a.sh` and `<citing>` for `docs/notes.md`. Example: in a repository with a committed plan whose task has `- Modify: `lib/a.sh`` and a tracked `docs/notes.md` whose line 7 holds `<cited>:12`, the command prints `<citing>:7 -> <cited>:12` and exits 0.
+2. A span is kept. Example: `<cited>:12-15` prints `-> <cited>:12-15`.
+3. Only `Modify:` paths count, from every task's `**Files:**` list. Example: a `- Create: `lib/b.sh`` line and a citation of `lib/b.sh` at line 3 print nothing for it.
+4. Nothing cited prints `cites: none`, exit 0.
+5. Only tracked files are searched, and the plan itself is searched like any other. Example: an untracked file citing `<cited>:12` prints nothing.
+6. A path is matched whole. Example: a citation of `other/<cited>:12` or `<cited>.bak:12` does not match `lib/a.sh`; a citation written relative to the citing file's directory, as `tests/validate-citations.sh` resolves one, does.
+7. It changes nothing and reads the citation pattern `tests/validate-citations.sh` uses. Example: `git status --porcelain` is empty after a run, and the comment above the function names that file as the pattern's source.
+8. Bad use is refused. Example: `keel plan cites` with no argument prints the usage line to stderr and exits 2.
+9. The docs state it. Example: `docs/03-install-and-distribution.md` gains a `keel plan cites` entry beside `keel plan batches`, with the two output forms and the exit codes.
+10. The plan review uses it. Example: the plan review reference tells the planner to run `keel plan cites <plan>` before dispatching the review, and that for each line printed the task that modifies the cited file names the citing file in its `**Files:**` with the repair, a phrase in place of the number, or says why the task cannot move the cited line; the reviewer prompt asks whether that was done.
+11. The implementer knows the repair. Example: section 1 of the subagent prompts file says that when a check that pins a count or a line citation goes red because of the task, the implementer repairs it, stages the file and names it in the report; sections 2 and 3 say such a file is in scope and not a deviation.
+
+**Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
+
+- [ ] **Step 6.1: Build it test first**
+
+Follow `keel:tdd`: write the cases for behaviours 1 to 8 with a throwaway git repository (the file has helpers for one, used by the `plan report` cases), and 10 and 11 as text cases in `tests/test-plan.sh`, run it, and watch them
+fail because `keel plan cites` is not a command. Then make the change. Run: `tests/test-plan.sh`
+Expected before the change: FAIL on the new cases. Expected after: PASS. Quote the failing output
+in your report. Then run the checks Global constraints names.
+Expected: PASS, or reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 6.2: Hand over**
+
+```bash
+git add cli/keel tests/test-plan.sh docs/03-install-and-distribution.md skills/write-plan/references/plan-review.md skills/execute-plan/references/subagent-prompts.md
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "feat(plan): keel plan cites lists the citations a plan's tasks will move"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 7: This repository runs only the tests a change affects
+
+**Story:** S-07
+**Files:**
+- Create: `tests/affected.sh`
+- Create: `tests/affected-map.txt`
+- Create: `tests/test-affected.sh`
+- Modify: `tests/run-tests.sh`
+- Modify: `.keel/profile.json`
+- Modify: `docs/snapshot.md`
+- Modify: `docs/06-repo-layout.md`
+
+**Docs searched:** "test_affected", "run-tests.sh". Hits: `.keel/profile.json`, `docs/snapshot.md` (states the profile's verify commands), `docs/06-repo-layout.md` (lists `tests/`). Hits not listed: `docs/profile-keys.md`, `templates/` and `skills/tdd/` (they describe the key for every project and stay true), `hooks/done-guard` (protected; read it, and say in the report what a set `verify.test_affected` changes for it), `tests/test-doc-claims.sh` (if it pins a count of test files or scripts, repair the pin and name it), `CLAUDE.md` (its verify block is generated; if `keel` regenerates it from the profile, say so and stage it).
+
+**Interfaces:**
+- Produces: `tests/affected.sh <base>`: runs, through `tests/run-tests.sh` with `KEEL_TEST_FILES`, the test files the mapping names for the paths `git diff --name-only <base>` lists, or the whole suite; exit code that of the run; exit 2 with a usage line on no argument
+- Produces: `tests/affected-map.txt`: lines `<glob> <test file>...`, `#` comments and blank lines; a path matches a glob as shell `case` matches it
+- Produces: `verify.test_affected` in the profile: `tests/affected.sh {base}`
+
+**Depends on:** task 6
+
+**Behaviours:**
+
+1. A mapped path runs only its files. Example: with a map line `skills/ship/* tests/test-plan.sh tests/validate-skills.sh` and a change to `skills/ship/SKILL.md` since the base, `tests/affected.sh --list <base>` prints those two paths, one a line, and nothing else.
+2. Several paths give the union, each file once.
+3. An unmapped path runs everything. Example: a change to a path no line matches makes `--list` print `all: <path> has no mapping`.
+4. No change runs nothing. Example: an empty diff prints `affected: nothing changed` and exits 0.
+5. Without `--list` it runs them. Example: it execs `tests/run-tests.sh` with `KEEL_TEST_FILES` set to the list, or with it unset for `all`, and its exit code is that run's.
+6. Every test file is mapped. Example: `tests/test-affected.sh` fails, naming the file, when a `tests/test-*.sh` on disk appears in no map line, and when a map line names a test file that does not exist.
+7. The map covers this repository. Example: `cli/keel` maps to `tests/test-keel.sh` and its numbered siblings and `tests/test-plan.sh`; `skills/*` to `tests/test-plan.sh`, `tests/test-validate-skills.sh` and `tests/test-eval-harness.sh`; `docs/*` to `tests/test-doc-claims.sh` and `tests/test-validate-citations.sh`; each hook to its own test. Derive each line from what the test file reads, and say in the report which lines you could not derive.
+8. The validators that are not `test-*.sh` files (`tests/validate-skills.sh`, `tests/validate-citations.sh`, `tests/no-internal-leaks.sh`) are not runnable through `KEEL_TEST_FILES` unless `tests/run-tests.sh` already runs them that way: read it first, and keep whatever it runs on every run running on an affected run too.
+9. The new test is in the suite, and the profile names the command. Example: `tests/run-tests.sh` lists `tests/test-affected.sh`; `python3 -c` reading `.keel/profile.json` prints `tests/affected.sh {base}` for `verify.test_affected`; `keel doctor` reports no problem with the profile.
+10. The documents state it. Example: `docs/snapshot.md` no longer says the key is unset, and `docs/06-repo-layout.md` lists the three new files.
+
+**Done when:** `tests/test-affected.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
+
+- [ ] **Step 7.1: Build it test first**
+
+Follow `keel:tdd`: write `tests/test-affected.sh` for behaviours 1 to 6 against a throwaway git
+repository and a map file of its own, run it, and watch it fail because `tests/affected.sh` does
+not exist. Then write the script, the map and the rest. Run: `tests/test-affected.sh`, then
+`tests/test-run-tests.sh` and `tests/test-doc-claims.sh`.
+Expected before: FAIL. Expected after: PASS. Quote the failing output in your report. Then run the
+checks Global constraints names. This task changes `.keel/profile.json`, so it is reviewed in the
+full loop (CON-06).
+
+- [ ] **Step 7.2: Hand over**
+
+```bash
+git add tests/affected.sh tests/affected-map.txt tests/test-affected.sh tests/run-tests.sh .keel/profile.json docs/snapshot.md docs/06-repo-layout.md
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "test: this repository runs only the tests a change affects"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 8: The `execute-plan` body has room again
+
+**Story:** S-08
+**Files:**
+- Modify: `skills/execute-plan/SKILL.md`
+- Modify: one or more files under `skills/execute-plan/references/`
+- Modify: `tests/test-plan.sh` and any other test that pins a moved sentence
+
+**Docs searched:** the pins: `grep -n "skills/execute-plan/SKILL.md" tests/*.sh`. Hits not listed: `docs/02-skill-catalog.md` (it describes behaviour, which does not change).
+
+**Interfaces:**
+- Produces: a `execute-plan` body of 670 words or fewer, as `tests/validate-skills.sh` counts it (it was 694)
+
+**Depends on:** task 7
+
+**Behaviours:**
+
+1. The body is at or under 670 words. Example: `tests/validate-skills.sh` prints no `WARN  execute-plan:` line.
+2. Text leaves in the order `docs/standards.md` gives, under "Skills are markdown, and the body is a budget": reasons first, then a duplicate of something a linked reference states in full, then step detail. Example: a sentence that explains why goes to `references/rationale.md` under the step's heading.
+3. No instruction is lost. Example: every sentence taken out is either already in a reference, word for word or in substance, or is moved to one, and the body links that reference at the step that needs it. A section that exists only in the body and is instruction at the point of use stays.
+4. The hard gates, the required sub-skill lines, the step headings and the Common mistakes table stay in the body.
+5. Every test that pinned a moved sentence follows it. Example: a case that read the body for a sentence now reads the reference file, and still fails when the sentence is removed; no case is deleted.
+6. Behaviour does not change. Example: no rule is reworded to mean something else; the report lists each sentence moved, from where to where, and the word count before and after.
+
+**Done when:** `tests/validate-skills.sh` prints no warning for the skill, and `tests/test-plan.sh` passes.
+
+- [ ] **Step 8.1: Build it test first**
+
+Follow `keel:tdd`: add a case to `tests/test-plan.sh` that fails when the `execute-plan` body, counted as
+`tests/validate-skills.sh` counts it, is over 670 words, run it, and watch it fail at 694. Then
+move the text. Run: `tests/test-plan.sh` and `tests/validate-skills.sh`, then the checks Global
+constraints names. Expected before: FAIL on the new case. Expected after: PASS, with every case
+that pinned a moved sentence passing against its new file. Quote the failing output in your report.
+
+- [ ] **Step 8.2: Hand over**
+
+```bash
+git add skills/execute-plan/SKILL.md skills/execute-plan/references tests/test-plan.sh
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "refactor(skills): the execute-plan body has room again"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 9: The `ship` body has room again
+
+**Story:** S-08
+**Files:**
+- Modify: `skills/ship/SKILL.md`
+- Modify: one or more files under `skills/ship/references/`
+- Modify: `tests/test-plan.sh` and any other test that pins a moved sentence
+
+**Docs searched:** the pins: `grep -n "skills/ship/SKILL.md" tests/*.sh`. Hits not listed: `docs/02-skill-catalog.md` (it describes behaviour, which does not change).
+
+**Interfaces:**
+- Produces: a `ship` body of 670 words or fewer, as `tests/validate-skills.sh` counts it (it was 698)
+
+**Depends on:** task 8
+
+**Behaviours:**
+
+1. The body is at or under 670 words. Example: `tests/validate-skills.sh` prints no `WARN  ship:` line.
+2. Text leaves in the order `docs/standards.md` gives, under "Skills are markdown, and the body is a budget": reasons first, then a duplicate of something a linked reference states in full, then step detail. Example: a sentence that explains why goes to `references/rationale.md` under the step's heading.
+3. No instruction is lost. Example: every sentence taken out is either already in a reference, word for word or in substance, or is moved to one, and the body links that reference at the step that needs it. A section that exists only in the body and is instruction at the point of use stays.
+4. The hard gates, the required sub-skill lines, the step headings and the Common mistakes table stay in the body.
+5. Every test that pinned a moved sentence follows it. Example: a case that read the body for a sentence now reads the reference file, and still fails when the sentence is removed; no case is deleted.
+6. Behaviour does not change. Example: no rule is reworded to mean something else; the report lists each sentence moved, from where to where, and the word count before and after.
+
+**Done when:** `tests/validate-skills.sh` prints no warning for the skill, and `tests/test-plan.sh` passes.
+
+- [ ] **Step 9.1: Build it test first**
+
+Follow `keel:tdd`: add a case to `tests/test-plan.sh` that fails when the `ship` body, counted as
+`tests/validate-skills.sh` counts it, is over 670 words, run it, and watch it fail at 698. Then
+move the text. Run: `tests/test-plan.sh` and `tests/validate-skills.sh`, then the checks Global
+constraints names. Expected before: FAIL on the new case. Expected after: PASS, with every case
+that pinned a moved sentence passing against its new file. Quote the failing output in your report.
+
+- [ ] **Step 9.2: Hand over**
+
+```bash
+git add skills/ship/SKILL.md skills/ship/references tests/test-plan.sh
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "refactor(skills): the ship body has room again"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 10: The `tdd` body has room again
+
+**Story:** S-08
+**Files:**
+- Modify: `skills/tdd/SKILL.md`
+- Modify: one or more files under `skills/tdd/references/`
+- Modify: `tests/test-plan.sh` and any other test that pins a moved sentence
+
+**Docs searched:** the pins: `grep -n "skills/tdd/SKILL.md" tests/*.sh`. Hits not listed: `docs/02-skill-catalog.md` (it describes behaviour, which does not change).
+
+**Interfaces:**
+- Produces: a `tdd` body of 670 words or fewer, as `tests/validate-skills.sh` counts it (it was 698)
+
+**Depends on:** task 9
+
+**Behaviours:**
+
+1. The body is at or under 670 words. Example: `tests/validate-skills.sh` prints no `WARN  tdd:` line.
+2. Text leaves in the order `docs/standards.md` gives, under "Skills are markdown, and the body is a budget": reasons first, then a duplicate of something a linked reference states in full, then step detail. Example: a sentence that explains why goes to `references/rationale.md` under the step's heading.
+3. No instruction is lost. Example: every sentence taken out is either already in a reference, word for word or in substance, or is moved to one, and the body links that reference at the step that needs it. A section that exists only in the body and is instruction at the point of use stays.
+4. The hard gates, the required sub-skill lines, the step headings and the Common mistakes table stay in the body.
+5. Every test that pinned a moved sentence follows it. Example: a case that read the body for a sentence now reads the reference file, and still fails when the sentence is removed; no case is deleted.
+6. Behaviour does not change. Example: no rule is reworded to mean something else; the report lists each sentence moved, from where to where, and the word count before and after.
+
+**Done when:** `tests/validate-skills.sh` prints no warning for the skill, and `tests/test-plan.sh` passes.
+
+- [ ] **Step 10.1: Build it test first**
+
+Follow `keel:tdd`: add a case to `tests/test-plan.sh` that fails when the `tdd` body, counted as
+`tests/validate-skills.sh` counts it, is over 670 words, run it, and watch it fail at 698. Then
+move the text. Run: `tests/test-plan.sh` and `tests/validate-skills.sh`, then the checks Global
+constraints names. Expected before: FAIL on the new case. Expected after: PASS, with every case
+that pinned a moved sentence passing against its new file. Quote the failing output in your report.
+
+- [ ] **Step 10.2: Hand over**
+
+```bash
+git add skills/tdd/SKILL.md skills/tdd/references tests/test-plan.sh
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "refactor(skills): the tdd body has room again"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+### Task 11: The catalog and the changelog state the change
+
+**Story:** S-01 to S-08
+**Files:**
+- Modify: `docs/02-skill-catalog.md`
+- Modify: `CHANGELOG.md`
+- Modify: `README.md`
+
+**Docs searched:** "execute-plan", "review-code", "write-plan", "keel plan". Hits: the `execute-plan`, `review-code` and `write-plan` paragraphs of the catalog; the `## Unreleased` section of the changelog. `README.md` is read for a list of `keel plan` commands or a count of tests.
+
+**Interfaces:**
+- Consumes: every earlier task's behaviour, read from the files as they now are
+
+**Depends on:** task 10
+
+**Behaviours:**
+
+1. The catalog's `execute-plan` paragraph states the revert check, the checkpoint review and the second fix pass with its condition, each in a sentence.
+2. Its `review-code` paragraph states the rubric's malformed-input item and that a delivery run may take a second round under the condition.
+3. Its `write-plan` paragraph states that the plan review runs `keel plan cites`.
+4. The changelog's `## Unreleased` section gains a line for each of: the revert check, the checkpoint review, the second fix pass, `keel plan cites`, the standard and rubric item. The body moves of tasks 8 to 10 and this repository's own `verify.test_affected` get one line together, since neither changes what a user of the plugin does.
+5. `README.md` changes only where a count or a list of `keel plan` commands in it is now wrong; if nothing is, it is left unstaged and the report says so.
+6. Every line states what is true now, as behaviour. Example: no line says "this plan" or names a task number.
+
+**Done when:** `tests/test-doc-claims.sh` and `tests/validate-citations.sh` pass.
+
+- [ ] **Step 11.1: There is no test for this**
+
+Write the text as behaviours 1 to 6 say. This task carries no failing test of its own: the cases
+that pin the catalog are in `tests/test-doc-claims.sh` and `tests/test-plan.sh`, and a case there
+that a new sentence turns red is updated in this task. Run: `tests/test-doc-claims.sh`,
+`tests/test-plan.sh`, then the checks Global constraints names. Expected: PASS.
+
+- [ ] **Step 11.2: Hand over**
+
+```bash
+git add docs/02-skill-catalog.md CHANGELOG.md tests/test-plan.sh tests/test-doc-claims.sh
+git status --porcelain
+```
+
+Stage exactly those paths, and any citing file you repaired, and stop. **Do not commit.** The
+coordinator commits after review, with
+`git commit -s -m "docs: the catalog and the changelog state the thorough implementation change"`.
+Paste the `git status --porcelain` output into your report; if it lists anything this task did not
+touch, say so and leave it unstaged.
+
+## Open questions
+
+None blocks a task. Not taken, with reasons: a quality review per task (the person chose the
+checkpoint form); a profile key to turn the checkpoint review off (nobody asked); phrases in place
+of every existing line citation (out of scope in the PRD).
+
+## Delivery
+
+- follow-up: none
