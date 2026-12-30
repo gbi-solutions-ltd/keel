@@ -352,10 +352,11 @@ round, and a second rejection goes to a person rather than to another agent. In 
 4. If it is anything else, because the fix touched a declared path or the command could not decide,
    discard the attempt and dispatch fresh in the full loop, `rounds` continuing.
 
-A light-loop task has had no quality review. Its Step 6 report names `review-code` as that review,
-which the feature gets once at the end. `ship` step 5 enforces the project's standards through it
-only under `gates.coding_standards: required`; `warn` reports a violation and ships, and `off`, or
-no key, does not look. It is the light loop's quality review, not an optional next step.
+A light-loop task has had no quality review when it is committed. It gets one at the next
+checkpoint, as "The checkpoint review" below says, and again at the end, from `review-code`, which
+the Step 6 report names. `ship` step 5 enforces the project's standards through it only under
+`gates.coding_standards: required`; `warn` reports a violation and ships, and `off`, or no key, does
+not look. The review at the end is not an optional next step.
 
 ## Running the loop
 
@@ -476,15 +477,16 @@ into the plan file beside the task before its box is ticked.
 
 With no open item, no task is added and the run goes on as before.
 
-**When.** Once the last planned task is ticked, if `keel plan status <plan>` shows an open follow-up
-on its `follow-ups:` line, the coordinator adds one closing task and runs it through the loop as any
-task. For example, with two open `should fix` items and one open `consider`, the coordinator adds
-one task, as "Adding a task to an approved plan" in
-[plan-template.md](../../write-plan/references/plan-template.md) says. Its behaviours are the items
-it covers, each quoted with its path, and its `Files` are those paths. Where the last planned task's
-own review leaves an item open, the closing task is written in the same plan edit as that task's
-tick and committed with it, so the plan never reads `next: none` with an item open and no task for
-it.
+**When.** Once the last planned task is ticked and its checkpoint review has ended, if
+`keel plan status <plan>` shows an open follow-up on its `follow-ups:` line, the coordinator adds
+one closing task and runs it through the loop as any task. For example, with two open `should fix`
+items and one open `consider`, the coordinator adds one task, as "Adding a task to an approved plan"
+in [plan-template.md](../../write-plan/references/plan-template.md) says. Its behaviours are the
+items it covers, each quoted with its path, and its `Files` are those paths. Where the last planned
+task's own review leaves an item open, the closing task is written in the same plan edit as that
+task's tick and committed with it, and dispatched after the checkpoint review. An item that review
+leaves open is added to the closing task, or the task is written for it, in the plan edit that
+records the review, so the plan never reads `next: none` with an item open and no task for it.
 
 **Who settles what.** A `should fix` is always covered, and so is an item with no rank. A `consider`
 is covered, or set to `declined: <reason>` by the coordinator in the same plan edit: an open
@@ -536,7 +538,8 @@ header as the line `**Suite start:**`, `pass at <commit>` or `red at <commit> <n
 the plan alone as `docs(plans): <slug> suite start` before the first dispatch, so the tree is clean
 when task 1 is dispatched and a discarded attempt cannot take the record with it. With N 3, a
 10-task plan runs it at start and after tasks 3, 6, 9 and 10. A task appended after the last
-checkpoint moves the plan-end checkpoint to the new last task. `keel plan status` prints a `warn:`
+checkpoint moves the plan-end checkpoint to the new last task; the checkpoint review ran at the last
+planned task and is not run again for the closing task. `keel plan status` prints a `warn:`
 line when a step is done and no `**Suite start:**` line has a value of `pass at ` or `red at `
 followed by a commit, and at `next: none` when the last task with a done step (a task whose steps
 are all deferred or not applicable is skipped) has no done step whose note's last `suite:` field
@@ -587,6 +590,71 @@ have hidden the break, so naming the staged task alone sends `debug` to the wron
 what a checkpoint has not yet seen. `review-code` does too, except that it quotes the plan-end
 `suite: pass at tree` note in place of its own run when HEAD differs from that tree only under
 `docs/plans/` and the working tree is clean, as its `references/step-detail.md` says.
+
+## The checkpoint review
+
+The quality review of the tasks no full-loop review has read. [rationale.md](rationale.md) says why,
+under "Quality is reviewed at checkpoints".
+
+**When, and over what.** After the suite run at each checkpoint but the plan-start one, and after
+the checkpoint task's commit and tick, read `skills/review-code/references/rubric-pass.md` and
+dispatch its prompt over `git diff <base>..HEAD`, with the model and agent type that file names, to
+a reviewer that is not any of those tasks' implementers. The base is the commit of the previous
+checkpoint's task or, where that checkpoint's review had a fix, its fix commit. For the first
+checkpoint it is the `**Suite start:**` commit.
+
+**Full-loop tasks are left out.** A task whose tick note carries `loop: full` has had its quality
+review, so name its commits to the reviewer as already reviewed. A checkpoint whose tasks were all
+`loop: full` runs no checkpoint review and records
+`- checkpoint review after task 6: none, every task was full loop`.
+
+**What fills the prompt.** Intent is the plan's path, and the suite result is the checkpoint's
+`suite:` note. Sensitive paths is `none`, since a task that touched one was `loop: full`. Two of the
+prompt's items are not run here, and the dispatch says so: the revert item is answered from the
+tasks' `reverts:` notes and not run again, so paste those notes, and the mutation item is not
+applicable at a checkpoint, since that file says it runs once, in the final review.
+
+**A `blocking` or `should fix` finding is fixed before the next task.** Such findings get one fix
+pass, in this order:
+
+1. Dispatch a fresh implementer on the plan's `**Implementer routing:**`, given those findings and
+   told to change only what the findings name.
+2. Run `keel plan risk --staged` on the result, and act on its answer as "The run" in
+   [delivery.md](delivery.md) says of a fix.
+3. Commit it as `fix: <what> (checkpoint review)`.
+4. After the fix commit, run `verify.test` again. The tree for its record is
+   `git rev-parse 'HEAD^{tree}'`, and a red not on the last record stops the run, as at any
+   checkpoint.
+5. Dispatch exactly one re-review of the fix.
+
+A re-review that returns a `blocking` or `should fix` stops the run and takes both reports to the
+person. Dispatch no next task before this ends.
+
+**A `consider` waits for the closing task.** Append each `consider` to the follow-up list as
+`open: consider: <finding> (<path>)` in a plan with `**Follow-ups:** settle`, and with no state,
+`consider: <finding> (<path>)`, in a plan without the line.
+
+**The record is one line a round**, `- checkpoint review after task <N>: <verdict>`, in the plan's
+`## Delivery` section, above `- follow-up:`; a plan without that section gets one. After a fix the
+record line carries the result as `suite: pass at tree <tree>` or `red at tree <tree> <names>`. For
+example:
+
+```
+- checkpoint review after task 3: nothing blocking, 1 should fix, 2 consider; fixed in <what>; re-review clean; suite: pass at tree 3f9a1c2
+```
+
+Commit the line and the appended items alone, as `docs(plans): <slug> checkpoint review`, so the
+tree is clean before the next dispatch.
+
+**A plan without checkpoints gets it once.** A delegated run with no `**Suite checkpoints:**` line
+runs the review once, over the whole change, `git merge-base <default_branch> HEAD` as its base,
+after the last planned task and before the closing task. The suite result is then the last task's
+quoted `verify.test` output. A plan with no checkpoints whose tasks were all `loop: full` runs no
+review, and records that as a checkpoint does.
+
+**The last one comes before the closing task.** The review at the plan-end checkpoint runs before
+"Closing the follow-up list" starts, so the closing task takes its `consider` findings. The closing
+task itself gets only its own task review.
 
 ## Which model each prompt goes to
 

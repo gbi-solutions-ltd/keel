@@ -218,7 +218,7 @@ touch, say so and leave it unstaged.
 
 **Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
 
-- [ ] **Step 3.1: Build it test first**
+- [x] **Step 3.1: Build it test first**
 
 Follow `keel:tdd`: write the cases for behaviours 1 to 8 and 10 to 12, one case each in `tests/test-plan.sh`, run it, and watch them
 fail because the section does not exist. Then make the change. Run: `tests/test-plan.sh`
@@ -226,7 +226,7 @@ Expected before the change: FAIL on the new cases. Expected after: PASS. Quote t
 in your report. Then run the checks Global constraints names.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 3.2: Hand over**
+- [x] **Step 3.2: Hand over** Note: rounds: 2; routing: inherit; loop: light; reverts: 3 of 3; suite: red at tree ab93ad6 tests/test-context-watch.sh (root only, as at the start; the fix pass then changed only tests/test-plan.sh, which passes 792 of 792)
 
 ```bash
 git add skills/execute-plan/references/subagent-prompts.md skills/execute-plan/references/rationale.md skills/execute-plan/references/delivery.md tests/test-plan.sh
@@ -676,3 +676,6 @@ of every existing line citation (out of scope in the PRD).
 - follow-up:
   - open: consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - open: consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
+  - open: should fix: nothing says whether a checkpoint's red is fixed before or after that checkpoint's review, or which review its fix commit falls in (skills/execute-plan/references/subagent-prompts.md)
+  - open: should fix: nothing says how a session resumes in the middle of a checkpoint review, whose record line is written only when the round ends (skills/execute-plan/references/subagent-prompts.md)
+  - open: consider: the pull request's follow-up list is described without the checkpoint reviews' findings (skills/ship/references/step-detail.md)

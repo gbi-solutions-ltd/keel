@@ -64,10 +64,10 @@ decision the run makes alone.
 ## The run
 
 Once every task is ticked and committed, the coordinator runs `review-code` over the whole change,
-then `ship`. The review's base is `git merge-base <default_branch> HEAD`, which is what `ship`
-opens the pull request against, so the review sees the diff the pull request will show and not
-only the last task's. Step 6's report is still written first, and the follow-up list below draws
-on it.
+then `ship`. The review's base is `git merge-base <default_branch> HEAD`, which is what `ship` opens
+the pull request against, so the review sees the diff the pull request will show and not only the
+last task's. The whole-change `review-code` runs as before: the checkpoint reviews do not replace
+it. Step 6's report is still written first, and the follow-up list below draws on it.
 
 A blocking finding, a should fix finding, or a standards violation `ship` check 5 would refuse
 under `gates.coding_standards: required`, gets one fix pass. So does an item still `open` in the
@@ -112,16 +112,19 @@ compare URL, reported as such.
 
 ## The record
 
-After each stage the coordinator adds to a `## Delivery` section of the plan, and commits it
-with the stage. A stage with no commit of its own, such as a clean `review-code`, gets a commit of
-the plan alone. The `- review-code:` line states the verdict and whether any standards violation
-that `ship` check 5 acts on (under `gates.coding_standards: required`, per
+After each stage the coordinator adds to a `## Delivery` section of the plan, and commits it with
+the stage. A stage with no commit of its own, such as a clean `review-code`, gets a commit of the
+plan alone. The `- review-code:` line states the verdict and whether any standards violation that
+`ship` check 5 acts on (under `gates.coding_standards: required`, per
 `skills/ship/references/standards-gate.md`) remains. The `- follow-up:` list holds the should fix
-and consider findings from the per-task reviews and from `review-code`, plus the remaining items
-in step 6's report. Both review lines, the `- review-code round 1:` line below and the
-`- review-code:` line, go above the follow-up list, so the section reads in order. Every rule
-below keys on a line's prefix and not on where it sits, because different stages add the lines and
-a rule that counted positions would break the first time one landed elsewhere. For example:
+and consider findings from the per-task reviews and from `review-code`, the consider findings from
+the checkpoint reviews, and the remaining items in step 6's report. The
+`- checkpoint review after task <N>:` lines, as "The checkpoint review" in
+[subagent-prompts.md](subagent-prompts.md) writes them, and both review lines, the
+`- review-code round 1:` line below and the `- review-code:` line, go above the follow-up list, so
+the section reads in order. Every rule below keys on a line's prefix and not on where it sits,
+because different stages add the lines and a rule that counted positions would break the first time
+one landed elsewhere. For example:
 
 ```
 ## Delivery

@@ -4523,6 +4523,125 @@ case "$rt" in *'ADR-0028'*) true ;; *) false ;; esac \
   || bad "revert check rationale" \
     "rationale.md has no section The reviewer proves a test can fail citing ADR-0028 and saying an author's report is not evidence"
 
+# ---- a quality review runs at each suite checkpoint (ADR-0028) --------------------------------------
+
+f="$ROOT/skills/execute-plan/references/subagent-prompts.md"
+# One section of $f on one line.
+sp_sec() { awk -v h="## $1" '$0 == h {s=1; next} /^## /{s=0} s' "$f" | tr '\n' ' ' | tr -s ' '; }
+cr="$(sp_sec 'The checkpoint review')"
+cr_has() { case "$cr" in *"$1"*) return 0 ;; esac; return 1; }
+
+[ "$(grep '^## ' "$f" | grep -A1 '^## Suite checkpoints$' | sed -n 2p)" = '## The checkpoint review' ] \
+  && cr_has 'After the suite run at each checkpoint but the plan-start one' \
+  && cr_has 'after the checkpoint task'"'"'s commit and tick' \
+  && cr_has 'skills/review-code/references/rubric-pass.md' \
+  && cr_has 'dispatch its prompt over `git diff <base>..HEAD`' \
+  && cr_has 'a reviewer that is not any of those tasks'"'"' implementers' \
+  && cr_has 'the commit of the previous checkpoint'"'"'s task or, where that checkpoint'"'"'s review had a fix, its fix commit' \
+  && cr_has 'For the first checkpoint it is the `**Suite start:**` commit' \
+  && ok "a checkpoint brings one review, of the commits since the last one" \
+  || bad "checkpoint review" \
+    "no section The checkpoint review after Suite checkpoints giving when it runs, the rubric pass prompt, the reviewer and the base"
+
+cr_has 'A task whose tick note carries `loop: full` has had its quality review' \
+  && cr_has 'name its commits to the reviewer as already reviewed' \
+  && cr_has 'A checkpoint whose tasks were all `loop: full` runs no checkpoint review' \
+  && cr_has '`- checkpoint review after task 6: none, every task was full loop`' \
+  && ok "the checkpoint review leaves out full-loop tasks, and records none when every task was one" \
+  || bad "checkpoint review full loop" "the section does not leave out loop: full tasks or record a checkpoint of only those"
+
+cr_has 'A `blocking` or `should fix` finding is fixed before the next task' \
+  && cr_has 'Such findings get one fix pass' \
+  && cr_has 'a fresh implementer' && cr_has 'told to change only what the findings name' \
+  && cr_has '`keel plan risk --staged`' && cr_has '`fix: <what> (checkpoint review)`' \
+  && cr_has 'exactly one re-review of the fix' \
+  && cr_has 'A re-review that returns a `blocking` or `should fix` stops the run and takes both reports to the person' \
+  && cr_has 'Dispatch no next task before this ends' \
+  && ok "a blocking or should fix at a checkpoint gets one fix pass and one re-review before the next task" \
+  || bad "checkpoint review fix pass" \
+    "the section does not give one fix pass, its risk check and commit, one re-review, the stop, and no dispatch before it ends"
+
+cr_has 'act on its answer as "The run" in [delivery.md](delivery.md) says of a fix' \
+  && ok "the risk answer on a checkpoint review's fix is acted on as The run says of a fix" \
+  || bad "checkpoint review fix risk" "the section does not act on the fix's risk answer as The run in delivery.md says"
+
+cr_has 'Append each `consider` to the follow-up list as `open: consider: <finding> (<path>)`' \
+  && cr_has 'in a plan with `**Follow-ups:** settle`' \
+  && cr_has 'with no state, `consider: <finding> (<path>)`, in a plan without the line' \
+  && ok "a consider from a checkpoint review waits in the follow-up list for the closing task" \
+  || bad "checkpoint review consider" "the section does not append each consider as open, or with no state without the header line"
+
+cr_has 'A delegated run with no `**Suite checkpoints:**` line runs the review once, over the whole change' \
+  && cr_has '`git merge-base <default_branch> HEAD` as its base' \
+  && cr_has 'after the last planned task and before the closing task' \
+  && ok "a plan without checkpoints gets the quality review once, before the closing task" \
+  || bad "checkpoint review no checkpoints" "the section does not run the review once, from the merge base, in a run with no Suite checkpoints line"
+
+cr_has 'The suite result is then the last task'"'"'s quoted `verify.test` output' \
+  && ok "without checkpoints the review's suite result is the last task's quoted output" \
+  || bad "checkpoint review no checkpoints suite" "the section does not name the suite result of a run with no checkpoints"
+
+cr_has 'The review at the plan-end checkpoint runs before "Closing the follow-up list" starts' \
+  && cr_has 'so the closing task takes its `consider` findings' \
+  && cr_has 'The closing task itself gets only its own task review' \
+  && ok "the last checkpoint review comes before the closing task" \
+  || bad "checkpoint review last" "the section does not put the plan-end review before Closing the follow-up list"
+
+cr_has '`- checkpoint review after task <N>: <verdict>`' && cr_has 'above `- follow-up:`' \
+  && cr_has '- checkpoint review after task 3: nothing blocking, 1 should fix, 2 consider; fixed in <what>; re-review clean' \
+  && ok "each checkpoint review is one record line in the Delivery section" \
+  || bad "checkpoint review record" "the section does not give the - checkpoint review after task <N>: line, above - follow-up:"
+
+cr_has 'Commit the line and the appended items alone, as `docs(plans): <slug> checkpoint review`' \
+  && ok "a checkpoint review's record is committed alone" \
+  || bad "checkpoint review record commit" "the section does not commit the record line and appended items alone, with their message"
+
+dl_run="$(awk '/^## The run$/{s=1; next} /^## /{s=0} s' "$ROOT/skills/execute-plan/references/delivery.md" \
+            | tr '\n' ' ' | tr -s ' ')"
+wl="$(sp_sec 'Which loop a task gets')"
+case "$dl_run" in *'The whole-change `review-code` runs as before: the checkpoint reviews do not replace it'*) true ;; *) false ;; esac \
+  && case "$wl" in *'It gets one at the next checkpoint'*'and again at the end'*) true ;; *) false ;; esac \
+  && case "$wl" in *'which the feature gets once at the end'*) false ;; esac \
+  && ok "the end review still runs, and a light-loop task is told of both quality reviews" \
+  || bad "checkpoint review end review" \
+    "The run does not keep the whole-change review-code, or Which loop a task gets still names one quality review"
+
+cr_has 'Intent is the plan'"'"'s path' && cr_has 'the suite result is the checkpoint'"'"'s `suite:` note' \
+  && cr_has 'Sensitive paths is `none`' && cr_has 'a task that touched one was `loop: full`' \
+  && cr_has 'answered from the tasks'"'"' `reverts:` notes and not run again' \
+  && cr_has 'mutation item is not applicable at a checkpoint' \
+  && cr_has 'it runs once, in the final review' \
+  && ok "the checkpoint review's handed fields are named" \
+  || bad "checkpoint review fields" \
+    "the section does not fill Intent, the suite result, Sensitive paths, and the rubric pass's revert and mutation items"
+
+cr_has 'After the fix commit, run `verify.test` again' \
+  && cr_has 'the record line carries the result as `suite: pass at tree <tree>` or `red at tree <tree> <names>`' \
+  && ok "a checkpoint review's fix is followed by a suite run, recorded in the line" \
+  || bad "checkpoint review fix suite" "the section does not run verify.test after the fix commit and record its result"
+
+cr_has 'a red not on the last record stops the run, as at any checkpoint' \
+  && ok "a new red after a checkpoint review's fix stops the run" \
+  || bad "checkpoint review fix red" "the section does not stop the run on a red that is not on the last record"
+
+sc="$(sp_sec 'Suite checkpoints')"
+cl="$(sp_sec 'Closing the follow-up list')"
+case "$sc" in *'moves the plan-end checkpoint to the new last task; the checkpoint review ran at the last planned task and is not run again for the closing task.'*) true ;; *) false ;; esac \
+  && case "$cl" in *'Once the last planned task is ticked and its checkpoint review has ended'*) true ;; *) false ;; esac \
+  && case "$cl" in *'so the plan never reads `next: none` with an item open and no task for it'*) true ;; *) false ;; esac \
+  && cr_has 'A plan with no checkpoints whose tasks were all `loop: full` runs no review' \
+  && ok "the closing task gets no second checkpoint review, and no open item is left without a task" \
+  || bad "checkpoint review closing task" \
+    "Suite checkpoints, Closing the follow-up list or the review section does not say what holds for the closing task and an all-full plan"
+
+case "$cl" in *'committed with it, and dispatched after the checkpoint review'*) true ;; *) false ;; esac \
+  && ok "a closing task already written waits for the checkpoint review" \
+  || bad "checkpoint review closing task waits" "Closing the follow-up list does not dispatch the closing task after the checkpoint review"
+
+case "$cl" in *'An item that review leaves open is added to the closing task, or the task is written for it, in the plan edit that records the review'*) true ;; *) false ;; esac \
+  && ok "an item the checkpoint review leaves open goes to the closing task" \
+  || bad "checkpoint review closing task items" "Closing the follow-up list does not add the checkpoint review's open items to the closing task"
+
 rm -rf "$d"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

@@ -80,6 +80,20 @@ none because such a case restates the sentence it pins, so reverting the sentenc
 `grep` works. The count goes in the tick note because the plan is the only record of what a review
 proved.
 
+## Quality is reviewed at checkpoints
+
+A light-loop task's own review judges the task against its spec and nothing else, so without a
+checkpoint review the quality of its code is first read after the last task. In one run of 11
+light-loop tasks the end review found nine findings over three rounds, in code later tasks had
+already built on (`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`). A review at
+each checkpoint finds them while the code is at most one checkpoint old, and a fix before the next
+dispatch keeps the next task from building on the fault.
+
+The cost is one reviewer dispatch per checkpoint, plus a fix pass and a re-review where one finds a
+`blocking` or a `should fix`. A quality review per task was rejected at about three times that, with
+checkpoints every 3 tasks. There is one fix pass and one re-review because a review of a fix can
+always find something. The end review still runs because only it reads the whole change at once.
+
 ## One closing task, not a fix per task
 
 A `should fix` or a `consider` does not stop a task's tick because stopping there pays for the task
