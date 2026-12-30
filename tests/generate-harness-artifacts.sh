@@ -88,7 +88,9 @@ support_page() {
 # output against the committed file.
 #
 # claude.ai refuses a plugin whose command here is over 2000 characters, so the copy leaves out what
-# does not run: docstrings, comment lines and blank lines, and three of every four indent spaces.
+# does not run: docstrings, comment lines and blank lines, and three of every four indent spaces. It
+# also refuses a newline there, so the code is one Python string, with each newline written as \n,
+# that the command passes to exec.
 #
 # The source must be ASCII. The command crosses a shell and an argument list, and what a non-ASCII
 # byte does there depends on the locale, so the generator refuses it rather than guess. Each single
@@ -111,7 +113,8 @@ for i, line in enumerate(src.splitlines(), 1):
     text = line.lstrip()
     if text and i not in doc and not text.startswith("#"):
         code += " " * ((len(line) - len(text)) // 4) + text + "\n"
-cmd = "python3 -I -c '" + code.replace("'", "'\\''") + "'"
+code = code.replace("\\", "\\\\").replace("\n", "\\n")
+cmd = "python3 -I -c '" + f'exec("""{code}""")'.replace("'", "'\\''") + "'"
 print(json.dumps({"subagentStatusLine": {"type": "command", "command": cmd}}, indent=2))
 PY
 }

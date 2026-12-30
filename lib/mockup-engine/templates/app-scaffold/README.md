@@ -10,7 +10,12 @@ per stack, plus `shared/` for what is the same on all three. How and when: the e
 cp -R templates/app-scaffold/<stack>/. <app>/
 cp templates/app-scaffold/shared/staging-flows.json <app>/
 cp scripts/check-frontend.mjs <app>/scripts/
+mv <app>/src/app/api/__path__ '<app>/src/app/api/[...path]'   # Next.js only
 ```
+
+Next.js needs that folder named `[...path]`, and claude.ai's upload refuses a plugin with brackets in
+a file name, so it ships as `__path__`. Next.js serves nothing from a folder whose name starts with
+`_`: without the rename, `/api` in a mocked build answers 404.
 
 `cp -R <stack>/.` copies the dot files too (`.env.example`, `.env.mocked`, `.gitignore`). The app then writes its
 own `index.html` (Vite), entry, shell, pages and mocks, and `api/openapi.yaml` before the first
@@ -87,7 +92,7 @@ stack's, byte for byte: the client is the same on both Vite stacks.
 | `src/proxy.ts` | The CSP with a fresh nonce on every answer, on the request too so Next.js puts it on its scripts; `/api` proxied to `BACKEND_URL` (503 when unset), checked on the resolved URL; `/__sample/*` only with `PROXY_SAMPLE_ROUTES=1`; in a mocked build, the visit, `?as`, `?state` and `?system` as request headers | Nothing. Test `backendUrl` in a `// @vitest-environment node` file | `stacks/nextjs.md` (Security headers; Serving and the backend; Mocks and scenarios) |
 | `src/lib/server/api.ts` | The server mutator (`serverFetch`, `server-only`): the user's cookie and the CSRF cookie's value to `BACKEND_URL`, a 10 second timeout, errors as `ApiError`; in a mocked build the mock API answers, no network | Nothing | `stacks/nextjs.md` (Libraries: Reads; Serving and the backend), `api-integration.md` |
 | `src/lib/server/flags.ts` | `mockFlags()`: the mock visit's flags from the request headers `proxy.ts` sets, `null` outside a mocked build | Nothing | `stacks/nextjs.md` (Mocks and scenarios) |
-| `src/app/api/[...path]/route.ts` | The browser's `/api` in a mocked build, answered by the same mock API; 404 in production, where `proxy.ts` rewrites `/api` first | Nothing | `stacks/nextjs.md` (Mocks and scenarios) |
+| `src/app/api/__path__/route.ts`, renamed `src/app/api/[...path]/route.ts` in the app | The browser's `/api` in a mocked build, answered by the same mock API; 404 in production, where `proxy.ts` rewrites `/api` first | Nothing | `stacks/nextjs.md` (Mocks and scenarios) |
 
 Here `src/api/http.ts` is same origin always (the Next.js server proxies `/api` to the backend), and
 `src/lib/telemetry.ts` reads `NEXT_PUBLIC_*` names. `orval.config.ts` has a second client for server

@@ -14,11 +14,15 @@ Entries are terse by design; the narrative for each release is in this file's gi
   works by name in Claude Code. **If you linked `keel` into
   your own terminal, link it again:** `ln -sfn <clone>/cli/keel ~/.local/bin/keel`. Until then the
   link is broken, and a pre-push hook that uses it refuses the push.
-- **The subagent status line's command in `settings.json` is 1,935 characters, down from 5,886.**
-  claude.ai refuses a plugin whose command there is over 2,000, and refused keel for it after the
-  move to `cli/`. The generator now leaves comments and docstrings out of the inlined script, and
-  the script is shorter. The rows it draws are the same. `tests/test-subagent-statusline.sh` fails
-  above 2,000. An install on claude.ai with this change has not been tried yet.
+- **The subagent status line's command in `settings.json` is 1,940 characters on one line,
+  down from 5,886 on many.** claude.ai refuses a plugin whose command there is over 2,000 or holds a
+  newline, and refused keel for each in turn after the move to `cli/`. The generator now leaves
+  comments and docstrings out of the inlined script and passes it to `exec` as one string, and the
+  script is shorter. The rows it draws are the same. `tests/test-subagent-statusline.sh` checks both
+  limits. An install on claude.ai with this change has not been tried yet.
+- The Next.js app scaffold's `src/app/api/[...path]` folder ships as `__path__`, because claude.ai's
+  zip upload refuses brackets in a file name. Its README renames it in the copied app.
+  `tests/test-claude-ai-install.sh` checks every file name.
 - `execute-plan`'s description no longer holds an unquoted `: `, which was not valid YAML.
   `tests/test-claude-ai-install.sh` checks every skill and agent for that, checks that there is no
   top-level `bin/`, and tests the hook.
