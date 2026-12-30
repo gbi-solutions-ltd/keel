@@ -285,6 +285,16 @@ Stops and asks rather than guessing when it hits a blocker, a failing verificati
 explain, or an instruction it does not understand. Never starts on the default branch without
 consent. A plan approved for a pull request runs on through `review-code` and `ship`.
 
+A run closes its follow-up list, in a plan whose header has `**Follow-ups:** settle`. Each
+`should fix` and `consider` finding from a task's review enters the list in the plan's `## Delivery`
+section as `open`. After the last task, one closing task fixes what the per-task reviews left: every
+open `should fix`, and every open `consider` the coordinator does not set to `declined` with a
+reason. Only the person defers a `should fix`, by name. A plan approved for a pull request sends
+`should fix` findings, with the blocking ones, to the one fix pass, and a re-review that returns
+either stops the run. There is one closing task, one fix pass and one re-review, never a second.
+While an item is open the report opens with the count and names no `ship`
+(`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+
 **REQUIRED SUB-SKILL:** `tdd` for every task, `debug` through Phase 3 for a failure the task caused.
 
 ---
@@ -416,6 +426,13 @@ does every changed line trace to the request (Karpathy's surgical-changes test),
 written first, is any accepted decision contradicted, and has a test been proved able to fail. A
 change to a sensitive path gets one mutant per changed decision line, and a survivor blocks.
 
+It names `security-audit` and `ship` as next only with no `blocking` and no `should fix` finding;
+otherwise it names the fix and the re-review. A fix for a blocking finding is re-reviewed once. In a
+delivery run that `execute-plan` started, under a plan with `**Follow-ups:** settle`, a fix for a
+`should fix` alone is re-reviewed too, and a re-review that returns a `blocking` or a `should fix`
+finding goes to the person with both reports. A `consider` first found at the re-review does not
+stop the run.
+
 ### `security-audit`
 
 **Trigger:** before shipping, "is this secure", any auth, payments, PII, secrets, or
@@ -520,11 +537,16 @@ anything is red.
    values
 4. `review-code` run and blocking findings resolved
 5. Docs updated when behaviour changed
-6. Plan checkboxes all ticked, or the remainder explicitly deferred
+6. `keel plan status <plan>` prints `next: none` and exits 0. The plan check fails while a
+   follow-up is open, as it does on an unticked step, and the report quotes the `follow-ups:` line.
+   Where `keel` cannot run, the plan is read by hand: every checkbox ticked and no follow-up open,
+   or the remainder explicitly deferred
 7. Commit message follows the convention, with no attribution footers
 
 Then it writes a PR body from the plan and the diff: what changed, why, how it was tested,
-risk, and rollback.
+risk, and rollback. When the branch changed a plan, the body carries `keel plan report <plan>`'s
+output, whose `follow-ups:` block shows each follow-up with its state and, for a `declined` or
+`deferred` one, its reason.
 
 ---
 

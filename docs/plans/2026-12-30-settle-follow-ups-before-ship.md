@@ -803,13 +803,13 @@ below read it for stale claims and citations.
 
 **Done when:** `tests/test-doc-claims.sh` passes and `tests/validate-citations.sh` passes.
 
-- [ ] **Step 10.1: There is no test for this**
+- [x] **Step 10.1: There is no test for this**
 
 Write the two documents as behaviours 1 to 3 say, then run behaviour 4's command.
 Run: `tests/test-doc-claims.sh`, then `tests/validate-citations.sh`
 Expected: PASS.
 
-- [ ] **Step 10.2: Hand over**
+- [x] **Step 10.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add docs/02-skill-catalog.md CHANGELOG.md

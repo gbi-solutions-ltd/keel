@@ -7,6 +7,33 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- **A plan run settles its follow-ups before `ship` is named** (ADR-0027). A plan whose header has
+  `**Follow-ups:** settle` keeps a ledger: each item of the follow-up list in its `## Delivery`
+  section is `open`, `fixed`, `declined` or `deferred`, and an item with no state is open. New plans
+  carry the line, and nobody is asked for it. A plan without it is read as before.
+- `keel plan status` prints `follow-ups:` and exits 1 at `next: none` while one is open, in a plan
+  with `**Follow-ups:** settle`. It also exits 1 on a `declined` or `deferred` item with no reason,
+  a `fixed` one naming nothing, and a declined item that is not a `consider`. The `next:` line is
+  unchanged.
+- `keel plan report` ends with a `follow-ups:` block giving each item with its state, and with
+  `--json` a last key `follow_ups`, for such a plan.
+- `execute-plan` adds one closing task after the last planned task while an item is open. It covers
+  every open `should fix` and every open `consider` the coordinator does not decline with a reason.
+  Only the person defers a `should fix`. There is never a second closing task.
+- In a delivery run the one fix pass takes `should fix` findings with the blocking ones, and each
+  `consider` the coordinator does not decline. A re-review that returns a `should fix` now stops the
+  run, where it used to pass to the pull request. A `consider` first found there is declined.
+- `execute-plan`'s report opens with the count of open follow-ups and names no `ship` while one is
+  open. `review-code` names `security-audit` and `ship` only with no `blocking` and no `should fix`
+  finding.
+- `ship` check 7 fails while a follow-up is open, and its report quotes the `follow-ups:` line. The
+  pull request body shows every item with its state, from `keel plan report`.
+- New scenario `finish-with-a-should-fix-open`, 37 in all. Its baseline and first treatment runs
+  are owed, and it is out of the gate until both are recorded; the gate stays at seven.
+- `skills/` and `tests/evals/` changed since v0.33.0, so the release gate is owed.
+
 ## 0.33.0 - 2026-12-30
 
 - Release gate 2026-12-30 against `d9e2589`, owed because `skills/` and `tests/evals/` changed
