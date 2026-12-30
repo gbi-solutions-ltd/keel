@@ -4847,6 +4847,7 @@ ctbad() {
 
 r="$d/ct"; rrepo "$r"
 mkdir -p "$r/lib" "$r/docs"; printf 'x\n' > "$r/lib/a.sh"; printf 'x\n' > "$r/lib/b.sh"
+for t in 1 2 3 4; do printf 'x\n' > "$r/lib/$t.sh"; done
 A='lib/a.sh'
 ctplan '**Files:**' "- Modify: \`$A\`" '- Create: `lib/b.sh`' '' '- [ ] **Step 1.1: a**'
 ctcite docs/notes.md one two three four five six "see $A:12"
@@ -4927,6 +4928,8 @@ ctplan '**Files:**' '' '- Modify: `lib/1.sh`' '' '- Modify: `lib/2.sh`,' '`lib/3
 ct docs/p.md; ctis "an item after a blank line runs on to an unindented line" "$want"
 ctplan '**Files:**' '- Modify: `./lib/1.sh`, `lib/2.sh`, `lib/3.sh`' '' '```' '```' '' '- a list of its own'
 ct docs/p.md; ctis "a fence after a blank line ends a Files list, and a path led by ./ is read" "$want"
+ctplan '**Files:**' '- Modify, because this changes how it runs: `lib/1.sh`, `lib/2.sh`, `lib/3.sh`'
+ct docs/p.md; ctis "a reason before the colon is read as part of the label" "$want"
 ctplan '**Files:**' '- Modify: `lib/1.sh`, `lib/2.sh`, `lib/3.sh`' '#### Notes' '- a list of its own'
 ct docs/p.md; ctis "a heading ends a Files list" "$want"
 git -C "$r" config grep.column true; git -C "$r" config color.grep always; ct docs/p.md
@@ -4952,6 +4955,13 @@ an empty Modify item|- Modify:
 a Modify item with no colon|- Modify `lib/1.sh`
 an item that creates or modifies|- Create or modify: `lib/1.sh`
 a Modify inside a Create item|- Create: `lib/8.sh`; Modify: `lib/1.sh`
+a second verb in a Create item|- Create: `lib/8.sh`, modify `lib/1.sh`
+a second verb after a note|- Test (new): `lib/8.sh` (the cases) and also modifies `lib/1.sh`
+a Create item that opens a note and never closes it|- Create: `lib/8.sh` (new, modify `lib/1.sh`
+an absolute path outside the repository|- Modify: `/etc/x.sh`
+a path that leaves the repository|- Modify: `../x.sh`
+a path that leaves the repository part way|- Modify: `lib/../../x.sh`
+a path that is the repository itself|- Modify: `lib/..`
 a line range in a path|- Modify: `lib/a.sh:3-9`
 a pattern|- Modify: `lib/*.sh`
 a directory|- Modify: `lib/sub`
@@ -4975,6 +4985,59 @@ ctplan '**Files:**' '- Modify: `lib/8.sh`' '' '  and lib/1.sh'; ct docs/p.md
 ctbad "an indented paragraph after a blank line belongs to its item" 'problem: line 6 is a Modify item with text'
 ctplan '**Files:**' '- Create: `lib/8.sh`' '' '```' '### Task 2: b' '**Files:**' '- Modify: `lib/1.sh`'; ct docs/p.md
 ctbad "a fence that never closes is a problem" 'problem: line 8 opens a fence that never closes'
+
+# A files list under any label but `**Files:**`, alone in its task and beside a list that is read.
+while IFS= read -r line; do
+    set -- "$line"; case "$line" in *'`'*) ;; *) set -- "$line" '- `lib/1.sh`' ;; esac
+    ctplan "$@"; ct docs/p.md
+    ctbad "'${line%% \`*}' alone in a task is a problem" 'problem: line 5 is a label or heading for files'
+    ctplan '**Files:**' '- Create: `lib/8.sh`' '' "$@"; ct docs/p.md
+    ctbad "'${line%% \`*}' beside a Files list is a problem" 'problem: line 8 is a label or heading for files'
+done <<'LABELS'
+**Files to edit:**
+**Files (all):**
+**Files :**
+Files:
+Files to edit:
+### Files
+**Test files:** `lib/1.sh`
+**Also modifies:** `lib/1.sh`
+LABELS
+ctplan 'It changes the loop.' '' '### Task 2: b' '' '**Files:** none'; ct docs/p.md
+ctbad "a task with no Files list is a problem" 'problem: line 3 is a task with no **Files:** list'
+case "$ct_err" in *'line 7'*) false ;; *) true ;; esac \
+  && ok "cites: a task that says '**Files:** none' has its list" \
+  || bad "cites: a task that says '**Files:** none' has its list" "stderr: $ct_err"
+ctplan 'It changes the loop.' '' '## Notes' '' '**Files:** none'; ct docs/p.md
+ctbad "a list after the last task is not that task's" 'problem: line 3 is a task with no **Files:** list'
+ctplan '**Files:**' '- Create: `lib/8.sh` (to modify `lib/1.sh` later)' '- Test: the cases that modify nothing' \
+    '' 'files: a wrapped sentence.' '**Profile key record:** `lib/1.sh`'; ct docs/p.md
+ctis "a note, prose and a label that only holds the letters of file are no problem" "cites: none"
+{ printf '# A plan\n\n**File structure:** one new file.\n\n## Files\n\n### Task 1: a\n\n**Files:** none\n'; } > "$r/docs/p.md"
+ct docs/p.md; ctis "a label or heading for files before the first task is no problem" "cites: none"
+
+# A path outside the repository matches no citation that also leaves it.
+ctcite docs/notes.md '../../other.sh:3' '/etc/x.sh:4'; ctplan '**Files:**' '- Modify: `../x.sh`'; ct docs/p.md
+[ "$ct_rc" -eq 1 ] && [ -z "$ct_out" ] \
+  && ok "cites: a path that leaves the repository matches no citation" \
+  || bad "cites: a path that leaves the repository matches no citation" "rc=$ct_rc, got: $ct_out"
+ctplan '**Files:**' "- Modify: \`$r/lib/1.sh\`"; ct docs/p.md
+ctbad "an absolute path inside the repository is a problem" "names $r/lib/1.sh, which is not a path inside the repository"
+ctcite docs/notes.md lib/1.sh:1; ctplan '**Files:**' '- Modify: `lib/../lib/1.sh`'; ct docs/p.md
+ctis "a path that turns back inside the repository is read" "docs/notes.md:1 -> lib/1.sh:1"
+
+# A path that names no file is noted, unless this task or an earlier one creates it.
+ctplan '**Files:**' '- Modify: `lib/typo.sh`' '- Modify: `lib/1.sh`' '- Modify: `lib/typo.sh`'; ct docs/p.md
+[ "$ct_rc" -eq 0 ] && [ "$ct_out" = "docs/notes.md:1 -> lib/1.sh:1" ] \
+  && [ "$ct_err" = 'note: lib/typo.sh is not in the tree, so nothing can cite it yet' ] \
+  && ok "cites: a path that names no file is noted once on stderr" \
+  || bad "cites: a path that names no file is noted once on stderr" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
+ctplan '**Files:**' '- Modify: `lib/8.sh`' '- Create: `./lib/8.sh`' '' '### Task 2: b' '' '**Files:**' '- Modify: `lib/8.sh`'
+ct docs/p.md; ctis "a path the same task or an earlier one creates is not noted" "cites: none"
+ctplan '**Files:**' '- Modify: `lib/8.sh`' '' '### Task 2: b' '' '**Files:**' '- Create: `lib/8.sh`'; ct docs/p.md
+[ "$ct_rc" -eq 0 ] && case "$ct_err" in 'note: lib/8.sh is not in the tree'*) true ;; *) false ;; esac \
+  && ok "cites: a path only a later task creates is noted" \
+  || bad "cites: a path only a later task creates is noted" "rc=$ct_rc, stderr: $ct_err"
 
 # A real file whose name the pattern cannot hold is named, since a citation of it may go unseen.
 printf 'x\n' > "$r/Makefile"; ctplan '**Files:**' '- Modify: `Makefile`'; ct docs/p.md
@@ -5057,16 +5120,22 @@ doc|the empty form is given|prints `cites: none`
 doc|exit 0 is given|Exit 0 is every list and every tracked file read
 doc|exit 1 is given|Exit 1 is a missing or extra argument, a plan that does not exist, or a line it cannot read
 doc|a problem line never comes with cites: none|and `cites: none` is not printed
+doc|a list under another label is a problem|a list under any other label or heading for files
+doc|a task with no list is a problem|a task with no `**Files:**` list
+doc|a path outside the repository is a problem|a path that is absolute or leaves the repository
+doc|a path that names no file is noted|`note: <path> is not in the tree, so nothing can cite it yet`
 doc|exit 3 is given|Exit 3 is a plan with no `### Task` heading
 doc|exit 6 is given|Exit 6 is git that cannot search the tree
 before|the planner runs the command before the review|Run `keel plan cites <plan>` before dispatching the review
 before|the task names the citing file and the repair|the task that modifies the cited file names the citing file in its `**Files:**`, with the repair: a phrase in place of the number
 before|or says why the line cannot move|or says why it cannot move the cited line
+before|a record is not edited in advance|A citing file the project treats as a record (an earlier plan, a decision, an audit) is not named or edited in advance: it is repaired only when the project's own citation check turns red
 before|a list it could not read is fixed first|Rewrite each line a `problem:` names and run it again
 before|a line that must stay is searched by hand|search by hand for citations of the files it means
 before|a planner without keel searches by hand|Where `keel` cannot run, search by hand for every modified file
 prompt|the reviewer runs the command and asks|Run `keel plan cites <plan>`: for each line it prints, does the task that modifies the cited file name the citing file in its `Files` with the repair, or say why it cannot move the cited line?
 prompt|the reviewer names each citation left out|Name each citation with neither
+prompt|a record is not asked for|except in a citing file the project treats as a record (an earlier plan, a decision, an audit), which is repaired only when the project's own citation check turns red
 impl|the implementer repairs a pin its task turned red|When a check that pins a count or a line citation goes red because of this task, repair it
 impl|the implementer's repair is a count or a phrase|correct the count, or put a phrase from the text in place of the line number
 impl|the implementer stages the file and names it|stage that file too, and name it in your report

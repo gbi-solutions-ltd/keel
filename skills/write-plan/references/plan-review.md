@@ -37,7 +37,9 @@ file a task modifies, as `<citing file>:<line> -> <cited path>:<span>`. For each
 task that modifies the cited file names the citing file in its `**Files:**`, with the repair: a
 phrase in place of the number, or says why it cannot move the cited line. In one plan run such
 citations turned `tests/validate-citations.sh` red in the middle of a task that had not named them
-(`docs/prd/thorough-implementation.md`).
+(`docs/prd/thorough-implementation.md`). A citing file the project treats as a record (an earlier
+plan, a decision, an audit) is not named or edited in advance: it is repaired only when the
+project's own citation check turns red.
 
 Exit 1 is a list it could not read whole. Rewrite each line a `problem:` names and run it again.
 Where the line must stay as it is, such as "one or more files under" a directory, search by hand for
@@ -88,7 +90,9 @@ Answer eight questions.
    each task's `**Docs searched:**` line, search the terms it missed, and name any task with no
    such line. Run `keel plan cites <plan>`: for each line it prints, does the task that modifies the
    cited file name the citing file in its `Files` with the repair, or say why it cannot move the
-   cited line? Name each citation with neither.
+   cited line? Name each citation with neither, except in a citing file the project treats as a
+   record (an earlier plan, a decision, an audit), which is repaired only when the project's own
+   citation check turns red.
 8. Name any citation by line into a file a task changes, any text kept for an option not taken,
    and any decision stated both before task 1 and in a task. Say whether the text before task 1 is
    longer than the tasks need; in one reviewed plan it was 36% of 796 lines. Check that

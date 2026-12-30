@@ -59,7 +59,7 @@ coordinator to commit. Task 4 runs inline.
 **Behaviours:**
 
 1. The three citations of `plan-review.md` in the ideas document point at the lines they mean.
-   Lines 25 and 105 cite `skills/write-plan/references/plan-review.md:67` for the rule "If
+   Lines 25 and 105 cite `skills/write-plan/references/plan-review.md#If nothing blocks, say so in the first line` for the rule "If
    nothing blocks, say so in the first line", and line 29 cites `plan-review.md:76` for "Do not
    dispatch this to the same context that wrote the plan". Each becomes the line where that text
    now is in the file (74 and 83 at the time of writing; use `grep -n` and take what it prints).

@@ -927,11 +927,22 @@ root, gets a `note:` on stderr, and the exit code is unchanged.
 Only `Modify:` items in a `**Files:**` list count, from every task. An item is backticked paths, any
 of them followed by a note in parentheses, which is not read. A task that changes no file says
 `**Files:** none`. A line in a list that is neither such an item nor a `Create:`, `Delete:`, `Test:`
-or `Rename:` item is reported on stderr as `problem: line <N> ...`, and so are a path that is a
-pattern, a directory or a line range, a `Modify:` item outside a list, an empty list, and a fence in
-a list or one that never closes. The citations found are still printed then, and `cites: none` is
-not printed, since the file the line hides may be cited. A path that names no file is not reported,
-since an earlier task may create it.
+or `Rename:` item is reported on stderr as `problem: line <N> ...`, and so are:
+
+- a task with no `**Files:**` list, an empty list, and a list under any other label or heading for
+  files, such as `**Files to edit:**`, `**Test files:**`, `**Also modifies:**` or `### Files`
+- a `Modify:` item outside a list, and an item that names a second change, as in
+  `` - Create: `z.sh`, modify `lib/a.sh` ``
+- a path that is absolute or leaves the repository, and one that is a pattern, a directory or a line
+  range
+- a note in parentheses, or a backtick, that never closes, a fence in a list, and a fence that never
+  closes
+
+The citations found are still printed then, and `cites: none` is not printed, since the file the
+line hides may be cited. A path that names no file gets
+`note: <path> is not in the tree, so nothing can cite it yet` on stderr, once for each path, since
+it may be a typo, and the exit code is unchanged. A path that a `Create:` item of the same task or
+an earlier one names gets no note.
 
 Exit 0 is every list and every tracked file read, with citations or without. Exit 1 is a missing or
 extra argument, a plan that does not exist, or a line it cannot read. Exit 3 is a plan with no
