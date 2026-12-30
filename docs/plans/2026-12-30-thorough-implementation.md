@@ -674,6 +674,7 @@ of every existing line citation (out of scope in the PRD).
 ## Delivery
 
 - checkpoint review after task 3: nothing blocking, 4 should fix, 4 consider; those 4 and the 2 open should fix items of the same passage fixed in 5688373; re-review: nothing blocking, 5 should fix, 3 consider; suite: red at tree 6c4f8c2 tests/test-context-watch.sh (root only, as at the start). The text built by task 3 stops the run here; the coordinator went on to task 4 with the 5 items open for the closing task, and the person then chose that as the rule (Bernard, 2026-12-30): only a blocking finding stops the run at a checkpoint
+- checkpoint review after task 6: 2 blocking, 3 should fix, 2 consider; all 5 fixed in 19c6fcc; re-review: nothing blocking, 2 should fix, 1 consider, left for the closing task; suite: red at tree 548ccaa tests/test-context-watch.sh (root only, as at the start)
 - follow-up:
   - open: consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - open: consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
@@ -697,3 +698,8 @@ of every existing line citation (out of scope in the PRD).
   - open: consider: an `open:` bullet indented under another item reads as that item's continuation, as documented, so it is not counted (cli/keel)
   - open: consider: one record cites the renderer row of the standards file by a line number that now names another row (docs/ideas/standards-assessment-remedies.md)
   - open: consider: the `keel plan cites` entry does not list an unknown option among its exit 1 causes (docs/03-install-and-distribution.md)
+  - open: should fix: `keel plan cites` drops a task heading it cannot read in silence, as `### Task 2 - b`, where `keel plan batches` names it (cli/keel)
+  - open: should fix: the test for a second change in one item is a list of verbs, which misses `extend` and `rewrite` and flags a plain sentence holding `changes to` (cli/keel)
+  - open: consider: `**Files**` with no colon, `files:` and `### Modified files` beside a good list still hide their paths (cli/keel)
+  - open: consider: a citation inside a submodule is searched or not by a personal git setting (cli/keel)
+  - open: consider: an unreadable plan exits 2 with awk's own message from `keel plan cites` and `keel plan batches`, a code neither documents (cli/keel)
