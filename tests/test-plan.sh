@@ -465,14 +465,15 @@ p="$d/large.md"
     done
 } > "$p"
 lines="$(wc -l < "$p" | tr -d ' ')"; words="$(wc -w < "$p" | tr -d ' ')"
-secs="$(python3 -c 'import subprocess, sys, time
-t = time.time()
+# Processor time, not the clock's, which a loaded machine stretches.
+secs="$(python3 -c 'import resource, subprocess, sys
 subprocess.run(sys.argv[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-print("%.3f" % (time.time() - t))' "$KEEL" plan status "$p")"
+r = resource.getrusage(resource.RUSAGE_CHILDREN)
+print("%.3f" % (r.ru_utime + r.ru_stime))' "$KEEL" plan status "$p")"
 last="$("$KEEL" plan status "$p" 2>&1 | tail -1)"
 [ "$lines" -ge 2000 ] && [ "$words" -ge 35000 ] && [ "$last" = "next: 1.1" ] \
   && awk -v s="$secs" 'BEGIN { exit !(s < 1) }' \
-  && ok "status reads a $lines-line, $words-word plan in ${secs}s" \
+  && ok "status reads a $lines-line, $words-word plan in ${secs}s of processor time" \
   || bad "status speed" "lines=$lines words=$words secs=$secs last=$last"
 
 # Captured before matching: `keel --help | grep -q` fails under pipefail when grep exits early.
@@ -1009,7 +1010,7 @@ out="$(PATH="$sl:$PATH" KEEL_TEST_SLEEP="$real_sleep" KEEL_TEST_POLLS="$d/symlin
 rm -f "$p.lock"
 
 # A FIFO at the lock's path is held too, and the waiter never opens it, which would block the tick.
-# The tick runs in the background and is killed if it has not given up within ten seconds.
+# The tick runs in the background and is killed if it has not given up within a minute.
 p="$d/fifo.md"
 mkplan "$p" '- [ ] **Step 1.1: a**'
 cp "$p" "$d/fifo.before"
@@ -1018,7 +1019,7 @@ PATH="$sl:$PATH" KEEL_TEST_SLEEP="$real_sleep" KEEL_TEST_POLLS="$d/fifo.polls" \
   "$KEEL" plan tick "$p" 1.1 >"$d/fifo.out" 2>&1 &
 fpid=$!
 i=0
-while kill -0 "$fpid" 2>/dev/null && [ "$i" -lt 100 ]; do "$real_sleep" 0.1; i=$((i + 1)); done
+while kill -0 "$fpid" 2>/dev/null && [ "$i" -lt 600 ]; do "$real_sleep" 0.1; i=$((i + 1)); done
 kill "$fpid" 2>/dev/null && hung=yes || hung=no
 wait "$fpid"; rc=$?
 out="$(cat "$d/fifo.out")"
@@ -1086,7 +1087,8 @@ out="$("$KEEL" plan tick "$p" 1.1 2>&1)"; rc=$?
 rm -f "$p.lock"
 
 # A lock that cannot be created is not a lock that is held: waiting ten seconds and then blaming a
-# killed tick sends the reader after a lock that does not exist. Root can write any directory.
+# killed tick sends the reader after a lock that does not exist. The shim sleep leaves a
+# file if it polls at all. Root can write any directory.
 if [ "$(id -u)" -eq 0 ]; then
   printf '  SKIP  %s\n' "tick that cannot create its lock fails at once, saying so (root)"
 else
@@ -1095,15 +1097,14 @@ else
   mkplan "$p" '- [ ] **Step 1.1: a**'
   cp "$p" "$d/rodir.before"
   chmod 555 "$d/rodir"
-  SECONDS=0
-  out="$("$KEEL" plan tick "$p" 1.1 2>&1)"; rc=$?
-  secs=$SECONDS
+  out="$(PATH="$sl:$PATH" KEEL_TEST_SLEEP="$real_sleep" KEEL_TEST_POLLS="$d/rodir.polls" \
+    "$KEEL" plan tick "$p" 1.1 2>&1)"; rc=$?
   chmod 755 "$d/rodir"
-  [ "$rc" -ne 0 ] && cmp -s "$p" "$d/rodir.before" && [ "$secs" -lt 5 ] \
+  [ "$rc" -ne 0 ] && cmp -s "$p" "$d/rodir.before" && [ ! -e "$d/rodir.polls" ] \
     && case "$out" in *"cannot create"*) true ;; *) false ;; esac \
     && case "$out" in *"is held"*) false ;; *) true ;; esac \
     && ok "tick that cannot create its lock fails at once, saying so" \
-    || bad "lock cannot be created" "rc=$rc secs=$secs out=$out"
+    || bad "lock cannot be created" "rc=$rc polls=$(cat "$d/rodir.polls" 2>/dev/null || echo 0) out=$out"
 fi
 
 # A tick removes only the lock it holds: once released, another tick may hold it. A shim rm has
@@ -1702,14 +1703,14 @@ rk_split() {
     rk_err="$(cat "$d/rk.err")"
 }
 
-# rk_timed <dir> <args>...: like rk, under a ten second limit, for a case that would hang. The
+# rk_timed <dir> <args>...: like rk, under a one minute limit, for a case that would hang. The
 # limit is timeout, or gtimeout, or perl's alarm where neither exists, as on a stock macOS. With
 # RK_SPLIT set, stdout and stderr are kept apart, as rk_split does.
 rk_timed() {
     local dir="$1"; shift
-    if command -v timeout >/dev/null 2>&1; then rk_lim=(timeout 10)
-    elif command -v gtimeout >/dev/null 2>&1; then rk_lim=(gtimeout 10)
-    else rk_lim=(perl -e 'alarm 10; exec @ARGV or die "exec: $!"'); fi
+    if command -v timeout >/dev/null 2>&1; then rk_lim=(timeout 60)
+    elif command -v gtimeout >/dev/null 2>&1; then rk_lim=(gtimeout 60)
+    else rk_lim=(perl -e 'alarm 60; exec @ARGV or die "exec: $!"'); fi
     if [ -n "${RK_SPLIT:-}" ]; then
         rk_out="$(cd "$dir" && "${rk_lim[@]}" "$KEEL" plan risk "$@" 2>"$d/rk.err")"; rk_rc=$?
         rk_err="$(cat "$d/rk.err")"

@@ -1,0 +1,127 @@
+{
+  "name": "ops-back-office",
+  "timezoneId": "Europe/London",
+  "project": {
+    "people": {
+      "signsOff": "the client's head of operations",
+      "technicalOwner": "our lead developer"
+    },
+    "designFramework": {
+      "kind": "none"
+    },
+    "i18n": {
+      "locales": [
+        "en-GB"
+      ],
+      "defaultLocale": "en-GB",
+      "rtl": false,
+      "expansionCheck": false
+    },
+    "tenancy": "single",
+    "browsers": "last 2 versions, not dead",
+    "accessibility": "wcag22-aa",
+    "currency": "GBP",
+    "theming": "light",
+    "auth": {
+      "signIn": "idp-hosted",
+      "provider": "the client's single sign-on"
+    },
+    "direction": {
+      "brand": "open",
+      "recipe": "ledger",
+      "declined": [
+        "workbench",
+        "inbox"
+      ],
+      "colours": {
+        "primary": "#0F5257",
+        "accent": "#B45309",
+        "surface": "#F6F5F1",
+        "ink": "#1A1D21"
+      },
+      "type": {
+        "display": "system-ui",
+        "body": "system-ui",
+        "figures": "ui-monospace"
+      },
+      "layoutType": "top-bar",
+      "construction": {
+        "regions": "No cards: regions are separated by hairline rules and whitespace.",
+        "figures": "Large numerals inline in a sentence, with the change beside them.",
+        "tables": "Ruled rows, no fill, figures right aligned in tabular numerals.",
+        "pageHeader": "A breadcrumb strip above a title, actions at the far right of the strip.",
+        "navigation": "Top tabs with the section name, no sidebar."
+      }
+    },
+    "contract": {
+      "deferred": {
+        "owner": "our lead developer",
+        "by": "2027-03-31",
+        "reason": "drafted from the mockup and agreed with the backend team at sign-off"
+      }
+    },
+    "target": {
+      "kind": "new-repo"
+    },
+    "stack": {
+      "deferred": {
+        "owner": "our lead developer",
+        "by": "2027-03-31",
+        "reason": "no architecture record yet"
+      }
+    },
+    "deploy": {
+      "deferred": {
+        "owner": "our lead developer",
+        "by": "2027-03-31",
+        "reason": "hosting not chosen"
+      }
+    },
+    "telemetry": {
+      "backend": "none"
+    }
+  },
+  "modules": [],
+  "checklist": {
+    "user-management": "later",
+    "roles-admin": "later",
+    "audit-log": "later",
+    "notifications": "not-needed",
+    "settings": "not-needed",
+    "developer-access": "not-needed",
+    "session-timeout": "later",
+    "password-reset": "not-needed",
+    "approvals": "later",
+    "onboarding": "not-needed",
+    "system-pages": "later",
+    "bulk-actions": "not-needed",
+    "saved-views": "later",
+    "file-upload": "not-needed",
+    "print": "not-needed",
+    "privacy": "later"
+  },
+  "viewports": [
+    {
+      "name": "mobile",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "desktop",
+      "width": 1440,
+      "height": 900
+    }
+  ],
+  "diff": {
+    "pixelThreshold": 0.1,
+    "boxTolerancePx": 4
+  },
+  "quality": {
+    "targetMinPx": 44
+  },
+  "spill": {
+    "scrollAllowed": [
+      ".permission-grid"
+    ]
+  }
+}

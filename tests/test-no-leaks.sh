@@ -503,5 +503,60 @@ Quillbank
   && ok "--list-patterns over the broken list prints the four valid patterns, generic first, exit 0" \
   || bad "--list-patterns over the broken list" "rc=$rc got: $(printf '%s' "$got" | tr '\n' ' ')"
 
+# A list the scan could not write whole reads as a tree with less in it. ulimit stands in for a full
+# disk: no file may grow past <kb>, from none to more than the scan needs. One tree has a long list
+# of files, the others few files and a long list of matches, for each of the rules that keeps one.
+full_disk() {   # full_disk <name> <root> <what the finding says>
+    local kb got rc clean="" said=0 found=0
+    for kb in 0 1 2 4 6 8 16 64; do
+        got="$( cd "$2" && trap '' XFSZ && ulimit -f "$kb" && KEEL_DENY_FILE="$DENY_DIR/deny.txt" "$SCANNER" 2>/dev/null )"; rc=$?
+        [ "$rc" -ne 0 ] || clean="$clean ${kb}K"
+        case "$got" in *"could not write"*) said=$((said+1)) ;; *"$3"*) found=$((found+1)) ;; esac
+    done
+    if [ -z "$clean" ] && [ "$said" -gt 0 ] && [ "$found" -gt 0 ] && [ $((said+found)) -eq 8 ]; then
+        ok "a scan that cannot write $1 says so and fails, at every size of disk"
+    else
+        bad "a scan that cannot write $1" "called clean at:${clean:- none}; said so $said, found the leak $found, of 8"
+    fi
+    rm -rf "$2"
+}
+root="$(fixture)"
+( cd "$root" && for i in $(seq 1 150); do echo text > "docs/a-name-long-enough-to-fill-the-list-of-files-$i.md"; done )
+echo 'We integrate with AcmePay rails.' >> "$root/docs/install.md"
+full_disk "its list of files" "$root" "matching 'AcmePay'"
+root="$(fixture)"
+for i in $(seq 1 200); do echo 'We integrate with AcmePay rails.'; done >> "$root/docs/install.md"
+full_disk "a pattern's matches" "$root" "matching 'AcmePay'"
+root="$(fixture)"
+for i in $(seq 1 200); do echo 'Written by the GBi platform team.'; done >> "$root/skills/example/SKILL.md"
+full_disk "the lines naming the organisation" "$root" "names GBi"
+root="$(fixture)"
+for i in $(seq 1 200); do echo '  "registry": "registry.example.com/gbi/payments-api",'; done > "$root/templates/keel-profile.example.json"
+full_disk "a template's example values" "$root" "example value names the organisation"
+
+# The lists themselves, one at a time: mktemp here gives the nth call a file in a folder that is not
+# there, so every write to it fails.
+shim="$(mktemp -d)"; [ -d "$shim" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+real_mktemp="$(command -v mktemp)"
+cat > "$shim/mktemp" <<EOF
+#!/bin/sh
+n=\$(( \$(cat "$shim/calls") + 1 )); echo "\$n" > "$shim/calls"
+if [ "\$n" -eq "\$LOST" ]; then echo "$shim/none/file"; else exec "$real_mktemp" "\$@"; fi
+EOF
+chmod +x "$shim/mktemp"
+root="$(fixture)"
+# git lists in order, so the last file is one no rule but the deny list reads
+echo text > "$root/zz.md"; ( cd "$root" && git init -q . && git add -A ) >/dev/null 2>&1
+for lost in 1 2; do
+    echo 0 > "$shim/calls"
+    got="$( cd "$root" && LOST="$lost" PATH="$shim:$PATH" KEEL_DENY_FILE="$DENY_DIR/deny.txt" "$SCANNER" 2>/dev/null )"; rc=$?
+    if [ "$rc" -ne 0 ] && case "$got" in *"could not write"*) true ;; *) false ;; esac; then
+        ok "a scan that cannot write its temporary file $lost says so and fails"
+    else
+        bad "a scan that cannot write its temporary file $lost" "rc=$rc: $(printf '%s' "$got" | tail -1)"
+    fi
+done
+rm -rf "$root" "$shim"
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

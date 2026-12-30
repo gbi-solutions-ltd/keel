@@ -124,10 +124,15 @@ repository), every finding fixed with a test.
 ## Writing it
 
 1. **The contract, byte for byte**: `node S/import-mockup.mjs --mockup <mockup> --app <backend>
-   --only contract` (the backend folder must exist). A port from before sign-off records (its mockup holds no contract) copies the
-   app's and says so in `api/contract-source.json` (`copiedFrom` and the reason).
-2. **The seed**: a byte copy of the mockup's `data/fixtures.js` in `seed/fixtures.js`, with
-   `seed/source.json` naming the source (the image must hold it). Only data comes from the mockup.
+   --only contract` (the backend folder must exist). A port from before sign-off records (its mockup
+   holds no contract) copies the app's and says so in `api/contract-source.json` (`copiedFrom` and
+   the reason).
+2. **The seed**: the mockup's fixtures as JSON in `seed/fixtures.json`, with `seed/source.json`
+   naming the source (the image must hold it). Only data comes from the mockup, never its code, so
+   the engine reads `data/fixtures.js` in the browser. From the backend's folder, with absolute
+   paths:
+   `node -e "Promise.all([import('S/lib/fixtures.mjs'), import('S/lib/sheets.mjs')]).then(([m, s]) => { const json = JSON.stringify(m.readFixtures('<mockup>'), null, 2); const no = s.sourceProblems('seed/fixtures.json', json); if (no.length) throw new Error(no); console.log(json); })" > seed/fixtures.json`
+   It refuses a class that names a file, for an app's Tailwind may scan the seed.
    Hash seeded secrets as you insert them. Derive what the server computes (availability,
    `allowed_actions`) instead of copying the fixture's values; then test that the derived values
    match the fixtures, which checks the rules against the design.

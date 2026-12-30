@@ -24,7 +24,8 @@ to the starter's layout: copy the starter first, then add only the modules the c
    sample records to the client's domain. They are shaped like the API's responses, which is what
    the contract is drafted from.
 4. Add `screens.json`'s entries to `mockup.config.json`'s `screens`, and the module's name to
-   `modules`.
+   `modules`. Add every module screen to `project.direction.keyScreens`, and rebuild its pages to
+   the direction's five construction points, keeping their component names and class prefixes.
 5. Give the mockup's roles the permissions its pages need (the module's README names them).
 6. Make the shell changes its README lists, in `components/AppLayout.js`, and add any shell
    component's script to every page that renders the shell.

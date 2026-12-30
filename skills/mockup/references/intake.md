@@ -75,6 +75,7 @@ matters here is repeated so this file stands alone:
 | 8 | Light only, or dark too (following the system, or the user's choice)? | client | light only | `project.theming` | a second token set and its screens. With a design framework, its dark tokens are used when it has them; otherwise the mockup adds a second set mapped onto the framework later, recorded as an open question |
 | 9 | Sign-in: in the app, or the identity provider's hosted page? | technical owner | in the app | `project.auth` | which sign-in screens exist. In the app turns the `auth-mfa` module on in question 10; a hosted page leaves sign-in out of the mockup and `password-reset` to the provider |
 | 10 | Modules and the checklist, proposed as one table | client | per [modules.md](modules.md): the modules the request and question 9 imply on, every checklist item `later` or `not-needed` with a reason | `modules`, `checklist` | module pages copied in. With `system-pages`, also ask whether work done offline must be queued (it needs a backend sync endpoint; a banner needs nothing) |
+| 11 | Direction: how the screens build regions, figures, tables, the page header and navigation, in which palette and type | client | three previews of the client's main screen to pick from, when question 2 is `none` and the brand is open; one proposal, when a design system or brand is fixed | `project.direction` | the construction of every screen; `assets/tokens.css`, `components/AppLayout.js` and `assets/fonts/`, taken from the chosen preview (one on generic families only has no `assets/fonts/` and carries none) |
 
 **Question 2 decides the most.** Ask it straight after question 1. When the answer is not `none`,
 follow up for the details, as one message to the technical owner: the name, the version, whether the
@@ -91,6 +92,14 @@ client owns it, and where it comes from (`project.designFramework.name`, `versio
 Copy vendor CSS into the mockup rather than linking a CDN, so the mockup opens offline and the version
 cannot move under a signed-off screen. [design-frameworks.md](design-frameworks.md) has the rest.
 
+**Question 11 is answered with previews, after question 10.** Its procedure is
+[directions.md](directions.md)'s: three previews from recipes that differ in 3 or more construction
+points for an open brand, or one proposal whose five points the client accepts or corrects for a
+fixed one. Run `direction.mjs` from keel's engine folder, as `node <engine>/scripts/direction.mjs`,
+`<engine>` being the folder `keel mockup-engine path` prints: the project's toolchain is not
+installed yet, and `direction.mjs` needs none of it. A preview is not a screen. Previews live under
+`previews/`, and no file under `pages/` exists until `direction.mjs record` has recorded the pick.
+
 ## Tier 2: before Convert
 
 Ask each when someone can answer; otherwise write
@@ -100,16 +109,21 @@ All go to the technical owner.
 
 | # | Ask | Recommended answer | Writes |
 |---|---|---|---|
-| 11 | Does the backend publish an OpenAPI document, or do we draft the contract from the mockup? | drafted, agreed with the backend at sign-off. The one tier 2 answer whose deferral ends at sign-off, not Convert: [signoff.md](signoff.md) | `project.contract` |
-| 12 | A new repository, or an existing one (where)? | new. For an existing one, keel `repo-snapshot` runs on it before Convert: [existing-repo.md](../../convert-mockup/references/existing-repo.md) | `project.target` |
-| 13 | Which stack? | the architecture record's choice. With no record, recommend running keel `design-architecture` before Convert and deferring this to it; when the user picks instead, record `decidedBy: "user"` and their reason in the brief | `project.stack` |
-| 14 | Where it deploys, and who sets up CI | handed to keel `setup-deployment` | `project.deploy` |
-| 15 | Where errors and traces go | an OTLP backend, or `none` for now | `project.telemetry` |
+| 12 | Does the backend publish an OpenAPI document, or do we draft the contract from the mockup? | drafted, agreed with the backend at sign-off. The one tier 2 answer whose deferral ends at sign-off, not Convert: [signoff.md](signoff.md) | `project.contract` |
+| 13 | A new repository, or an existing one (where)? | new. For an existing one, keel `repo-snapshot` runs on it before Convert: [existing-repo.md](../../convert-mockup/references/existing-repo.md) | `project.target` |
+| 14 | Which stack? | the architecture record's choice. With no record, recommend running keel `design-architecture` before Convert and deferring this to it; when the user picks instead, record `decidedBy: "user"` and their reason in the brief | `project.stack` |
+| 15 | Where it deploys, and who sets up CI | handed to keel `setup-deployment` | `project.deploy` |
+| 16 | Where errors and traces go | an OTLP backend, or `none` for now | `project.telemetry` |
 
 ## After the intake
 
-1. Write the `project` block, `timezoneId`, `viewports`, `modules` and `checklist`, and the brief.
-   Leave the top-level `locale` unset: the checks take it from `project.i18n.defaultLocale`.
+1. Write the `project` block, `project.direction` included, `timezoneId`, `viewports`, `modules`
+   and `checklist`, and the brief, its `## Direction` section quoting `project.direction`
+   ([brief-template.md](brief-template.md)). The previews stay in `previews/`, the chosen one for
+   Step 2 to lay over the starter, and `direction.mjs record` has added one line, with no names, to
+   this machine's history (`$XDG_STATE_HOME/keel/mockup-directions.jsonl`, else
+   `~/.local/state/keel/`). Leave the top-level `locale` unset: the checks take it from
+   `project.i18n.defaultLocale`.
 2. Run `node scripts/check-config.mjs <mockup>`. It needs no pages: it catches a malformed answer and
    prints `ready to port (decisions only):` with what is still open. The inventory runs the same
    checks with the pages, so run it once the starter is copied and each module's files are in

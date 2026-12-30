@@ -523,70 +523,86 @@ paths) gets its own case, with one that proves a literal path segment is left al
 
 ## Format helpers against the mockup runtime
 
-`lib/format.ts` must give exactly what `MK.format` gives. The test loads the mockup's own `mk.js`
-and strings in a `vm` and compares the two, so "identical" is proven rather than typed in. From
-`tests/lib/format.test.ts` in `examples/equipment-loans-app/` (in the proving repository), a React
-port whose mockup sits beside it:
+`lib/format.ts` must give exactly what `MK.format` gives. A script asks the mockup's own runtime in
+the engine's browser and keeps the answers, and the test compares with them, so "identical" is
+proven rather than typed in. The mockup's code never runs in node, which has the machine to give it
+(node's `vm` is no sandbox). `tests/mockup-oracle.mjs`, checked on the engine's starter mockup:
+
+```js
+/**
+ * What the mockup's runtime answers, into tests/mockup-oracle.json. Run from the app's root after
+ * each sign-off round, with S the engine's scripts folder:
+ *   node tests/mockup-oracle.mjs S ../equipment-loans/mockup
+ */
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const [S, folder] = process.argv.slice(2).map((p) => resolve(p));
+await import(join(S, 'lib/browsers-env.mjs')); // first: it names the browser's folder
+const { chromium } = await import(join(S, 'node_modules/playwright/index.mjs'));
+const { openMockup, readMockupCode } = await import(join(S, 'lib/fixtures.mjs'));
+const { serveMockup } = await import(join(S, 'lib/serve.mjs'));
+const { sourceProblems } = await import(join(S, 'lib/sheets.mjs'));
+
+const mockup = openMockup('mockup-oracle', folder); // stops at a link that leads out, or nowhere
+const files = readdirSync(join(mockup, 'strings')).filter((f) => f.endsWith('.js')).sort();
+const { catalogs } = readMockupCode('strings', files.map((f) => readFileSync(join(mockup, 'strings', f), 'utf8')));
+const asked = {
+  keys: Object.keys(catalogs['en-GB']),
+  vars: { name: 'Priya Raman', page: 2 }, // add every placeholder the app's keys use
+  days: ['2026-11-27', '2026-12-01', '2027-01-31', '2026-03-29'],
+};
+const { server, base } = await serveMockup(mockup);
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  // The starter's page. Name one the mockup has: each loads the runtime
+  await page.goto(`${base}/pages/invoices.html`);
+  const answers = await page.evaluate(({ keys, vars, days }) => ({
+    vars,
+    date: Object.fromEntries(days.map((d) => [d, MK.format.date(d)])),
+    t: Object.fromEntries(keys.map((k) => [k, MK.t(k, vars)])),
+  }), asked);
+  // Tailwind scans this file too, and would open a file that a class in the mockup's text names
+  const json = `${JSON.stringify(answers, null, 2)}\n`;
+  const refused = sourceProblems('tests/mockup-oracle.json', json);
+  if (refused.length) throw new Error(refused.join('\n'));
+  writeFileSync('tests/mockup-oracle.json', json);
+} finally {
+  await browser.close();
+  server.close();
+}
+```
+
+`tests/lib/format.test.ts`:
 
 ```ts
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { formatDate } from '@/lib/format';
-import { enGB } from '@/locales/en-GB';
-
-// The mockup runtime itself, loaded in a vm with its strings, is the oracle: lib/format.ts and the
-// i18next resources must produce exactly what MK.format and MK.t produce, or the visual diff fails.
-const MOCKUP = resolve(process.cwd(), '../equipment-loans/mockup');
-function loadMockup() {
-  // The runtime writes to window and the strings call the global MK, so window is the vm's global.
-  const context = vm.createContext({
-    document: { documentElement: { lang: '', dir: '' }, addEventListener: () => {}, readyState: 'loading' },
-    location: { search: '' },
-    console,
-    Intl,
-    Date,
-    URLSearchParams,
-  });
-  context.window = context;
-  vm.runInContext(readFileSync(resolve(MOCKUP, 'assets/mk.js'), 'utf8'), context);
-  vm.runInContext(readFileSync(resolve(MOCKUP, 'strings/en-GB.js'), 'utf8'), context);
-  return context.MK as {
-    format: { date: (d: string) => string; dateTime: (iso: string) => string };
-    t: (key: string, vars?: Record<string, unknown>) => string;
-  };
-}
-const MK = loadMockup();
+import mockup from '../mockup-oracle.json';
 
 describe('lib/format mirrors MK.format', () => {
-  it.each(['2026-11-27', '2026-12-01', '2027-01-31', '2026-03-29'])('date %s', (day) => {
-    expect(formatDate(day)).toBe(MK.format.date(day));
+  it.each(Object.entries(mockup.date))('date %s', (day, text) => {
+    expect(formatDate(day)).toBe(text);
   });
 });
 
 describe('strings mirror MK.t', async () => {
   const { i18n } = await import('@/lib/i18n');
-  const vars = { name: 'Priya Raman', page: 2 }; // add every placeholder the app's keys use
-  it.each(Object.keys(enGB))('%s', (key) => {
-    expect(i18n.t(key, vars)).toBe(MK.t(key, vars));
+  it.each(Object.entries(mockup.t))('%s', (key, text) => {
+    expect(i18n.t(key, mockup.vars)).toBe(text);
   });
 });
 ```
 
-Point `MOCKUP` at wherever the signed-off mockup is in the app's repository. Pass
-`location: { search: '?locale=fr-FR' }` to load the runtime as a page with that query, and compare
+Commit the JSON beside the test. Open the page with `?locale=fr-FR` for another locale, and record
 money (`MK.format.money(amount, currency)`) the same way.
 
 Gotchas:
 
-- **Resolve the mockup from `process.cwd()`, not with `new URL(rel, import.meta.url)`.** Under
-  Vitest with jsdom, Vite rewrites `new URL('../x', import.meta.url)` into a dev server URL
-  (`http://localhost:3000/@fs/...`), so `fileURLToPath` and `readFileSync` throw "The URL must be
-  of scheme file". Vitest runs from the app root, so `resolve(process.cwd(), ...)` is stable.
-- **Give the `vm` what the runtime touches and nothing else**: `window` as the context's own global
-  (the strings files call the global `MK`), a stub `document` and `location`, and the host's `Intl`
-  and `Date`, so both sides format with the same ICU data.
+- **The answers come from Chromium and the test formats in node**, each with its own ICU data. A
+  test that fails on a space or an abbreviation alone is that difference, not `lib/format.ts`: the
+  visual diff, in the same browser for both, settles it.
 - **jsdom gives a `td` in a `role="grid"` table no `gridcell` role**: see the
   [permission grid](#permission-grid-roving-focus). Count such cells by element in jsdom; the
   visual diff, in Chromium, can query them by role.

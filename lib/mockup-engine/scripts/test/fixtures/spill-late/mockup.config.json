@@ -1,0 +1,8 @@
+{
+  "name": "spill-check late layout fixture",
+  "screens": [
+    { "name": "debounced", "page": "pages/late.html?debounce=450", "route": "/debounced" },
+    { "name": "eased", "page": "pages/late.html?ease", "route": "/eased" },
+    { "name": "both", "page": "pages/late.html?debounce=150&ease", "route": "/both" }
+  ]
+}

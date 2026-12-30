@@ -61,10 +61,10 @@ The slowest files: `test-plan` 126 s, `test-keel-4` 120, `test-keel-2` 99, `test
    "the dispatching step says to read them", before removing; the tdd body is at 745 of 746 words).
 
 9. **context-watch stops a subagent for its coordinator's context.** Found 2026-11-12, when the
-   stop halted a follow-ups implementer at the coordinator's 970k tokens (also seen in sms-gateway;
-   live in installed 0.27.0 and on this branch). A subagent's hook input carries the parent's
-   `transcript_path` and `session_id`, and `lib/context_watch.py` never reads `agent_id`, so it
-   measures the main thread (sidechain entries excluded) and denies the subagent's tools. A
+   stop halted a follow-ups implementer at the coordinator's 970k tokens (also seen in the SMS
+   gateway client; live in installed 0.27.0 and on this branch). A subagent's hook input carries the
+   parent's `transcript_path` and `session_id`, and `lib/context_watch.py` never reads `agent_id`,
+   so it measures the main thread (sidechain entries excluded) and denies the subagent's tools. A
    subagent is told by a non-empty `agent_type` and `agent_id`, as `hooks/review-guard:12-17`
    records; the plan decides whether such a call is skipped or measured against its own context.
 

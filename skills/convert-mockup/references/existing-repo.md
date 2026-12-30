@@ -1,6 +1,6 @@
 # Building into an existing repo
 
-Read this when `project.target` is `existing-repo` (intake question 12): the app is a new area of,
+Read this when `project.target` is `existing-repo` (intake question 13): the app is a new area of,
 or a replacement for part of, a repository the client already runs, with its own conventions, CI,
 spec and change process. Convert then builds into that repo from the first file, to its
 conventions, so nothing is built twice and translated later.
@@ -48,11 +48,13 @@ config is not approval to write to it.
   other parts write under `src/` (`src/mocks/fixtures.ts`, `src/locales/`, `src/styles/`,
   `src/lib/`); where the repo's layout differs, move them by a script step run after the import, in
   the repo's own build scripts, and list it in the conversion plan. Never by hand.
+- **A repo on Tailwind 3 keeps the mockup's folder out of its `content`.** Tailwind 3 takes more text
+  for a class than Tailwind 4, and the import checks for that only in what it writes.
 - **The repo's CI runs from the first commit**, with the engine's gates added beside it: the visual
   diff and quality check against the mocked build, `import-mockup --check`. Commit
   `.import-mockup.json`: a plain `--check` includes the contract (from wherever the record says it
-  went) and fails on a byte copy changed by hand or an orphan. With no record, or a record with no
-  entry for the file, a byte copy the repo already holds with other bytes is refused unless
+  went) and fails on a copy changed by hand or an orphan. With no record, or a record with no
+  entry for the file, a copy the repo already holds with other bytes is refused unless
   `--force`, and `--check` lists it as unrecorded.
 
 ## Checks: uphold, meet by script, or change

@@ -15,6 +15,291 @@ Entries are terse by design; the narrative for each release is in this file's gi
   bash `env` finds, so a runner image that ships a newer one shows in it. A new push to a pull
   request cancels that pull request's run in progress; a push to `main` is never cancelled.
 - `.keel/profile.json` records `artifacts.snapshot` as `docs/snapshot.md`.
+- The mockup engine's `lib/check-pass.mjs` lists the checks a mockup passes before the client
+  sees it, in the order of `skills/mockup/references/step-detail.md`, each with its command and
+  the report it writes, and runs them at most 3 at once, each step's output in its own log, going
+  on after a failure.
+- The mockup engine's `test/bench-checks.mjs` times that pass on a fixture made from the starter
+  (`test/fixtures/bench`), with behaviours added and a config that sets
+  `project.i18n.expansionCheck`, so every check runs. It runs each of six planted defects
+  (`test/fixtures/bench-plants`) past the check meant to catch it, and writes the times and
+  catches to a JSON file; `--before` and `--after` compare two such files against a target of 25%
+  of the time with no catch lost. A maintainer's tool: projects do not get a copy.
+- The mockup engine's `spill-check.mjs` loads each screen and state once, at the first width, and
+  resizes it through the widths, instead of a fresh load at each of the 13 widths: on a copy of the
+  starter it takes 7s instead of 45s, with the same rows. It measures each width once the layout is
+  still: two animation frames after the resize, and after any `setTimeout` of half a second or less
+  the page has set (a debounced resize listener) and any transition or animation that ends by
+  itself, for at most 2 seconds. A page still moving then is named after the summary, and its later
+  widths are waited for half a second at most. `--reload-each-width` loads afresh at each width, for
+  such a page, and for a screen whose layout is set by script at load or moves some other way after
+  a resize. A screen whose steps open something the page closes on a resize, a menu for one, is
+  loaded and stepped afresh at each width without the flag. A line after the summary counts the
+  pages the browser loaded.
+- The mockup engine's `quality-check.mjs` and `check-behaviours.mjs` run their cases on a pool of
+  `--workers N` (default 4, `lib/pool.mjs`) in one browser, printing each case's lines in serial
+  order and writing the same report: on a copy of the starter `quality-check.mjs` takes 22s
+  instead of 70s. A quality-check unit is one screen and state, its viewports in order; `--app`
+  runs one at a time, since an app's backend can hold state, and refuses `--workers`.
+- The mockup engine's `quality-check.mjs` measures 320px overflow on the mobile page it already
+  loaded, resized to 320 by 640 once its checks are done, instead of loading the page again with
+  its steps: on a copy of the starter it takes 17s instead of 22s, with the same cases. Focus goes
+  back where the page had it before the focus walk, so a tooltip the walk left showing does not fail
+  it, and one the page shows by focusing its own field still counts. The `narrow-320` case keeps
+  its slug, place and failure text; console errors raised after the resize are its own, and when the
+  mobile page did not load it fails as not measured.
+- The mockup engine's `check-mockup.mjs` runs every check a mockup passes before the client sees
+  it, in one command, each check whatever an earlier one returned, and prints a line per check
+  naming its report or log, then `checks: <ok> of <run> ok`. `--write-baseline <dir>` on the first
+  round, `--baseline <dir>` after, never both (exit 2 before any check runs); with neither,
+  visual-diff is skipped and says so. It exits 2 when a check could not run, else 1 when one
+  failed. The mockup skill's Step 4 names it, keeping each check's own command for a rerun.
+- The mockup engine's `gate-sharded.sh` runs each behaviours shard with `--workers` from
+  `BEH_WORKERS`, default 1, so `BEH_SHARDS` pages open at once instead of four per shard; a
+  `BEH_WORKERS` that is not an integer of 1 or more exits 2 before anything runs.
+- The mockup engine's `gate-sharded.sh` exits 2 and deletes nothing when its `OUT` check cannot
+  run (as when `lib/` cannot import `pixelmatch`), instead of taking the check's empty output as
+  a pass and emptying `OUT`.
+- The mockup engine's `check-mockup.mjs --jobs N` runs at most N checks at once, default 3,
+  printing them in step order as before; `--jobs 1` runs them one at a time, for a loaded machine.
+  A `--jobs` that is not an integer of 1 or more exits 2 before any check runs.
+- The mockup engine's `check-mockup.mjs` runs `spill-check --locale pseudo` only when the mockup's
+  config sets `project.i18n.expansionCheck`, as Step 4 of the mockup skill asks; without it, it
+  prints `skipped: spill-check --locale pseudo: set project.i18n.expansionCheck to run it` and
+  counts it skipped. A check that exits 2, or fails without writing its report in this run, names
+  its log, not its report, which is gone or an earlier run's; writing a baseline that fails names
+  its log, not the PNG folder.
+- The mockup engine's `check-mockup.mjs` exits 2 when a signal ended a check, instead of 1, and
+  prints `killed by SIGKILL` instead of `exit null`. A check of the pass stopped by SIGTERM, SIGINT
+  or SIGHUP while its browser is open ends at once, with exit 143, 130 or 129, instead of reading
+  every page as failed, writing that report and exiting 1. `check-mockup.mjs` stopped so stops the
+  checks it is running, waits for them and exits with the same code. An empty `--baseline` or
+  `--write-baseline`, as an unset shell variable gives, exits 2 before any check runs, instead of
+  leaving the pixel comparison out of a pass that could exit 0; so do a `--mockup` that is not a
+  folder, which is no longer created, and packages not installed as locked, under which every check
+  failed on its imports and the pass exited 1.
+- The mockup engine's `check-mockup.mjs`, `check-behaviours.mjs` and `merge-shards.mjs` run when
+  their path holds a symbolic link, as a linked project's does, or one under `/tmp` on macOS. They
+  did nothing there and exited 0.
+- The mockup engine's `quality-check.mjs --reload-narrow` loads the `narrow-320` case afresh in its
+  own context at 320 by 640, with the screen's steps, for a layout chosen by width at load or by a
+  step; `check-mockup.mjs` does not pass it. A config with `"viewports": []` reads as no list, the
+  default desktop viewport, instead of crashing; `check-config.mjs` still refuses it.
+- The mockup engine's `check-mockup.mjs` writes no check's log through a symbolic link planted in
+  the mockup folder: whatever is at a log's path is removed and the log created afresh, and a
+  `.mockup-engine` or `.mockup-engine/check-mockup` that is a link exits 2 before any check runs,
+  printing `check-mockup: <path> is a symbolic link: no log is written through it`.
+- No mockup check writes a report or baseline through a symbolic link planted in the mockup.
+  `inventory`, `spill-check`, `quality-check`, `visual-diff`, `dom-oracle` and `gate-sharded.sh`
+  exit 2 when the folder they write to is reached through a link in the mockup, printing
+  `<path> is a symbolic link: no report is written through it`, and a link at a report's own path is
+  replaced. A mockup from someone else could overwrite a file outside it. `gate-sharded.sh` empties
+  the folder it checked, where a `..` after a link in `OUT` could name another.
+- A screen, state or viewport name holding a `/` or `\` is a config problem: `check-config` and the
+  inventory report it, and `quality-check`, `visual-diff` and `dom-oracle` exit 2. Each is part of a
+  file name, so one such as `../../x` wrote a check's files outside the report folder.
+  `dom-oracle` refuses screens that collide as well, as the other two do.
+- The server the checks and `direction.mjs preview` load a mockup through answers only
+  `127.0.0.1:<port>` and `localhost:<port>`, and gives any other `Host` a 403, so a site that points
+  its own name at this machine reads nothing. A symbolic link out of the mockup is a 404. A mockup
+  whose assets are links to a folder outside it needs them copied in.
+- The mockup engine's toolchain check no longer trusts what a project says about itself.
+  `toolchain.mjs --project` took the record of the install from the project's own folder, so a
+  repository could bring scripts of its own with a record to match, and they ran. The record is now
+  kept on the machine, under `~/.local/state/keel/mockup-toolchains/`, by a hash of everything
+  installed, and a toolchain that keel did not install there, or that changed since, exits 2. Every
+  toolchain installed before this one is installed once more, about 230 MB. `--install` and
+  `--project` refuse a `.mockup-engine` or `toolchain` that is a symbolic link, a project's npm
+  workspaces no longer decide what `--install` installs, and Playwright no longer loads a package
+  from the project's `node_modules/`. An install needs keel's state folder to be writable, and says
+  so before it downloads (ADR-0024). It leaves no npm cache in `.mockup-engine/`.
+- The mockup engine no longer runs a mockup's own JavaScript in node. `inventory`, `import-mockup`,
+  `check-config` and the sign-off read its fixtures, strings, icon table and menu through node's
+  `vm`, which code in those files could leave to run as the person at the keyboard. They are now
+  read in the pinned browser, on an empty page with no network, at about 0.4 seconds a read
+  (ADR-0025). A file still running after 30 seconds is stopped and named, and a command that is
+  stopped leaves no reader or browser behind.
+- The sample backend is seeded from `seed/fixtures.json`, the mockup's fixtures as data, and the
+  React reference tests `lib/format.ts` against answers recorded in the browser. Both ran the
+  mockup's code in node. A backend already made from the template keeps its copy until you change
+  it: `sample-backend.md` has the command that writes the JSON.
+- `import-mockup` refuses a locale code that is no locale code (`strings: "<code>" is not a locale
+  code`), which could name a file outside the app or put code in the generated modules, and a
+  message key such as `__proto__.x` no longer changes other objects in the script. A key ending in
+  `.constructor` now imports.
+- Every mockup engine command given a mockup looks through its folder first, and stops (exit 2, and
+  `signoff` 1) at a symbolic link that leads out, naming it: `<path> leads outside the mockup
+  through a symbolic link: copy it in`. The file such a link led to could be copied into the app,
+  frozen as the mockup's own, or quoted in a report or a log. Every folder is looked through, `.git`
+  and `node_modules` too. A mockup that shares files through such a link needs them copied in. A
+  link that leads nowhere is refused as well, as is one back to the mockup's own folder and a file
+  or folder whose name is not UTF-8 text. So a check stops while an editor that keeps its lock as a
+  link, such as Emacs, has a page open with unsaved changes (ADR-0026).
+- A config whose screen names a page outside the mockup (`../other.html`) is refused by name.
+  `dom-oracle` read the page.
+- `import-mockup` and `split-css` refuse a stylesheet that names a file outside `assets/`, or a
+  script by `@plugin` or `@config` (a package's name is fine, a path after it is not). The app's
+  build opened the first, so a file from elsewhere on the machine could end in `dist/`, and ran the
+  second. A `url()` or `image-set()` names a font or an image, relative to the sheet, with no query
+  but a version (`?v=4.7.0`), or holds a picture or a font as `data:`. A web address has a plain
+  host and no escaped bracket, quote or letter. A copied SVG has no script and links to nothing but
+  an `#id`, a picture in base64 or a web address, and what an `image-set()` names is now copied too,
+  with no comma or space in its name, and is no SVG. `@value`, `composes`, a function in a selector
+  that is none of a selector's, a `var()` right after another function, an at-rule keel does not
+  know and CSS that builds read in different ways are refused, each with its line. So is a part of a
+  path that leaves its folder (`../`, `./`, `%2f`, `/etc/x`, `file:`, `~pkg`, `x!a/b`) anywhere else
+  in a sheet or a class, a string included, and in a comment when it is in a bracket or in quotes.
+  Also refused, for Tailwind replaces or drops text there: a `$` before a quote, a backtick, `&` or
+  `$`, an `!important` before the end of a value, a bracket or a quote in a comment inside a custom
+  property, a word with `url` in it in `@theme`, a block in a `@plugin`, and a file in a
+  `node_modules` folder of `assets/`. `tailwind.css` needs `@import "tailwindcss" source(none);`,
+  and its `@source` names `../components` or `../pages`: with a wider scan, a class such as
+  `bg-[url(../../../notes.txt)]` in any text published that file. A class in any file Tailwind would
+  scan is refused when it names a file but a picture by `url(./...)`, calls a function keel does not
+  know, or is under an at-rule but `@media`, `@supports`, `@container`, `@layer`, `@starting-style`
+  and `@scope` (ADR-0025). Only `layer`, `theme()`, `prefix()` and `important` may stand beside that
+  `source()`, a plugin's options name no path, and a package is not one of the folders the mockup is
+  in. What the checks left in `.mockup-engine/` is read for such a class too, and so are pictures
+  and fonts: an `@source` that ends in `img/*` has Tailwind read them, so one in a mockup's sheet
+  ends in a folder, `**/*` or an extension that is no picture's. For an app on Tailwind 3, which
+  takes more for a class, only what the import writes is covered: keep the mockup's folder out of
+  its `content`. No word of that has after a `[` an `@import`, `composes`, a `from "file"`, a source
+  map, a comment that webpack runs or a label of Next.js, a `src()`, a `theme()` or a `screen()`, or
+  an at-rule after a `;` or a brace, for there a text can end its rule and start another: one ran a
+  script of the mockup's. `split-css` holds the whole mockup to this before it writes, not
+  `components.css` alone.
+- `import-mockup` and `split-css` refuse an `@import` or an `@reference` of a sheet other than
+  `tokens.css`, `base.css`, `components.css` and `tailwind.css`, which alone are copied, and of one
+  of those that the mockup does not have. Vite opened one it did not find from the folder it runs
+  in, so `./mockups/m/assets/x.css` brought in a sheet no check had read. Put what `./fonts.css`
+  holds in `tokens.css`. A package that a sheet names, by `@import`, `@plugin` or `@config`, has to
+  be in the `dependencies` or `devDependencies` of the app's `package.json` when the sheet is
+  imported: a build could take another name for a file of the app's. `@page` margin boxes,
+  `bg-[url(./x.png)]` in a fixture and an `@apply` with a space after a function
+  (`bg-[color-mix(in_oklab,var(--a)_10%,transparent)]`) pass.
+- `import-mockup` and `split-css` write `./` before each file a sheet names: `url(img/x.png)` is
+  written `url(./img/x.png)`. Without it a build that finds no such file takes `img` for a package.
+  For an app imported before, `--check` says once that such a sheet would change: run the import
+  again. `split-css` copies the fonts and images a block names beside its module, where the build
+  looks for them, and exits 1 when one is not there. It wrote the block alone.
+- `check-config`, and so the check pass, and `signoff` report what `import-mockup` would refuse
+  (`hand over: base.css:12: ...`), so it is known before the client signs. Two things only the
+  import can tell: a package the app does not have, and text of a fixture or a string that Tailwind
+  3 takes for a class. A mockup signed off with such a sheet needs it changed and a new round.
+- A named pipe in a mockup is refused by name, where the sign-off waited on it for ever, and so is a
+  link to a folder it is in, which crashed the sign-off. So are links that lead to more than 10,000
+  files, which took it minutes.
+- `spill-check` fails a screen whose page is not there. It said `0 spills`.
+- `merge-shards diff` and `app` take the expected-diffs entries from the shards' own reports and
+  open no file those name. Merge shards with the version that ran them: an older shard's report has
+  no entries, so none is listed as not needed.
+- A mockup's pages cannot load `.mockup-engine/`, where the checks write their logs and reports: the
+  engine's server answers 404 for it, also when the mockup came with a folder of that name in
+  another letter case.
+- `signoff` on a `docs/signoff.json` with no list of rounds says so beside its other refusals. It
+  crashed. `check-config` names a target repository's `package.json` that does not parse without
+  quoting it.
+- `signoff --freeze` copies a link that stays inside the mockup as the file it leads to. It made a
+  link back to the original mockup, which the frozen copy then changed with.
+- `vendor-library` refuses a copy whose record or links lead outside it: a resync could remove or
+  write a file elsewhere.
+- The mockup engine's `gate-sharded.sh` runs from a folder whose path holds a quote, `%` or `#`. It
+  exited 2 with `the OUT check could not run`.
+- keel's scripts lose no output under macOS's own bash 3.2. A loop reading a process substitution
+  could have a later write interrupted when that command exited, printing `write error: Interrupted
+  system call`: `keel doctor` could drop a finding, and the pre-push scan a file that differed from
+  the commit. No shipped script uses one now, and the pre-push scan stops when it cannot list the
+  commit's files.
+- The supply-chain scan and `tests/no-internal-leaks.sh` fail when they cannot write their temporary
+  files. On a full disk the first found nothing and printed `OK supply chain clean`, and the second
+  could miss a leak the same way.
+- The mockup engine's click step reaches a control that another element covers, such as a kit's
+  field over its own input, when the control shows more than a second after the step starts or the
+  machine is slow. It failed after 30 seconds there, with `intercepts pointer events`; it now clicks
+  once those 30 seconds are up. A button that was covered and is disabled by then fails the step: a
+  covered one that went disabled within the first second passed it, though the click reached
+  nothing.
+- Eval scenarios `mockup-direction-1` and `mockup-direction-2` build one operations back office
+  brief twice with the `mockup` skill, their projects differing only in their direction,
+  `DIRECTION.md` and the config's `project.direction`, and a judge that sees neither brief nor
+  either direction compares the two transactions screens on
+  regions, figures, tables, page header and navigation. The pair passes at 3 or more built
+  differently. Not gate scenarios. Run on 2026-12-27: 2 of 5 before the direction work, 5 of 5 after
+  it, one run of each (`tests/evals/results.md`).
+- `mockup.config.json` takes a `project.direction`: brand, recipe (one of the six catalogue names
+  in `directions.md`), declined recipes, named colours (`primary` required, each `#rrggbb`), type
+  roles, layout type (one of `sidebar`, `top-bar`, `rail` and `split`), one sentence each on
+  regions, figures, tables, page header and navigation, and key screens. It has no tier and is
+  checked only when present. `check-config` and the inventory report any other recipe or layout
+  type, a missing or empty construction point
+  (`project.direction.construction: tables is missing`), and, once `screens` has an entry,
+  `keyScreens` naming no screen or a name that is not a screen.
+- With a `project.direction`, the mockup engine's inventory fails a `--font-*` token holding a
+  family list whose first family is neither generic nor loaded by an `@font-face` in
+  `assets/tokens.css` with its `url()` file in the mockup, or as `data:` (`font-not-loaded`); a
+  `--font-*` token whose value starts with a `var()` or other function, a number, or a keyword of
+  a CSS Fonts Level 4 property or of font smoothing (`bold`, `italic`, `auto`, `antialiased`) is
+  not checked. It also fails a direction colour not in `tokens.css`, compared case-insensitively
+  (`direction-colour`), and a direction `type` family that is no `--font-*` token's first family
+  (`direction-font`). Without a direction these rules do not run. The starter's `--font-sans` is
+  `system-ui, -apple-system, "Segoe UI", sans-serif`, no longer naming `"Inter"` first with no
+  font file for it.
+- The mockup engine's `direction.mjs`, which imports no package. `record` appends the chosen
+  direction to this machine's history, `$XDG_STATE_HOME/keel/mockup-directions.jsonl` (else
+  `~/.local/state/keel/`), as one line of day, recipe, colour family (from `colours.primary`'s
+  hue, or `neutral`), fonts and layout type, so no client or project name enters it: each font
+  that is not a generic family is stored as a short hash of its lowercased name. `check` exits 1
+  with `repeats a direction from <day>: ...` when the config's direction, or a `--direction`
+  candidate file, matches a past line in all four fields, and fails open on a missing or unreadable
+  history, or a line that is not JSON. `check` and `record` refuse a recipe or layout type outside
+  the catalogue, or a primary colour that is not `#rrggbb` (exit 2). `preview` serves the mockup and
+  prints one URL per `previews/` folder.
+- The mockup skill's `references/directions.md`, a catalogue of six construction recipes (ledger,
+  workbench, editorial, inbox, query and portal), each one sentence on how regions, figures,
+  tables, the page header and navigation are built, a `layoutType`, and when it suits and when it
+  does not. A 6 by 6 table shows the points each pair differs in, 3 or more for every pair. No
+  recipe is the default admin construction (a sidebar, bordered white cards for every region, four
+  KPI tiles, a filter card above a table card, pastel pills), and none uses more than two of its
+  parts. It holds the procedure for an open brand's three previews of the client's main screen
+  under `previews/<recipe>/`, each checked, served and, once picked, recorded with `direction.mjs`,
+  and for a fixed brand's one proposal.
+- The mockup intake asks a tier 1 question 11, "Direction", after the modules: three previews for
+  the client to pick from when there is no design system and the brand is open, one proposal when
+  a design system or brand is fixed, by `directions.md`'s procedure with `direction.mjs` run from
+  keel's engine folder. It writes `project.direction`, and no page is built until the pick is
+  recorded. Tier 2 questions are numbered 12 to 16. The brief has a `## Direction` section quoting
+  `project.direction` and agreeing with it, and each revision from the direction review is one
+  change log row naming the screen, the point and what changed, not a `decisions.md` row. Step 2
+  of the skill lays the chosen preview's `assets/tokens.css`, `components/AppLayout.js` and
+  `assets/fonts/` (none from a preview on generic families only) over the starter copy, and every
+  agent it sends to build or fix screens is a general agent described `inherit: ` that gets the
+  Direction section verbatim. The skill lists `Agent` in its `allowed-tools`.
+- Before round 1 of a mockup, a `keel-reviewer` agent that built none of the screens judges the
+  key screens' default-state baseline PNGs, at each viewport, against the brief's Direction
+  section: per screen and per construction point, `matches` or `drifts`, with one sentence on what
+  was built. A fix agent gets each drift with the Direction section, the fix is a change log row,
+  and the screens are reviewed again on a baseline written again; after three rounds with findings
+  left, the builder asks the user. Round 1 goes to the client only with a passing review in the
+  change log, so it waits when no reviewer can be dispatched. The screen list writes
+  `project.direction.keyScreens`: the main screen, the screens the brief names first and every
+  module screen. A module's pages are rebuilt to the direction once copied in, keeping their
+  component names and class prefixes. `agents/keel-reviewer.md` names the direction review among
+  the reviews it takes.
+- The mockup engine's sign-off rounds are hashed under manifest version 3, which leaves the
+  mockup's top-level `previews/` folder out, and the inventory's dash rule reads no file in it, so
+  keeping the chosen preview or deleting the declined ones changes nothing signed off. A round
+  recorded under version 1 or 2 is verified under its own rule. The mockup skill's
+  `references/signoff.md` deletes the declined previews before `signoff.mjs`.
+- The mockup engine's sign-off freezes `project.direction` with the config's design part, so a
+  change to it after sign-off shows as `mockup.config.json project.direction` and needs a new
+  round. A config with no direction is frozen as before. The mockup skill's `references/signoff.md`
+  makes a direction changed after sign-off also a change log row in the brief, whose `## Direction`
+  section is quoted again from it before the next round's build.
+- The mockup engine's `check-config` and inventory report a screen whose `page` is under the
+  mockup's top-level `previews/` as a config problem, since a direction preview is never a screen,
+  and the inventory fails a page that loads a stylesheet or script from `previews/`
+  (`previews-asset`), since sign-off does not freeze it: the chosen preview's files are copied
+  into the mockup.
 
 ## 0.32.0 - 2026-12-15
 

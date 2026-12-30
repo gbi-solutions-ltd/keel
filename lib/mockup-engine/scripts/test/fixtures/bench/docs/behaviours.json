@@ -1,0 +1,4 @@
+[
+  { "id": "invoices-list", "page": "pages/invoices.html", "expect": [{ "text": "Soroti Seeds" }, { "selector": ".data-table tbody tr", "count": 8 }] },
+  { "id": "access-grid", "page": "pages/access.html", "expect": [{ "visible": "[role=grid]" }, { "text": "Who can do what" }] }
+]

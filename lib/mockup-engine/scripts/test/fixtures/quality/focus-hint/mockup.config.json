@@ -1,0 +1,8 @@
+{
+  "name": "quality focus-hint fixture",
+  "viewports": [{ "name": "mobile", "width": 390, "height": 844 }],
+  "screens": [
+    { "name": "trap", "page": "index.html?trap", "route": "/trap" },
+    { "name": "autofocus", "page": "index.html?autofocus", "route": "/autofocus" }
+  ]
+}

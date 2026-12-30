@@ -90,12 +90,18 @@ wave.
 
 - **Run shards one after another, not in parallel, on a loaded machine** (`SEQUENTIAL=1 zsh
   gate-sharded.sh`; `APP=<url>` adds the app diff, `QUALITY_SHARDS=N` the quality check). Under a load average of
-  13 to 18 captures time out; ten shards in sequence finished 1,808 captures with none. Do not run
-  the test suite while a gate or the oracle runs. `gate-sharded.sh` exits 2 on a shard count that is
-  not a non-negative integer, when no phase is enabled, or on an `OUT` the out-folder guard refuses;
-  otherwise it exits with the highest code a merge returned (a 2 is never folded into 1), and prints
-  the failing behaviours rows. `QUALITY_ARGS`' `--warnings` also reaches the quality merge, which
-  writes the report.
+  13 to 18 captures time out; ten shards in sequence finished 1,808 captures with none. Each check
+  also takes `--workers 1`, one case at a time inside its process: `visual-diff.mjs --baseline`,
+  `quality-check.mjs` on a mockup and `check-behaviours.mjs` (`quality-check.mjs --app` runs one at
+  a time already and refuses the flag). In `gate-sharded.sh` that is `BEH_WORKERS=1` (the gate's
+  default), `DIFF_WORKERS=1`, and `QUALITY_ARGS='--workers 1'` when `APP` is unset; the count per
+  behaviours shard goes in `BEH_WORKERS` rather than `BEH_ARGS`, whose merge refuses `--workers`.
+  Do not run the test suite while a gate or the oracle runs. `gate-sharded.sh` exits 2 on a shard
+  count that is not a non-negative integer or a worker count that is not an integer of 1 or more,
+  when no phase is enabled, or on an `OUT` the out-folder guard refuses or when that guard cannot
+  run, deleting nothing; otherwise it exits with the highest code a merge returned (a 2 is never
+  folded into 1), and prints the failing behaviours rows. `QUALITY_ARGS`' `--warnings` also
+  reaches the quality merge, which writes the report.
 - **A test that fails in the full run and passes alone is load**; rerun it alone, then in an idle
   full run, before calling it a failure. One that fails alone is real. Report both.
 - **The app and quality merges state "N of N planned captures measured, not measured: 0"**, with

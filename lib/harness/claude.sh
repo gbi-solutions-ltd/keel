@@ -512,7 +512,7 @@ _claude_doctor_plugins() {
                       printf 'warn|keel itself is not enabled here: %s. Install it with '"'"'/plugin install %s'"'"'. Without it no keel skill loads at all, which is not a degraded mode.\n' "${line#missing:}" "${line#missing:}" ;;
           missing:*)  printf 'warn|recommended plugin not enabled: %s. Install it with '"'"'/plugin install %s'"'"'. The skill that uses it degrades to an inline fallback.\n' "${line#missing:}" "${line#missing:}" ;;
         esac
-    done < <(plugin_report)
+    done <<< "$(plugin_report)"
 }
 
 # Boundaries. Advisory by design: a competing plugin may be a deliberate choice, and nothing here
@@ -532,7 +532,7 @@ _claude_doctor_boundaries() {
             t="${line#dup:}"
             printf 'warn|both keel and %s ship a skill named '"'"'%s'"'"'. Claude Code does not error on this: it picks one and does not record which, so the skill will look inconsistent rather than broken. Disable one plugin for this project.\n' "${t#*|}" "${t%%|*}" ;;
         esac
-    done < <(boundary_report)
+    done <<< "$(boundary_report)"
 }
 
 # Estimated at chars/3.6 rather than counted. The count-tokens endpoint needs an API key, and a

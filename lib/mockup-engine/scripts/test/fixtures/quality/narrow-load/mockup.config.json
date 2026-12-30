@@ -1,0 +1,5 @@
+{
+  "name": "quality narrow-load fixture",
+  "viewports": [{ "name": "mobile", "width": 390, "height": 844 }],
+  "screens": [{ "name": "load", "page": "index.html", "route": "/load" }]
+}
