@@ -429,7 +429,7 @@ every edit to that body, so its word budget is settled once), `skills/ship/refer
 
 **Done when:** `tests/test-plan.sh` passes and `tests/validate-skills.sh` passes.
 
-- [ ] **Step 5.1: Build it test first**
+- [x] **Step 5.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 and 3 to 10: add one `grep -qF` case per behaviour to the
 skills section of `tests/test-plan.sh`, run it, and watch them fail because the text is absent.
@@ -442,7 +442,7 @@ your report.
 Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 5.2: Hand over**
+- [x] **Step 5.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add skills/execute-plan/references/subagent-prompts.md \

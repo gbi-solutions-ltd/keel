@@ -3936,10 +3936,85 @@ done < <(find "$ROOT/skills" "$ROOT/agents" -type f -name '*.md'; ls "$ROOT"/doc
   && ok "no live document says a task gets two review passes" \
   || bad "two review passes" "$two_hits"
 
+# ---- the closing task settles what the per-task reviews left ---------------------------------------
+
+f="$ROOT/skills/execute-plan/references/subagent-prompts.md"
+rl="$(awk '/^## Running the loop$/{f=1; next} /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' ')"
+rl_has() { case "$rl" in *"$1"*) return 0 ;; esac; return 1; }
+cl="$(awk '/^## Closing the follow-up list$/{f=1; next} /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' ')"
+cl_has() { case "$cl" in *"$1"*) return 0 ;; esac; return 1; }
+
+rl_has 'whatever its `**Delivery:**` line' \
+  && rl_has 'appended to the plan'"'"'s follow-up list as `open: <rank>: <finding> (<path>)` and committed with the task' \
+  && rl_has 'a `hand-off` plan gets a `## Delivery` section for this' \
+  && ! rl_has 'they go in the Step 6 report beside the task they came from' \
+  && ok "a finding that does not stop the tick is recorded as open, whatever the Delivery line" \
+  || bad "finding recorded as open" \
+    "Running the loop does not append should fix and consider findings to the follow-up list as open: <rank>: <finding> (<path>)"
+
+[ "$(grep -n '^## ' "$f" | grep -A1 ':## Running the loop$' | sed -n 2p | cut -d: -f2-)" = '## Closing the follow-up list' ] \
+  && cl_has 'Once the last planned task is ticked' \
+  && cl_has '`keel plan status <plan>` shows an open follow-up' \
+  && cl_has 'with two open `should fix` items and one open `consider`, the coordinator adds one task' \
+  && cl_has 'Adding a task to an approved plan' && cl_has 'each quoted with its path' \
+  && cl_has 'in the same plan edit as that task'"'"'s tick' \
+  && cl_has '`next: none` with an item open and no task for it' \
+  && ok "the closing task runs once the last planned task is ticked, if a follow-up is open" \
+  || bad "closing task when" \
+    "no Closing the follow-up list section after Running the loop saying when the one closing task is added"
+
+cl_has 'A `should fix` is always covered' && cl_has '`declined: <reason>`' \
+  && cl_has 'by the coordinator in the same plan edit' && cl_has 'Only the person, naming the item' \
+  && cl_has '`deferred: <reason>, <who> <date>`' \
+  && cl_has '`declined: a preference the standards do not ask for; consider: <finding> (<path>)`' \
+  && ok "the closing section says who covers, declines and defers an item" \
+  || bad "closing task who settles" \
+    "the section does not say a should fix is always covered, a consider covered or declined, and only the person defers"
+
+cl_has 'becomes `fixed: task <id>`' && cl_has 'in the task'"'"'s commit' \
+  && cl_has '`open: should fix: a (x.sh)` covered by task 9 becomes `fixed: task 9; should fix: a (x.sh)`' \
+  && ok "a covered item becomes fixed: task <id> in the closing task's commit" \
+  || bad "closing task fixed" "the section does not say each covered item becomes fixed: task <id> when the task is ticked"
+
+cl_has 'One closing task, never a second.' && cl_has 'recorded as open' \
+  && cl_has '`review-code`'"'"'s fix pass' && cl_has 'reported open in step 6' \
+  && ok "one closing task per run, and its own review's findings get no second" \
+  || bad "closing task rounds" "the section does not say One closing task, never a second, and where its review's findings go"
+
+[ "$(awk '/^## Closing the follow-up list$/{f=1; next} f && NF {print; exit}' "$f")" \
+    = 'With no open item, no task is added and the run goes on as before.' ] \
+  && ok "nothing open, nothing added: the closing section's first line says so" \
+  || bad "closing task nothing open" "the section's first line does not say that with no open item no task is added"
+
+cl_has 'A plan with no `**Follow-ups:** settle` line runs as before' \
+  && cl_has '`execute-plan` does not add the line to an approved plan itself' \
+  && ok "a plan with no Follow-ups line runs as before, and execute-plan does not add the line" \
+  || bad "closing task no line" "the section does not say a plan with no **Follow-ups:** settle line runs as before"
+
+cl_end="$(awk '/^## Closing the follow-up list$/{f=1; next} /^## /{f=0}
+               f && !NF { if (p != "") last = p; p = ""; next } f { p = p " " $0 }
+               END { if (p != "") last = p; print last }' "$f" | tr -s ' ')"
+case "$cl_end" in
+    *'"2 follow-ups are open: one needs your decision to defer, one came from the closing task'"'"'s review"'*) true ;;
+    *) false ;;
+esac \
+  && case "$cl_end" in *"report's first line"*'names no `ship`'*) true ;; *) false ;; esac \
+  && ok "the closing section ends with what step 6's report says while an item is open" \
+  || bad "closing task report" \
+    "the section does not end with the report's first line while an item is open, naming no ship; got: $cl_end"
+
 f="$ROOT/skills/execute-plan/references/delivery.md"
 grep -qF 'Adding a task to an approved plan' "$f" \
   && ok "delivery points tasks added from review findings to the added-task section" \
   || bad "delivery added task" "The run does not name Adding a task to an approved plan"
+
+# The record's example block holds a `## Delivery` line, so a heading ends the section only outside a fence.
+rec="$(awk '/^```/{c=!c} /^## The record$/{f=1; next} !c && /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' ')"
+case "$rec" in *'appended to the follow-up list in this section as `open: <rank>: <finding> (<path>)`'*) true ;; *) false ;; esac \
+  && grep -qxF '  - open: should fix: <finding> (<path>)' "$f" \
+  && ! grep -qxF '  - should fix: <finding> (<path>)' "$f" \
+  && ok "delivery's record writes a follow-up as open: <rank>: <finding> (<path>)" \
+  || bad "delivery record form" "The record or its example block does not write - open: should fix: <finding> (<path>)"
 
 f="$ROOT/skills/write-plan/references/plan-template.md"
 grep -qF 'header line, `**Suite start:** pass at <commit>`' "$f" \

@@ -113,12 +113,19 @@ a rule that counted positions would break the first time one landed elsewhere. F
 
 - review-code: nothing blocking, no standards violation open (2026-10-16, base 57c1bc4)
 - follow-up:
-  - should fix: <finding> (<path>)
-  - consider: <finding> (<path>)
+  - open: should fix: <finding> (<path>)
+  - fixed: task 6; should fix: <finding> (<path>)
+  - declined: <reason>; consider: <finding> (<path>)
+  - deferred: <reason>, <who> <date>; should fix: <finding> (<path>)
 ```
 
 When each task is ticked, its should fix and consider findings are appended to the follow-up list
-in this section, and committed with that task. A task with none appends nothing. An empty list is
+in this section as `open: <rank>: <finding> (<path>)`, and committed with that task. An item is
+`<state>: <detail>; <rank>: <finding> (<path>)`, and `open` has no detail and no `;`.
+"Closing the follow-up list" in [subagent-prompts.md](subagent-prompts.md) says who sets each other
+state. The states apply in a plan whose header has `**Follow-ups:** settle`, which gets this section
+and this list whatever its `**Delivery:**` line; a plan without the line writes an item with no
+state. A task with none appends nothing. An empty list is
 written as `- follow-up: none` by the `review-code` stage, and only if the list is still empty
 then, so that an empty list and an unwritten one differ.
 

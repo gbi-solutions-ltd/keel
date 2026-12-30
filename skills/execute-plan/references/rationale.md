@@ -63,6 +63,16 @@ ledger should fix in 2 of 3 runs, under `quality: nothing blocks`, where a stand
 called it blocking 3 of 3, measured on 2026-12-13. Both of those runs had answered `Spec: COMPLIES`
 first, and the prompt had no rule ranking a correctness bug above a met spec.
 
+## One closing task, not a fix per task
+
+A `should fix` or a `consider` does not stop a task's tick because stopping there pays for the task
+twice, once for each review that finds one. One closing task after the last planned task pays for
+all of them once, and the person no longer writes a second plan to close the list. It is one task
+and never a second because a review of a fix can always find something, so a rule that fixes until
+the reviews are quiet has no last round. The coordinator declines only a `consider` and defers
+nothing, because a run that could set aside its own `should fix` would end with the list settled and
+the work not done (`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+
 ## Step 5: Stop when blocked
 
 Adjusting the plan to make a failing step pass is fixing the thermometer.

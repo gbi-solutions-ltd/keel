@@ -417,9 +417,52 @@ loop must not make silently.
 for the same reason: the tick is the gate, and a finding acted on only after the commit is a
 comment on history. Do not tick, do not commit. Send it to the fix pass or discard it, by the rules
 above, with the finding attached. `should fix` and `consider` findings do not
-stop the tick; they go in the Step 6 report beside the task they came from. The one way past a
+stop the tick. In a plan whose header has `**Follow-ups:** settle`, whatever its `**Delivery:**`
+line, each is appended to the plan's follow-up list as `open: <rank>: <finding> (<path>)` and
+committed with the task; a `hand-off` plan gets a `## Delivery` section for this.
+[delivery.md](delivery.md) has the list's form under "The record", and "Closing the follow-up list"
+below says what settles it. The one way past a
 `blocking` finding without a fix is the user accepting it by name, and that acceptance is written
 into the plan file beside the task before its box is ticked.
+
+## Closing the follow-up list
+
+With no open item, no task is added and the run goes on as before.
+
+**When.** Once the last planned task is ticked, if `keel plan status <plan>` shows an open follow-up
+on its `follow-ups:` line, the coordinator adds one closing task and runs it through the loop as any
+task. For example, with two open `should fix` items and one open `consider`, the coordinator adds
+one task, as "Adding a task to an approved plan" in
+[plan-template.md](../../write-plan/references/plan-template.md) says. Its behaviours are the items
+it covers, each quoted with its path, and its `Files` are those paths. Where the last planned task's
+own review leaves an item open, the closing task is written in the same plan edit as that task's
+tick and committed with it, so the plan never reads `next: none` with an item open and no task for
+it.
+
+**Who settles what.** A `should fix` is always covered, and so is an item with no rank. A `consider`
+is covered, or set to `declined: <reason>` by the coordinator in the same plan edit: an open
+`consider` the coordinator judges a preference becomes
+`declined: a preference the standards do not ask for; consider: <finding> (<path>)`. Only the
+person, naming the item, makes a `should fix` `deferred: <reason>, <who> <date>`. The run defers
+nothing itself.
+
+**How items close.** When the closing task is ticked, each item it covered becomes
+`fixed: task <id>`, in the task's commit: `open: should fix: a (x.sh)` covered by task 9 becomes
+`fixed: task 9; should fix: a (x.sh)`.
+
+**One closing task, never a second.** Findings from the closing task's own review are recorded as
+open, as any task's are, and get no closing task. In a delivery run they go to `review-code`'s fix
+pass, and otherwise they are reported open in step 6.
+
+A plan with no `**Follow-ups:** settle` line runs as before: its `should fix` and `consider`
+findings are listed in step 6's report beside the task they came from, a `pull-request` plan's list
+holds them with no state, and no closing task is added. `execute-plan` does not add the line to an
+approved plan itself.
+
+**What step 6 says while an item is open.** The report's first line says how many items are open and
+what closes each, for example
+"2 follow-ups are open: one needs your decision to defer, one came from the closing task's review",
+and the report names no `ship`.
 
 ## Suite checkpoints
 
