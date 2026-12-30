@@ -245,7 +245,10 @@ listed: `skills/ship/references/step-detail.md` (task 8).
 
 **Interfaces:**
 - Consumes: the list's form from Global constraints, and `followup(line)` with `fstate`,
-  `fdetail`, `frank` and `ftext`, from task 2, called in `plan_report_copy`'s awk
+  `fdetail`, `frank` and `ftext`, from task 2, called in `plan_report_copy`'s awk. As task 2 built it,
+  `followup` returns 1 for an item whether or not the header line exists, and sets `fsettle` (the
+  header line was seen) and `fseen` (a `- follow-up:` line was seen in the section): a caller reads
+  the states only when both are set, as `plan_status` does
 - Produces: in the text report, a last block: the line `follow-ups:` then each item as written in
   the plan, indented two spaces
 - Produces: in `--json`, a top-level key `follow_ups`: an array of objects with string keys
