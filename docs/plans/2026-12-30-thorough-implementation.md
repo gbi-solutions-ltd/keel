@@ -111,12 +111,12 @@ why: task 11 depends on task 10
 
 **Done when:** `tests/validate-citations.sh` passes.
 
-- [ ] **Step 1.1: There is no test for this**
+- [x] **Step 1.1: There is no test for this**
 
 Write the file as behaviours 1 to 6 say. This task carries no failing test: it is a record, and no
 command reads an ADR's content. Run: `tests/validate-citations.sh`. Expected: PASS.
 
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md

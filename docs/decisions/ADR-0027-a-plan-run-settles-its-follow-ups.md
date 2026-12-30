@@ -7,7 +7,7 @@
 | Deciders | Bernard, on the requirements of 2026-12-30 |
 | Requirements | FR-01 to FR-13 of [the PRD](../prd/settle-follow-ups-before-ship.md) |
 | Supersedes | none |
-| Amended by | none |
+| Amended by | [ADR-0028](ADR-0028-a-plan-run-proves-its-work-as-it-goes.md), for the number of fix passes and re-reviews in a delivery run |
 
 ## Context
 
