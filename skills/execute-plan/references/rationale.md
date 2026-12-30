@@ -63,6 +63,23 @@ ledger should fix in 2 of 3 runs, under `quality: nothing blocks`, where a stand
 called it blocking 3 of 3, measured on 2026-12-13. Both of those runs had answered `Spec: COMPLIES`
 first, and the prompt had no rule ranking a correctness bug above a met spec.
 
+## The reviewer proves a test can fail
+
+Each review prompt carries a revert check because a test that cannot fail pins nothing, and only a
+run of it against broken code shows which kind it is. An author's report that a test was watched
+failing is not evidence: the reviewer reads a quoted red, and a red quoted from before the
+implementation says nothing of whether the test would notice the implementation going wrong later.
+In one run an end review reverted five lines the new tests were meant to cover, and two of the five
+reverts left the tests green, in tasks whose spec reviews had each passed
+(`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`).
+
+The revert is made in a throwaway worktree because the reviewer may not change the tree it judges.
+It is capped at 3 a task because each revert runs the test command once, which is slow where one
+test file is slow. A task that changes only documents, or text pinned only by a `grep` case, gets
+none because such a case restates the sentence it pins, so reverting the sentence shows only that
+`grep` works. The count goes in the tick note because the plan is the only record of what a review
+proved.
+
 ## One closing task, not a fix per task
 
 A `should fix` or a `consider` does not stop a task's tick because stopping there pays for the task

@@ -4453,6 +4453,76 @@ grep -qF 'ends with the `follow-ups:` block' "$f" \
   && ok "ship's pull request body shows every follow-up with its state, once" \
   || bad "ship pull request follow-ups" "Committing and the PR does not say the report's follow-ups block is the list, written once, reasons kept"
 
+# ---- the per-task review proves a test can fail (ADR-0028) -----------------------------------------
+
+f="$ROOT/skills/execute-plan/references/subagent-prompts.md"
+# The fenced prompt of one section, flattened to one line: the notes around it do not count.
+prompt_of() {
+    awk -v h="$1" '$0 == h { s = 1; next } /^## / { s = 0 } s && /^```$/ { p = !p; next } s && p' "$f" \
+        | tr '\n' ' ' | tr -s ' '
+}
+pr_has() { case "$pr" in *"$1"*) return 0 ;; esac; return 1; }
+for rv in 'spec prompt|## 2. Spec compliance review' 'full-loop prompt|## 3. Full-loop review'; do
+    rv_name="${rv%%|*}"
+    pr="$(prompt_of "${rv#*|}")"
+
+    pr_has ' Revert check Prove that a test of this task can fail.' \
+      && pr_has 'a task that changed code a new or changed test covers' \
+      && pr_has '`git worktree add --detach <path> HEAD`' \
+      && pr_has '`git diff --cached | git -C <path> apply`' \
+      && pr_has 'For a batched task, whose change is committed' \
+      && pr_has '`git worktree add --detach <path> <task-head>`' \
+      && pr_has 'revert one line the test covers, run the command under `=== TEST COMMAND ===`, note the cases that failed, and restore the line' \
+      && pr_has 'In that worktree, and never in the tree you are judging' \
+      && pr_has 'Remove the worktree with `git worktree remove --force` before you report' \
+      && ok "revert check, $rv_name: a throwaway worktree, one line reverted, the one test run, the line restored" \
+      || bad "revert check, $rv_name" \
+        "no Revert check block that makes a throwaway worktree, applies the staged change, reverts a line, runs the test and removes the worktree"
+
+    pr_has 'Make at most 3 reverts a task, one per behaviour, the behaviours the task lists first.' \
+      && ok "revert check, $rv_name: at most 3 reverts a task, one per behaviour, the first listed" \
+      || bad "revert check cap, $rv_name" "the prompt does not cap the check at 3 reverts a task, one per behaviour"
+
+    pr_has 'A revert after which no case fails makes the spec verdict DEVIATES' \
+      && pr_has 'the fix scope names the line and the case that would have failed' \
+      && ok "revert check, $rv_name: a revert no case fails after is DEVIATES, the fix scope naming line and case" \
+      || bad "revert check survivor, $rv_name" "the prompt does not make a surviving revert a spec DEVIATES with a fix scope"
+
+    pr_has 'A task that changes only documents, or text pinned only by a `grep` case, gets no revert' \
+      && pr_has 'the verdict carries the line `Revert check: none, <reason>`' \
+      && ok "revert check, $rv_name: documents or grep-pinned text get none, and the verdict says so" \
+      || bad "revert check none, $rv_name" "the prompt does not exempt a documents-only task with a Revert check: none line"
+
+    pr_has 'the verdict carries one row per revert: | file:line | reverted to | command | cases that failed |' \
+      && ok "revert check, $rv_name: the verdict reports a table of the reverts" \
+      || bad "revert check table, $rv_name" "the prompt does not ask for | file:line | reverted to | command | cases that failed |"
+
+    pr_has 'But do not run `verify.test` or the lint command, the revert check below apart' \
+      && pr_has 'words, the revert check'"'"'s table or line apart' \
+      && pr_has '=== TEST COMMAND === <paste the command the revert check runs>' \
+      && ok "revert check, $rv_name: question 4 excepts it, the word cap leaves the table out, a block carries the command" \
+      || bad "revert check room, $rv_name" \
+        "question 4 does not except the revert check, the word cap counts the table, or no filled === TEST COMMAND === block"
+done
+
+rl="$(awk '/^## Running the loop$/{f=1; next} /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' ')"
+rl_has 'under `=== TEST COMMAND ===`' \
+  && rl_has '`verify.test_one` with its placeholder filled where the task names one test file, else `verify.test`' \
+  && rl_has '`reverts: <killed> of <tried>`' && rl_has '`reverts: none, <reason>`' \
+  && rl_has '`reverts: 2 of 2`' && rl_has '`reverts: none, documents only`' \
+  && rl_has 'beside `rounds:`, `routing:` and `loop:`' \
+  && ok "the coordinator hands the review the test command and records reverts: in the tick note" \
+  || bad "revert check coordinator" \
+    "Running the loop does not name verify.test_one, else verify.test, for the review, or the reverts: field of the tick note"
+
+rt="$(awk '/^## The reviewer proves a test can fail$/{f=1; next} /^## /{f=0} f' \
+        "$ROOT/skills/execute-plan/references/rationale.md" | tr '\n' ' ' | tr -s ' ')"
+case "$rt" in *'ADR-0028'*) true ;; *) false ;; esac \
+  && case "$rt" in *"An author's report that a test was watched failing is not evidence"*) true ;; *) false ;; esac \
+  && ok "the rationale says why the reviewer proves a test can fail, citing ADR-0028" \
+  || bad "revert check rationale" \
+    "rationale.md has no section The reviewer proves a test can fail citing ADR-0028 and saying an author's report is not evidence"
+
 rm -rf "$d"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

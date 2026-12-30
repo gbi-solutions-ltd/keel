@@ -286,6 +286,11 @@ Stops and asks rather than guessing when it hits a blocker, a failing verificati
 explain, or an instruction it does not understand. Never starts on the default branch without
 consent. A plan approved for a pull request runs on through `review-code` and `ship`.
 
+Each task's review proves that a test can fail. In a throwaway worktree the reviewer reverts a line
+the task's new test covers, at most 3 a task, and runs the one-test command: a revert that leaves
+every case passing is a spec deviation. The tick note records the count as `reverts:`
+(`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`).
+
 A run closes its follow-up list, in a plan whose header has `**Follow-ups:** settle`. Each
 `should fix` and `consider` finding from a task's review enters the list in the plan's `## Delivery`
 section as `open`. After the last task, one closing task fixes what the per-task reviews left: every

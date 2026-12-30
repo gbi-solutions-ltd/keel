@@ -161,7 +161,7 @@ touch, say so and leave it unstaged.
 
 **Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
 
-- [ ] **Step 2.1: Build it test first**
+- [x] **Step 2.1: Build it test first**
 
 Follow `keel:tdd`: write the cases for behaviours 1 to 6, 8 and 9, one case per behaviour and per prompt where it names both in `tests/test-plan.sh`, run it, and watch them
 fail because the prompts say nothing of a revert. Then make the change. Run: `tests/test-plan.sh`
@@ -169,7 +169,7 @@ Expected before the change: FAIL on the new cases. Expected after: PASS. Quote t
 in your report. Then run the checks Global constraints names.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; reverts: 3 of 3
 
 ```bash
 git add skills/execute-plan/references/subagent-prompts.md skills/execute-plan/references/rationale.md tests/test-plan.sh
@@ -673,4 +673,6 @@ of every existing line citation (out of scope in the PRD).
 
 ## Delivery
 
-- follow-up: none
+- follow-up:
+  - open: consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
+  - open: consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
