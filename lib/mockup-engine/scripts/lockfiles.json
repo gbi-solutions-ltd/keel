@@ -14,13 +14,13 @@
       ]
     },
     "../templates/app-scaffold/react-vite": {
-      "packages": 343
+      "packages": 350
     },
     "../templates/app-scaffold/vue": {
-      "packages": 461
+      "packages": 468
     },
     "../templates/app-scaffold/nextjs": {
-      "packages": 374
+      "packages": 380
     }
   }
 }
