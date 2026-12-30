@@ -20,6 +20,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   comments and docstrings out of the inlined script and passes it to `exec` as one string, and the
   script is shorter. The rows it draws are the same. `tests/test-subagent-statusline.sh` checks both
   limits. An install on claude.ai with this change has not been tried yet.
+- The Next.js app scaffold's `src/app/api/[...path]` folder ships as `__path__`, because claude.ai's
+  zip upload refuses brackets in a file name. Its README renames it in the copied app.
+  `tests/test-claude-ai-install.sh` checks every file name.
 - `execute-plan`'s description no longer holds an unquoted `: `, which was not valid YAML.
   `tests/test-claude-ai-install.sh` checks every skill and agent for that, checks that there is no
   top-level `bin/`, and tests the hook.

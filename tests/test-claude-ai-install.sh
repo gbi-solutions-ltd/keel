@@ -44,6 +44,13 @@ got="$(cd "$ROOT" && unquoted skills/*/SKILL.md agents/*.md | tr '\n' ' ')"
 [ -z "$got" ] && ok "every skill's and agent's frontmatter is valid YAML in this respect" \
   || bad "every skill's and agent's frontmatter is valid YAML in this respect" "reword the value at: $got"
 
+# claude.ai's zip upload refuses a file or folder name holding anything else: "Rename it with only
+# the letters A-Z, numbers, spaces, and . , - _ ( )". Next.js needs a folder named [...path], so the
+# app scaffold ships it as __path__ and its README renames it in the copied app.
+got="$(cd "$ROOT" && git -c core.quotePath=false ls-files | LC_ALL=C grep '[^A-Za-z0-9 .,_()/-]' | tr '\n' ' ')"
+[ -z "$got" ] && ok "every file and folder name is one claude.ai's upload accepts" \
+  || bad "every file and folder name is one claude.ai's upload accepts" "rename: $got"
+
 # ---- hooks/cli-path ------------------------------------------------------------------------------
 
 # A plugin root with a space in it, holding a stub `keel`.

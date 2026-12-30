@@ -71,7 +71,8 @@ expected difference. Step 6 imports the contract.
 Copy `templates/app-scaffold/<stack>/`, `shared/staging-flows.json` and `scripts/check-frontend.mjs`
 as [its README](../../../lib/mockup-engine/templates/app-scaffold/README.md) says: it lists every file, which are held
 unchanged and which are skeletons, and what to fill in in each (`package.json`'s name and import
-paths, the budget, the flows, the ports). Into an existing repo, copy only what it lacks and merge
+paths, the budget, the flows, the ports). On Next.js, rename `src/app/api/__path__` in the app to
+`[...path]`, as that README shows. Into an existing repo, copy only what it lacks and merge
 the rest (that README's "Existing repo", and [existing-repo.md](existing-repo.md)). Then see
 `typecheck`, `lint`, `test` and `audit` each fail on a planted defect before the first page.
 
