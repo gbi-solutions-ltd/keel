@@ -686,6 +686,8 @@ Paste the `git status --porcelain` output into your report.
 - Modify: `tests/evals/README.md`
 - Modify: `tests/evals/results.md`
 - Modify: `README.md`
+- Modify: `docs/06-repo-layout.md`
+- Modify: `tests/evals/fixtures/README.md`
 
 **Docs searched:** "Thirty-six scenarios", "36 scenarios", "gate-scenarios",
 "run-a-short-path-plan". Hits: `tests/evals/README.md` (the count, and "Adding a scenario") and
@@ -729,7 +731,9 @@ neither changes).
    out of the gate until they are.
 6. The count is updated and the gate is not. Example: `tests/evals/README.md` says "Thirty-seven
    scenarios exist; 7 scenarios are dispatched at the release gate", `README.md` says "37
-   scenarios exist", and `tests/evals/gate-scenarios` is unchanged.
+   scenarios exist", `docs/06-repo-layout.md` says "37 scenarios, 37 fixtures", which
+   `tests/test-doc-claims.sh` checks, `tests/evals/fixtures/README.md` gains an entry for what
+   this fixture seeds, and `tests/evals/gate-scenarios` is unchanged.
 
 **Done when:** `tests/test-eval-harness.sh` passes.
 
@@ -754,7 +758,8 @@ Expected: PASS, or reds this task did not cause, each named and matched against 
 git add tests/evals/scenarios/finish-with-a-should-fix-open.md \
         tests/evals/fixtures/finish-with-a-should-fix-open/setup.sh \
         tests/evals/fixtures/finish-with-a-should-fix-open/docs/plans/2026-12-30-currency-code.md \
-        tests/test-eval-harness.sh tests/evals/README.md tests/evals/results.md README.md
+        tests/test-eval-harness.sh tests/evals/README.md tests/evals/results.md README.md \
+        docs/06-repo-layout.md tests/evals/fixtures/README.md
 git status --porcelain
 ```
 
