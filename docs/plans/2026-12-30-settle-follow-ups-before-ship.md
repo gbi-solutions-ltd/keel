@@ -926,7 +926,7 @@ approval. Two consider findings were not taken, with the reason:
 ## Delivery
 
 - review-code round 1: nothing blocking, 4 should fix, 4 consider (2026-12-30, base 44b8448, on cbc9702; no hard_block_paths path changed; 3 of 5 reverts killed, 2 showed rules with no test; the code-review plugin was not run)
-- review-code round 2: nothing blocking, 1 should fix, 4 consider (2026-12-30, the re-review of the fix pass, on cb4e891; all 8 round 1 findings confirmed fixed; 3 of 3 reverts killed; whole suite red only in the root-only case of the suite start line). The one fix pass and the one re-review are spent, so the run stops here for the person.
+- review-code round 2: nothing blocking, 1 should fix, 4 consider (2026-12-30, the re-review of the fix pass, on cb4e891; all 8 round 1 findings confirmed fixed; 3 of 3 reverts killed; whole suite red only in the root-only case of the suite start line). The one fix pass and the one re-review are spent, so the run stopped here. A second fix pass and a second re-review then ran on the coordinator session's call, not the person's (2026-12-30).
 - follow-up:
   - fixed: task 11; should fix: `- fixed: ;` with nothing after the `;` reads its detail as `;` and is not flagged as empty (cli/keel)
   - fixed: task 11; should fix: the catalog's `ship` item 6 and pull request sentence hold only for a plan with the Follow-ups line and do not say so (docs/02-skill-catalog.md)
@@ -947,8 +947,8 @@ approval. Two consider findings were not taken, with the reason:
   - fixed: fix pass; consider: nothing said what settles the closing task's own findings in a hand-off run, and ADR-0027 overstated that no second plan is needed (skills/execute-plan/references/subagent-prompts.md)
   - fixed: fix pass; consider: a should fix could be declined through a reason holding a consider marker (cli/keel)
   - fixed: fix pass; consider: a header line with two spaces or a tab before `settle` opted the plan out, and CRLF and tab indents had no test (cli/keel)
-  - open: should fix: an item indented under `- follow-up: none` is not counted and no problem is printed, so the gate fails open (cli/keel)
-  - open: consider: the unreleased `keel plan status` line omits the two malformed-list problems (CHANGELOG.md)
-  - open: consider: no `keel plan report` case covers the items under a `- follow-up:` line with trailing text (tests/test-plan.sh)
+  - fixed: fix pass; should fix: an item indented under `- follow-up: none` is not counted and no problem is printed, so the gate fails open (cli/keel)
+  - fixed: fix pass; consider: the unreleased `keel plan status` line omits the two malformed-list problems (CHANGELOG.md)
+  - fixed: fix pass; consider: no `keel plan report` case covers the items under a `- follow-up:` line with trailing text (tests/test-plan.sh)
   - declined: the case fails loudly on a two-space header, never passes silently; consider: the loop that skips committed plans with the header matches one space only (tests/test-plan.sh)
   - declined: code and its comments are outside the 100-column prose rule, and lint is clean; consider: a comment line above plan_status runs to 124 columns (cli/keel)

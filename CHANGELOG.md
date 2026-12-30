@@ -15,8 +15,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   carry the line, and nobody is asked for it. A plan without it is read as before.
 - `keel plan status` prints `follow-ups:` and exits 1 at `next: none` while one is open, in a plan
   with `**Follow-ups:** settle`. It also exits 1 on a `declined` or `deferred` item with no reason,
-  a `fixed` one naming nothing, and a declined item that is not a `consider`. The `next:` line is
-  unchanged.
+  a `fixed` one naming nothing, and a declined item that is not a `consider`, and on a list it
+  cannot read whole: text after `- follow-up:` that is not `none`, a list nested under another
+  item, and an item under `- follow-up: none`. The `next:` line is unchanged.
 - `keel plan report` ends with a `follow-ups:` block giving each item with its state, and with
   `--json` a last key `follow_ups`, for such a plan.
 - `execute-plan` adds one closing task after the last planned task while an item is open. It covers

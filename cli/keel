@@ -3519,7 +3519,9 @@ function step(line,   rest, i, j, t) {
 # line indented further than the first item continues the item above it. `- follow-up: none` opens
 # no list; `- follow-up:` followed by any other text opens one, so its items are still read, and
 # adds to fproblem[1..nfproblem] that line NR has text after it. A `- follow-up:` line that is
-# indented in the section opens no list and adds to fproblem that it is nested. fboth is 1 for an
+# indented in the section opens no list and adds to fproblem that it is nested. An item under
+# `- follow-up: none` is no item: followup returns 0 for it and adds to fproblem that line NR is an
+# item under it; a line indented further than the first such item continues it. fboth is 1 for an
 # item with a state other than open whose text holds `; should fix: ` anywhere, whatever its rank.
 # It also sets fsettle at the header line, `**Follow-ups:**`, one or more spaces or tabs, then
 # `settle`, and fseen at a `- follow-up:` line that starts its line in the section. A caller reads
@@ -3538,7 +3540,7 @@ function followup(line,   t, ind, i, j) {
         if (t ~ /^- follow-up:/) {
             fseen = 1; fiind = 0
             t = substr(t, 13); sub(/^[ \t]+/, "", t)
-            flist = (t != "none")
+            flist = (t == "none") ? 2 : 1
             if (t != "" && t != "none")
                 fproblem[++nfproblem] = "line " NR " has text after \"- follow-up:\" that is not \"none\""
         }
@@ -3551,6 +3553,7 @@ function followup(line,   t, ind, i, j) {
     if (!flist || t !~ /^- /) return 0
     if (!fiind) fiind = ind
     if (ind > fiind) return 0
+    if (flist == 2) { fproblem[++nfproblem] = "line " NR " is an item under \"- follow-up: none\""; return 0 }
     t = substr(t, 3); sub(/^[ \t]+/, "", t)
     fstate = "open"; fdetail = ""; frank = ""; fboth = 0
     if (match(t, /^(open|fixed|declined|deferred):/)) {
@@ -3644,8 +3647,9 @@ plan_unaddressable() {
 # or whose text holds `; should fix: `, since a should fix, or an item with no rank, is fixed or
 # deferred by the person, never declined, and a reason must not carry one past that. Also at any
 # time, with the header line: a `- follow-up:` line of the section with text after it that is not
-# `none`, whose items are still counted, and one indented under another item, which is not read,
-# since either would otherwise hide an open item. An open item is no problem while a step is open,
+# `none`, whose items are still counted, one indented under another item, which is not read, and
+# each item under `- follow-up: none`, which is not counted, since any of them would otherwise hide
+# an open item. An open item is no problem while a step is open,
 # because a run adds its findings as it goes. A plan without the header line prints none of this.
 plan_status() {
     [ -f "$1" ] || die "no such plan: $1"

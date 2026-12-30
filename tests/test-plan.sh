@@ -727,6 +727,48 @@ want="$(printf '%s\n' "$T1" 'next: none' \
   && ok "status reports a follow-up list nested under another item" \
   || bad "status nested follow-up list" "rc=$rc, got: $out"
 
+# An item under `- follow-up: none` is a problem at any time, once for each, and is not counted, so
+# a list that says it is empty cannot hide an open item. A line indented further than the first
+# such item continues it.
+p="$d/fu-none-item-done.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up: none' \
+  '  - open: should fix: a (x.sh)' '    - a note on it' '  - fixed: task 1; should fix: b (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 0 fixed, 0 declined, 0 deferred' \
+  'problem: line 12 is an item under "- follow-up: none"' \
+  'problem: line 14 is an item under "- follow-up: none"')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status reports each item under - follow-up: none, and does not count it" \
+  || bad "status item under follow-up: none" "rc=$rc, got: $out"
+
+p="$d/fu-none-item-open.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' \
+  '- follow-up: none' '  - open: should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 0 fixed, 0 declined, 0 deferred' \
+  'problem: line 13 is an item under "- follow-up: none"')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status reports an item under - follow-up: none with a step still open" \
+  || bad "status item under follow-up: none, plan unfinished" "rc=$rc, got: $out"
+
+p="$d/fu-none-alone.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up: none' \
+  '- review-code round 1: nothing blocking' '  - open: should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 0 fixed, 0 declined, 0 deferred')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status reports no problem for - follow-up: none with nothing under it" \
+  || bad "status follow-up: none alone" "rc=$rc, got: $out"
+
+p="$d/fu-none-item-noheader.md"
+mkplan "$p" '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up: none' \
+  '  - open: should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status prints nothing for an item under - follow-up: none in a plan without the header line" \
+  || bad "status item under follow-up: none, no header line" "rc=$rc, got: $out"
+
 # A line indented further than the first item continues the item above it, a `- ` line included.
 p="$d/fu-continued.md"
 mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
@@ -1926,6 +1968,9 @@ mkplan "$rfu/semi.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- fo
 mkplan "$rfu/rank.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
   '  - fixed: task 2; consider: a; should fix: b (x.sh)' \
   '  - fixed: task 3; should fix: c; consider: d (x.sh)'
+# A `- follow-up:` line with text after it that is not `none`: its items are still listed.
+mkplan "$rfu/trailing.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' \
+  '- follow-up: two items' '  - open: should fix: a (x.sh)' '  - fixed: task 2; consider: b (x.sh)'
 mkplan "$rfu/nolist.md" "$FU" '' '- [x] **Step 1.1: a**'
 mkplan "$rfu/noheader.md" '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
   '  - fixed: task 2; should fix: a (x.sh)'
@@ -1963,6 +2008,12 @@ js="$("$KEEL" plan report "$rfu/rank.md" --json 2>&1)"; rc=$?
   && [ "$(jget "$js" 'd["follow_ups"][1]')" = "{'state': 'fixed', 'detail': 'task 3', 'rank': 'should fix', 'finding': 'c; consider: d (x.sh)'}" ] \
   && ok "report --json ranks an item by the first rank marker, the other rank's in its finding unread" \
   || bad "report json follow-up rank, first marker" "rc=$rc, got: $js"
+
+out="$("$KEEL" plan report "$rfu/trailing.md" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | tail -3)" = "$(printf '%s\n' 'follow-ups:' \
+  '  open: should fix: a (x.sh)' '  fixed: task 2; consider: b (x.sh)')" ] \
+  && ok "report lists the items under a - follow-up: line with text after it that is not none" \
+  || bad "report follow-ups under a line with trailing text" "rc=$rc, got: $out"
 
 # The committed copy is read: an item added to the working tree is not shown.
 printf '%s\n' '  - open: should fix: not committed (z.sh)' >> "$pf"

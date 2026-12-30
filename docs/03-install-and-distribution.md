@@ -475,13 +475,15 @@ where the detail is empty or only spaces and tabs;
 `problem: line <N> is fixed with nothing naming what fixed it`; and
 `problem: line <N> declines an item that is not a consider, which only the person can defer`, for a
 declined `should fix`, a declined item with no rank, or a declined item whose text holds
-`; should fix: ` anywhere after the state. Two more are reported at any time in a plan with the
-header line, since either would hide an open item:
+`; should fix: ` anywhere after the state. Three more are reported at any time in a plan with the
+header line, since any of them would hide an open item:
 `problem: line <N> has text after "- follow-up:" that is not "none"`, for a `- follow-up:` line of
-the section followed by any other text, whose items are still read and counted; and
+the section followed by any other text, whose items are still read and counted;
 `problem: line <N> is a follow-up list nested under another item, which is not read`, for a
-`- follow-up:` line indented in the section. A plan without the header line prints no follow-ups
-line and none of these problems.
+`- follow-up:` line indented in the section; and
+`problem: line <N> is an item under "- follow-up: none"`, once for each `- ` line indented in the
+list's position under `- follow-up: none`, which is not counted and not listed by `plan report`. A
+plan without the header line prints no follow-ups line and none of these problems.
 A plan with no step ids, such as one written before steps carried them, is unaddressable: `status`
 and `tick` say so, change nothing, and exit 3, and the plan is read and ticked by hand.
 
