@@ -4237,9 +4237,29 @@ f="$ROOT/skills/ship/SKILL.md"
 grep -qF '7. **`keel plan status <plan>` prints `next: none` and exits 0**, and the report names each' "$f" \
   && grep -qF 'deferred or not-applicable step with its reason. Exit 1 fails the gate.' "$f" \
   && grep -qF 'Where `keel` is not installed or not on PATH, or reports the plan unaddressable, read the' "$f" \
-  && grep -qF 'plan by hand instead: every checkbox is ticked, or the remainder is explicitly deferred and' "$f" \
+  && grep -qF 'plan by hand instead: every checkbox is ticked and no follow-up is open, or the remainder is' "$f" \
+  && grep -qF 'explicitly deferred and said out loud.' "$f" \
   && ok "ship gates on keel plan status, names deferrals, and falls back by hand" \
   || bad "ship" "gate item 7 does not read keel plan status with its by-hand fallback"
+
+grep -qF 'every checkbox is ticked and no follow-up is open' "$f" \
+  && ! grep -qF 'Title and body only.' "$f" \
+  && grep -qF 'the PR body: it ends with its content.' "$f" \
+  && ok "ship's check 7 by hand also reads the follow-up list, paid for under Committing and the PR" \
+  || bad "ship check 7 by hand" "the fallback does not read the follow-up list, or Title and body only. is still in the body"
+
+f="$ROOT/skills/ship/references/step-detail.md"
+grep -qF '## Check 7' "$f" \
+  && grep -qF '`keel plan status <plan>` exits 1 while a follow-up is open' "$f" \
+  && grep -qF 'follow-ups: 0 open, 3 fixed, 1 declined, 1 deferred' "$f" \
+  && ok "ship's step detail says check 7 covers an open follow-up and the report quotes the follow-ups line" \
+  || bad "ship step detail check 7" "no Check 7 heading saying keel plan status exits 1 for an open follow-up, with the follow-ups line quoted"
+
+grep -qF 'ends with the `follow-ups:` block' "$f" \
+  && grep -qF 'that block is the follow-up list and is not written a second time' "$f" \
+  && grep -qF 'A `declined` or `deferred` item keeps its reason' "$f" \
+  && ok "ship's pull request body shows every follow-up with its state, once" \
+  || bad "ship pull request follow-ups" "Committing and the PR does not say the report's follow-ups block is the list, written once, reasons kept"
 
 rm -rf "$d"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"

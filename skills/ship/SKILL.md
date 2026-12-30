@@ -35,8 +35,8 @@ Work down. Report the first failure and stop; do not run the rest and bury it.
 7. **`keel plan status <plan>` prints `next: none` and exits 0**, and the report names each
    deferred or not-applicable step with its reason. Exit 1 fails the gate.
    Where `keel` is not installed or not on PATH, or reports the plan unaddressable, read the
-   plan by hand instead: every checkbox is ticked, or the remainder is explicitly deferred and
-   said out loud.
+   plan by hand instead: every checkbox is ticked and no follow-up is open, or the remainder is
+   explicitly deferred and said out loud.
 8. **Not on the default branch**, and the branch name follows the project convention.
 
 ## When something is red
@@ -68,8 +68,8 @@ override; ask which check.
 Commit style comes from `profile.conventions.commit_style`. A fix commit also follows
 `../debug/references/rework-link.md`.
 
-**No attribution footers.** No `Co-Authored-By`, no robot emoji, no generated-with line. Title and
-body only. Same for the PR body: it ends with its content.
+**No attribution footers.** No `Co-Authored-By`, no robot emoji, no generated-with line. Same for
+the PR body: it ends with its content.
 
 The PR body states: what changed and why, which stories or requirements it satisfies, how it was
 tested with the actual commands and results, the risk, and how to roll back. Write it from the plan

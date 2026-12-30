@@ -9,6 +9,10 @@ words.
 
 Item 6, docs updated: a behaviour change with stale docs is a future bug report.
 
+Item 7 refuses an open follow-up because a pull request opened over one hands its reviewer work the
+run found and nobody settled, by ADR-0027
+(`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+
 ## When something is red
 
 A failure is not fixed as part of shipping because a gate that repairs its own failures is not a
@@ -39,6 +43,10 @@ it on, because the diff cannot show the reviewer that the code is dark.
 
 In a delivery run the follow-up list goes in the PR body so that what the run left unfixed is in
 front of whoever reads the pull request and not only in the session.
+
+Each item is shown with its state, and a `declined` or `deferred` one with its reason, because a
+list in the body with no states cannot tell a reviewer which items were fixed and which were looked
+at and left, by ADR-0027 (`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
 
 The PR is opened with `--body-file <path>` because a body typed inline on the command line loses
 its newlines.

@@ -651,7 +651,7 @@ its rationale. Hit not listed: `docs/02-skill-catalog.md` (task 10).
 
 **Done when:** `tests/test-plan.sh` passes and `tests/validate-skills.sh` passes.
 
-- [ ] **Step 8.1: Build it test first**
+- [x] **Step 8.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 3: add one `grep -qF` case per behaviour to the skills
 section of `tests/test-plan.sh`, and change the existing pin of check 7's fallback sentence to
@@ -663,7 +663,7 @@ your report.
 Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 8.2: Hand over**
+- [x] **Step 8.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add skills/ship/SKILL.md skills/ship/references/step-detail.md \
