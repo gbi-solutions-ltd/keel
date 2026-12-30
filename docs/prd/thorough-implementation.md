@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | draft |
+| Status | approved |
 | Mode | from-idea |
 | Author | Bernard, with Claude |
 | Date | 2026-12-30 |
 | Derived from | The run of `docs/plans/2026-12-30-settle-follow-ups-before-ship.md` (11 tasks, three `review-code` rounds); the skills at commit `3777386`; Bernard's message of 2026-12-30, "implement all 7 before we push and open a PR" |
-| Approved by | Not yet |
+| Approved by | Bernard, 2026-12-30, with Q1 answered: one quality review per checkpoint, every 3 tasks. Q2 was not answered at approval, so the author-added rows stand until struck |
 
 > Requirement IDs are permanent. `write-user-stories` and `write-plan` trace to them.
 > Retire an ID rather than renumbering.
@@ -88,7 +88,7 @@ design for something Bernard asked for in outline and has not seen in detail.
 
 | ID | Requirement | Status |
 |---|---|---|
-| FR-05 | A delegated run with suite checkpoints gets one quality review at each checkpoint, over the commits since the last one, by `review-code`'s rubric pass. A run without checkpoints gets it once, after the last task and before the closing task. Granularity is Q1. | confirmed in outline; the checkpoint form is author-added |
+| FR-05 | A delegated run with suite checkpoints gets one quality review at each checkpoint, over the commits since the last one, by `review-code`'s rubric pass. A run without checkpoints gets it once, after the last task and before the closing task. | confirmed |
 | FR-06 | A `blocking` or `should fix` from a checkpoint review is fixed in one fix pass and re-reviewed once before the next task is dispatched. A `consider` is recorded as `open` in the follow-up list and left to the closing task. | author-added |
 | FR-07 | A task the full loop already reviewed is left out of the checkpoint review's diff. | author-added |
 | FR-08 | The end `review-code` pass still runs over the whole change. | confirmed |
@@ -184,5 +184,5 @@ as Bernard asked on 2026-12-30.
 
 | # | Question | Needs | Blocks |
 |---|---|---|---|
-| Q1 | Is the quality review once per checkpoint (every 3 tasks, the default here), or once per task? Per task finds things sooner and costs about three times the reviewer runs. | Bernard | FR-05 to FR-07 |
+| Q1 | ~~Is the quality review once per checkpoint (every 3 tasks, the default here), or once per task?~~ Answered by Bernard, 2026-12-30: once per checkpoint. Not taken: once per task, at about three times the reviewer runs | Bernard | FR-05 to FR-07 |
 | Q2 | Are the author-added details wanted as written? They stand unless struck. | Bernard | Those rows |
