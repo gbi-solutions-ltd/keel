@@ -98,7 +98,7 @@ since, with the engine suite green at 722 of 722 before its last review round
   Write one case per example and watch each fail for the reason named, then the code, then the
   documents. Break each decision line once and see a test fail. Then install for real into a scratch
   project, run a check from it, and run `--project` again: it must still pass.
-- [ ] **Step 1.2: Hand over**
+- [x] **Step 1.2: Hand over** Note: routing: inline; Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; suite: pass at tree 0bbd8b49
   Stage the named paths and stop for the review. Then commit with `git commit -s -m
   "fix(mockup-engine): the toolchain is trusted by a record the project cannot supply"`, run the
   suite, and record its tree here.

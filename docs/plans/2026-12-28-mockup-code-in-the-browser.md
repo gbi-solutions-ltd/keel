@@ -89,7 +89,7 @@ before its review
 - [x] **Step 1.2: The re-review's findings, test first** Note: each case watched failing for its reason; the decision lines broken once and caught (three crash rethrows were not, see 1.3 of the names plan); in alternating runs a datagram left 13 of 40 reads before and 0 of 40 after, and 32 other ways out held
   WebRTC over UDP, guarded storage, an error with no message, and a test for each behaviour the
   re-review could break unseen.
-- [ ] **Step 1.3: Hand over**
+- [x] **Step 1.3: Hand over** Note: routing: inline; Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; suite: pass at tree 0bbd8b49
   Stage the named paths and stop for the review. Then commit with
   `git commit -s -m "fix(mockup-engine): a mockup's code, names and links reach nothing outside it"`,
   one commit with `2026-12-28-mockup-names.md` because `import-mockup.mjs` holds both. Run the

@@ -159,7 +159,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   address and sends nothing); the documents promised more than the files the freeze covers; the
   frozen copy lost the executable bit; a link to the mockup's own root was called outside; a header
   line was not wrapped.
-- [ ] **Step 1.4: The fourth review's findings, test first**
+- [x] **Step 1.4: The fourth review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree acb4e168, 2026-12-28; the full suite was green on it. Bernard chose one check where
   a mockup is opened over a check at each read (ADR-0026). Blocking: `serve.mjs` compares the name
   `.mockup-engine`, so a mockup's own `.Mockup-Engine` is served on macOS; `inventory` reads
@@ -179,7 +179,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   - `react-vite-patterns.md`: its script opens the mockup with `openMockup`.
   - Documents: `CHANGELOG.md`, `signoff.md` item 6, the headers, behaviours 4 and 6 to 10 and the
     Files list here.
-- [ ] **Step 1.5: The fifth review's findings, test first**
+- [x] **Step 1.5: The fifth review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree bcd2ed76, 2026-12-28; the full suite was green on it. Blocking: the look through
   the mockup passed what it could not resolve. On Linux a folder whose name is not valid UTF-8 could
   not be opened by the name node gives it, so the link out in it was never seen; a link into a macOS
@@ -192,7 +192,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   - `gate-sharded.sh` opens the mockup before it empties `OUT`.
   - The headers of the ten scripts that did not say so name the refusal.
   Kept as it is: a file the person names with no mockup given is read as named (ADR-0026).
-- [ ] **Step 1.6: The sixth review's findings, test first**
+- [x] **Step 1.6: The sixth review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree d4cd11e8, 2026-12-28; the full suite was green on it. Two findings were shown by
   running them, and 1 and 9 block. Done, each with a test that failed first:
   1. `screenProblems` tested the page alone and `dom-oracle` reads `join(mockup, page)`, so
@@ -220,7 +220,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
      The first form of it read a path as one build does, and attacks on it before the review passed
      (`@plugin x./evil.mjsx`, `@import "./x.svg"`, `url(a.png?/../../x.png)`), so it lets through
      only plain forms. Steps 1.7 and 1.8 replace it.
-- [ ] **Step 1.7: The seventh review's findings, test first**
+- [x] **Step 1.7: The seventh review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree 9cd7345d, 2026-12-28; the full suite was green on it (779 engine tests). Items 1 to
   8 of step 1.6 held. The stylesheet rule did not: it searched for paths, and builds do not agree on
   where a rule, a comment or a function name starts. Each was shown with a real build. Done, each
@@ -255,7 +255,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
      Lightning CSS follow; and two classes that make a comment between them, `[--a:u/theme(--zz,*)]`
      and `[--b:theme(--zz,2*)/rl(../x.png)]`. The last is why a value may not start or end with `/`
      or `*` (ADR-0025).
-- [ ] **Step 1.8: The eighth review's findings, test first**
+- [x] **Step 1.8: The eighth review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree c23a527c, 2026-12-28; the full suite was green on it. Nine findings blocked, shown
   with Next 16, Vite 7 and 8 and Tailwind 4.2 and 4.3. The class rule searched for bad text, so it
   is now a list of the functions a class may call (ADR-0025). Done, each with a test that failed
@@ -281,7 +281,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   Random input found no way through that rule, and the ninth review found six: its generator had not
   written them. A theme value that names itself (`--s: theme(--s)`) hangs Tailwind, which publishes
   nothing, so it is not refused.
-- [ ] **Step 1.9: The ninth review's findings, test first**
+- [x] **Step 1.9: The ninth review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree faa73f95, 2026-12-28; the full suite was green on it (785 engine tests). Six
   findings blocked, each shown with Next 16 or Vite 7. Done, each with a test that failed first:
   1. `bg-[url(#a),url+(../x.png)]`, `url\_(`, `url\,(` and a name of more than 40 characters passed:
@@ -324,7 +324,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   second. False alarms as before: 52 of 1,441 published sheets and 22 of 137,258 texts. The ninth
   review's attacks were made again from `check-config` to the import: refused, and nothing written.
   Not run: Windows, Rspack.
-- [ ] **Step 1.10: The tenth review's findings, test first**
+- [x] **Step 1.10: The tenth review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree 988ac99a, 2026-12-29; the full suite was green on it (786 engine tests). Six
   findings blocked, each shown with Next 16 or Vite 7. Done, each with a test that failed first:
   1. `/*{} @plugin "../../mockups/m/assets/evil.mjs"; \*/` ran a script: Tailwind up to 4.3.3 reads
@@ -361,7 +361,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   second. 52 of 1,441 published sheets are refused, as before, and 42 of 137,258 texts, none for a
   class someone wrote. The attacks of the ninth and tenth reviews were made again from
   `check-config` to the import: refused, and nothing written. Not run: Windows, Rspack.
-- [ ] **Step 1.11: The eleventh review's findings, and Tailwind's own code read, test first**
+- [x] **Step 1.11: The eleventh review's findings, and Tailwind's own code read, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Two findings blocked, each shown with a real build. As every review had found one more way, the
   code of Tailwind 4.2.2 to 4.3.4, css-loader and Vite was then read for each place where text is
   replaced, joined or dropped, and that found more. Done, each with a test that failed first:
@@ -390,7 +390,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   996,000 sheets had only paths the second rule does not see. The second rule alone, over 7.7
   million classes and 412,000 sheets, let one through that names no real file. The runs could not
   write what the twelfth review found (step 1.12). 621 broken lines of the rule, 621 caught.
-- [ ] **Step 1.12: The twelfth review's finding, and what it led to, test first**
+- [x] **Step 1.12: The twelfth review's finding, and what it led to, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree 2ce890b9, 2026-12-29. One finding blocked, shown with Next 16 on webpack. Done,
   each with a test that failed first:
   1. `shadow-[0url~pkg/a.svg_0_~pkg/a.svg,url(#a)]`: up to 4.2.2 the colour goes to the first place
@@ -418,7 +418,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   again: 64 refused with nothing written, nine that are empty or name nothing outside, and one in a
   folder under `node_modules` that ADR-0025 says is not read. Of 1,405 sheets on this machine 52 are
   refused and of 137,258 texts 43, none of them new. Not run: Windows, Rspack.
-- [ ] **Step 1.13: The thirteenth review's findings, test first**
+- [x] **Step 1.13: The thirteenth review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree 0a6adeae, 2026-12-29. Four findings blocked, each shown with a real build. Done,
   each with a test that failed first:
   1. `image-set("ab, /server.key , cd.png" .5x)`, or a new line before `1x`: Vite and Tailwind cut
@@ -455,7 +455,7 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   with nothing written, 16 that are empty or name nothing outside, and the one of step 1.12 that is
   not read. Of 1,405 sheets 52 are refused and of 137,258 texts 43, none of them new. Not run:
   Windows, Rspack.
-- [ ] **Step 1.14: The fourteenth review's findings, test first**
+- [x] **Step 1.14: The fourteenth review's findings, test first** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the tests were seen failing first by the sessions that wrote them, not again here
   Review of tree 0ee95600, 2026-12-29. Three findings blocked, each shown with a real build. Done,
   each with a test that failed first:
   1. `a@[background:url(../../o.png)]: we answer`: an `@[...]` with a colon and a space after it is
@@ -502,7 +502,8 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   of 1,405 sheets, 137,258 scripts, pages and documents, and 40,253 pictures, fonts, PDFs and
   reports, of which none is refused. 13 real mockups: none refused, up to 11 seconds for one with
   1.9 GB of reports.
-- [ ] **Step 1.15: Hand over** Stage the named paths and stop for the review. Then commit with `git
+- [x] **Step 1.15: Hand over** Note: suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; the review it waited for is step 1.16
+  Stage the named paths and stop for the review. Then commit with `git
   commit -s -m "fix(mockup-engine): a mockup's code, names and links reach nothing outside it"`, one
   commit with `2026-12-28-mockup-code-in-the-browser.md` because `import-mockup.mjs` holds both. Run
   the suite, and record its tree here.
@@ -510,8 +511,8 @@ with `fail 0`, and `KEEL_REQUIRE_MOCKUP_ENGINE=1 tests/test-mockup-engine.sh` ex
   another session. The fifteenth review, of tree cb039ae5, was stopped before it reported. The whole
   suite last passed on tree 0e75fdf5, before the rule for bytes changed; the run after it was
   stopped. On cb039ae5: `sheets`, `split-css` and `import-mockup` 36 of 36 on macOS, `sheets` and
-  `split-css` 22 of 22 on Linux, shellcheck exit 0. Still to do: the review, its fixes, the suite.
-- [ ] **Step 1.16: The fifteenth review's findings, test first**
+  `split-css` 22 of 22 on Linux, shellcheck exit 0. Step 1.16 did the rest.
+- [x] **Step 1.16: The fifteenth review's findings, test first** Note: rounds: 28 (14 before this step, 14 in it); routing: inline; findings fixed; suite green on tree 0bbd8b49, Linux, Node 24, 804 of 804 engine tests; not run on macOS or Windows; no review found nothing blocking, the last was stopped before it reported, and the fixes of 36, 37 and the SVG handlers had no independent review; the person chose to open the pull request with that stated; suite: pass at tree 0bbd8b49
   Reviews of the tree of 0d7f0d66 and of each fix after it, 2026-12-29, on Linux with real builds:
   Next.js 16.5.3 on webpack and Turbopack, Vite 7.3.8 and 8.4.6, webpack 5.114.5 with vue-loader,
   Tailwind 3.4.17, 3.4.19, 4.2.2, 4.2.4, 4.3.3 and 4.3.5. Thirty-seven findings blocked. Done,
