@@ -25,6 +25,7 @@ task, and in a delivery run sends `should fix` findings to the one fix pass that
 findings already get. The number of rounds does not grow.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Follow-ups:** settle
 **Suite start:** red at fc227e2 tests/test-context-watch.sh ("event window: unreadable window file", which fails when the suite runs as root)
 **Commits that ask:** none
 **Delivery:** hand-off
@@ -820,6 +821,89 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 `git commit -s -m "docs: the catalog and changelog for settled follow-ups"`. Paste the
 `git status --porcelain` output into your report.
 
+### Task 11: close the follow-up list
+
+**Task 11 added:** 2026-12-30, closing the follow-up list, decided by the coordinator
+
+**Story:** S-02, S-04, S-06 (the items below came from the reviews of tasks 2, 4, 6 and 10)
+**Files:**
+- Modify: `cli/keel`
+- Modify: `tests/test-plan.sh`
+- Modify: `docs/03-install-and-distribution.md`
+- Modify: `skills/write-plan/references/plan-template.md`
+- Modify: `skills/execute-plan/references/delivery.md`
+- Modify: `docs/02-skill-catalog.md`
+
+**Docs searched:** "fixed with nothing", "Self-review", "ends the run before", "plan check fails".
+Hits: the files above. Hit not listed: `CHANGELOG.md` (its unreleased lines already state each
+rule; no line names the cases changed here).
+
+**Interfaces:**
+- Consumes: `followup(line)` in `PLAN_AWK_LIB` and its `fdetail`, from task 2
+
+**Depends on:** task 10
+
+**Behaviours:**
+
+1. A `fixed`, `declined` or `deferred` item whose detail is empty before the first `;` is a
+   problem even when nothing follows the `;` (should fix, task 2, `cli/keel`). Example: the item
+   `fixed: ;` on line 14 of a plan with the header line prints `problem: line 14 is fixed with
+   nothing naming what fixed it`, exit 1; `declined: ;` prints `is declined with no reason`; and
+   `fixed: task 2; should fix: a (x.sh)` is still no problem. The `keel plan status` section of
+   `docs/03-install-and-distribution.md` is changed only if this makes a sentence there wrong.
+2. A detail holding a `;` is asserted directly (consider, task 2, `tests/test-plan.sh`). Example:
+   for the item `declined: a preference; not a standard; consider: a (x.sh)` in a committed plan,
+   `keel plan report --json` gives `"detail": "a preference; not a standard"` and `"rank":
+   "consider"`, compared as parsed values.
+3. The plan template's Self-review list checks the header line (consider, task 4,
+   `skills/write-plan/references/plan-template.md`). Example: the list gains an item saying the
+   header has `**Follow-ups:** settle`.
+4. `delivery.md` names a re-review's `should fix` where it says what ends the run before `ship`
+   (consider, task 6, `skills/execute-plan/references/delivery.md`). Example: the paragraph that
+   starts "A `- review-code:` line whose verdict is blocking" also names, for a plan with
+   `**Follow-ups:** settle`, a re-review that returned a `should fix`, whose item is `open` in the
+   list.
+5. The catalog scopes its `ship` sentences to plans with the line (should fix, task 10,
+   `docs/02-skill-catalog.md`). Example: `ship` item 6 reads that the plan check fails while a
+   follow-up is open "in a plan with `**Follow-ups:** settle`", and the pull request sentence says
+   the `follow-ups:` block is there for such a plan.
+6. The catalog's `write-plan` section says new plans carry the line (consider, task 10,
+   `docs/02-skill-catalog.md`). Example: one sentence saying the template and the short path write
+   `**Follow-ups:** settle` into every new plan's header.
+
+**Done when:** `tests/test-plan.sh` passes, `tests/validate-skills.sh` passes,
+`tests/test-doc-claims.sh` passes and `tests/validate-citations.sh` passes.
+
+- [ ] **Step 11.1: Build it test first**
+
+Follow `keel:tdd` for behaviours 1 to 4: write a case for each in `tests/test-plan.sh` beside the
+cases of the task it came from, run it, and watch them fail: behaviour 1 because `fixed: ;` is not
+flagged, 3 and 4 because the text is absent. Behaviour 2's case may pass on arrival, since it
+asserts what task 3 built; say so if it does. Then implement. Behaviours 5 and 6 are prose with no
+test: quote the lines you wrote.
+Run: `tests/test-plan.sh`, then `tests/validate-skills.sh`, `tests/test-doc-claims.sh` and
+`tests/validate-citations.sh`
+Expected before the implementation: FAIL on the new cases for behaviours 1, 3 and 4. Expected
+after: PASS. Quote the failing output in your report. If `tests/validate-citations.sh` flags a
+citation your change moved, replace its line number with a phrase, leave that path unstaged, and
+name it in your report.
+
+Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
+Expected: PASS, or reds this task did not cause, each named and matched against the start record.
+
+- [ ] **Step 11.2: Hand over**
+
+```bash
+git add cli/keel tests/test-plan.sh skills/write-plan/references/plan-template.md \
+        skills/execute-plan/references/delivery.md docs/02-skill-catalog.md
+git status --porcelain
+```
+
+Stage those paths, and `docs/03-install-and-distribution.md` only if you changed it, and stop.
+**Do not commit.** The coordinator commits after review, with
+`git commit -s -m "fix: close the follow-up list of the settle-follow-ups plan"`. Paste the
+`git status --porcelain` output into your report.
+
 ## Open questions
 
 None blocks a task. Left for the person at approval: routing, suite checkpoints and delivery, in
@@ -837,3 +921,19 @@ approval. Two consider findings were not taken, with the reason:
   session compacted between the closing task's tick and the report is not told of an item that
   task's review left open. The file is a protected path and this plan does not change it; step 6
   reads `keel plan status`, which shows the item.
+
+## Delivery
+
+- follow-up:
+  - open: should fix: `- fixed: ;` with nothing after the `;` reads its detail as `;` and is not flagged as empty; task 11 covers it (cli/keel)
+  - open: should fix: the catalog's `ship` item 6 and pull request sentence hold only for a plan with the Follow-ups line and do not say so; task 11 covers it (docs/02-skill-catalog.md)
+  - open: consider: a detail holding a `;` is asserted only indirectly, as a declined item with no problem; task 11 covers it (tests/test-plan.sh)
+  - open: consider: the plan template's Self-review list has no item for the Follow-ups line; task 11 covers it (skills/write-plan/references/plan-template.md)
+  - open: consider: the paragraph on what ends the run before `ship` names only a blocking verdict or an open standards violation; task 11 covers it (skills/execute-plan/references/delivery.md)
+  - open: consider: the catalog's `write-plan` section does not say new plans carry the line; task 11 covers it (docs/02-skill-catalog.md)
+  - declined: it matches `keel plan status`, which prints its counts for an empty list, and the document states it; consider: an empty list prints `follow-ups:` alone and `"follow_ups": []` (cli/keel)
+  - declined: the gap lasts one commit, and `keel plan status` exits 1 with its problem line throughout, so `ship` is refused; consider: when only earlier tasks left items open the closing task is committed alone, so for one commit the plan reads `next: none` with an item open and no task for it (skills/execute-plan/references/subagent-prompts.md)
+  - declined: no fixture's entry is tested, so this is the state of all 37 and not of this change; consider: nothing tests that the fixtures README has an entry for each fixture (tests/evals/fixtures/README.md)
+  - declined: the file is a record and the validator does not read that form; consider: a bare `:345-354` shorthand for the catalog in a record is stale (docs/prd/standards-assessment.md)
+  - declined: it predates this plan and is outside its files, and is reported to the person; consider: the lint line in CLAUDE.md omits three files the profile's lint command names (CLAUDE.md)
+
