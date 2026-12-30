@@ -3516,14 +3516,18 @@ function step(line,   rest, i, j, t) {
 # and with neither at the first `; `, or at a `;` that ends the item, so `fixed: ;` has an empty
 # detail. The list ends at the next line that is not blank and not
 # indented; a blank line does not end it, since an item after one would otherwise go unread, and a
-# line indented further than the first item continues the item above it. `- follow-up:` followed
-# by anything, `none` included, opens no list. It also sets fsettle at the header line
-# `**Follow-ups:** settle` and fseen at a `- follow-up:` line of the section, and a caller reads
-# the states only when both are set (ADR-0027), since a list in a plan without the header line
-# keeps no states.
+# line indented further than the first item continues the item above it. `- follow-up: none` opens
+# no list; `- follow-up:` followed by any other text opens one, so its items are still read, and
+# adds to fproblem[1..nfproblem] that line NR has text after it. A `- follow-up:` line that is
+# indented in the section opens no list and adds to fproblem that it is nested. fboth is 1 for an
+# item with a state other than open whose text holds `; should fix: ` anywhere, whatever its rank.
+# It also sets fsettle at the header line, `**Follow-ups:**`, one or more spaces or tabs, then
+# `settle`, and fseen at a `- follow-up:` line that starts its line in the section. A caller reads
+# the states only when fsettle and fseen are set, and fproblem only when fsettle is (ADR-0027),
+# since a list in a plan without the header line keeps no states.
 function followup(line,   t, ind, i, j) {
     sub(/\r$/, "", line)
-    if (line ~ /^\*\*Follow-ups:\*\* settle[ \t]*$/) { fsettle = 1; return 0 }
+    if (line ~ /^\*\*Follow-ups:\*\*[ \t]+settle[ \t]*$/) { fsettle = 1; return 0 }
     if (line ~ /^##?[ \t]/) { fdeliv = (line ~ /^## Delivery[ \t]*$/); flist = 0; return 0 }
     if (!fdeliv) return 0
     t = line; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
@@ -3531,14 +3535,24 @@ function followup(line,   t, ind, i, j) {
     ind = lead(line)
     if (ind == 0) {
         flist = 0
-        if (t ~ /^- follow-up:/) { fseen = 1; flist = (t == "- follow-up:"); fiind = 0 }
+        if (t ~ /^- follow-up:/) {
+            fseen = 1; fiind = 0
+            t = substr(t, 13); sub(/^[ \t]+/, "", t)
+            flist = (t != "none")
+            if (t != "" && t != "none")
+                fproblem[++nfproblem] = "line " NR " has text after \"- follow-up:\" that is not \"none\""
+        }
+        return 0
+    }
+    if (t ~ /^- follow-up:/) {
+        fproblem[++nfproblem] = "line " NR " is a follow-up list nested under another item, which is not read"
         return 0
     }
     if (!flist || t !~ /^- /) return 0
     if (!fiind) fiind = ind
     if (ind > fiind) return 0
     t = substr(t, 3); sub(/^[ \t]+/, "", t)
-    fstate = "open"; fdetail = ""; frank = ""
+    fstate = "open"; fdetail = ""; frank = ""; fboth = 0
     if (match(t, /^(open|fixed|declined|deferred):/)) {
         fstate = substr(t, 1, RLENGTH - 1); t = substr(t, RLENGTH + 1)
     }
@@ -3550,7 +3564,7 @@ function followup(line,   t, ind, i, j) {
         ftext = t
         return 1
     }
-    i = index(t, "; should fix: "); j = index(t, "; consider: ")
+    i = index(t, "; should fix: "); j = index(t, "; consider: "); fboth = (i > 0)
     if (j && (!i || j < i)) { i = j; frank = "consider" } else if (i) frank = "should fix"
     if (i) { fdetail = substr(t, 1, i - 1); ftext = substr(t, i + length(frank) + 4) }
     else if ((i = index(t, "; ")) > 0 || (i = (t ~ /;$/) ? length(t) : 0) > 0) {
@@ -3620,16 +3634,19 @@ plan_unaddressable() {
 # order is not run order. The warn lines never change the exit code, so ship's gate and
 # context-watch's `next:` read are unaffected.
 #
-# A plan with the header line `**Follow-ups:** settle` outside a fence and a `- follow-up:` line in
-# its `## Delivery` section also gets `follow-ups: <n> open, <n> fixed, <n> declined, <n> deferred`,
+# A plan with the header line `**Follow-ups:** settle` outside a fence and a `- follow-up:` line
+# that starts its line in its `## Delivery` section also gets `follow-ups: <n> open, <n> fixed, <n> declined, <n> deferred`,
 # after the `next:` and `warn:` lines and before any `problem:` line, counting the list as
 # followup() reads it (ADR-0027). Its problems, each exit 1 as any other: at `next: none`, the
 # number of open items, since a plan with every step done and a finding nobody settled is not
 # finished, and ship's gate reads this; at any time, by line, a declined or deferred item with no
-# reason, a fixed item naming nothing that fixed it, and a declined item that is not a `consider`,
-# since a should fix, or an item with no rank, is fixed or deferred by the person, never declined.
-# An open item is no problem while a step is open, because a run adds its findings as it goes. A
-# plan without the header line prints none of this.
+# reason, a fixed item naming nothing that fixed it, and a declined item that is not a `consider`
+# or whose text holds `; should fix: `, since a should fix, or an item with no rank, is fixed or
+# deferred by the person, never declined, and a reason must not carry one past that. Also at any
+# time, with the header line: a `- follow-up:` line of the section with text after it that is not
+# `none`, whose items are still counted, and one indented under another item, which is not read,
+# since either would otherwise hide an open item. An open item is no problem while a step is open,
+# because a run adds its findings as it goes. A plan without the header line prints none of this.
 plan_status() {
     [ -f "$1" ] || die "no such plan: $1"
     local rc
@@ -3661,7 +3678,7 @@ plan_status() {
                 fproblem[++nfproblem] = "line " NR " is deferred with no reason"
             if (fstate == "fixed" && fdetail == "")
                 fproblem[++nfproblem] = "line " NR " is fixed with nothing naming what fixed it"
-            if (fstate == "declined" && frank != "consider")
+            if (fstate == "declined" && (frank != "consider" || fboth))
                 fproblem[++nfproblem] = "line " NR " declines an item that is not a consider, which only the person can defer"
         }
         /^\*\*Suite checkpoints:\*\*/ { ckpt = 1 }
@@ -3685,10 +3702,11 @@ plan_status() {
                     printf "warn: task %s is the last task and carries no suite: note, so the plan-end suite run is not recorded\n", order[k]
             }
             if (infence) problem[++nproblem] = "line " fline " opens a fence that never closes"
-            if (fsettle && fseen) {
+            if (fsettle && fseen)
                 printf "follow-ups: %d open, %d fixed, %d declined, %d deferred\n",
                     fcount["open"], fcount["fixed"], fcount["declined"], fcount["deferred"]
-                for (k = 1; k <= nfproblem; k++) problem[++nproblem] = fproblem[k]
+            if (fsettle) for (k = 1; k <= nfproblem; k++) problem[++nproblem] = fproblem[k]
+            if (fsettle && fseen) {
                 if (nextid == "" && fcount["open"] > 0)
                     problem[++nproblem] = fcount["open"] (fcount["open"] == 1 ? \
                         " follow-up is open" : " follow-ups are open")

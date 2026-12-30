@@ -427,12 +427,13 @@ does every changed line trace to the request (Karpathy's surgical-changes test),
 written first, is any accepted decision contradicted, and has a test been proved able to fail. A
 change to a sensitive path gets one mutant per changed decision line, and a survivor blocks.
 
-It names `security-audit` and `ship` as next only with no `blocking` and no `should fix` finding;
-otherwise it names the fix and the re-review. A fix for a blocking finding is re-reviewed once. In a
-delivery run that `execute-plan` started, under a plan with `**Follow-ups:** settle`, a fix for a
-`should fix` alone is re-reviewed too, and a re-review that returns a `blocking` or a `should fix`
-finding goes to the person with both reports. A `consider` first found at the re-review does not
-stop the run.
+It names `security-audit` and `ship` as next only with no `blocking` and no `should fix` finding.
+With a `blocking` finding it names the fix and the re-review; with a `should fix` and nothing
+blocking it names the fix, and the re-review only in a delivery run. A fix for a blocking finding is
+re-reviewed once. In a delivery run that `execute-plan` started, under a plan with
+`**Follow-ups:** settle`, a fix for a `should fix` alone is re-reviewed too, and a re-review that
+returns a `blocking` or a `should fix` finding goes to the person with both reports. A `consider`
+first found at the re-review does not stop the run.
 
 ### `security-audit`
 

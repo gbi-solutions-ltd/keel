@@ -452,7 +452,9 @@ nothing itself.
 
 **One closing task, never a second.** Findings from the closing task's own review are recorded as
 open, as any task's are, and get no closing task. In a delivery run they go to `review-code`'s fix
-pass, and otherwise they are reported open in step 6.
+pass, and otherwise they are reported open in step 6. In a `hand-off` run the coordinator may still
+set such a `consider` to `declined: <reason>`, and such a `should fix` stays `open` and is reported
+in step 6's first line for the person, who has it fixed or defers it by name.
 
 A plan with no `**Follow-ups:** settle` line runs as before: its `should fix` and `consider`
 findings are listed in step 6's report beside the task they came from, a `pull-request` plan's list

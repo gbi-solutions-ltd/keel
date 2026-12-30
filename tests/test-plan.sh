@@ -693,6 +693,93 @@ want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 1 fixed, 0 decline
   && ok "status ends the follow-up list at the next line not indented under it" \
   || bad "status follow-up list end" "rc=$rc, got: $out"
 
+# A `- follow-up:` line with text after it that is not `none` is a problem at any time, and the
+# items under it are still counted, so a malformed list cannot hide an open item.
+p="$d/fu-trailing-done.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up: two items' \
+  '  - open: should fix: a (x.sh)' '  - open: should fix: b (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 2 open, 0 fixed, 0 declined, 0 deferred' \
+  'problem: line 11 has text after "- follow-up:" that is not "none"' \
+  'problem: 2 follow-ups are open')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status reports text after - follow-up: that is not none, and still counts the items under it" \
+  || bad "status follow-up line with trailing text" "rc=$rc, got: $out"
+
+p="$d/fu-trailing-open.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' \
+  '- follow-up: see below' '  - fixed: task 2; should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 1 fixed, 0 declined, 0 deferred' \
+  'problem: line 12 has text after "- follow-up:" that is not "none"')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status reports text after - follow-up: with a step still open" \
+  || bad "status follow-up line with trailing text, plan unfinished" "rc=$rc, got: $out"
+
+# A `- follow-up:` line indented under another bullet is not a list keel reads, and says so.
+p="$d/fu-nested.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- review-code: nothing blocking' \
+  '  - follow-up:' '    - open: should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' \
+  'problem: line 12 is a follow-up list nested under another item, which is not read')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status reports a follow-up list nested under another item" \
+  || bad "status nested follow-up list" "rc=$rc, got: $out"
+
+# A line indented further than the first item continues the item above it, a `- ` line included.
+p="$d/fu-continued.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - fixed: task 2; should fix: a (x.sh)' '    - open: should fix: x'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 1 fixed, 0 declined, 0 deferred')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status does not count a bullet indented under a follow-up item as an item" \
+  || bad "status bullet under a follow-up item" "rc=$rc, got: $out"
+
+# A should fix cannot be declined through the reason of a consider.
+p="$d/fu-declined-both.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - declined: nope; consider: later; should fix: real finding'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 0 fixed, 1 declined, 0 deferred' \
+  'problem: line 12 declines an item that is not a consider, which only the person can defer')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status refuses a declined item whose text holds a should fix after a consider" \
+  || bad "status declined consider holding a should fix" "rc=$rc, got: $out"
+
+# The header line is read with any run of spaces or tabs before `settle`.
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 1 open, 0 fixed, 0 declined, 0 deferred' \
+  'problem: 1 follow-up is open')"
+p="$d/fu-header-blanks.md"; hit=""
+for h in '**Follow-ups:**  settle' "$(printf '**Follow-ups:**\tsettle')"; do
+  mkplan "$p" "$h" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+    '  - open: should fix: a (x.sh)'
+  out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+  [ "$rc" -eq 1 ] && [ "$out" = "$want" ] || hit="$hit [$h] rc=$rc, got: $out"
+done
+[ -z "$hit" ] \
+  && ok "status reads the Follow-ups header line with two spaces, or a tab, before settle" \
+  || bad "status Follow-ups header with two spaces or a tab" "$hit"
+
+# A plan with CRLF line endings reads as its LF form does.
+p="$d/fu-crlf.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - open: should fix: a (x.sh)'
+awk '{ printf "%s\r\n", $0 }' "$p" > "$p.crlf"
+out="$("$KEEL" plan status "$p.crlf" 2>&1)"; rc=$?
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] && [ "$("$KEEL" plan status "$p" 2>&1)" = "$want" ] \
+  && ok "status reads the follow-up list of a plan with CRLF line endings as its LF form" \
+  || bad "status follow-ups, CRLF" "rc=$rc, got: $out"
+
+p="$d/fu-tab-item.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  "$(printf '\t- open: should fix: a (x.sh)')"
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status counts a follow-up item indented with a tab" \
+  || bad "status follow-up item indented with a tab" "rc=$rc, got: $out"
+
 # The follow-ups line comes after the warn lines and before the problem lines, and changes neither.
 p="$d/fu-warn.md"
 mkplan "$p" "$FU" "$CK" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
@@ -1835,6 +1922,10 @@ mkplan "$rfu/quoted.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- 
 # A detail that holds a `;`.
 mkplan "$rfu/semi.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
   '  - declined: a preference; not a standard; consider: a (x.sh)'
+# A finding that holds the other rank's marker after its own: the first marker ends the detail.
+mkplan "$rfu/rank.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - fixed: task 2; consider: a; should fix: b (x.sh)' \
+  '  - fixed: task 3; should fix: c; consider: d (x.sh)'
 mkplan "$rfu/nolist.md" "$FU" '' '- [x] **Step 1.1: a**'
 mkplan "$rfu/noheader.md" '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
   '  - fixed: task 2; should fix: a (x.sh)'
@@ -1866,6 +1957,12 @@ js="$("$KEEL" plan report "$rfu/semi.md" --json 2>&1)"; rc=$?
   && [ "$(jget "$js" 'd["follow_ups"][0]["rank"]')" = 'consider' ] \
   && ok "report --json reads a detail that holds a semicolon whole, and the rank after it" \
   || bad "report json follow-up detail with a semicolon" "rc=$rc, got: $js"
+
+js="$("$KEEL" plan report "$rfu/rank.md" --json 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(jget "$js" 'd["follow_ups"][0]')" = "{'state': 'fixed', 'detail': 'task 2', 'rank': 'consider', 'finding': 'a; should fix: b (x.sh)'}" ] \
+  && [ "$(jget "$js" 'd["follow_ups"][1]')" = "{'state': 'fixed', 'detail': 'task 3', 'rank': 'should fix', 'finding': 'c; consider: d (x.sh)'}" ] \
+  && ok "report --json ranks an item by the first rank marker, the other rank's in its finding unread" \
+  || bad "report json follow-up rank, first marker" "rc=$rc, got: $js"
 
 # The committed copy is read: an item added to the working tree is not shown.
 printf '%s\n' '  - open: should fix: not committed (z.sh)' >> "$pf"
@@ -4004,6 +4101,11 @@ cl_has 'One closing task, never a second.' && cl_has 'recorded as open' \
   && ok "one closing task per run, and its own review's findings get no second" \
   || bad "closing task rounds" "the section does not say One closing task, never a second, and where its review's findings go"
 
+cl_has 'In a `hand-off` run the coordinator may still set such a `consider` to `declined: <reason>`' \
+  && cl_has 'such a `should fix` stays `open` and is reported in step 6'"'"'s first line for the person, who has it fixed or defers it by name' \
+  && ok "in a hand-off run the closing task's own findings are declined by the coordinator or left to the person" \
+  || bad "closing task hand-off findings" "the section does not say what settles the closing task's own findings in a hand-off run"
+
 [ "$(awk '/^## Closing the follow-up list$/{f=1; next} f && NF {print; exit}' "$f")" \
     = 'With no open item, no task is added and the run goes on as before.' ] \
   && ok "nothing open, nothing added: the closing section's first line says so" \
@@ -4154,10 +4256,10 @@ printf '%s' "$ep6" | grep -qF 'With no follow-up open, name `review-code` and `s
   || bad "execute-plan nothing open" \
     "step 6 does not name review-code and ship with no follow-up open; got: $ep6"
 
-printf '%s' "$rc5" | grep -qF 'With no `blocking` and no `should fix` finding, name `security-audit` and `ship` as next; otherwise name the fix and the re-review.' \
-  && ok "review-code step 5 names the fix and the re-review, not ship, when it returned a should fix" \
+printf '%s' "$rc5" | grep -qF 'With no `blocking` and no `should fix` finding, name `security-audit` and `ship` as next. With a `blocking` finding, name the fix and the re-review; with a `should fix` and nothing blocking, name the fix, and the re-review only in a delivery run.' \
+  && ok "review-code step 5 names the fix, not ship, for a should fix, and the re-review only where one runs" \
   || bad "review-code should fix" \
-    "step 5 names security-audit and ship whatever it found; got: $rc5"
+    "step 5 names security-audit and ship whatever it found, or a re-review that does not run; got: $rc5"
 
 f="$ROOT/skills/write-plan/references/plan-template.md"
 grep -qF 'header line, `**Suite start:** pass at <commit>`' "$f" \
@@ -4288,6 +4390,11 @@ grep -qF '## Check 7' "$f" \
   && grep -qF 'follow-ups: 0 open, 3 fixed, 1 declined, 1 deferred' "$f" \
   && ok "ship's step detail says check 7 covers an open follow-up and the report quotes the follow-ups line" \
   || bad "ship step detail check 7" "no Check 7 heading saying keel plan status exits 1 for an open follow-up, with the follow-ups line quoted"
+
+tr '\n' ' ' < "$f" | tr -s ' ' \
+    | grep -qF 'counts an item as open only in a plan whose header has `**Follow-ups:** settle`, as `keel` does' \
+  && ok "ship's check 7 by hand counts an item as open only in a plan with the Follow-ups line" \
+  || bad "ship check 7 by hand, scope" "Check 7 does not scope the by-hand reading to a plan whose header has **Follow-ups:** settle"
 
 grep -qF 'ends with the `follow-ups:` block' "$f" \
   && grep -qF 'that block is the follow-up list and is not written a second time' "$f" \

@@ -925,6 +925,7 @@ approval. Two consider findings were not taken, with the reason:
 
 ## Delivery
 
+- review-code round 1: nothing blocking, 4 should fix, 4 consider (2026-12-30, base 44b8448, on cbc9702; no hard_block_paths path changed; 3 of 5 reverts killed, 2 showed rules with no test; the code-review plugin was not run)
 - follow-up:
   - fixed: task 11; should fix: `- fixed: ;` with nothing after the `;` reads its detail as `;` and is not flagged as empty (cli/keel)
   - fixed: task 11; should fix: the catalog's `ship` item 6 and pull request sentence hold only for a plan with the Follow-ups line and do not say so (docs/02-skill-catalog.md)
@@ -937,4 +938,11 @@ approval. Two consider findings were not taken, with the reason:
   - declined: no fixture's entry is tested, so this is the state of all 37 and not of this change; consider: nothing tests that the fixtures README has an entry for each fixture (tests/evals/fixtures/README.md)
   - declined: the file is a record and the validator does not read that form; consider: a bare `:345-354` shorthand for the catalog in a record is stale (docs/prd/standards-assessment.md)
   - declined: it predates this plan and is outside its files, and is reported to the person; consider: the lint line in CLAUDE.md omits three files the profile's lint command names (CLAUDE.md)
-
+  - fixed: fix pass; should fix: a `- follow-up:` line with trailing text other than `none` hid every item under it, and a nested one was not read, so the gate failed open (cli/keel)
+  - fixed: fix pass; should fix: the rule that an indented line continues the item above had no test (tests/test-plan.sh)
+  - fixed: fix pass; should fix: the rule that the first rank marker decides the rank had no test (tests/test-plan.sh)
+  - fixed: fix pass; should fix: step 5 named a re-review for a should fix in any run, against its own step detail (skills/review-code/SKILL.md)
+  - fixed: fix pass; consider: the by-hand reading of check 7 was not scoped to a plan with the Follow-ups line (skills/ship/references/step-detail.md)
+  - fixed: fix pass; consider: nothing said what settles the closing task's own findings in a hand-off run, and ADR-0027 overstated that no second plan is needed (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: fix pass; consider: a should fix could be declined through a reason holding a consider marker (cli/keel)
+  - fixed: fix pass; consider: a header line with two spaces or a tab before `settle` opted the plan out, and CRLF and tab indents had no test (cli/keel)

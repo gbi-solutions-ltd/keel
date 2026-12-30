@@ -81,9 +81,11 @@ the person rather than start another round. The delivery case:
 Read [../keel/references/reporting-findings.md](../keel/references/reporting-findings.md) once: it
 carries the reason behind each rule.
 
-With no `blocking` and no `should fix` finding, name `security-audit` and `ship` as next; otherwise
-name the fix and the re-review. Do not start them, unless `execute-plan` started this review in a
-delivery run, in which case `ship` follows as `execute-plan`'s delivery reference says.
+With no `blocking` and no `should fix` finding, name `security-audit` and `ship` as next. With a
+`blocking` finding, name the fix and the re-review; with a `should fix` and nothing blocking, name
+the fix, and the re-review only in a delivery run. Do not start them, unless `execute-plan` started
+this review in a delivery run, in which case `ship` follows as `execute-plan`'s delivery reference
+says.
 
 ## Common mistakes
 

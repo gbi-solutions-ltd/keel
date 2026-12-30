@@ -85,8 +85,9 @@ that `ship` already reads needs neither.
 ## Consequences
 
 **Easier:** a run that names `ship` has no open follow-up, and the pull request body shows each
-item with its state and reason. A plan written only to close an earlier run's list is no longer
-needed. A plan whose reviews find nothing runs with no added task, review round or question.
+item with its state and reason. A second plan is needed only for what the closing task's own review
+leaves in a `hand-off` run. A plan whose reviews find nothing runs with no added task, review round
+or question.
 
 **Harder:** a run whose reviews find something takes one more task, with its implementer and its
 reviews. A re-review that returns a `should fix` now stops the run, where it used to pass to the

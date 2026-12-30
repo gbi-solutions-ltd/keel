@@ -9,6 +9,10 @@ Check 7 is the gate's check on the follow-up list as well as on the checkboxes. 
 an open item fails check 7 as an unticked step does. `ship`'s report quotes the `follow-ups:` line
 that command prints, for example `follow-ups: 0 open, 3 fixed, 1 declined, 1 deferred`.
 
+The by-hand reading counts an item as open only in a plan whose header has
+`**Follow-ups:** settle`, as `keel` does. The list of a plan without that line keeps no states, so
+its items fail nothing.
+
 ## Committing and the PR
 
 When the branch changed a plan, put the output of `keel plan report <plan>` in the PR body after how

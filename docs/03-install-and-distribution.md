@@ -456,8 +456,9 @@ followed by a commit, and, at `next: none`,
 when the last task with a done step (a task whose steps are all deferred or not applicable is
 skipped) has no done step whose note's last `suite:` field starts `pass at tree ` or `red at tree `.
 The warn lines leave the exit code alone.
-A plan whose header has the line `**Follow-ups:** settle` outside a fence, and a `- follow-up:` line
-in its `## Delivery` section, also gets
+A plan whose header has the line `**Follow-ups:** settle` outside a fence, with one or more spaces
+or tabs before `settle`, and a `- follow-up:` line that starts its line in its `## Delivery`
+section, also gets
 `follow-ups: <n> open, <n> fixed, <n> declined, <n> deferred` after the `next:` and `warn:` lines
 and before any `problem:` line (ADR-0027). The list is the `- ` lines indented under `- follow-up:`,
 up to the next line that is not blank and not indented; a line indented further than the first item
@@ -473,8 +474,14 @@ since a run adds its findings while steps are still open;
 where the detail is empty or only spaces and tabs;
 `problem: line <N> is fixed with nothing naming what fixed it`; and
 `problem: line <N> declines an item that is not a consider, which only the person can defer`, for a
-declined `should fix` or a declined item with no rank. A plan without the header line prints no
-follow-ups line and none of these problems.
+declined `should fix`, a declined item with no rank, or a declined item whose text holds
+`; should fix: ` anywhere after the state. Two more are reported at any time in a plan with the
+header line, since either would hide an open item:
+`problem: line <N> has text after "- follow-up:" that is not "none"`, for a `- follow-up:` line of
+the section followed by any other text, whose items are still read and counted; and
+`problem: line <N> is a follow-up list nested under another item, which is not read`, for a
+`- follow-up:` line indented in the section. A plan without the header line prints no follow-ups
+line and none of these problems.
 A plan with no step ids, such as one written before steps carried them, is unaddressable: `status`
 and `tick` say so, change nothing, and exit 3, and the plan is read and ticked by hand.
 
