@@ -72,6 +72,9 @@ when you arrived, gets its own note in the plan file now, before reporting back:
 a request you wait on, unlike fixing the underlying code, which is. A plan whose checkboxes lie is
 worse than one with none, because the next person trusts it.
 
+After the last task, close the follow-up list: `references/subagent-prompts.md`, "Closing the
+follow-up list".
+
 ## Step 5: Stop when blocked
 
 Stop immediately, and ask, when: a verification fails in a way you cannot explain, a step is
@@ -86,7 +89,8 @@ edit. Do not adjust the plan to make a failing step pass.
 ## Step 6: Report
 
 Say which tasks completed, which were skipped and why, what deviated from the plan and why, and
-what remains. Then name `review-code` and `ship`; start them only as `references/delivery.md` says.
+what remains. With a follow-up open, the report opens with the count and names no `ship`. With no
+follow-up open, name `review-code` and `ship`; start them only as `references/delivery.md` says.
 
 If you deviated from the plan, say so explicitly and, once the user has agreed the deviation, update
 the plan file to match.
@@ -96,5 +100,4 @@ the plan file to match.
 | Mistake | Instead |
 |---|---|
 | Leaving checkboxes unticked | The plan is the progress record |
-| Deviating quietly because your way is better | Raise it. Then update the plan if agreed |
 | Making the small fix yourself instead of re-dispatching | Re-dispatch |

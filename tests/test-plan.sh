@@ -4103,6 +4103,33 @@ tr '\n' ' ' < "$ROOT/skills/execute-plan/references/rationale.md" | tr -s ' ' \
   || bad "fix pass rationale" \
     "execute-plan's rationale does not say each fix is new code for the next review, or review-code's step 5 does not cite ADR-0027"
 
+# The report names ship only when nothing is open. Each step is read whole, on one line.
+step() { awk -v h="$2" '$0 == h {f=1; next} /^## /{f=0} f' "$1" | tr '\n' ' ' | tr -s ' '; }
+ep_skill="$ROOT/skills/execute-plan/SKILL.md"
+ep4="$(step "$ep_skill" '## Step 4: Execute, one task at a time')"
+ep6="$(step "$ep_skill" '## Step 6: Report')"
+rc5="$(step "$rc_skill" '## Step 5: Report')"
+
+case "$ep4" in
+    *'After the last task, close the follow-up list'*'`references/subagent-prompts.md`'*'"Closing the follow-up list"'*) true ;;
+    *) false ;;
+esac \
+  && printf '%s' "$ep6" | grep -qF 'With a follow-up open, the report opens with the count and names no `ship`' \
+  && grep -qxF '## Closing the follow-up list' "$ROOT/skills/execute-plan/references/subagent-prompts.md" \
+  && ok "execute-plan closes the list after the last task and puts open follow-ups first, naming no ship" \
+  || bad "execute-plan open follow-ups" \
+    "step 4 does not close the follow-up list as subagent-prompts.md says, or step 6 does not open with the count and name no ship; step 6: $ep6"
+
+printf '%s' "$ep6" | grep -qF 'With no follow-up open, name `review-code` and `ship`; start them only as `references/delivery.md` says.' \
+  && ok "with no follow-up open, execute-plan step 6 names review-code and ship" \
+  || bad "execute-plan nothing open" \
+    "step 6 does not name review-code and ship with no follow-up open; got: $ep6"
+
+printf '%s' "$rc5" | grep -qF 'With no `blocking` and no `should fix` finding, name `security-audit` and `ship` as next; otherwise name the fix and the re-review.' \
+  && ok "review-code step 5 names the fix and the re-review, not ship, when it returned a should fix" \
+  || bad "review-code should fix" \
+    "step 5 names security-audit and ship whatever it found; got: $rc5"
+
 f="$ROOT/skills/write-plan/references/plan-template.md"
 grep -qF 'header line, `**Suite start:** pass at <commit>`' "$f" \
   && ok "plan-template names the Suite start line" \

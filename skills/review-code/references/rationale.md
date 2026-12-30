@@ -64,3 +64,8 @@ so a rule that re-reviews until nothing is found has no last round
 
 In a delivery run that `execute-plan` started, `ship` follows the review because the person chose
 the pull request as the gate when they approved the plan.
+
+With a `blocking` or a `should fix` finding the report names the fix and the re-review, because a
+report that lists what to fix and then offers `ship` asks the author to notice the contradiction.
+`ship` is named only once nothing above a `consider` stands, which is when a pull request is the
+next step.

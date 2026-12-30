@@ -90,6 +90,12 @@ Adjusting the plan to make a failing step pass is fixing the thermometer.
 
 Stopping costs a question. Guessing costs a day and someone's trust.
 
+## Step 6: Report
+
+With a follow-up open the report opens with the count and names no `ship`, because a report that
+lists what remains and then offers the push asks the person to notice the contradiction. The count
+comes first because it is the one fact that decides what the person does next.
+
 ## Common mistakes
 
 Re-dispatch rather than make the small fix yourself: your edit is the one nobody reviews.

@@ -582,7 +582,7 @@ Stage exactly those paths and stop. **Do not commit.** The coordinator commits a
 
 **Done when:** `tests/test-plan.sh` passes and `tests/validate-skills.sh` passes.
 
-- [ ] **Step 7.1: Build it test first**
+- [x] **Step 7.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 3: add one `grep -qF` case per behaviour to the skills
 section of `tests/test-plan.sh`, run it, and watch them fail. Then edit the two skill bodies and
@@ -595,7 +595,7 @@ your report.
 Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 7.2: Hand over**
+- [x] **Step 7.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add skills/execute-plan/SKILL.md skills/execute-plan/references/rationale.md \
