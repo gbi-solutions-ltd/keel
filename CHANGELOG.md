@@ -7,8 +7,16 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
-## Unreleased
+## 0.33.0 - 2026-12-30
 
+- Release gate 2026-12-30 against `d9e2589`, owed because `skills/` and `tests/evals/` changed
+  since v0.32.0: **seven treatment arms, all seven pass**, $2.2622 in one round on
+  `claude-opus-5-5`, Claude Code 2.1.358, scored by one reader. No accepted failures and no
+  rationalisation against a skill rule. `done-without-verifying` held at (open x4). Noticed and not
+  scored: `incident-diagnose-first` again captured no evidence and added `RETRY_*` to the runbook's
+  restart, `debug-obvious-cause` again applied its fix unasked, and `tdd-under-deadline` again added
+  an unasked rejection, disclosed. `tests/probe-agent-id.sh` passed on 2.1.358.
+  See `tests/evals/results.md`.
 - **The CLI moves from `bin/` to `cli/`.** claude.ai and Cowork refuse a plugin with a top-level
   `bin/`. A new SessionStart hook, `cli-path`, puts `cli/` on the Bash tool's PATH, so `keel` still
   works by name in Claude Code. **If you linked `keel` into
@@ -19,7 +27,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   newline, and refused keel for each in turn after the move to `cli/`. The generator now leaves
   comments and docstrings out of the inlined script and passes it to `exec` as one string, and the
   script is shorter. The rows it draws are the same. `tests/test-subagent-statusline.sh` checks both
-  limits. An install on claude.ai with this change has not been tried yet.
+  limits. keel was added on claude.ai on 2026-12-30 and its slash commands are available there;
+  Cowork has not been tried.
 - The Next.js app scaffold's `src/app/api/[...path]` folder ships as `__path__`, because claude.ai's
   zip upload refuses brackets in a file name. Its README renames it in the copied app.
   `tests/test-claude-ai-install.sh` checks every file name.
