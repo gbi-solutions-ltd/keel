@@ -456,6 +456,25 @@ followed by a commit, and, at `next: none`,
 when the last task with a done step (a task whose steps are all deferred or not applicable is
 skipped) has no done step whose note's last `suite:` field starts `pass at tree ` or `red at tree `.
 The warn lines leave the exit code alone.
+A plan whose header has the line `**Follow-ups:** settle` outside a fence, and a `- follow-up:` line
+in its `## Delivery` section, also gets
+`follow-ups: <n> open, <n> fixed, <n> declined, <n> deferred` after the `next:` and `warn:` lines
+and before any `problem:` line (ADR-0027). The list is the `- ` lines indented under `- follow-up:`,
+up to the next line that is not blank and not indented; a line indented further than the first item
+continues the item above it, a list inside a fence or outside the section is not read, and
+`- follow-up: none` is an empty list. An item is `<state>: <detail>; <rank>: <finding>`, with the
+state `open`, `fixed`, `declined` or `deferred` and the rank `should fix` or `consider`; `open` has
+no detail, an item with no state is open, and the detail ends at the first `; should fix: ` or
+`; consider: `, or with neither at the first `; `, which leaves the item without a rank. It exits 1,
+with a `problem:` line for each:
+`problem: <n> follow-up is open`, or `follow-ups are open` for more than one, only at `next: none`,
+since a run adds its findings while steps are still open;
+`problem: line <N> is declined with no reason` and `problem: line <N> is deferred with no reason`,
+where the detail is empty or only spaces and tabs;
+`problem: line <N> is fixed with nothing naming what fixed it`; and
+`problem: line <N> declines an item that is not a consider, which only the person can defer`, for a
+declined `should fix` or a declined item with no rank. A plan without the header line prints no
+follow-ups line and none of these problems.
 A plan with no step ids, such as one written before steps carried them, is unaddressable: `status`
 and `tick` say so, change nothing, and exit 3, and the plan is read and ticked by hand.
 

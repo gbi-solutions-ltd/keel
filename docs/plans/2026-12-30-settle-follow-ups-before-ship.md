@@ -204,7 +204,7 @@ listed: `docs/05-token-and-memory-design.md` (names the command, not its output)
 
 **Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
 
-- [ ] **Step 2.1: Build it test first**
+- [x] **Step 2.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 9: write their cases in `tests/test-plan.sh` beside the
 existing status cases, using `mkplan`, run it, and watch them fail because `plan_status` prints no
@@ -219,7 +219,7 @@ Run the lint command from Global constraints. Run no `tests/run-tests.sh`: the c
 suite at checkpoints and hands you the last one's record as your start record.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 2.2: Hand over**
+- [x] **Step 2.2: Hand over** Note: rounds: 1; routing: inherit; loop: light
 
 ```bash
 git add cli/keel tests/test-plan.sh docs/03-install-and-distribution.md

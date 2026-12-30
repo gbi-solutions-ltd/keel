@@ -540,6 +540,177 @@ out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
   && ok "status names a fence that never closes and exits non-zero" \
   || bad "status unclosed fence" "rc=$rc, got: $out"
 
+# ---- status: the follow-up list of a plan that settles it -------------------------------------
+
+# A plan whose header has `**Follow-ups:** settle` gets its follow-up list counted, and is not
+# finished while an item is open. mkplan's header is four lines, so FU is line 5 of each plan.
+FU='**Follow-ups:** settle'
+T1='task 1: 1 done, 0 open, 0 deferred, 0 not applicable'
+T2='task 1: 1 done, 1 open, 0 deferred, 0 not applicable'
+p="$d/fu-open-done.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - open: should fix: a (x.sh)' '  - fixed: task 2; consider: b (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 1 open, 1 fixed, 0 declined, 0 deferred' \
+  'problem: 1 follow-up is open')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status fails a finished plan with an open follow-up" \
+  || bad "status follow-up open, plan done" "rc=$rc, got: $out"
+
+p="$d/fu-open-two.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - open: should fix: a (x.sh)' '  - open: consider: b (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 2 open, 0 fixed, 0 declined, 0 deferred' \
+  'problem: 2 follow-ups are open')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status names more than one open follow-up in the plural" \
+  || bad "status follow-ups open, plural" "rc=$rc, got: $out"
+
+p="$d/fu-open-unfinished.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' \
+  '- follow-up:' '  - open: should fix: a (x.sh)' '  - fixed: task 2; consider: b (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 1 open, 1 fixed, 0 declined, 0 deferred')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status passes an unfinished plan with an open follow-up" \
+  || bad "status follow-up open, plan unfinished" "rc=$rc, got: $out"
+
+p="$d/fu-settled.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - fixed: fix pass; should fix: a (x.sh)' '  - declined: a preference; consider: b (x.sh)' \
+  '  - deferred: needs the vendor, Amina 2026-12-30; should fix: c (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 1 fixed, 1 declined, 1 deferred')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status passes a finished plan whose follow-ups are all settled" \
+  || bad "status follow-ups settled" "rc=$rc, got: $out"
+
+p="$d/fu-no-state.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' \
+  '- follow-up:' '  - should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 1 open, 0 fixed, 0 declined, 0 deferred')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status counts a follow-up with no state as open" \
+  || bad "status follow-up with no state" "rc=$rc, got: $out"
+
+# Only a consider can be declined, and that holds while a step is still open. The items are lines
+# 13 and 14: the first has no rank, so it is treated as a should fix.
+p="$d/fu-declined-rank.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' \
+  '- follow-up:' '  - declined: later; update the runbook' \
+  '  - declined: not worth it; should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 0 fixed, 2 declined, 0 deferred' \
+  'problem: line 13 declines an item that is not a consider, which only the person can defer' \
+  'problem: line 14 declines an item that is not a consider, which only the person can defer')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status refuses a declined follow-up that is not a consider, with a step still open" \
+  || bad "status follow-up declined, not a consider" "rc=$rc, got: $out"
+
+# A state with no detail: the items are lines 13 to 16, and the last one's detail is a tab.
+p="$d/fu-no-detail.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' \
+  '- follow-up:' '  - declined: ; consider: a' '  - deferred: ; should fix: a' \
+  '  - fixed: ; should fix: a' '  - deferred: '$'\t'' ; should fix: a'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 1 fixed, 1 declined, 2 deferred' \
+  'problem: line 13 is declined with no reason' \
+  'problem: line 14 is deferred with no reason' \
+  'problem: line 15 is fixed with nothing naming what fixed it' \
+  'problem: line 16 is deferred with no reason')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status refuses a follow-up state with no detail, one of spaces and tabs included" \
+  || bad "status follow-up state with no detail" "rc=$rc, got: $out"
+
+# The detail ends at the rank, not at its own first `; `: read short, this item would have no rank
+# and would be refused as a declined should fix.
+p="$d/fu-detail-semicolon.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - declined: a preference; not a standard; consider: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 0 fixed, 1 declined, 0 deferred')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status reads a follow-up detail that holds a semicolon up to the rank" \
+  || bad "status follow-up detail with a semicolon" "rc=$rc, got: $out"
+
+# Only the list is read.
+p="$d/fu-none.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up: none'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 0 fixed, 0 declined, 0 deferred')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status counts an empty follow-up list, written as none" \
+  || bad "status follow-up none" "rc=$rc, got: $out"
+
+p="$d/fu-no-list.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- review-code: nothing blocking'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status prints no follow-ups line for a plan with no follow-up list" \
+  || bad "status no follow-up list" "rc=$rc, got: $out"
+
+p="$d/fu-fenced.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '```' '- follow-up:' \
+  '  - open: should fix: a (x.sh)' '```'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status does not read a follow-up list inside a fence" \
+  || bad "status fenced follow-up list" "rc=$rc, got: $out"
+
+p="$d/fu-outside.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '- follow-up:' '  - open: should fix: a (x.sh)' '' \
+  '## Delivery' '' '- review-code: nothing blocking' '' '## Notes' '' '- follow-up:' \
+  '  - open: should fix: b (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status does not read a follow-up list outside the Delivery section" \
+  || bad "status follow-up list outside Delivery" "rc=$rc, got: $out"
+
+p="$d/fu-list-ends.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - fixed: task 1; should fix: a (x.sh)' '- review-code round 1: 1 blocking' \
+  '  - open: should fix: b (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 1 fixed, 0 declined, 0 deferred')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status ends the follow-up list at the next line not indented under it" \
+  || bad "status follow-up list end" "rc=$rc, got: $out"
+
+# The follow-ups line comes after the warn lines and before the problem lines, and changes neither.
+p="$d/fu-warn.md"
+mkplan "$p" "$FU" "$CK" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - open: should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' "$SW" \
+  'warn: task 1 is the last task and carries no suite: note, so the plan-end suite run is not recorded' \
+  'follow-ups: 1 open, 0 fixed, 0 declined, 0 deferred' 'problem: 1 follow-up is open')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status puts the follow-ups line after the warn lines and before the problem lines" \
+  || bad "status follow-ups after warn" "rc=$rc, got: $out"
+
+# A plan without the header line is read as it was: its list is not a ledger.
+p="$d/fu-no-header.md"
+mkplan "$p" '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - open: should fix: a (x.sh)' '  - fixed: task 2; consider: b (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none')"
+[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
+  && ok "status leaves a plan without the Follow-ups header line unchanged" \
+  || bad "status follow-ups without the header" "rc=$rc, got: $out"
+
+n=0; hit=""
+for f in "$ROOT"/docs/plans/*.md; do
+  grep -q '^\*\*Follow-ups:\*\* settle' "$f" && continue
+  n=$((n+1))
+  "$KEEL" plan status "$f" 2>&1 | grep -qE '^follow-ups:|^problem:.*follow-up' && hit="$hit ${f##*/}"
+done
+[ "$n" -gt 0 ] && [ -z "$hit" ] \
+  && ok "status prints nothing about follow-ups for a committed plan without the header line" \
+  || bad "status committed plans without the header" "$n read, named follow-ups:$hit"
+
 # ---- tick: one step, and only its line --------------------------------------------------------
 
 p="$d/tick.md"
