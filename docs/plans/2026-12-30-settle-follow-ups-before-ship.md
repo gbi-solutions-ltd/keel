@@ -927,6 +927,7 @@ approval. Two consider findings were not taken, with the reason:
 
 - review-code round 1: nothing blocking, 4 should fix, 4 consider (2026-12-30, base 44b8448, on cbc9702; no hard_block_paths path changed; 3 of 5 reverts killed, 2 showed rules with no test; the code-review plugin was not run)
 - review-code round 2: nothing blocking, 1 should fix, 4 consider (2026-12-30, the re-review of the fix pass, on cb4e891; all 8 round 1 findings confirmed fixed; 3 of 3 reverts killed; whole suite red only in the root-only case of the suite start line). The one fix pass and the one re-review are spent, so the run stopped here. A second fix pass and a second re-review then ran on the coordinator session's call, not the person's (2026-12-30).
+- review-code round 3: nothing blocking, 0 should fix, 2 consider (2026-12-30, the re-review of the second fix pass, on bbb7c91; 1 of 1 revert killed; whole suite red only in the root-only case of the suite start line; old against new output identical over every plan under docs/plans)
 - follow-up:
   - fixed: task 11; should fix: `- fixed: ;` with nothing after the `;` reads its detail as `;` and is not flagged as empty (cli/keel)
   - fixed: task 11; should fix: the catalog's `ship` item 6 and pull request sentence hold only for a plan with the Follow-ups line and do not say so (docs/02-skill-catalog.md)
@@ -952,3 +953,5 @@ approval. Two consider findings were not taken, with the reason:
   - fixed: fix pass; consider: no `keel plan report` case covers the items under a `- follow-up:` line with trailing text (tests/test-plan.sh)
   - declined: the case fails loudly on a two-space header, never passes silently; consider: the loop that skips committed plans with the header matches one space only (tests/test-plan.sh)
   - declined: code and its comments are outside the 100-column prose rule, and lint is clean; consider: a comment line above plan_status runs to 124 columns (cli/keel)
+  - declined: a normal list does not read such a line as an item either, so the gate has no new way to pass; consider: an indented line under `- follow-up: none` that is not a `- ` bullet is not reported (cli/keel)
+  - declined: ship gates on `keel plan status`, which fails on such an item, and the install doc states the omission; consider: `keel plan report` prints no problem lines, so an item under `- follow-up: none` is absent from it (cli/keel)
