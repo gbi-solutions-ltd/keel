@@ -675,6 +675,7 @@ of every existing line citation (out of scope in the PRD).
 
 - checkpoint review after task 3: nothing blocking, 4 should fix, 4 consider; those 4 and the 2 open should fix items of the same passage fixed in 5688373; re-review: nothing blocking, 5 should fix, 3 consider; suite: red at tree 6c4f8c2 tests/test-context-watch.sh (root only, as at the start). The text built by task 3 stops the run here; the coordinator went on to task 4 with the 5 items open for the closing task, and the person then chose that as the rule (Bernard, 2026-12-30): only a blocking finding stops the run at a checkpoint
 - checkpoint review after task 6: 2 blocking, 3 should fix, 2 consider; all 5 fixed in 19c6fcc; re-review: nothing blocking, 2 should fix, 1 consider, left for the closing task; suite: red at tree 548ccaa tests/test-context-watch.sh (root only, as at the start)
+- checkpoint review after task 9: nothing blocking, 1 should fix, 1 consider; no fix pass ran, a departure from the rule: the should fix is one line number in a record no later task builds on, so it is left open for the closing task
 - follow-up:
   - open: consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - open: consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
@@ -705,3 +706,5 @@ of every existing line citation (out of scope in the PRD).
   - open: consider: an unreadable plan exits 2 with awk's own message from `keel plan cites` and `keel plan batches`, a code neither documents (cli/keel)
   - open: consider: no case requires `tests/test-harness-claims.sh`, the other whole-tree test, on every mapped path (tests/test-affected.sh)
   - open: consider: one test runs the plugin validator over skills, agents, hooks and output styles, and none of those paths select it (tests/affected-map.txt)
+  - open: should fix: a record cites line 41 of the execute-plan body in a shorthand the citation check does not see, and task 8 moved that line (docs/prd/unhobbling-keel.md)
+  - open: consider: a table cell cites line 99 of the execute-plan body, stale since before this plan (docs/ideas/unhobbling-keel.md)
