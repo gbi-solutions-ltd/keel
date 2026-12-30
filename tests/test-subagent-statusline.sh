@@ -185,6 +185,13 @@ fi
 [ -n "$CMD" ] && [ "${#CMD}" -le 2000 ] && ok "the command is short enough for claude.ai" \
   || bad "the command is short enough for claude.ai" "${#CMD} characters, and claude.ai accepts 2000. Shorten the code in lib/subagent_statusline.py"
 
+# 14c. claude.ai also refuses control, zero-width and bidirectional characters there, a newline among
+#      them: "use printable single-line text". str.isprintable is false for each of those.
+if printf '%s' "$CMD" | python3 -I -c 'import sys; s = sys.stdin.read(); sys.exit(not (s and s.isprintable()))'
+then ok "the command is printable text on one line, as claude.ai requires"
+else bad "the command is printable text on one line, as claude.ai requires" "it holds a newline or another character claude.ai refuses"
+fi
+
 # 15. The file is the generator's output for the current source, byte for byte. Without this a
 #     person edits lib/subagent_statusline.py, every case above still passes against the old
 #     inlined copy, and what ships is not what was reviewed.

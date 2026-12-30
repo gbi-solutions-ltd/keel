@@ -9,7 +9,7 @@ started, would cost it the elapsed time, live progress and queued count of its d
 Anything it cannot read prints nothing, so the panel falls back to the default rows.
 
 The code is written short because it ships inline in settings.json, where claude.ai accepts at most
-2000 characters. Comments and docstrings are left out of that copy, so they cost nothing.
+2000 characters on one line. Comments and docstrings are left out of that copy, so they cost nothing.
 """
 import json
 import sys
@@ -32,7 +32,7 @@ def _clean(value):
 
 
 def _tokens(n):
-    if isinstance(n, bool) or not isinstance(n, (int, float)) or n < 0:
+    if type(n) not in (int, float) or n < 0:
         return ""
     n = int(n)
     return f"{n / 1000:.1f}k tokens" if n >= 1000 else "1 token" if n == 1 else f"{n} tokens"
@@ -59,7 +59,7 @@ def render(task, columns):
     tok = _tokens(task.get("tokenCount"))
     tails = [SEP + model + SEP + tok, SEP + model] if tok else [SEP + model]
     head = lead + SEP if lead else ""
-    if isinstance(columns, bool) or not isinstance(columns, int) or columns <= 0:
+    if type(columns) is not int or columns <= 0:
         return head + label + tails[0]
     # What gives way on a narrow row, in order: the lead, then the token count, then the end of the
     # label. The model never gives way: it is the one thing on the row nothing else shows. The
