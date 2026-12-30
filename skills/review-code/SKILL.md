@@ -74,9 +74,9 @@ the author fixes it.
 
 When the author's fix for a blocking finding, or in a delivery run a should fix, comes back,
 re-review once: dispatch step 3's pass again with the last round's item 6 survivors. If the
-re-review still finds anything blocking, or in a delivery run a should fix, take both reports to
-the person rather than start another round. The delivery case:
-[references/step-detail.md](references/step-detail.md#step-5-report).
+re-review still finds anything blocking, or in a delivery run a should fix, take both reports to the
+person rather than start another round, except where a delivery run allows a second. The delivery
+case and its condition: [references/step-detail.md](references/step-detail.md#step-5-report).
 
 Read [../keel/references/reporting-findings.md](../keel/references/reporting-findings.md) once: it
 carries the reason behind each rule.

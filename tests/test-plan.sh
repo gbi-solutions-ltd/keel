@@ -4222,22 +4222,22 @@ printf '%s' "$rec" | grep -qF '`fixed: fix pass; should fix: <finding> (<path>)`
   || bad "fix pass states" \
     "The record does not write fixed: fix pass; should fix: <finding> (<path>) in the fix pass's own commit"
 
-printf '%s' "$dl_run" | grep -qF 'A re-review that returns a `blocking` or a `should fix` finding stops the run and takes both reports to the person' \
-  && printf '%s' "$dl_cases" | grep -qF 're-review that returns a `blocking` or a `should fix` finding' \
+printf '%s' "$dl_run" | grep -qF 'Any other re-review that returns a `blocking` or a `should fix` finding, such as a `should fix` in a file the fix pass did not change, stops the run and takes both reports to the person' \
+  && printf '%s' "$dl_cases" | grep -qF 're-review that returns a `blocking` or a `should fix` finding, unless it gets the second fix pass "The run" allows' \
   && ! printf '%s' "$dl_all" | grep -qF 'second blocking round' \
   && ok "the re-review stops the run on blocking or should fix, and The cases named lists it" \
   || bad "re-review stops" \
-    "The run and The cases named do not say a re-review returning a blocking or a should fix finding stops the run"
+    "The run and The cases named do not say any other re-review returning a blocking or a should fix finding stops the run"
 
-printf '%s' "$dl_run" | grep -qF 'A `consider` first found at the re-review does not stop the run' \
-  && printf '%s' "$dl_run" | grep -qF '`declined: found at the re-review, which allows no further fix pass; consider: <finding> (<path>)`' \
-  && ok "a consider first found at the re-review is declined and does not stop the run" \
+printf '%s' "$dl_run" | grep -qF 'A re-review with only `consider` findings gets no second fix pass and does not stop the run.' \
+  && printf '%s' "$dl_run" | grep -qF 'Each is recorded as `declined: found at the re-review, which allows no further fix pass; consider: <finding> (<path>)`' \
+  && ok "a re-review with only consider findings declines each, stops nothing and gets no second fix pass" \
   || bad "re-review consider" \
-    "The run does not record a consider first found at the re-review as declined: found at the re-review, ..."
+    "The run does not decline each consider of such a re-review as found at the re-review, or gives it a second fix pass"
 
 printf '%s' "$dl_run" | grep -qF 'Exactly one re-review' \
   && ! printf '%s' "$dl_all" | grep -qF 'Should fix and consider findings do not stop it' \
-  && ok "exactly one fix pass and one re-review, and no finding goes to the pull request body as it stood" \
+  && ok "each fix pass gets exactly one re-review, and no finding goes to the pull request body as it stood" \
   || bad "rounds fixed" \
     "Exactly one re-review is gone, or delivery.md still says Should fix and consider findings do not stop it"
 
@@ -4248,20 +4248,20 @@ printf '%s' "$dl_run" | grep -qF 'runs no fix pass and no re-review' \
     "The run does not say a clean first review runs no fix pass and no re-review, or the - follow-up: none rule changed"
 
 printf '%s' "$dl_never" | grep -qF 'Decline a should fix. Only the person defers one, by name.' \
-  && printf '%s' "$dl_never" | grep -qF 'Run a second closing task or a second fix pass.' \
-  && ok "the run never declines a should fix, nor runs a second closing task or fix pass" \
-  || bad "never does" "What the run never does lacks the lines on declining a should fix and on second rounds"
+  && printf '%s' "$dl_never" | grep -qF 'Run a second closing task or a third fix pass.' \
+  && ok "the run never declines a should fix, nor runs a second closing task or a third fix pass" \
+  || bad "never does" "What the run never does lacks the lines on declining a should fix, a second closing task and a third fix pass"
 
 printf '%s' "$rec" | grep -qF 'A `- review-code:` line whose verdict is blocking' \
-  && printf '%s' "$rec" | grep -qF 'in a plan with `**Follow-ups:** settle`, a re-review that returned a `should fix`, whose item is `open` in the list' \
-  && ok "the record names a re-review's should fix among what ends the run before ship" \
+  && printf '%s' "$rec" | grep -qF 'in a plan with `**Follow-ups:** settle`, a last re-review that returned a `should fix`, whose item is `open` in the list' \
+  && ok "the record names the last re-review's should fix among what ends the run before ship" \
   || bad "re-review should fix ends the run" \
-    "The record's paragraph on what ends the run before ship does not name a re-review that returned a should fix"
+    "The record's paragraph on what ends the run before ship does not name a last re-review that returned a should fix"
 
 grep -qxF -- '- review-code round 1: 1 blocking, 2 should fix (2026-10-16, base 57c1bc4)' "$f" \
   && printf '%s' "$rec" | grep -qF 'naming the first review'"'"'s blocking and should fix findings' \
-  && printf '%s' "$rec" | grep -qF 'A `- review-code round 1:` line and no `- review-code:` line means the fix is committed and the re-review is not.' \
-  && ok "the round 1 line names the first review's blocking and should fix findings, read as before" \
+  && printf '%s' "$rec" | grep -qF 'A `- review-code round 1:` line with no round 2 line and no `- review-code:` line means the first fix is committed and its re-review is not.' \
+  && ok "the round 1 line names the first review's blocking and should fix findings, and marks the first re-review as due" \
   || bad "round 1 line" \
     "The record's round 1 line does not name blocking and should fix findings, or the resumed-session rule is gone"
 
@@ -4271,7 +4271,7 @@ tr '\n' ' ' < "$rc_skill" | tr -s ' ' \
     | grep -qF 'When the author'"'"'s fix for a blocking finding, or in a delivery run a should fix, comes back, re-review once' \
   && grep -qF 'references/step-detail.md#step-5-report' "$rc_skill" \
   && grep -qxF '## Step 5: Report' "$ROOT/skills/review-code/references/step-detail.md" \
-  && [ "$rc_words" -le 700 ] \
+  && [ "$rc_words" -le 670 ] \
   && ok "review-code step 5 covers the delivery case in one clause, with the detail in step-detail.md" \
   || bad "review-code step 5" \
     "step 5 does not re-review a delivery run's should fix, step-detail.md has no ## Step 5: Report, or the body is $rc_words words"
@@ -4284,6 +4284,79 @@ tr '\n' ' ' < "$ROOT/skills/execute-plan/references/rationale.md" | tr -s ' ' \
   && ok "both rationale files give the reason for the fixed rounds and cite ADR-0027" \
   || bad "fix pass rationale" \
     "execute-plan's rationale does not say each fix is new code for the next review, or review-code's step 5 does not cite ADR-0027"
+
+# ---- a small second fix pass runs without the person (ADR-0028) -------------------------------------
+
+[ "$(printf '%s' "$dl_all" | grep -oF 'in a file the first fix pass changed' | wc -l | tr -d ' ')" = 1 ] \
+  && ok "the condition for a second fix pass is stated once in delivery.md" \
+  || bad "second fix pass condition once" "delivery.md does not state 'in a file the first fix pass changed' exactly once"
+
+grep -qxF -- '- review-code round 2: nothing blocking, 1 should fix (2026-10-16, base 57c1bc4)' "$f" \
+  && ok "the round 2 example line has the round 1 line's fields" \
+  || bad "round 2 example line" "The record has no example - review-code round 2: line with a verdict, a date and a base"
+
+# One sentence a case, so that removing any one of them turns a case red. Each row is the text the
+# sentence is read from, what it settles, and the words that must be there.
+rc_detail="$ROOT/skills/review-code/references/step-detail.md"
+rc_whole="$(tr '\n' ' ' < "$rc_skill" | tr -s ' ')"
+rc_det5="$(awk '/^## Step 5: Report$/{f=1; next} /^## /{f=0} f' "$rc_detail" | tr '\n' ' ' | tr -s ' ')"
+rc_why5="$(awk '/^## Step 5: Report$/{f=1; next} /^## /{f=0} f' \
+             "$ROOT/skills/review-code/references/rationale.md" | tr '\n' ' ' | tr -s ' ')"
+ep_why="$(awk '/^## The delivery fix passes take should fix findings/{f=1; next} /^## /{f=0} f' \
+            "$ROOT/skills/execute-plan/references/rationale.md" | tr '\n' ' ' | tr -s ' ')"
+gate="$(tr '\n' ' ' < "$ROOT/skills/ship/references/standards-gate.md" | tr -s ' ')"
+while IFS='|' read -r where what want; do
+    case "$where" in
+        run)    text="$dl_run" ;;
+        cases)  text="$dl_cases" ;;
+        never)  text="$dl_never" ;;
+        record) text="$rec" ;;
+        body)   text="$rc_whole" ;;
+        detail) text="$rc_det5" ;;
+        rcwhy)  text="$rc_why5" ;;
+        epwhy)  text="$ep_why" ;;
+        gate)   text="$gate" ;;
+        *)      text="" ;;
+    esac
+    case "$text" in *"$want"*) true ;; *) false ;; esac \
+      && ok "$what" || bad "$what" "the $where text does not say: $want"
+done <<'PINS'
+run|a small second fix pass runs under one condition|A re-review that found nothing `blocking` and at least one `should fix`, each in a file the first fix pass changed, gets a second fix pass and a second re-review, run as the first.
+run|a should fix the first re-review leaves with the person is appended as open|A `should fix` it returns is appended to the follow-up list as `open`
+run|the second fix pass takes what the first would|The second fix pass is given the re-review's `should fix` findings and each `consider` the coordinator does not set to `declined: <reason>`.
+run|the second fix pass is committed as the first is, and its items become fixed: fix pass|It is committed as `fix: <what> (review-code)`, and the items it fixed become `fixed: fix pass`.
+run|a second re-review that finds blocking or should fix stops the run with all the reports|A second re-review that returns a `blocking` or a `should fix` finding stops the run and takes all the reports to the person, with its `should fix` appended as `open` in the same way.
+run|a consider first found at the last re-review has its own reason|A `consider` first found at the second re-review does not stop the run either, and is recorded as `declined: found at the last re-review, which allows no further fix pass; consider: <finding> (<path>)`.
+run|a plan without the Follow-ups line keeps its fix pass as it was|In a plan with no `**Follow-ups:** settle` line, the fix pass takes only the blocking findings and the standards violations, only a blocking re-review stops the run, and the other findings are appended to the follow-up list with no state.
+run|a plan without the Follow-ups line gets no second fix pass|Such a plan gets no second fix pass.
+cases|every report so far goes to the person when a re-review stops the run|All the reports so far go to the person.
+run|the person may add tasks in place of either fix pass|The person may instead add tasks from the `review-code` or audit findings in place of a fix pass.
+never|the rounds stay fixed|A review of a fix can always find something, so the rounds are fixed.
+record|a second fix pass commits a round 2 line with the round 1 line's fields|A second fix pass's commit carries a `- review-code round 2:` line for the re-review it answers, with the same fields as the round 1 line
+record|a review that gets a fix pass has its round line as its record|A review that gets a fix pass writes no `- review-code:` line; its round line is its record
+record|the first re-review's findings are recorded in the second fix pass's commit|The findings of a re-review that gets the second fix pass go into the list in the same way, in that pass's commit.
+record|the final line records the last re-review|After a fix pass the final `- review-code:` line records the last re-review's verdict, not an earlier review's; the round lines stay.
+record|a round line alone is no evidence the review ran on the final change|A round 1 or round 2 line alone does not satisfy it
+record|a session resumed after the first fix runs its re-review and acts on it as The run says|The session runs that re-review over the base on the line, and acts on the result as "The run" says, a second fix pass included.
+record|rounds 1 and 2 with no final line mean the second re-review is due|A `- review-code round 1:` and a `- review-code round 2:` line with no `- review-code:` line mean the second fix is committed and its re-review is not.
+record|a session resumed after the second fix runs the last round|The session runs that re-review as the last round, over the base on the round 2 line
+record|the resumed last round stops the run with all the reports|a `blocking` or `should fix` result there stops the run and takes all the reports to the person, the earlier ones from the round lines.
+record|a resumed session starts no fresh first review|A fresh first review would instead find the fix's leftovers, start the count of fix passes again, and lose the first report.
+record|a final line that ends the run takes every report to the person|ends the run before `ship`, with all the reports to the person (the earlier ones from the round lines)
+body|the review-code body excepts a delivery run's second round and links the detail|take both reports to the person rather than start another round, except where a delivery run allows a second. The delivery case and its condition: [references/step-detail.md](references/step-detail.md#step-5-report).
+detail|a fix pass answers should fix findings, and each consider not declined|the fix pass answers `should fix` findings as it does `blocking` ones, along with each `consider` the coordinator does not decline.
+detail|the step detail allows a second round only under delivery.md's condition|a second round of fix and re-review follows only under the condition in "The run" in [delivery.md](../../execute-plan/references/delivery.md), and a third never does
+detail|the step detail sends any other re-review to the person|any other re-review that returns a `blocking` or a `should fix` finding goes to the person with all the reports
+detail|the step detail declines a consider at the last re-review|a `consider` first found at the last re-review is reported and does not stop the run
+detail|outside a delivery run there is no second round|Outside such a run there is no second round: only a fix for a `blocking` finding is re-reviewed, and only a second `blocking` report goes to the person.
+rcwhy|review-code's rationale cites ADR-0028|docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md
+rcwhy|review-code's rationale says what stands in for small|Files the first fix pass changed stand in for "small"
+rcwhy|review-code's rationale says the number of rounds is still fixed|The number of rounds is still fixed
+epwhy|execute-plan's rationale cites ADR-0028|docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md
+epwhy|execute-plan's rationale says what stands in for small|Files the first fix pass changed stand in for "small"
+epwhy|execute-plan's rationale says the number of rounds is still fixed|The number of rounds is still fixed
+gate|the standards gate reads the final line, not round 1 or round 2|(the final one, not round 1 or round 2)
+PINS
 
 # The report names ship only when nothing is open. Each step is read whole, on one line.
 step() { awk -v h="$2" '$0 == h {f=1; next} /^## /{f=0} f' "$1" | tr '\n' ' ' | tr -s ' '; }
@@ -4697,7 +4770,7 @@ review|the tree of a checkpoint fix's record is HEAD's|`git rev-parse 'HEAD^{tre
 review|the reverts: notes are pasted for the checkpoint review|so paste those notes
 review|a plan with no Delivery section gets one for the record|a plan without that section gets one
 review|an all-full plan without checkpoints records that it had no review|records that as a checkpoint does
-record|the checkpoint review lines go above the follow-up list|The `- checkpoint review after task <N>:` lines, as "The checkpoint review" in [subagent-prompts.md](subagent-prompts.md) writes them, and both review lines, the `- review-code round 1:` line below and the `- review-code:` line, go above the follow-up list
+record|the checkpoint review lines go above the follow-up list|The `- checkpoint review after task <N>:` lines, as "The checkpoint review" in [subagent-prompts.md](subagent-prompts.md) writes them, and the review lines, the round 1 and round 2 lines below and the `- review-code:` line, go above the follow-up list
 record|the follow-up list holds the checkpoint reviews' consider findings|the consider findings from the checkpoint reviews
 PINS
 

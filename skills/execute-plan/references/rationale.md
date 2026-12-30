@@ -106,16 +106,22 @@ the reviews are quiet has no last round. The coordinator declines only a `consid
 nothing, because a run that could set aside its own `should fix` would end with the list settled and
 the work not done (`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
 
-## The delivery fix pass takes should fix findings, once
+## The delivery fix passes take should fix findings, twice at most
 
-In a delivery run `review-code`'s one fix pass takes the `should fix` findings with the `blocking`
-ones, because a `should fix` that went to the pull request body as it stood was fixed by nobody
-until the person wrote a second plan for it. The limit of one fix pass and one re-review is kept
-because each fix is new code for the next review to comment on, so fixing until the review is quiet
-has no last round. A `blocking` or `should fix` finding at the re-review therefore goes to the
-person. A `consider` first found there is declined and does not stop the run, because otherwise
-every run whose re-review has a preference would stop
-(`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+In a delivery run `review-code`'s fix pass takes the `should fix` findings with the `blocking` ones,
+because a `should fix` that went to the pull request body as it stood was fixed by nobody until the
+person wrote a second plan for it. The rounds are limited because each fix is new code for the next
+review to comment on, so fixing until the review is quiet has no last round. A `blocking` or
+`should fix` finding at the last re-review therefore goes to the person. A `consider` first found
+there is declined and does not stop the run, because otherwise every run whose re-review has a
+preference would stop (`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+
+A second fix pass runs without the person when what the re-review found is small, because one run
+stopped for the person on a ten-line fix in a file its first fix pass had just changed. Files the
+first fix pass changed stand in for "small": the coordinator can check a list of files, where the
+size of a fix is a guess until it is written. The number of rounds is still fixed, at two fix passes
+and two re-reviews, so the run has a last round
+(`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`).
 
 ## Step 5: Stop when blocked
 

@@ -304,10 +304,12 @@ A run closes its follow-up list, in a plan whose header has `**Follow-ups:** set
 review, enters the list in the plan's `## Delivery` section as `open`. After the last task, one
 closing task fixes what those reviews left: every open `should fix`, and every open `consider` the
 coordinator does not set to `declined` with a reason. Only the person defers a `should fix`, by
-name. A plan approved for a pull request sends `should fix` findings, with the blocking ones, to the
-one fix pass, and a re-review that returns either stops the run. There is one closing task, one fix
-pass and one re-review, never a second. While an item is open the report opens with the count and
-names no `ship` (`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+name. A plan approved for a pull request sends `should fix` findings, with the blocking ones, to a
+fix pass and a re-review. A re-review that finds nothing `blocking`, and `should fix` only in files
+that fix pass changed, gets a second fix pass and re-review (ADR-0028); any other that returns
+either stops the run. There is never a second closing task or a third fix pass. While an item is
+open the report opens with the count and names no `ship`
+(`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
 
 **REQUIRED SUB-SKILL:** `tdd` for every task, `debug` through Phase 3 for a failure the task caused.
 
@@ -444,9 +446,10 @@ It names `security-audit` and `ship` as next only with no `blocking` and no `sho
 With a `blocking` finding it names the fix and the re-review; with a `should fix` and nothing
 blocking it names the fix, and the re-review only in a delivery run. A fix for a blocking finding is
 re-reviewed once. In a delivery run that `execute-plan` started, under a plan with
-`**Follow-ups:** settle`, a fix for a `should fix` alone is re-reviewed too, and a re-review that
-returns a `blocking` or a `should fix` finding goes to the person with both reports. A `consider`
-first found at the re-review does not stop the run.
+`**Follow-ups:** settle`, a fix for a `should fix` alone is re-reviewed too, and a second round of
+fix and re-review follows only where `execute-plan`'s delivery reference allows it. Any other
+re-review that returns a `blocking` or a `should fix` finding goes to the person with all the
+reports. A `consider` first found at the last re-review does not stop the run.
 
 ### `security-audit`
 

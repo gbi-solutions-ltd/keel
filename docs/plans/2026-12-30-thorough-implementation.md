@@ -277,7 +277,7 @@ touch, say so and leave it unstaged.
 
 **Done when:** `tests/test-plan.sh` passes, under bash 5 and under `/bin/bash` 3.2 where present.
 
-- [ ] **Step 4.1: Build it test first**
+- [x] **Step 4.1: Build it test first**
 
 Follow `keel:tdd`: write the cases for behaviours 1 to 7 and 9 to 12, and update each existing case that pins a sentence this task changes, watching it fail first in `tests/test-plan.sh`, run it, and watch them
 fail because the texts allow no second fix pass. Then make the change. Run: `tests/test-plan.sh`
@@ -285,7 +285,7 @@ Expected before the change: FAIL on the new cases. Expected after: PASS. Quote t
 in your report. Then run the checks Global constraints names.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 4.2: Hand over**
+- [x] **Step 4.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; reverts: 3 of 3
 
 ```bash
 git add skills/execute-plan/references/delivery.md skills/execute-plan/references/rationale.md skills/review-code/SKILL.md skills/review-code/references/step-detail.md skills/review-code/references/rationale.md skills/ship/references/standards-gate.md tests/test-plan.sh
@@ -673,7 +673,7 @@ of every existing line citation (out of scope in the PRD).
 
 ## Delivery
 
-- checkpoint review after task 3: nothing blocking, 4 should fix, 4 consider; those 4 and the 2 open should fix items of the same passage fixed in 5688373; re-review: nothing blocking, 5 should fix, 3 consider; suite: red at tree 6c4f8c2 tests/test-context-watch.sh (root only, as at the start). The text built by task 3 stops the run here; the coordinator went on to task 4 with the 5 items open for the closing task, and asked the person whether that should be the rule
+- checkpoint review after task 3: nothing blocking, 4 should fix, 4 consider; those 4 and the 2 open should fix items of the same passage fixed in 5688373; re-review: nothing blocking, 5 should fix, 3 consider; suite: red at tree 6c4f8c2 tests/test-context-watch.sh (root only, as at the start). The text built by task 3 stops the run here; the coordinator went on to task 4 with the 5 items open for the closing task, and the person then chose that as the rule (Bernard, 2026-12-30): only a blocking finding stops the run at a checkpoint
 - follow-up:
   - open: consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - open: consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
@@ -692,3 +692,4 @@ of every existing line citation (out of scope in the PRD).
   - open: consider: nothing says to commit the `answered:` edit on a stopped line (skills/execute-plan/references/subagent-prompts.md)
   - open: consider: a plan without checkpoints has no resume trace for its one review (skills/execute-plan/references/subagent-prompts.md)
   - open: consider: "the only one that task gets" overstates the end review's revert item, which asks for one test in the diff (skills/execute-plan/references/subagent-prompts.md)
+  - open: should fix: a checkpoint re-review that finds a should fix and nothing blocking stops the run, and by the person's choice it appends the item as open for the closing task and carries on; only a blocking finding stops, and ADR-0028 records the choice (skills/execute-plan/references/subagent-prompts.md, rationale.md, docs/02-skill-catalog.md, docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md)
