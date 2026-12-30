@@ -542,7 +542,7 @@ touch, say so and leave it unstaged.
 
 **Done when:** `tests/validate-skills.sh` prints no warning for the skill, and `tests/test-plan.sh` passes.
 
-- [ ] **Step 9.1: There is no new test for this**
+- [x] **Step 9.1: There is no new test for this**
 
 This task adds no case: `tests/validate-skills.sh` already warns from 671, and a second enforced
 number is what `docs/standards.md` warns against. Its red is the line `WARN  ship: body is 698
@@ -552,7 +552,7 @@ Global constraints names. Expected: PASS, with every case that pinned a moved se
 against its new file. If 670 cannot be reached without losing an instruction that exists only in
 the body, stop at the lowest count that keeps them all and say which sentences held it there.
 
-- [ ] **Step 9.2: Hand over**
+- [x] **Step 9.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; reverts: none, only documents changed; suite: red at tree 1dc9a3a tests/test-context-watch.sh (root only, as at the start)
 
 ```bash
 git add skills/ship/SKILL.md skills/ship/references tests/test-plan.sh

@@ -8,7 +8,7 @@ allowed-tools: [Read, Write, Edit, Bash, Grep, Glob]
 
 ## Overview
 
-A gate, not a convenience. Run the checks, and refuse while anything is red.
+Run the checks, and refuse while anything is red.
 
 Why each step is as it is: [references/rationale.md](references/rationale.md). Read it before
 changing a step.
@@ -57,9 +57,9 @@ Ask for either evidence or a named override: run the test ten times on a clean c
 
 ## Overrides
 
-The user can accept a specific failure, and that is normal. Two rules: they name what they are
-accepting, and it is recorded in the PR body. "Ship it anyway" without a named exception is not an
-override; ask which check.
+The user can accept a specific failure. Two rules: they name what they are accepting, and it is
+recorded in the PR body. "Ship it anyway" without a named exception is not an override; ask which
+check.
 
 `hard_block_paths` cannot be overridden this way. Those need the underlying finding fixed.
 
@@ -73,13 +73,12 @@ the PR body: it ends with its content.
 
 The PR body states: what changed and why, which stories or requirements it satisfies, how it was
 tested with the actual commands and results, the risk, and how to roll back. Write it from the plan
-and the diff, not from the commit subjects. When the change is behind a flag, it names the flag, its
-default in each environment, and who turns it on.
+and the diff, not from the commit subjects.
 
 Any accepted override goes in the body, named.
 
-When the branch changed a plan, add `keel plan report <plan>`'s output, reporting a non-zero exit
-as such; in a delivery run, the follow-up list. Placement and contents:
+When the branch changed a plan, add `keel plan report <plan>`'s output; in a delivery run, the
+follow-up list; for code behind a flag, the flag. Placement and contents:
 [references/step-detail.md](references/step-detail.md#committing-and-the-pr); read it before you do
 this step.
 

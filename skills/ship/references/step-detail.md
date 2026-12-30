@@ -15,6 +15,9 @@ its items fail nothing.
 
 ## Committing and the PR
 
+When the change is behind a flag, the PR body names the flag, its default in each environment, and
+who turns it on.
+
 When the branch changed a plan, put the output of `keel plan report <plan>` in the PR body after how
 it was tested, and report a non-zero exit as such rather than hiding it.
 

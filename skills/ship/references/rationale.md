@@ -4,8 +4,8 @@ The reasons behind `ship`'s steps, one heading per step; the steps themselves ar
 
 ## The gate
 
-The value of `ship` is refusing. A ship skill that always ships is a `git push` alias with extra
-words.
+`ship` is a gate, not a convenience: its value is refusing. A ship skill that always ships
+is a `git push` alias with extra words.
 
 Item 6, docs updated: a behaviour change with stale docs is a future bug report.
 
@@ -32,6 +32,8 @@ Running the test ten times on a clean checkout takes minutes. "Everyone ignores 
 description of a tolerated unknown, not evidence, and it leaves nothing recorded.
 
 ## Overrides
+
+The user accepting a specific failure is normal, which is why the skill has a way to do it.
 
 "Ship it anyway" without a named exception is a request to skip the gate, which is why it is not an
 override.
