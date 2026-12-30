@@ -25,6 +25,7 @@ task, and in a delivery run sends `should fix` findings to the one fix pass that
 findings already get. The number of rounds does not grow.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Suite start:** red at fc227e2 tests/test-context-watch.sh ("event window: unreadable window file", which fails when the suite runs as root)
 **Commits that ask:** none
 **Delivery:** hand-off
 **Concurrent batches:** none
