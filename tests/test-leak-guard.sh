@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for `keel scan --leaks <remote> [<object>:<ref>]...` and `keel scan --leaks-message <file>`,
 # and for the deny list loader they share (lib/deny-list.sh, whose own cases are in
-# tests/test-no-leaks.sh). Run from anywhere; it runs bin/keel from this checkout.
+# tests/test-no-leaks.sh). Run from anywhere; it runs cli/keel from this checkout.
 #
 # What the leak guard is. A push to the public repository must carry no client name, no developer
 # home path and no Claude-Session trailer, in a commit message, an author line, a path, a ref name
@@ -24,7 +24,7 @@
 # The `condition && ok || bad` idiom is not used: every check goes through expect/has/lacks.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-KEEL="$ROOT/bin/keel"
+KEEL="$ROOT/cli/keel"
 pass=0
 fail=0
 ok()  { printf '  PASS  %s\n' "$1"; pass=$((pass+1)); return 0; }
@@ -438,7 +438,7 @@ expect "17: tests/run-tests.sh runs this file once" \
 # ==== task 6: keel guard install --leak-guard, the push and commit-message hooks ====================
 # A hook runs as its own process under whatever PATH the owner has, so these cases set PATH
 # explicitly: KP has this checkout's keel on it, and /usr/bin:/bin has none.
-KP="$ROOT/bin:$PATH"
+KP="$ROOT/cli:$PATH"
 NOKEEL=/usr/bin:/bin
 ZERO=0000000000000000000000000000000000000000
 mkdir -p "$TMP/oldpush" "$TMP/oldmsg"

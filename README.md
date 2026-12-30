@@ -13,10 +13,10 @@ that needs two pilots and a verified install from a second machine.
 /plugin install keel@gbi
 ```
 
-That is the whole install **on Claude Code**. The skills, the session hook and the `keel` CLI all
-arrive with the plugin: a plugin's `bin/` directory is added to the PATH that Claude Code's Bash
-tool uses, so after restarting the session `keel version` in a Claude Code shell prints the VERSION
-file.
+That is the whole install **on Claude Code**, once Anthropic's marketplace is added. If it is
+not, first run `/plugin marketplace add anthropics/claude-plugins-official`: keel needs three
+plugins from it and fails to load without them. The `cli-path` hook puts `keel` on the Bash tool's
+PATH: restart, then `keel version` prints its version. <!-- keel:claim gate=cli-path harness=claude -->
 
 keel needs Claude Code <!-- keel:min-claude-code -->2.1.302<!-- /keel:min-claude-code --> or
 later, the highest version a gate's primitive was verified on. `keel doctor` checks yours.
@@ -65,7 +65,7 @@ The plugin puts `keel` on the Bash tool's PATH, not your login shell's. Do this 
 to run `keel doctor` outside Claude Code:
 
 ```bash
-ln -sfn ~/.claude/plugins/cache/gbi/keel/<version>/bin/keel ~/.local/bin/keel
+ln -sfn ~/.claude/plugins/cache/gbi/keel/<version>/cli/keel ~/.local/bin/keel
 ```
 
 That cache path is keyed by version and breaks on every upgrade; point it at a clone instead for a

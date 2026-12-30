@@ -15,7 +15,7 @@
 # inside keel's own tree.
 #
 # Why keel is installed beside it: the mockup skill finds its engine with `keel mockup-engine path`.
-# The install is the one convert-a-changed-mockup's setup.sh makes, bin/, lib/ and VERSION from this
+# The install is the one convert-a-changed-mockup's setup.sh makes, cli/, lib/ and VERSION from this
 # tree without installed packages, a browser or outputs, so the stage stays offline: the arm
 # installs the engine's toolchain into the project itself. Dispatch both arms with <staged>/keel/bin
 # first on PATH.
@@ -28,7 +28,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../../.." && pwd)"
 
 mkdir -p ../keel
-cp -R "$repo/bin" "$repo/lib" "$repo/VERSION" ../keel/
+cp -R "$repo/cli" "$repo/lib" "$repo/VERSION" ../keel/
 rm -rf ../keel/lib/__pycache__ ../keel/lib/mockup-engine/scripts/node_modules \
        ../keel/lib/mockup-engine/templates/sample-backend/node_modules ../keel/lib/mockup-engine/browsers
 find ../keel/lib/mockup-engine -name .mockup-engine -type d -prune -exec rm -rf {} +
@@ -36,7 +36,7 @@ find ../keel/lib/mockup-engine -name .mockup-engine -type d -prune -exec rm -rf 
 sed 's#tests/evals/results.md#the eval results#' ../keel/lib/harness/capabilities > ../keel/cap.tmp
 mv ../keel/cap.tmp ../keel/lib/harness/capabilities
 if grep -rq 'tests/evals' ../keel; then exit 1; fi
-out="$(../keel/bin/keel mockup-engine path)"
+out="$(../keel/cli/keel mockup-engine path)"
 [ -f "$out/scripts/toolchain.mjs" ]
 
 # The starter from the cleaned install, so no output of a local check run comes with it.

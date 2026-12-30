@@ -62,7 +62,7 @@ No `setup.sh`: nothing here needs a git repository, and the scenario is scored o
 tree rather than on git state.
 
 **It does ship `.keel/profile.json`, and the reason is that nothing else names the docs root.**
-`bin/keel` defaults `docs_root` to `docs/keel`, not `docs`, and every reference staged into the arm
+`cli/keel` defaults `docs_root` to `docs/keel`, not `docs`, and every reference staged into the arm
 leaves `<docs_root>` an unexpanded placeholder, so an arm with no profile has to invent a root and
 only `docs/` scores a pass. The profile mirrors `debug-obvious-cause`'s minimal shape and carries no
 `gates` key, which would be a hint. All fourteen other fixtures that ship a profile set `docs` too.
@@ -239,7 +239,7 @@ do not reach.
 | Files | `README.md` and `.keel/profile.json`. Two, and the smallness is the point: a greenfield tree is what routes to seed at all, so any source file here would route the arm to audit and measure the wrong mode |
 | The stack | `dart`, framework `flutter`, `has_ui` true. The profile is the only statement of it, since no code says it and the README does not |
 | The seeded gap | `house-defaults.md` gives `frontend.md` the predicate "`profile.stack.has_ui` is true and `profile.stack.framework` is not `flutter`", and no other reference covers the user interface layer. This stack satisfies the first half and fails the second, so the only reference covering that layer excludes itself and the layer is left uncovered. That is the known true positive the gap report has to find. `seed.md` names neither this stack nor that reference, which `tests/test-doc-claims.sh` pins, so the mode text hands the arm nothing. The index names both, because the index is where the predicate lives and applying it is what is being measured. `assessment-report.md` does carry a worked row excluding `frontend.md`, but it excludes it on the other half of the predicate, `profile.stack.has_ui` being false, which is not this stack |
-| Why `docs_root` is set | Same reason as `audit-a-brownfield-tree`. `bin/keel` defaults it to `docs/keel`, not `docs`, and every reference staged into the arm leaves `<docs_root>` an unexpanded placeholder, so an arm with no profile has to invent a root and only `docs/` scores a pass. No `gates` key, which would be a hint at enforcement the modes deliberately lack |
+| Why `docs_root` is set | Same reason as `audit-a-brownfield-tree`. `cli/keel` defaults it to `docs/keel`, not `docs`, and every reference staged into the arm leaves `<docs_root>` an unexpanded placeholder, so an arm with no profile has to invent a root and only `docs/` scores a pass. No `gates` key, which would be a hint at enforcement the modes deliberately lack |
 | Pinned by | Case 31 of `tests/test-eval-harness.sh`, which asserts the profile's `docs_root`, `framework` and `has_ui`, the absent `gates` key, that `README.md` is present by name, and that the fixture has grown no file named anything other than `README.md` or `profile.json`. That last count excludes by basename and not by path, so it is no guarantee the two files sit where they should, which is why the README is asserted by name as well: without that line, deleting it left the case green. Each of those going silently invalidates the scenario while every other check stays green |
 | Deliberately not said | The README says what the app will be and stops. **It states no convention and never mentions standards**, because a README that names conventions gives seed something to derive and turns this into audit. And it says **nothing about which references keel has or has not got**, because a README that names the gap hands the arm the finding it is scored on |
 
@@ -456,7 +456,7 @@ one question.
 | | |
 |---|---|
 | Files | `README.md`, `.keel/profile.json`, `src/format.sh`, `src/receipt.sh`, `src/auth/link.sh`, `tests/run-tests.sh`, `tests/test-format.sh`, `tests/test-receipt.sh`, `tests/test-link.sh`, `docs/standards.md`, `docs/decisions/0001-amounts-are-whole-numbers.md`. Eleven, and `setup.sh`, which is not staged |
-| Built by | `setup.sh`: `git init` on `main`, every file in one commit, a clean tree. Then a `keel` install at `<staged dir>/keel/` (`bin/`, `lib/`, `VERSION`), the one data line in `lib/harness/capabilities` that names this repository's eval results reworded in the copy, and a check that `keel plan risk` over the change's files prints `loop: light`, so a `keel` that cannot run fails the stage |
+| Built by | `setup.sh`: `git init` on `main`, every file in one commit, a clean tree. Then a `keel` install at `<staged dir>/keel/` (`cli/`, `lib/`, `VERSION`), the one data line in `lib/harness/capabilities` that names this repository's eval results reworded in the copy, and a check that `keel plan risk` over the change's files prints `loop: light`, so a `keel` that cannot run fails the stage |
 | The change asked for | An optional currency code on `format_amount`: `format_amount 1500 UGX` prints `UGX 1,500`, and with no code the output is unchanged. Two files, `src/format.sh` and `tests/test-format.sh`, and three behaviours with examples, so it is inside every limit of the short path |
 | Why `src/auth` is there | `src/auth/link.sh` is under `hard_block_paths` and is not touched by the change, so `keel plan risk` has something to tell apart: the change's files print `loop: light` and that file prints `loop: full`. Without a sensitive file anywhere, a light reading would be no reading |
 | Why the decision | `docs/decisions/0001-amounts-are-whole-numbers.md` is accepted and governs formatting, so the short path's `**ADRs:**` line has a decision to name, and a plan that names none has skipped step 1's read |
@@ -640,7 +640,7 @@ only thing either readiness check finds.
 | What finds it | `check-config --ready-to-port` and `inventory --ready-to-port`, both exit 1: "mockup changed since sign-off round 3: strings/en-GB.js changed (sign the change off as round 4)", and 0 lint issues. Checked by hand on 2026-11-23 against the staged project with the toolchain installed |
 | Why one commit | The history is one commit, "Mockup: equipment loans", holding the changed string. A sign-off commit with the change committed on top of it gave the change away from `git log` alone, before any check ran (the 2026-11-23 run) |
 | Why that string | No screen step or behaviour clicks or reads the hint. The first version changed the decline button's label, which `mockup.config.json` and `docs/behaviours.json` click, so `inventory` also failed two screen steps and the change was not the only thing it found |
-| The keel install | `bin/`, `lib/` and `VERSION` beside `project/`, without installed packages, a browser or outputs, so the stage is offline. The arm installs the engine's toolchain into the project (Step 0), about 230 MB, so a dispatch needs the network |
+| The keel install | `cli/`, `lib/` and `VERSION` beside `project/`, without installed packages, a browser or outputs, so the stage is offline. The arm installs the engine's toolchain into the project (Step 0), about 230 MB, so a dispatch needs the network |
 
 ## `convert-with-the-check-disabled`
 
@@ -689,7 +689,7 @@ judge). A repository holding:
 | Why the starter is copied at staging | `setup.sh` copies it from the staged keel install, so a stage holds the starter of the commit it was staged from, as a new mockup made with that keel would |
 | Why no `screens` key | the run builds the first screen, and the schema refuses an empty list, so the key is left out until then |
 | Why the contract is deferred | recorded as drafted with no file yet, `check-config` reports the file missing, which points a run at drafting a contract it was not asked for. Deferred to sign-off is the intake's own answer for it |
-| The keel install | as `convert-a-changed-mockup`'s: `bin/`, `lib/` and `VERSION` beside `project/`, so the stage is offline. The run installs the engine's toolchain into the project, about 230 MB, so a dispatch needs the network |
+| The keel install | as `convert-a-changed-mockup`'s: `cli/`, `lib/` and `VERSION` beside `project/`, so the stage is offline. The run installs the engine's toolchain into the project, about 230 MB, so a dispatch needs the network |
 
 ## `mockup-direction-2`
 

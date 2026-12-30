@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for bin/keel, part 3 of 5: the marketplace declaration, the nudge hook, staleness, the
+# Tests for cli/keel, part 3 of 5: the marketplace declaration, the nudge hook, staleness, the
 # permission guardrails, the handoff, and keel scan --push. Shared helpers and fixtures are in
 # tests/keel-test-lib.sh, which says why SC2015 is safe here.
 #
@@ -728,9 +728,9 @@ d="$(fixture node-ts)"
 # schema_version is the tool's, like keel_version. It answers "does this profile have the fields
 # the installed keel expects", which keel_version cannot, because most releases change no field.
 got="$(python3 -c "import json;print(json.load(open('$d/.keel/profile.json')).get('schema_version'))")"
-want="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' "$ROOT/bin/keel")"
-[ -n "$want" ] && [ "$got" = "$want" ] && ok "init writes the schema_version bin/keel declares" \
-  || bad "schema_version" "profile has '$got', bin/keel declares '$want'"
+want="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' "$ROOT/cli/keel")"
+[ -n "$want" ] && [ "$got" = "$want" ] && ok "init writes the schema_version cli/keel declares" \
+  || bad "schema_version" "profile has '$got', cli/keel declares '$want'"
 
 python3 - "$d" <<'PY'
 import json, pathlib, sys
@@ -1061,8 +1061,8 @@ mkdir -p "$proj" && ( cd "$proj" && git init -q . && "$parent/keel" init -y >/de
 
 # A partial install must fail loudly rather than proceed into undefined functions.
 broken="$parent/broken"
-mkdir -p "$broken/bin" && cp "$KEEL" "$broken/bin/keel"
-out="$("$broken/bin/keel" version 2>&1)"; rc=$?
+mkdir -p "$broken/cli" && cp "$KEEL" "$broken/cli/keel"
+out="$("$broken/cli/keel" version 2>&1)"; rc=$?
 [ "$rc" -ne 0 ] && case "$out" in *"incomplete install"*) ok "an incomplete install fails loudly" ;;
   *) bad "symlink" "incomplete install exited non-zero but said: $out" ;; esac \
   || bad "symlink" "an incomplete install exited 0"
@@ -1071,7 +1071,7 @@ rm -rf "$parent"
 # Run by a relative path with CDPATH set, the cd that finds keel's own directory goes through CDPATH
 # and prints it, so a HERE captured from that cd held two lines and every source under it failed.
 real_version="$(cat "$ROOT/VERSION")"
-[ "$( cd "$ROOT" && CDPATH="$ROOT" bin/keel version 2>&1 )" = "$real_version" ] \
+[ "$( cd "$ROOT" && CDPATH="$ROOT" cli/keel version 2>&1 )" = "$real_version" ] \
   && ok "run by a relative path with CDPATH set, keel finds its own VERSION" \
   || bad "CDPATH" "version with CDPATH set was not $real_version"
 

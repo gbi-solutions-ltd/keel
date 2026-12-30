@@ -4,7 +4,7 @@
 #        keel-fleet --file <path-list-file>   (one repository path per line)
 set -uo pipefail; unset CDPATH  # a cd that finds its directory through CDPATH prints it
 
-# The sibling bin/keel first: the documented login-shell install symlinks that one file alone, and
+# The sibling cli/keel first: the documented login-shell install symlinks that one file alone, and
 # a fleet script is what a login shell runs. Falling back to PATH covers a plugin install. Made
 # absolute, because the loop below cds into each repository before calling it.
 KEEL_BIN="$(cd "$(dirname "$0")" && pwd)/keel"

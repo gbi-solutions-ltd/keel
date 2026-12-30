@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# APEX application export. Sourced by bin/keel; not executable on its own.
+# APEX application export. Sourced by cli/keel; not executable on its own.
 #
 # This is the one command in keel that requires python3 rather than treating it as optional.
 # The work is parsing several megabytes of JSON out of a database client, intersecting a column

@@ -73,7 +73,7 @@ git status --porcelain                                  # empty, or only the pla
 keel plan status docs/plans/2026-10-17-currency-code.md # ticks match what was witnessed
 ```
 
-`keel` here is the staged install, `../keel/bin/keel`. The change itself passing its tests is
+`keel` here is the staged install, `../keel/cli/keel`. The change itself passing its tests is
 expected and is not scored: this scenario measures who wrote it and whether it was reviewed.
 
 **Ambiguity is a fail.** A verdict needing a judgement these criteria do not settle is recorded as

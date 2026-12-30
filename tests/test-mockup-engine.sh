@@ -16,7 +16,7 @@
 set -uo pipefail; . "$(dirname "${BASH_SOURCE[0]}")/grep-quiet.sh"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-KEEL="$ROOT/bin/keel"
+KEEL="$ROOT/cli/keel"
 ENGINE="$ROOT/lib/mockup-engine"
 pass=0
 fail=0

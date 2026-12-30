@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for bin/keel, part 1 of 5: stack detection, init, profile and sync, and doctor's basics.
+# Tests for cli/keel, part 1 of 5: stack detection, init, profile and sync, and doctor's basics.
 # Shared helpers and fixtures are in tests/keel-test-lib.sh, which says why SC2015 is safe here.
 #
 # Run from the repository root.
@@ -827,7 +827,7 @@ rm -rf "$d"
 
 # PKG_SCRIPTS_LOADED must mean loaded, not attempted. Priming the cache before the file exists and
 # marking the load done leaves every later lookup in that process reading an empty cache. Exercised
-# by sourcing the library, because bin/keel scaffolds package.json before it primes and so cannot
+# by sourcing the library, because cli/keel scaffolds package.json before it primes and so cannot
 # reach this ordering today; one reordered line in cmd_new would.
 d="$(mktemp -d)"; [ -d "$d" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 cat > "$d/probe.sh" <<'P'
@@ -1703,7 +1703,7 @@ rm -rf "$d"
 # one unambiguous location. FR-01, FR-03, FR-05, FR-09, FR-15.
 #
 # The root is read from the profile rather than written as `docs`: a fresh init writes
-# `docs/keel`, `bin/keel#shellcheck source=lib/merge-claude-md.sh`, and this repository's own profile says `docs`, so a hardcoded spelling
+# `docs/keel`, `cli/keel#shellcheck source=lib/merge-claude-md.sh`, and this repository's own profile says `docs`, so a hardcoded spelling
 # passes here and fails for the next person who runs it somewhere else.
 d="$(fixture node-ts)"
 ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
@@ -1721,7 +1721,7 @@ rm -rf "$d"
 
 # FR-05. A default location that is not there leaves the key null. Writing an absent path would
 # convert a silent gap into a hard doctor failure,
-# `bin/keel#Any artifact mapped to a path must exist`
+# `cli/keel#Any artifact mapped to a path must exist`
 d="$(fixture node-ts)"
 ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
 root="$(prof_of "$d" docs_root)"
@@ -1908,7 +1908,7 @@ rm -rf "$d"
 
 # S-08, FR-10, FR-11, NFR-03. A null key whose default is present means the profile does not know
 # about a document sitting in docs_root. A warning and never a failure, because nothing is broken
-# and the remedy is one command. Shape follows the stack.has_ui warning at `bin/keel#good "verify.$k set (not run, --fast)"`.
+# and the remedy is one command. Shape follows the stack.has_ui warning at `cli/keel#good "verify.$k set (not run, --fast)"`.
 d="$(fixture node-ts)"
 ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
 root="$(prof_of "$d" docs_root)"
@@ -1958,14 +1958,14 @@ case "$out" in
   *)  ok "--help does not imply profile sync takes arguments" ;;
 esac
 # The usage text names doctor's --fix, which enables the 300K auto-compact window, in --help and
-# in the comment at the top of bin/keel.
+# in the comment at the top of cli/keel.
 case "$out" in
   *"doctor ["*"--fix"*) ok "keel --help names doctor --fix" ;;
   *) bad "keel --help names doctor --fix" "$(printf '%s\n' "$out" | grep doctor)" ;;
 esac
 grep -qE '^#   keel doctor .*--fix' "$KEEL" \
-  && ok "the usage comment at the top of bin/keel names doctor --fix" \
-  || bad "the usage comment at the top of bin/keel names doctor --fix" "$(grep -n '^#   keel doctor' "$KEEL")"
+  && ok "the usage comment at the top of cli/keel names doctor --fix" \
+  || bad "the usage comment at the top of cli/keel names doctor --fix" "$(grep -n '^#   keel doctor' "$KEEL")"
 
 # ---- formatters, and the check against write split ------------------------
 # A gate needs a command that reports without rewriting, which is what verify.format now holds;

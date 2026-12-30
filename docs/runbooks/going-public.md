@@ -180,7 +180,7 @@ about conventions and these are about clients.
 
 Three options, and the choice is an owner's:
 
-1. **Publish a subset.** Ship the plugin (`skills/`, `bin/`, `lib/`, `hooks/`, `templates/`, `tests/`,
+1. **Publish a subset.** Ship the plugin (`skills/`, `cli/`, `lib/`, `hooks/`, `templates/`, `tests/`,
    `README.md`) and leave `docs/` and `IMPLEMENTATION-PLAN.md` behind. Cleanest, and it loses the
    thing that makes the repository worth reading: every rule states the failure that produced it.
 2. **Redact in place.** Keep the documents, replace each named repository with a generic one. Slow,

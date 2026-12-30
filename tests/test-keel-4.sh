@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for bin/keel, part 4 of 5: the push and commit guards, the two version numbers, and the
+# Tests for cli/keel, part 4 of 5: the push and commit guards, the two version numbers, and the
 # harness contract. Shared helpers and fixtures are in tests/keel-test-lib.sh, which says why
 # SC2015 is safe here.
 #
@@ -215,7 +215,7 @@ rt="$(fixture bare)"
 ( cd "$rt" && "$KEEL" init -y >/dev/null 2>&1 )
 ( cd "$rt" && "$KEEL" guard install >/dev/null 2>&1 )
 ( cd "$rt" && "$KEEL" profile set conventions.protect_default_branch false >/dev/null 2>&1 )
-# init writes gates.commit_guard as "off" (`bin/keel#"commit_guard": "off"`). Without this line the baseline and the
+# init writes gates.commit_guard as "off" (`cli/keel#"commit_guard": "off"`). Without this line the baseline and the
 # "loosened" commit both hold off, nothing loosens, and the refusal below can never be observed.
 # Setting it to required also arms the pre-commit hook for this fixture's commits, which is harmless:
 # a bare fixture has null verify.format, lint and typecheck, so the hook runs nothing.
@@ -247,7 +247,7 @@ tight_sha="$( cd "$rt" && git rev-parse HEAD )"
   || bad "guard" "pre-push refused a push that only tightened gates.commit_guard"
 
 # an unrecognized value, not "required", "warn" or "off", such as a typo, must be treated as a
-# loosening too. The pre-commit hook's own case statement (`bin/keel#case "$gate" in`) already
+# loosening too. The pre-commit hook's own case statement (`cli/keel#case "$gate" in`) already
 # treats anything but required/warn as fully off, so this is a real value a profile can hold, not
 # a contrived one. `keel profile set` refuses it now, but a hand edit or an older keel still writes
 # one, so the value is written directly.
@@ -282,7 +282,7 @@ esac
 
 # a verify command replaced by a non-string is a loosening too, not only null. The bare fixture
 # starts with verify.test null, so a string goes in first. `keel profile set` writes the literal
-# `true` as a JSON boolean, not the string (`bin/keel#raw == "true":  val = True`), which is the shape the idea document names.
+# `true` as a JSON boolean, not the string (`cli/keel#raw == "true":  val = True`), which is the shape the idea document names.
 ( cd "$rt" && "$KEEL" profile set verify.test "npm test" >/dev/null 2>&1 )
 ( cd "$rt" && git add -A && git commit -q -m "verify.test is a command" )
 str_sha="$( cd "$rt" && git rev-parse HEAD )"
@@ -359,7 +359,7 @@ esac
 rm -rf "$rt"
 
 # --- pre-push: a Windows Store python3 alias must not be read as a loosening report -------------
-# have_py here (bin/keel#guard_hook_body) used `command -v python3` too: the shim looked present,
+# have_py here (cli/keel#guard_hook_body) used `command -v python3` too: the shim looked present,
 # so the loosening comparator actually ran it, and its not-found message came back as $report,
 # non-empty, read as though the profile had loosened. Nothing about this profile moved.
 storeshim2="$(mktemp -d)"; [ -d "$storeshim2" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
@@ -512,7 +512,7 @@ else
 fi
 
 # --- pre-commit: a Windows Store python3 alias must be treated as absent, not present -----------
-# `if ! command -v python3` (bin/keel#guard_precommit_body) only checked PATH, so the shim passed
+# `if ! command -v python3` (cli/keel#guard_precommit_body) only checked PATH, so the shim passed
 # it, and the gate value read back from `field()` was the shim's not-found message instead of
 # "required", which fell through the hook's own case statement to the catch-all "not a value the
 # hook knows about, exit 0" with no explanation printed. A required gate went unchecked silently.
@@ -1130,8 +1130,8 @@ rm -rf "$FIXTURE_CACHE"
 BASELINE_REF="${KEEL_BASELINE_REF:-HEAD}"
 base="$(mktemp -d)"; [ -d "$base" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; after="$(mktemp -d)"; [ -d "$after" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 if git -C "$ROOT" worktree add -q --detach "$base/repo" "$BASELINE_REF" 2>/dev/null; then
-    ( cd "$base" && git init -q -b main . && "$base/repo/bin/keel" init -y > "$base/init.txt" 2>&1 )
-    ( cd "$after" && git init -q -b main . && "$ROOT/bin/keel" init -y > "$after/init.txt" 2>&1 )
+    ( cd "$base" && git init -q -b main . && "$base/repo/cli/keel" init -y > "$base/init.txt" 2>&1 )
+    ( cd "$after" && git init -q -b main . && "$ROOT/cli/keel" init -y > "$after/init.txt" 2>&1 )
     # init's own stdout is compared too, with the fixture's directory name normalised out: that is
     # the only line that legitimately differs between two runs in two temp directories. Without it
     # the summary block is uncovered, and the refactor changed "CLAUDE.md, AGENTS.md" to
@@ -1203,9 +1203,9 @@ if git -C "$ROOT" worktree add -q --detach "$base/repo" "$BASELINE_REF" 2>/dev/n
     # auto-compact window line (ADR-0019). With the stub's version, below the mode's own, it is
     # always the stop and handoff ok line; tests/test-keel-3.sh asserts it and its other forms.
     HSECTION='^(ok    running under |WARN  cannot determine which harness is running|WARN  codex is installed on this machine|ok    claude gates active:|WARN  claude does not get |WARN  this repository declares hard_block_paths|ok    AGENTS\.md markers intact$|ok    Claude Code [0-9.]+ meets keel|ok    compaction mode: stop and handoff, |keel doctor: )'
-    ( cd "$base" && "$base/repo/bin/keel" doctor 2>&1 \
+    ( cd "$base" && "$base/repo/cli/keel" doctor 2>&1 \
         | sed -E 's/schema version [0-9]+/schema version N/g' | grep -vE "$HSECTION" > "$base/doctor.txt" )
-    ( cd "$after" && "$ROOT/bin/keel" doctor 2>&1 \
+    ( cd "$after" && "$ROOT/cli/keel" doctor 2>&1 \
         | sed -E 's/schema version [0-9]+/schema version N/g' | grep -vE "$HSECTION" > "$after/doctor.txt" )
     if diff -q "$base/doctor.txt" "$after/doctor.txt" >/dev/null 2>&1; then
         ok "doctor output unchanged against $BASELINE_REF"
@@ -1222,12 +1222,12 @@ rm -rf "$base" "$after"
 # The neutral code names no harness OUTSIDE A COMMENT.
 #
 # `grep -n ... | grep -v '^ *#'` does not do that: grep -n prefixes every line with NNN:, so the
-# comment filter matches nothing and the check demands bin/keel stop mentioning .claude even in
+# comment filter matches nothing and the check demands cli/keel stop mentioning .claude even in
 # prose. Measured: 50 hits before that filter and 50 after. Strip the prefix before filtering.
 leak="$(grep -nE '\.claude|CLAUDE\.md|enabledPlugins|known_marketplaces' "$KEEL" \
         | sed 's/^[0-9]*://' | grep -vE '^[[:space:]]*#' | head -3)"
-[ -z "$leak" ] && ok "bin/keel names no harness outside lib/harness/ and its comments" \
-  || bad "bin/keel names no harness outside lib/harness/ and its comments" "$leak"
+[ -z "$leak" ] && ok "cli/keel names no harness outside lib/harness/ and its comments" \
+  || bad "cli/keel names no harness outside lib/harness/ and its comments" "$leak"
 
 # ---- one harness, and profile.harnesses retired in schema 7 ------------------
 #
@@ -1237,7 +1237,7 @@ for flag in "--harness codex" "--harness=codex"; do
     w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
     # $flag is deliberately split: "--harness codex" is two arguments.
     # shellcheck disable=SC2086
-    out="$( cd "$w" && git init -q -b main . && "$ROOT/bin/keel" init $flag -y 2>&1 )"; rc=$?
+    out="$( cd "$w" && git init -q -b main . && "$ROOT/cli/keel" init $flag -y 2>&1 )"; rc=$?
     written="$(cd "$w" && find . -path ./.git -prune -o -type f -print | head -3)"
     case "$rc|$out" in
       1\|*--harness*"Claude Code only"*v0.26.0*) ok "init refuses $flag, naming Claude Code only and v0.26.0" ;;
@@ -1252,7 +1252,7 @@ done
 w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 ( cd "$w" && git init -q -b main . && git config user.email t@t.t && git config user.name t \
   && mkdir -p .codex && echo 'model = "x"' > .codex/config.toml \
-  && git add -A && git commit -qm x && "$ROOT/bin/keel" init -y >/dev/null 2>&1 )
+  && git add -A && git commit -qm x && "$ROOT/cli/keel" init -y >/dev/null 2>&1 )
 got="$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("schema_version"), "harnesses" in d)' "$w/.keel/profile.json" 2>&1)"
 [ "$got" = "7 False" ] && ok "init writes schema 7 and no harnesses key" \
   || bad "init writes schema 7 and no harnesses key" "got $got"
@@ -1264,13 +1264,13 @@ rm -rf "$w"
 # A schema 6 profile that lists harnesses still loads, and doctor names the key as retired beside
 # the schema warning it already gave.
 w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
-( cd "$w" && git init -q -b main . && "$ROOT/bin/keel" init -y >/dev/null 2>&1 )
+( cd "$w" && git init -q -b main . && "$ROOT/cli/keel" init -y >/dev/null 2>&1 )
 python3 - "$w/.keel/profile.json" <<'SIX'
 import json,sys
 p=sys.argv[1]; d=json.load(open(p)); d["schema_version"]=6; d["harnesses"]=["claude","codex"]
 json.dump(d, open(p,"w"), indent=2)
 SIX
-out="$( cd "$w" && "$ROOT/bin/keel" doctor 2>&1 )"
+out="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 )"
 printf '%s\n' "$out" | grep -E '^WARN .*harnesses, retired in schema 7\..*v0\.26\.0' >/dev/null \
   && ok "doctor reports harnesses as retired in schema 7, naming v0.26.0" \
   || bad "doctor reports harnesses as retired in schema 7, naming v0.26.0" "$(printf '%s\n' "$out" | grep -i harness | head -2)"
@@ -1282,31 +1282,31 @@ rm -rf "$w"
 # The agent files keel wrote for Codex are left in place and named once as no longer managed. A
 # repository's own .codex/config.toml is not keel's and gets no line.
 w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
-( cd "$w" && git init -q -b main . && "$ROOT/bin/keel" init -y >/dev/null 2>&1 )
+( cd "$w" && git init -q -b main . && "$ROOT/cli/keel" init -y >/dev/null 2>&1 )
 mkdir -p "$w/.codex/agents"
 for agent in keel-fanout keel-implementer; do
     rm -f "$w/.codex/agents/"*.toml
     echo 'x = 1' > "$w/.codex/agents/$agent.toml"
-    n="$( cd "$w" && "$ROOT/bin/keel" doctor 2>&1 | grep -c '^WARN .*no longer manages.*v0\.26\.0' )"
+    n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c '^WARN .*no longer manages.*v0\.26\.0' )"
     [ "$n" = 1 ] && ok "doctor names .codex/agents/$agent.toml as no longer managed" \
       || bad "doctor names .codex/agents/$agent.toml as no longer managed" "$n matching lines"
 done
 echo 'x = 1' > "$w/.codex/agents/keel-fanout.toml"
-n="$( cd "$w" && "$ROOT/bin/keel" doctor 2>&1 | grep -c 'no longer manages' )"
+n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c 'no longer manages' )"
 [ "$n" = 1 ] && ok "both agent files are one warning" || bad "both agent files are one warning" "$n lines"
 rm -rf "$w/.codex/agents"; echo 'model = "x"' > "$w/.codex/config.toml"
-n="$( cd "$w" && "$ROOT/bin/keel" doctor 2>&1 | grep -c 'no longer manages' )"
+n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c 'no longer manages' )"
 [ "$n" = 0 ] && ok "a repository's own .codex/config.toml gets no such line" \
   || bad "a repository's own .codex/config.toml gets no such line" "$n lines"
 
 # The managed block v0.26.0 appended to .codex/config.toml, after the repository's own settings, is
 # named once, as can be deleted. Doctor still reads no AGENTS.md, with or without that block.
 cfg_block_line='^WARN .*\.codex/config\.toml.*v0\.26\.0.*can be deleted'
-n="$( cd "$w" && "$ROOT/bin/keel" doctor 2>&1 | grep -c "$cfg_block_line" )"
+n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c "$cfg_block_line" )"
 [ "$n" = 0 ] && ok "doctor warns about the keel block v0.26.0 left: a config.toml of model = x gives no such line" \
   || bad "doctor warns about the keel block v0.26.0 left: a config.toml of model = x gives no such line" "$n lines"
 printf 'AGENTS.md\n<!-- keel:start v1 -->\nold block\n<!-- keel:end -->\n' > "$w/AGENTS.md"
-n="$( cd "$w" && "$ROOT/bin/keel" doctor 2>&1 | grep -c 'AGENTS\.md' )"
+n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c 'AGENTS\.md' )"
 [ "$n" = 0 ] && ok "doctor still reads no AGENTS.md: an old keel block there gets no line" \
   || bad "doctor still reads no AGENTS.md: an old keel block there gets no line" "$n lines"
 cat >> "$w/.codex/config.toml" <<'TOML'
@@ -1319,7 +1319,7 @@ cat >> "$w/.codex/config.toml" <<'TOML'
 ".env" = "deny"
 # keel:end
 TOML
-out="$( cd "$w" && "$ROOT/bin/keel" doctor 2>&1 )"
+out="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 )"
 n="$(printf '%s\n' "$out" | grep -c "$cfg_block_line")"
 [ "$n" = 1 ] && ok "doctor warns about the keel block v0.26.0 left: the keel table in .codex/config.toml gives one line" \
   || bad "doctor warns about the keel block v0.26.0 left: the keel table in .codex/config.toml gives one line" "$n lines"
@@ -1332,7 +1332,7 @@ rm -rf "$w"
 # prints without them, on both context window messages, and neither names a running harness.
 w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; ch="$(mktemp -d)"; [ -d "$ch" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 printf '[plugins."keel@gbi"]\nenabled = true\n\n[hooks.state."keel"]\nenabled = true\ntrusted_hash = "9f2c"\n' > "$ch/config.toml"
-( cd "$w" && git init -q -b main . && "$ROOT/bin/keel" init -y >/dev/null 2>&1 )
+( cd "$w" && git init -q -b main . && "$ROOT/cli/keel" init -y >/dev/null 2>&1 )
 for cw in absent 50000; do
     python3 - "$w/.keel/profile.json" "$cw" <<'CW'
 import json,sys
@@ -1341,8 +1341,8 @@ if sys.argv[2] == "absent": g.pop("context_window", None)
 else: g["context_window"] = int(sys.argv[2])
 json.dump(d, open(p,"w"), indent=2)
 CW
-    with="$( cd "$w" && CODEX_VERSION=0.153.4 CODEX_HOME="$ch" "$ROOT/bin/keel" doctor 2>&1 )"
-    without="$( cd "$w" && env -u CODEX_VERSION -u CODEX_HOME "$ROOT/bin/keel" doctor 2>&1 )"
+    with="$( cd "$w" && CODEX_VERSION=0.153.4 CODEX_HOME="$ch" "$ROOT/cli/keel" doctor 2>&1 )"
+    without="$( cd "$w" && env -u CODEX_VERSION -u CODEX_HOME "$ROOT/cli/keel" doctor 2>&1 )"
     [ "$with" = "$without" ] && ok "doctor prints the same lines with and without Codex signals (context_window $cw)" \
       || bad "doctor prints the same lines with and without Codex signals (context_window $cw)" \
            "$(diff <(printf '%s\n' "$without") <(printf '%s\n' "$with") | head -4 | tr '\n' ' ')"
@@ -1357,14 +1357,14 @@ rm -rf "$w" "$ch"
 
 # The multi-harness plumbing is gone, and the only lines naming Codex are the v0.26.0 notices.
 left="$(grep -nE 'harness_each|HARNESS_SET|harness_set_for_repo|harness_hooks_trusted|HARNESS_FLAG|harness_running' "$KEEL")"
-[ -z "$left" ] && ok "bin/keel carries none of the multi-harness plumbing" \
-  || bad "bin/keel carries none of the multi-harness plumbing" "$(printf '%s' "$left" | head -2 | tr '\n' ' ')"
+[ -z "$left" ] && ok "cli/keel carries none of the multi-harness plumbing" \
+  || bad "cli/keel carries none of the multi-harness plumbing" "$(printf '%s' "$left" | head -2 | tr '\n' ' ')"
 codex_lines="$(grep -ni codex "$KEEL")"
 n_codex="$(printf '%s\n' "$codex_lines" | grep -c .)"
 n_noted="$(printf '%s\n' "$codex_lines" | grep -c '# names Codex: the v0.26.0 notice$')"
-[ "$n_codex" = 3 ] && [ "$n_noted" = 3 ] && ok "bin/keel names Codex only in the three v0.26.0 notices" \
-  || bad "bin/keel names Codex only in the three v0.26.0 notices" "$n_codex lines, $n_noted carrying the comment: $(printf '%s\n' "$codex_lines" | grep -v '# names Codex: the v0.26.0 notice$' | head -2 | tr '\n' ' ')"
-# The fourth notice is the harnesses row, which lives in the register bin/keel sources.
+[ "$n_codex" = 3 ] && [ "$n_noted" = 3 ] && ok "cli/keel names Codex only in the three v0.26.0 notices" \
+  || bad "cli/keel names Codex only in the three v0.26.0 notices" "$n_codex lines, $n_noted carrying the comment: $(printf '%s\n' "$codex_lines" | grep -v '# names Codex: the v0.26.0 notice$' | head -2 | tr '\n' ' ')"
+# The fourth notice is the harnesses row, which lives in the register cli/keel sources.
 codex_lines="$(grep -ni codex "$ROOT/lib/retired-keys.sh" 2>&1)"
 n_codex="$(printf '%s\n' "$codex_lines" | grep -c .)"
 n_noted="$(printf '%s\n' "$codex_lines" | grep -c '# names Codex: the v0.26.0 notice$')"
@@ -1377,7 +1377,7 @@ got="$(/bin/bash -c '. "$1" && declare -F' _ "$ROOT/lib/retired-keys.sh" 2>&1)"
 [ "$got" = "declare -f retired_keys" ] && ok "lib/retired-keys.sh defines retired_keys and nothing else, printing nothing" \
   || bad "lib/retired-keys.sh defines retired_keys and nothing else, printing nothing" "$(printf '%s' "$got" | head -2 | tr '\n' ' ')"
 
-# Both checks read the register by sourcing it, never by lifting retired_keys out of bin/keel with
+# Both checks read the register by sourcing it, never by lifting retired_keys out of cli/keel with
 # a sed range and eval, which read a register it could not parse as an empty one and passed.
 for f in tests/validate-skills.sh tests/test-doc-claims.sh; do
     n_sed="$(grep -cF "sed -n '/^retired_keys" "$ROOT/$f")"
@@ -1398,7 +1398,7 @@ n="$(grep -ic codex "$ROOT/templates/profile.schema.json")"
 
 # R-01: init still prompts for nothing.
 w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
-if ( cd "$w" && git init -q -b main . && "$ROOT/bin/keel" init -y </dev/null >/dev/null 2>&1 ); then
+if ( cd "$w" && git init -q -b main . && "$ROOT/cli/keel" init -y </dev/null >/dev/null 2>&1 ); then
     ok "init completes with no tty and no prompt"
 else
     bad "init completes with no tty and no prompt" "non-zero exit"
@@ -1414,7 +1414,7 @@ rm -rf "$w"
 # document and not what write_profile emits, so nothing else compares the two.
 #
 # READ THE SUBTREE, NOT THE FILE. A bare grep for "observability" matches the top-level
-# "observability" object init also writes at bin/keel#"observability": { "backend": "signoz", so a gates.observability case would fail
+# "observability" object init also writes at cli/keel#"observability": { "backend": "signoz", so a gates.observability case would fail
 # forever against a correct implementation. "review" has the same trap inside
 # "code-review@claude-plugins-official" in plugins.recommended. Parse the JSON and look in the one
 # place the key would be.
@@ -1665,7 +1665,7 @@ vf_kept() {   # vf_kept <case name> <file> <copy>; vf_asked, with the file byte 
 vf_quiet() {   # vf_quiet <case name>; one ask, the good line alone, exit 0, no shell error
     local why
     why="$(vf_once)"
-    grep -q 'bin/keel: line [0-9]' "$cv_stub/err" && why="stderr: $(cat "$cv_stub/err")"
+    grep -q 'cli/keel: line [0-9]' "$cv_stub/err" && why="stderr: $(cat "$cv_stub/err")"
     [ -z "$why" ] && ok "$1" || bad "$1" "$why"
 }
 rm -f "$vf_fx/p"

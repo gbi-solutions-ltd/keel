@@ -345,7 +345,7 @@ printf '%s\n' "$check"
 # arm's stdin is /dev/null so nothing typed or piped into this script reaches an arm that can run
 # any command.
 #
-# An arm whose fixture staged a keel install beside its project/ runs with that install's bin/ first
+# An arm whose fixture staged a keel install beside its project/ runs with that install's cli/ first
 # on PATH, as tests/evals/README.md says and the scenarios that need keel expect. An arm with none
 # runs with PATH as it is. On 2026-12-12 this was missing, and five of six execution arms ran
 # `keel: not found` (tests/evals/results.md, "the merged full-loop review and inline execution,
@@ -353,7 +353,7 @@ printf '%s\n' "$check"
 run_claude() {
     mkdir -p "$dir/tmp" || return 1
     local arm_path="$PATH"
-    [ -d "$dir/keel/bin" ] && arm_path="$dir/keel/bin:$PATH"
+    [ -d "$dir/keel/cli" ] && arm_path="$dir/keel/cli:$PATH"
     PATH="$arm_path" TMPDIR="$dir/tmp" claude -p "$(cat ../prompt.md)" "${flags[@]}" < /dev/null
 }
 
@@ -398,7 +398,7 @@ if [ "$dry" -eq 1 ]; then
         # dispatch.sh sets, for the same reason: the line is what runs.
         kpath=""
         # shellcheck disable=SC2016
-        [ -d "$dir/keel/bin" ] && kpath="PATH=$(printf '%q' "$dir/keel/bin"):\"\$PATH\" "
+        [ -d "$dir/keel/cli" ] && kpath="PATH=$(printf '%q' "$dir/keel/cli"):\"\$PATH\" "
         # shellcheck disable=SC2016
         printf 'cd %q && %sTMPDIR=%q claude -p "$(cat ../prompt.md)"%s > %q 2> %q < /dev/null\n' \
             "$dir/project" "$kpath" "$dir/tmp" "$qflags" "$out/$name.jsonl" "$out/$name.err"

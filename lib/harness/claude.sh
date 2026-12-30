@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Everything keel writes and reads that belongs to Claude Code, and nothing that does not.
 #
-# WHAT bin/keel CALLS. These functions, and never a writer by name, so what keel writes for Claude
-# Code lives here and bin/keel stays free of its file names:
+# WHAT cli/keel CALLS. These functions, and never a writer by name, so what keel writes for Claude
+# Code lives here and cli/keel stays free of its file names:
 #
 #   harness_context_file               print the context file Claude Code reads, CLAUDE.md
 #   harness_write_config <root>        write Claude Code's committed configuration

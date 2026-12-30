@@ -18,8 +18,8 @@
 Machine level (once per engineer)
   /plugin marketplace add gbi-solutions-ltd/keel
   /plugin install keel@gbi
-  -> installs 25 skills, the SessionStart hooks, bin/keel on the Bash tool's PATH, and the three required plugins, security-guidance, code-review and skill-creator, as its dependencies
-  ln -sfn <cache-or-clone>/bin/keel ~/.local/bin/keel
+  -> installs 27 skills, the SessionStart hooks, cli/keel on the Bash tool's PATH, and the three required plugins, security-guidance, code-review and skill-creator, as its dependencies (add the marketplace anthropics/claude-plugins-official first where it is missing, or keel fails to load)
+  ln -sfn <cache-or-clone>/cli/keel ~/.local/bin/keel
   -> optional: puts keel on your login shell's PATH. The plugin already put it
      on the Bash tool's
 
@@ -36,7 +36,7 @@ Skills are never copied into a repo. Upgrading the plugin upgrades every project
 
 ### The two PATHs, and which one the plugin reaches
 
-A plugin's `bin/` directory is added to the PATH that Claude Code's Bash tool uses, so the two
+The `cli-path` hook puts `cli/` on the PATH of Claude Code's Bash tool (a `bin/` needs no hook, but claude.ai refuses a plugin with one), so the two <!-- keel:claim gate=cli-path harness=claude -->
 `/plugin` lines are a complete install for work done inside Claude Code: skills, references, the
 SessionStart hook and the CLI. That PATH is not the login shell's, which is the only thing the
 symlink below still buys.
@@ -51,13 +51,13 @@ in this section has a check behind it rather than a recollection.
 So the symlink is a documented optional step, for the login shell only:
 
 ```bash
-ln -sfn ~/.claude/plugins/cache/gbi/keel/<version>/bin/keel ~/.local/bin/keel
+ln -sfn ~/.claude/plugins/cache/gbi/keel/<version>/cli/keel ~/.local/bin/keel
 ```
 
 That cache path is keyed by version, so the link breaks on every upgrade. Pointing it at a clone
 instead gives a path that survives, at the cost of keeping the clone current.
 
-Optional or not, it exposed the second half of the same bug. `bin/keel` resolved its own root with
+Optional or not, it exposed the second half of the same bug. `cli/keel` resolved its own root with
 `dirname "${BASH_SOURCE[0]}"`, and `dirname` does not follow symlinks, so through a link `HERE`
 became the PATH directory. The failure was silent in the way that matters: `lib/` failed to source,
 `VERSION` fell back to `0.0.0` because the read was `|| echo 0.0.0`, and templates were absent. The
@@ -187,7 +187,7 @@ grows past that. Whether it should hard-block instead of nudge is
 
 ## The `keel` CLI
 
-Ships in the plugin at `bin/keel`. **Plain bash, POSIX-compatible, zero runtime
+Ships in the plugin at `cli/keel`. **Plain bash, POSIX-compatible, zero runtime
 dependencies.** This matters: gstack requires Bun, which is a real install barrier and an
 odd thing to demand of a PHP repo. Everything the CLI does is file manipulation and process
 detection, which bash handles.

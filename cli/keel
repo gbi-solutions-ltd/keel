@@ -340,7 +340,7 @@ write_profile() {
       # project raises it to "required" once it has seen the warning fire and agreed with it.
       # coding_standards starts at "required", unlike done_verified and commit_guard, because
       # doctor's own FR-10 check turns an unmet "required" into a named failure rather than silence
-      # (bin/keel#gates.coding_standards is a promise about a document): a fresh project sees the
+      # (cli/keel#gates.coding_standards is a promise about a document): a fresh project sees the
       # gap immediately and writes docs/standards.md (coding-standards' seed mode covers a project
       # with no code yet) rather than drifting for months on a gate nobody switched on.
       # context_window is written even though it is sometimes wrong. It floors only the full window
@@ -661,7 +661,7 @@ cmd_init() {
     # commands are not expected there; init demanding one by hand answers the same state the
     # opposite way, and init is the message read first.
     [ -z "$t" ] && [ "$kind" != docs ] && say "  note: no test command was detected. Set verify.test and verify.test_one by hand; skills will ask otherwise, and the commit guard needs test_one."
-    # gates.coding_standards defaults to required (FR-10, bin/keel#gates.coding_standards is a
+    # gates.coding_standards defaults to required (FR-10, cli/keel#gates.coding_standards is a
     # promise about a document), so a fresh project fails doctor immediately unless something
     # already exists at $root/standards.md. Named here, at the moment the project is configured,
     # rather than only discovered later when doctor refuses to pass.

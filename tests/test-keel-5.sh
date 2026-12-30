@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for bin/keel, part 5 of 5: schema enums, guard status, moving and coexisting with other
+# Tests for cli/keel, part 5 of 5: schema enums, guard status, moving and coexisting with other
 # hooks, the slow suite warning, and the interpreter budget. Shared helpers and fixtures are in
 # tests/keel-test-lib.sh, which says why SC2015 is safe here.
 #
@@ -83,9 +83,9 @@ esac
 # reads as a profile that passed it. A copy of keel with its schema removed stands in for a broken
 # install, since doctor resolves the schema from its own directory and the repo's must stay intact.
 dk="$(mktemp -d)"; [ -d "$dk" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
-cp -R "$ROOT/bin" "$ROOT/lib" "$ROOT/templates" "$ROOT/VERSION" "$dk/"
+cp -R "$ROOT/cli" "$ROOT/lib" "$ROOT/templates" "$ROOT/VERSION" "$dk/"
 rm "$dk/templates/profile.schema.json"
-out="$( cd "$de" && "$dk/bin/keel" doctor --fast 2>&1 )"
+out="$( cd "$de" && "$dk/cli/keel" doctor --fast 2>&1 )"
 case "$out" in
   *"WARN  the profile schema at"*"could not be read"*) ok "doctor warns when the profile schema cannot be read" ;;
   *) bad "doctor noschema" "no WARN for an unreadable schema: $out" ;;
@@ -755,7 +755,7 @@ ran_seconds() {   # ran_seconds <doctor output>
 
 # The behaviour 3 warning, built from the seconds doctor itself reports, so the case holds whatever
 # $SECONDS happened to give (a 2 second suite measures as 2 or 3). The minutes are the plan's
-# (seconds * 10 + 30) / 60 in whole numbers, written out here and not read from bin/keel, so the
+# (seconds * 10 + 30) / 60 in whole numbers, written out here and not read from cli/keel, so the
 # formula is checked and not echoed.
 slow_warning_ok() {   # slow_warning_ok <doctor output> <threshold>
     local line el m phrase want
@@ -805,10 +805,10 @@ PY
 [ "$got" = "True True" ] && ok "the example profile shows both keys" \
   || bad "the example profile shows both keys" "got '$got'"
 
-# keel's own profile is at the schema bin/keel declares and carries both keys, so keel's doctor does
+# keel's own profile is at the schema cli/keel declares and carries both keys, so keel's doctor does
 # not call it stale. verify.test_affected stays null there: no runner of this repository selects
 # affected tests, and the suite warning doctor prints for keel's own suite is true.
-sv_now="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' "$ROOT/bin/keel")"
+sv_now="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' "$ROOT/cli/keel")"
 got="$(python3 - "$ROOT/.keel/profile.json" <<'PY' 2>&1
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -864,7 +864,7 @@ printf '%s\n' "$out" | grep -qE 'verify\.test took [0-9]+s, over gates\.suite_wa
 # Three seconds is the first suite whose cost reads in minutes. It measures as 3 or 4, which both
 # give 1, and on a loaded machine as 9 or more, which gives the plural: slow_warning_ok expects the
 # phrase the measured seconds call for. The plural "about N minutes" branch is otherwise checked by
-# reading bin/keel, as the exclusive threshold is: a suite long enough to reach 2 minutes would hold
+# reading cli/keel, as the exclusive threshold is: a suite long enough to reach 2 minutes would hold
 # the parallel group about six seconds longer, for a word.
 out="$(cat "$tmp_out/sp")"
 if slow_warning_ok "$out" 1 && printf '%s\n' "$out" | grep -qE 'ten units spend about [0-9]+ minutes? in it\.'; then
@@ -884,7 +884,7 @@ esac
 
 # ---- behaviour 4: at or under the threshold, nothing new is said
 # `true` under the default 60. The comparison is exclusive (a run equal to the threshold does not
-# warn), which no real run lands on reliably, so a reviewer reads it in bin/keel. Absent, a
+# warn), which no real run lands on reliably, so a reviewer reads it in cli/keel. Absent, a
 # 9 digit maximum and the digit strings are all quiet, and absent is quiet without a word.
 sq0="$(speed_fixture true)"
 for lit in 60 UNSET 999999999 '"90"' '"090"'; do

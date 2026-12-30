@@ -659,12 +659,12 @@ run "a valid output style passes" 0 m_style_valid
 # There is no fixture-based positive case on purpose. A fixture whose fingerprint matched would have
 # to hard-code the real repository's field set, which is the thing under test. The positive case is
 # the repository's own validate-skills.sh run staying green, which CI asserts.
-# Each case writes a bin/keel too. Without one the validator cannot read a SCHEMA_VERSION and every
+# Each case writes a cli/keel too. Without one the validator cannot read a SCHEMA_VERSION and every
 # case lands in the "no fingerprint recorded" branch, so a test named for the mismatch would pass
 # without ever reaching it.
 m_schema_drift() {
-    mkdir -p "$1/templates" "$1/bin"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/templates/profile.schema.json" <<'JSON'
 { "properties": { "a_field_nobody_declared": { "type": "string" } } }
 JSON
@@ -674,8 +674,8 @@ run_out "a profile schema whose fields do not match the fingerprint is rejected"
 # The other branch: a SCHEMA_VERSION nobody has recorded a fingerprint for, which is what a bump
 # without a new line looks like.
 m_schema_unknown_version() {
-    mkdir -p "$1/templates" "$1/bin"
-    printf 'SCHEMA_VERSION=99\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli"
+    printf 'SCHEMA_VERSION=99\n' > "$1/cli/keel"
     cat > "$1/templates/profile.schema.json" <<'JSON'
 { "properties": { "a_field_nobody_declared": { "type": "string" } } }
 JSON
@@ -684,25 +684,25 @@ run_out "a schema version with no recorded fingerprint is rejected" 1 m_schema_u
 
 # The phrase form for a marker. The ten unread: markers cite their own row in a table of 22
 # contiguous rows, so an insertion above them retargets a citation onto a neighbouring key's row and
-# nothing goes red. A line number into bin/keel is worse: 47 lines landed in it in one commit on the
+# nothing goes red. A line number into cli/keel is worse: 47 lines landed in it in one commit on the
 # branch that added these cases, moving 32 citations that had been correct. A phrase is what the
 # grammar was missing.
 m_readby_phrase_ok() {
-    mkdir -p "$1/templates" "$1/bin"
+    mkdir -p "$1/templates" "$1/cli"
     # "reads key a" is here for the leaf check below, not the phrase check this fixture exists for:
     # the marker's phrase is still exactly SCHEMA_VERSION=1, on the same line.
-    printf 'reads key a via SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    printf 'reads key a via SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/templates/profile.schema.json" <<'JSON'
-{ "properties": { "a": { "description": "d", "x-keel-read-by": "code:bin/keel#SCHEMA_VERSION=1" } } }
+{ "properties": { "a": { "description": "d", "x-keel-read-by": "code:cli/keel#SCHEMA_VERSION=1" } } }
 JSON
 }
 run_out "a marker citing a phrase that is in the file is accepted" 1 m_readby_phrase_ok "x-keel-read-by" no
 
 m_readby_phrase_gone() {
-    mkdir -p "$1/templates" "$1/bin"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/templates/profile.schema.json" <<'JSON'
-{ "properties": { "a": { "description": "d", "x-keel-read-by": "code:bin/keel#SCHEMA_VERSION=9" } } }
+{ "properties": { "a": { "description": "d", "x-keel-read-by": "code:cli/keel#SCHEMA_VERSION=9" } } }
 JSON
 }
 run_out "a marker citing a phrase that is not in the file is rejected" 1 m_readby_phrase_gone "x-keel-read-by" yes
@@ -710,10 +710,10 @@ run_out "a marker citing a phrase that is not in the file is rejected" 1 m_readb
 # A phrase carrying a pipe would break the markdown table docs/profile-keys.md renders it into, and
 # the generator has no way to say which marker did it.
 m_readby_phrase_pipe() {
-    mkdir -p "$1/templates" "$1/bin"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/templates/profile.schema.json" <<'JSON'
-{ "properties": { "a": { "description": "d", "x-keel-read-by": "code:bin/keel#SCHEMA|VERSION" } } }
+{ "properties": { "a": { "description": "d", "x-keel-read-by": "code:cli/keel#SCHEMA|VERSION" } } }
 JSON
 }
 run_out "a marker phrase containing a pipe is rejected" 1 m_readby_phrase_pipe "x-keel-read-by" yes
@@ -723,8 +723,8 @@ run_out "a marker phrase containing a pipe is rejected" 1 m_readby_phrase_pipe "
 # the profile and setting severity by it with nothing telling it to, while the marker said unread:.
 # Its citation names the record that measured it, so the claim is checkable rather than remembered.
 m_readby_observed() {
-    mkdir -p "$1/templates" "$1/bin" "$1/tests/evals"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli" "$1/tests/evals"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     printf '# Results\n\nAn arm read the key and acted on it anyway.\n' > "$1/tests/evals/results.md"
     cat > "$1/templates/profile.schema.json" <<'JSON'
 { "properties": { "a": { "description": "d", "x-keel-read-by": "observed:tests/evals/results.md#read the key and acted on it anyway" } } }
@@ -734,10 +734,10 @@ run_out "an observed: marker citing the record that measured it is accepted" 1 m
 
 # observed: names a record, so it names a document. A path into code would be code:.
 m_readby_observed_code() {
-    mkdir -p "$1/templates" "$1/bin"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/templates/profile.schema.json" <<'JSON'
-{ "properties": { "a": { "description": "d", "x-keel-read-by": "observed:bin/keel#SCHEMA_VERSION=1" } } }
+{ "properties": { "a": { "description": "d", "x-keel-read-by": "observed:cli/keel#SCHEMA_VERSION=1" } } }
 JSON
 }
 run_out "an observed: marker naming a file that is not a record is rejected" 1 m_readby_observed_code "x-keel-read-by" yes
@@ -751,8 +751,8 @@ run_out "no profile schema present means the fingerprint check stays quiet" 0 no
 # that is still live tells them to remove one that still works. Nothing else can catch it: the
 # fingerprint above is a hash of the field set, so it sees that the set changed and never which way.
 m_retired_key_still_declared() {
-    mkdir -p "$1/templates" "$1/bin" "$1/lib"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli" "$1/lib"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/lib/retired-keys.sh" <<'KEEL'
 retired_keys() {
     cat <<RETIRED
@@ -769,8 +769,8 @@ run_out "a key listed as retired that the schema still declares is rejected" 1 \
 
 # And the register stays quiet when it agrees with the schema, or every commit reports it.
 m_retired_key_absent() {
-    mkdir -p "$1/templates" "$1/bin" "$1/lib"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli" "$1/lib"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/lib/retired-keys.sh" <<'KEEL'
 retired_keys() {
     cat <<RETIRED
@@ -788,8 +788,8 @@ run_out "a register that agrees with the schema says nothing" 1 \
 # A row written as a printf argument rather than a heredoc line, which the register does for the row
 # that carries a trailing comment, is read as a row too.
 m_retired_printf_still_declared() {
-    mkdir -p "$1/templates" "$1/bin" "$1/lib"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli" "$1/lib"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/lib/retired-keys.sh" <<'KEEL'
 retired_keys() {
     printf '%s\n' 'harnesses|7|it does nothing now.' # a trailing comment
@@ -804,8 +804,8 @@ run_out "a printf row in the register that the schema still declares is rejected
 
 # The register is whatever retired_keys prints, so a row spelled another way is still a row.
 m_retired_echo_still_declared() {
-    mkdir -p "$1/templates" "$1/bin" "$1/lib"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli" "$1/lib"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/lib/retired-keys.sh" <<'KEEL'
 retired_keys() {
     echo "foo.bar|7|gone"
@@ -821,8 +821,8 @@ run_out "an echo row in the register that the schema still declares is rejected"
 # A register that cannot be read, or reads empty, is reported by name. Read as an empty register
 # instead, it checks nothing and passes in silence, which is the failure the check exists to stop.
 m_retired_register_missing() {
-    mkdir -p "$1/templates" "$1/bin"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     cat > "$1/templates/profile.schema.json" <<'JSON'
 { "properties": { "gates": { "properties": { "tdd": { "type": "string" } } } } }
 JSON
@@ -831,8 +831,8 @@ run_out "a missing register is reported naming lib/retired-keys.sh" 1 \
     m_retired_register_missing "lib/retired-keys.sh" yes
 
 m_retired_register_empty() {
-    mkdir -p "$1/templates" "$1/bin" "$1/lib"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli" "$1/lib"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     printf 'retired_keys() {\n    :\n}\n' > "$1/lib/retired-keys.sh"
     cat > "$1/templates/profile.schema.json" <<'JSON'
 { "properties": { "gates": { "properties": { "tdd": { "type": "string" } } } } }
@@ -844,8 +844,8 @@ run_out "a register that prints nothing is reported naming lib/retired-keys.sh" 
 # A register that fails partway is unreadable, not shorter: its rows before the failure are not the
 # register, and checked as it, they would pass a key the rest still names.
 m_retired_register_fails() {
-    mkdir -p "$1/templates" "$1/bin" "$1/lib"
-    printf 'SCHEMA_VERSION=1\n' > "$1/bin/keel"
+    mkdir -p "$1/templates" "$1/cli" "$1/lib"
+    printf 'SCHEMA_VERSION=1\n' > "$1/cli/keel"
     printf 'retired_keys() {\n    echo "foo.bar|7|gone"\n    return 1\n}\n' > "$1/lib/retired-keys.sh"
     cat > "$1/templates/profile.schema.json" <<'JSON'
 { "properties": { "gates": { "properties": { "tdd": { "type": "string" } } } } }
@@ -962,7 +962,7 @@ profile_keys_fixture() {
 }
 
 # Exit code cannot isolate this rule. Declaring a schema in a fixture also activates the fingerprint
-# rule, which reads SCHEMA_VERSION from a bin/keel a small fixture has no reason to carry, so the
+# rule, which reads SCHEMA_VERSION from a cli/keel a small fixture has no reason to carry, so the
 # validator exits 1 whatever the reference says. Three of these four cases would then have passed
 # while asserting nothing. Assert on the message instead, which is what actually distinguishes the
 # rule firing from the rule staying quiet.
@@ -1010,8 +1010,8 @@ check_reports "a row the schema does not declare is reported" yes "which the sch
 # above profile_keys_fixture: a fixture that declares a schema trips the fingerprint rule too.
 readby_fixture() {   # readby_fixture <root> <json-value-for-x-keel-read-by> <read-by-cell>
     local root="$1" entry="$2" cell="$3"
-    mkdir -p "$root/templates" "$root/docs" "$root/bin"
-    printf 'a real line a citation can point at\n' > "$root/bin/reader"
+    mkdir -p "$root/templates" "$root/docs" "$root/cli"
+    printf 'a real line a citation can point at\n' > "$root/cli/reader"
     printf '{"properties":{"a":{"type":"string","description":"A.","x-keel-read-by":%s}}}\n' "$entry" \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
@@ -1020,7 +1020,7 @@ readby_fixture() {   # readby_fixture <root> <json-value-for-x-keel-read-by> <re
     } > "$root/docs/profile-keys.md"
 }
 
-m_readby_code()   { readby_fixture "$1" '"code:bin/reader:1"' '`bin/reader:1`'; }
+m_readby_code()   { readby_fixture "$1" '"code:cli/reader:1"' '`cli/reader:1`'; }
 check_reports "a key naming a reader that exists is not reported" no \
   "x-keel-read-by" m_readby_code
 
@@ -1048,19 +1048,19 @@ check_reports "a key declared human-read is not reported" no \
 # where the key name is nowhere in the source, needs generic:.
 #
 # A fixture reusing readby_fixture cannot show this: its schema is flat, so there is no parent, and
-# bin/reader contains neither a leaf name nor a parent name to withhold. This one is nested and its
+# cli/reader contains neither a leaf name nor a parent name to withhold. This one is nested and its
 # reader line names the parent only, so it is what the leaf check would wrongly reject as code: and
 # is what generic: exists to carry instead. It is also the only case in this file that exercises the
 # recursive branch of the walk, which builds the dotted path artifacts.stories from two levels.
 m_readby_parent() {
     local root="$1"
-    mkdir -p "$root/templates" "$root/docs" "$root/bin"
-    printf 'for k in prof["artifacts"]:\n' > "$root/bin/reader"
-    printf '%s\n' '{"properties":{"artifacts":{"type":"object","properties":{"stories":{"type":"string","description":"S.","x-keel-read-by":"generic:bin/reader:1"}}}}}' \
+    mkdir -p "$root/templates" "$root/docs" "$root/cli"
+    printf 'for k in prof["artifacts"]:\n' > "$root/cli/reader"
+    printf '%s\n' '{"properties":{"artifacts":{"type":"object","properties":{"stories":{"type":"string","description":"S.","x-keel-read-by":"generic:cli/reader:1"}}}}}' \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
       printf '| Key | Type | Set by | Read by | Description |\n|---|---|---|---|---|\n'
-      printf '| `artifacts.stories` | string | **you** | `bin/reader:1` | S. |\n'
+      printf '| `artifacts.stories` | string | **you** | `cli/reader:1` | S. |\n'
     } > "$root/docs/profile-keys.md"
 }
 check_reports "a key covered only by a parent-map read, declared generic:, is not reported" no \
@@ -1070,9 +1070,9 @@ check_reports "a key covered only by a parent-map read, declared generic:, is no
 # rejected the same way code: rejects one, because generic: also names executing code, not prose.
 m_readby_generic_md() {
     local root="$1"
-    mkdir -p "$root/templates" "$root/docs" "$root/bin"
-    printf 'irrelevant\n' > "$root/bin/reader.md"
-    printf '%s\n' '{"properties":{"a":{"type":"string","description":"A.","x-keel-read-by":"generic:bin/reader.md:1"}}}' \
+    mkdir -p "$root/templates" "$root/docs" "$root/cli"
+    printf 'irrelevant\n' > "$root/cli/reader.md"
+    printf '%s\n' '{"properties":{"a":{"type":"string","description":"A.","x-keel-read-by":"generic:cli/reader.md:1"}}}' \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
       printf '| Key | Type | Set by | Read by | Description |\n|---|---|---|---|---|\n'
@@ -1085,7 +1085,7 @@ check_reports "generic: naming a markdown file is reported" yes \
 m_readby_generic_gone() {
     local root="$1"
     mkdir -p "$root/templates" "$root/docs"
-    printf '%s\n' '{"properties":{"a":{"type":"string","description":"A.","x-keel-read-by":"generic:bin/nosuchreader:1"}}}' \
+    printf '%s\n' '{"properties":{"a":{"type":"string","description":"A.","x-keel-read-by":"generic:cli/nosuchreader:1"}}}' \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
       printf '| Key | Type | Set by | Read by | Description |\n|---|---|---|---|---|\n'
@@ -1109,9 +1109,9 @@ check_reports "generic: naming a file that does not exist is reported" yes \
 # the parent too would reject every real single-purpose citation in this tree bar none.
 m_readby_code_leaf_present() {
     local root="$1"
-    mkdir -p "$root/templates" "$root/docs" "$root/bin"
-    printf 'v = prof.get("widgets")\n' > "$root/bin/reader"
-    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:bin/reader:1"}}}' \
+    mkdir -p "$root/templates" "$root/docs" "$root/cli"
+    printf 'v = prof.get("widgets")\n' > "$root/cli/reader"
+    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:cli/reader:1"}}}' \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
       printf '| Key | Type | Set by | Read by | Description |\n|---|---|---|---|---|\n'
@@ -1123,10 +1123,10 @@ check_reports "a code: marker whose cited line names the key is not reported" no
 # THE MUST-NOT-BREAK CASE, named directly in the task that asked for this rule.
 m_readby_code_leaf_three_above() {
     local root="$1"
-    mkdir -p "$root/templates" "$root/docs" "$root/bin"
+    mkdir -p "$root/templates" "$root/docs" "$root/cli"
     printf 'widgets are read a few lines up from here\nfiller line two\nfiller line three\nv = jq(prof)\n' \
-      > "$root/bin/reader"
-    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:bin/reader:4"}}}' \
+      > "$root/cli/reader"
+    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:cli/reader:4"}}}' \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
       printf '| Key | Type | Set by | Read by | Description |\n|---|---|---|---|---|\n'
@@ -1139,10 +1139,10 @@ check_reports "a code: marker whose leaf sits three lines above the citation is 
 # unbounded.
 m_readby_code_leaf_four_above() {
     local root="$1"
-    mkdir -p "$root/templates" "$root/docs" "$root/bin"
+    mkdir -p "$root/templates" "$root/docs" "$root/cli"
     printf 'widgets are read here\nfiller line two\nfiller line three\nfiller line four\nv = jq(prof)\n' \
-      > "$root/bin/reader"
-    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:bin/reader:5"}}}' \
+      > "$root/cli/reader"
+    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:cli/reader:5"}}}' \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
       printf '| Key | Type | Set by | Read by | Description |\n|---|---|---|---|---|\n'
@@ -1152,15 +1152,15 @@ check_reports "a code: marker whose leaf sits four lines above the citation is r
   "the three above it" m_readby_code_leaf_four_above
 
 # THE DEFECT THIS RULE EXISTS FOR. project.kind's real marker was exactly this shape: a phrase that
-# resolves to a real line in bin/keel, naming neither project.kind nor kind, unrelated to any of its
+# resolves to a real line in cli/keel, naming neither project.kind nor kind, unrelated to any of its
 # readers. A citation that resolves and still names nothing this key owns is not a legitimate
 # parent-map read, which is what generic: is for and this fixture is not declaring; it is a wrong
 # citation, and this is the shape that should be rejected rather than waved through.
 m_readby_code_no_leaf() {
     local root="$1"
-    mkdir -p "$root/templates" "$root/docs" "$root/bin"
-    printf 'echo service\n' > "$root/bin/reader"
-    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:bin/reader:1"}}}' \
+    mkdir -p "$root/templates" "$root/docs" "$root/cli"
+    printf 'echo service\n' > "$root/cli/reader"
+    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:cli/reader:1"}}}' \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
       printf '| Key | Type | Set by | Read by | Description |\n|---|---|---|---|---|\n'
@@ -1178,10 +1178,10 @@ check_reports "a code: marker whose citation names nothing of the key is reporte
 # line sharing its text.
 m_readby_code_leaf_second_occurrence() {
     local root="$1"
-    mkdir -p "$root/templates" "$root/docs" "$root/bin"
+    mkdir -p "$root/templates" "$root/docs" "$root/cli"
     printf 'irrelevant marker text\nfiller line two\nfiller line three\nfiller line four\nirrelevant marker text naming widgets\n' \
-      > "$root/bin/reader"
-    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:bin/reader#irrelevant marker text"}}}' \
+      > "$root/cli/reader"
+    printf '%s\n' '{"properties":{"widgets":{"type":"string","description":"W.","x-keel-read-by":"code:cli/reader#irrelevant marker text"}}}' \
       > "$root/templates/profile.schema.json"
     { printf '# Profile keys\n\ngenerate-profile-keys.sh\n\n'
       printf '| Key | Type | Set by | Read by | Description |\n|---|---|---|---|---|\n'
@@ -1203,11 +1203,11 @@ m_readby_absent() {
 check_reports "a key that declares no reader is reported" yes \
   "a declares no x-keel-read-by" m_readby_absent
 
-m_readby_stale()  { readby_fixture "$1" '"code:bin/reader:99"' '`bin/reader:99`'; }
+m_readby_stale()  { readby_fixture "$1" '"code:cli/reader:99"' '`cli/reader:99`'; }
 check_reports "a key naming a line its reader does not have is reported" yes \
   "that file has 1 lines" m_readby_stale
 
-m_readby_gone()   { readby_fixture "$1" '"code:bin/nosuchreader:1"' '`bin/nosuchreader:1`'; }
+m_readby_gone()   { readby_fixture "$1" '"code:cli/nosuchreader:1"' '`cli/nosuchreader:1`'; }
 check_reports "a key naming a file that does not exist is reported" yes \
   "that file does not exist" m_readby_gone
 
@@ -1242,11 +1242,11 @@ m_readby_zero_marker() { readby_fixture "$1" '0' 'a person'; }
 check_reports "a marker of 0 is reported as the wrong type, not as empty" yes \
   "not a string or a list of strings" m_readby_zero_marker
 
-m_readby_zero()  { readby_fixture "$1" '"code:bin/reader:0"' '`bin/reader:0`'; }
+m_readby_zero()  { readby_fixture "$1" '"code:cli/reader:0"' '`cli/reader:0`'; }
 check_reports "a marker citing line zero is reported" yes \
   "line numbers start at 1" m_readby_zero
 
-m_readby_advisory_code() { readby_fixture "$1" '"code:bin/reader.md:1"' '`bin/reader.md:1`'; }
+m_readby_advisory_code() { readby_fixture "$1" '"code:cli/reader.md:1"' '`cli/reader.md:1`'; }
 check_reports "code: naming a markdown file is reported" yes \
   "Prose nothing asserts is advisory" m_readby_advisory_code
 
@@ -1255,7 +1255,7 @@ check_reports "code: naming a markdown file is reported" yes \
 # tests/validate-skills.sh left this whole suite green, so the clause was half unasserted: exactly
 # the "an assertion that cannot distinguish quiet from broken is not an assertion" failure the
 # comments in that rule condemn, thirty lines away from where it happened.
-m_readby_advisory_nonmd() { readby_fixture "$1" '"advisory:bin/reader:1"' '`bin/reader:1`'; }
+m_readby_advisory_nonmd() { readby_fixture "$1" '"advisory:cli/reader:1"' '`cli/reader:1`'; }
 check_reports "advisory: naming a file that is not markdown is reported" yes \
   "which is not a markdown file" m_readby_advisory_nonmd
 

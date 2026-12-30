@@ -34,7 +34,7 @@ chmod +x "$work/stub/claude"
     && env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW -u KEEL_CONTEXT_WINDOW -u KEEL_CONTEXT_HANDOFF \
          -u CLAUDECODE -u CLAUDE_PID HOME="$work/home" XDG_STATE_HOME="$work/state" \
          CLAUDE_CONFIG_DIR="$work/config" TMPDIR="$work/tmp" KEEL_CLAUDE="$work/stub/claude" \
-         "$ROOT/bin/keel" init -y >/dev/null 2>&1 )
+         "$ROOT/cli/keel" init -y >/dev/null 2>&1 )
 
 SCHEMA="$ROOT/templates/profile.schema.json" PROFILE="$work/fx/.keel/profile.json" python3 - <<'PY'
 import json, os

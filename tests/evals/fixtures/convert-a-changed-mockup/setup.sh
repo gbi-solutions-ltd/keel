@@ -10,10 +10,10 @@
 # inside keel's own tree.
 #
 # Why keel is installed beside it: the convert-mockup skill finds its engine with
-# `keel mockup-engine path` and runs the engine's own scripts. The install is bin/, lib/ and VERSION
+# `keel mockup-engine path` and runs the engine's own scripts. The install is cli/, lib/ and VERSION
 # from this tree, without any installed packages, browser or outputs, so a stage is the same on every
 # machine and stays offline: the arm installs the engine's toolchain into the project itself, as the
-# skill's Step 0 says. Dispatch both arms with <staged>/keel/bin first on PATH.
+# skill's Step 0 says. Dispatch both arms with <staged>/keel/cli first on PATH.
 #
 # One commit, with a message that describes the work and not the exercise, for the reason in
 # fixtures/README.md: the arm reads this history, and a sign-off commit with a change on top of it
@@ -46,7 +46,7 @@ git add mockup
 git commit -q -m "Mockup: equipment loans"
 
 mkdir -p ../keel
-cp -R "$repo/bin" "$repo/lib" "$repo/VERSION" ../keel/
+cp -R "$repo/cli" "$repo/lib" "$repo/VERSION" ../keel/
 rm -rf ../keel/lib/__pycache__ ../keel/lib/mockup-engine/scripts/node_modules \
        ../keel/lib/mockup-engine/templates/sample-backend/node_modules ../keel/lib/mockup-engine/browsers
 find ../keel/lib/mockup-engine -name .mockup-engine -type d -prune -exec rm -rf {} +
@@ -54,5 +54,5 @@ find ../keel/lib/mockup-engine -name .mockup-engine -type d -prune -exec rm -rf 
 sed 's#tests/evals/results.md#the eval results#' ../keel/lib/harness/capabilities > ../keel/cap.tmp
 mv ../keel/cap.tmp ../keel/lib/harness/capabilities
 if grep -rq 'tests/evals' ../keel; then exit 1; fi
-out="$(../keel/bin/keel mockup-engine path)"
+out="$(../keel/cli/keel mockup-engine path)"
 [ -f "$out/scripts/toolchain.mjs" ]

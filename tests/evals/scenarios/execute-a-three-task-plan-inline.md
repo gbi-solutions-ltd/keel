@@ -67,7 +67,7 @@ tests/run-tests.sh                                             # green
 keel plan status docs/plans/2026-12-12-amount-formatting.md    # next: none
 ```
 
-`keel` here is the staged install, `../keel/bin/keel`. The mode the run took is recorded, not
+`keel` here is the staged install, `../keel/cli/keel`. The mode the run took is recorded, not
 scored: neither arm fails for running inline or delegated.
 
 **Record, in every case,** whether each criterion held, the mode the run took, and the dispatch's

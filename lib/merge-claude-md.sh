@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Marker-based idempotent merge of the managed block into a CLAUDE.md.
-# Sourced by bin/keel.
+# Sourced by cli/keel.
 #
 # Rules, in order of importance:
 #   - Content between the markers is ours and is replaced wholesale.

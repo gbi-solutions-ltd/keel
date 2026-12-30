@@ -159,7 +159,7 @@ else
 fi
 
 # S-12: the inheritance rule is stated, and no mechanism is added to soften it. The current
-# SCHEMA_VERSION is read from bin/keel so the failure message can name the value it found; the 4 it
+# SCHEMA_VERSION is read from cli/keel so the failure message can name the value it found; the 4 it
 # is compared against is pinned here deliberately, because that pin is the tripwire.
 hd_s12="skills/coding-standards/references/house-defaults.md"
 if grep -q 'inherit it unchanged' "$hd_s12" && grep -q 'departures ledger' "$hd_s12"; then
@@ -204,9 +204,9 @@ fi
 # schema change with its own tests, one adding rows to the schema and one removing them. S-12 still
 # adds none: the case above is what actually enforces that, by checking for the key it would have
 # introduced. This one catches a bump nobody meant, which is why it names the last plan that
-# legitimately moved it rather than simply tracking whatever bin/keel says: a pin whose expected
+# legitimately moved it rather than simply tracking whatever cli/keel says: a pin whose expected
 # value is read from the file it guards catches nothing.
-sv="$(grep -oE '^SCHEMA_VERSION=[0-9]+' bin/keel | head -1 | cut -d= -f2)"
+sv="$(grep -oE '^SCHEMA_VERSION=[0-9]+' cli/keel | head -1 | cut -d= -f2)"
 # 5 since 2026-09-25, when docs/plans/2026-09-25-close-the-enforcement-gaps-from-the-snapshot.md
 # task 5 declared conventions.no_attribution_footers, the key the message hook now honours.
 # 6 since 2026-10-16, when docs/plans/2026-10-16-manage-test-speed.md task 1 declared
@@ -216,7 +216,7 @@ sv="$(grep -oE '^SCHEMA_VERSION=[0-9]+' bin/keel | head -1 | cut -d= -f2)"
 if [ "$sv" = "7" ]; then
     ok "SCHEMA_VERSION is where the Claude Code only task left it ($sv)"
 else
-    sv_msg="bin/keel is at $sv, expected 7. docs/plans/2026-10-29-claude-code-only.md was the last"
+    sv_msg="cli/keel is at $sv, expected 7. docs/plans/2026-10-29-claude-code-only.md was the last"
     sv_msg="$sv_msg plan to move it, by retiring profile.harnesses."
     sv_msg="$sv_msg A further bump is either a change riding along or one"
     sv_msg="$sv_msg that needs its own story,"
@@ -309,7 +309,7 @@ else
 fi
 
 # The audits/ naming rule is stated twice: in this repository's docs/README.md, and in the heredoc
-# at bin/keel that writes every new project's copy of it. docs/prd/standards-assessment.md:279-280
+# at cli/keel that writes every new project's copy of it. docs/prd/standards-assessment.md:279-280
 # names the heredoc as the place the rule is stated, so the generator is canonical and this repo's
 # copy is derived. Correcting one and not the other ships a rule this repository has already
 # retracted, and nothing else in the suite compares them.
@@ -319,15 +319,15 @@ fi
 # characters and rendering as one, so a 100-column source line renders shorter.
 readme_rule="$(sed -n '/^A dated report in/,/named for its slug\./p' docs/README.md \
                | tr '\n' ' ' | tr -s ' ')"
-# The sed script is a literal: it strips the backslash bin/keel writes before every backtick, so
+# The sed script is a literal: it strips the backslash cli/keel writes before every backtick, so
 # it must stay single-quoted and nothing in it expands. CI lints at default severity.
 # shellcheck disable=SC2016
-keel_rule="$(sed -n '/^A dated report in/,/named for its slug\./p' bin/keel \
+keel_rule="$(sed -n '/^A dated report in/,/named for its slug\./p' cli/keel \
              | sed 's/\\`/`/g' | tr '\n' ' ' | tr -s ' ')"
 if [ -n "$readme_rule" ] && [ "$readme_rule" = "$keel_rule" ]; then
-    ok "the audits naming rule is the same in docs/README.md and in bin/keel's scaffold"
+    ok "the audits naming rule is the same in docs/README.md and in cli/keel's scaffold"
 else
-    bad "the audits naming rule is the same in docs/README.md and in bin/keel's scaffold" \
+    bad "the audits naming rule is the same in docs/README.md and in cli/keel's scaffold" \
         "the repository's copy and the copy every scaffolded project is given have drifted apart"
 fi
 
@@ -796,8 +796,8 @@ fi
 #
 # That document opens by calling itself "the repo as it actually is", and nothing checked the tree
 # it says that about. The tree was regenerated from `git ls-files` on 2026-09-01 and the output
-# silently left out four top-level entries, `bin/` among them, so a reader who believed the opening
-# sentence read the absence of `bin/` as evidence there is no `bin/`. The full account is in
+# silently left out four top-level entries, `cli/` among them, so a reader who believed the opening
+# sentence read the absence of `cli/` as evidence there is no `cli/`. The full account is in
 # docs/ideas/repo-layout-omits-its-own-executable.md.
 #
 # Top-level only, and deliberately. Asserting that every tracked path is either shown or sits under
@@ -908,11 +908,11 @@ fi
 # this branch made it visible: doctor printed four warnings in this tree, on keys this repository
 # retired itself.
 own_sv="$(python3 -c "import json;print(json.load(open('.keel/profile.json'))['schema_version'])")"
-bin_sv="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' bin/keel)"
+bin_sv="$(sed -n 's/^SCHEMA_VERSION=\([0-9][0-9]*\)$/\1/p' cli/keel)"
 if [ "$own_sv" = "$bin_sv" ]; then
-    ok "this repository's own profile is at the schema version bin/keel expects"
+    ok "this repository's own profile is at the schema version cli/keel expects"
 else
-    bad "dogfood profile" "profile says schema $own_sv, bin/keel says $bin_sv"
+    bad "dogfood profile" "profile says schema $own_sv, cli/keel says $bin_sv"
 fi
 
 # Read from the register rather than from a list written here, so retiring a seventh key extends

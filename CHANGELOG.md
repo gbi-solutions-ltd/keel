@@ -9,6 +9,17 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- **The CLI moves from `bin/` to `cli/`.** claude.ai and Cowork refuse a plugin with a top-level
+  `bin/`; an install there has not been tried yet. A new SessionStart hook, `cli-path`, puts `cli/`
+  on the Bash tool's PATH, so `keel` still works by name in Claude Code. **If you linked `keel` into
+  your own terminal, link it again:** `ln -sfn <clone>/cli/keel ~/.local/bin/keel`. Until then the
+  link is broken, and a pre-push hook that uses it refuses the push.
+- `execute-plan`'s description no longer holds an unquoted `: `, which was not valid YAML.
+  `tests/test-claude-ai-install.sh` checks every skill and agent for that, checks that there is no
+  top-level `bin/`, and tests the hook.
+- The install steps say to add Anthropic's official marketplace first where it is missing. keel
+  depends on three plugins from it: without it the install reports success and keel fails to load.
+- The plugin's description and the documents give the number of skills as 27. They said 25.
 - The app scaffold's lockfiles no longer pin packages with high or critical advisories: `vite`
   8.3.7 and `cross-spawn` 7.1.1 on all three stacks, `vue-i18n` 11.4.22, `glob` 14.0.6 and
   `minimatch` 11.0.10 on Vue. An app already created keeps its own lockfile and needs the same

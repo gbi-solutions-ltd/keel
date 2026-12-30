@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for bin/keel, part 2 of 5: doctor's document checks, keel new, generated CI, and the
+# Tests for cli/keel, part 2 of 5: doctor's document checks, keel new, generated CI, and the
 # marketplace and plugin checks. Shared helpers and fixtures are in tests/keel-test-lib.sh, which
 # says why SC2015 is safe here.
 #
@@ -906,7 +906,7 @@ rm -rf "$d"
 # ---- profile get speaks JSON, not Python ----------------------------------
 # Found by running `keel profile set stack.has_ui true` from design-architecture and reading it
 # back: the profile holds JSON true and `profile get` returned Python's True, so the value cannot
-# round-trip and no shell comparison against `true` works. bin/keel had already grown a workaround
+# round-trip and no shell comparison against `true` works. cli/keel had already grown a workaround
 # for this at one call site, accepting both "False" and "false", and not at the other.
 d="$(fixture node-ts)"
 ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )

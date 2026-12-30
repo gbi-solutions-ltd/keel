@@ -34,7 +34,7 @@
 #     `tail -f`, waits for ever instead of stopping at the first match.
 #
 # It is a function and is not exported, so a script under test, which runs as a child process, still
-# gets the real grep. Only test files source this; nothing under bin/, lib/, hooks/ or tests/evals/.
+# gets the real grep. Only test files source this; nothing under cli/, lib/, hooks/ or tests/evals/.
 # It is not executable. Written for bash 3.2: no associative arrays, and an array that can be empty
 # expands as ${a[@]+"${a[@]}"}.
 

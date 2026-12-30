@@ -146,7 +146,7 @@ rule already forbids.
 
 ## Progressive disclosure
 
-The mechanism that makes 25 skills cost what 25 descriptions cost.
+The mechanism that makes 27 skills cost what 27 descriptions cost.
 
 ```text
 Always loaded         ->  24 descriptions (~1,066 tokens, ceiling 1,320)

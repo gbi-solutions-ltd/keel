@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests that bin/keel works from a copy holding only tracked files, which is what a marketplace
+# Tests that cli/keel works from a copy holding only tracked files, which is what a marketplace
 # install produces. README and docs/03-install-and-distribution.md tell a user the plugin alone is
 # enough; this is the check behind that claim.
 #
@@ -40,9 +40,9 @@ if ! git -C "$ROOT" archive HEAD | tar -x -C "$tmp"; then
     exit 1
 fi
 
-# The whole point: HERE resolves, lib/ and VERSION are found, and the guard at `bin/keel#field is added, removed, renamed or moved` stays
+# The whole point: HERE resolves, lib/ and VERSION are found, and the guard at `cli/keel#field is added, removed, renamed or moved` stays
 # quiet. A copy missing any sourced file prints "incomplete install" and exits 1.
-out="$("$tmp/bin/keel" version 2>&1)"
+out="$("$tmp/cli/keel" version 2>&1)"
 if [ "$out" = "$(cat "$ROOT/VERSION")" ]; then
     ok "version, from a tracked-files-only copy"
 else
@@ -56,7 +56,7 @@ mkdir -p "$proj"
 git -C "$proj" init -q
 git -C "$proj" config user.email t@example.com
 git -C "$proj" config user.name Test
-out="$( cd "$proj" && "$tmp/bin/keel" init -y 2>&1 )"
+out="$( cd "$proj" && "$tmp/cli/keel" init -y 2>&1 )"
 if [ -f "$proj/.keel/profile.json" ]; then
     ok "init writes a profile, from that copy"
 else
@@ -70,8 +70,8 @@ else
 fi
 
 # The claim these documents used to carry, guarded so it cannot come back by copy and paste. A
-# plugin's bin/ IS added to the PATH the Bash tool uses; checked 2026-08-16 against the plugins
-# reference and against a live session. The narrower true statement, that this PATH is not the
+# plugin CAN put its CLI on the PATH the Bash tool uses; checked 2026-08-16 against a live session
+# for bin/, and 2026-12-29 for cli/ through hooks/cli-path. The narrower true statement, that this PATH is not the
 # login shell's, belongs in the documents and is not matched here.
 #
 # ITS LIMIT: this matches the phrase, not the assertion, so it cannot tell a live claim from a

@@ -13,7 +13,7 @@ else. Add no sentence here saying which gates keel has; `tests/test-harness-clai
 Three layers, each with a different lifetime and a different token cost.
 
 ```text
-Layer 3  SKILLS          25 skill bodies, loaded on demand, ~690 words each
+Layer 3  SKILLS          27 skill bodies, loaded on demand, ~690 words each
          (in the plugin)  Cost: ~40 tokens each for the description line, body only when invoked
 
 Layer 2  PROJECT CONFIG  .keel/profile.json + a CLAUDE.md block + docs/keel/

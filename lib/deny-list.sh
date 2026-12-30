@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The internal deny list, loaded the one way: for tests/no-internal-leaks.sh and for
-# `keel scan --leaks` in bin/keel. Sourced and never run, so it is not executable.
+# `keel scan --leaks` in cli/keel. Sourced and never run, so it is not executable.
 #
 # `deny_load` takes no arguments, returns 0, and sets five names:
 #   DENY         the patterns: '/Users/[a-z]' '/home/[a-z]', then each valid pattern line of the

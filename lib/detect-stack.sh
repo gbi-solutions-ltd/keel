@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stack detection. Sourced by bin/keel; not executable on its own.
+# Stack detection. Sourced by cli/keel; not executable on its own.
 #
 # Reads verify commands from what the project actually declares rather than inferring them from
 # the stack. A project's real test command is frequently not the idiomatic one, and a guessed

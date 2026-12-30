@@ -19,7 +19,7 @@ The remediation plan built from section 10 is
 ## 1. Project overview
 
 keel is a Claude Code plugin plus a per-project bootstrap that makes a house delivery process the
-default (README.md:1-3). It ships 25 skills, a bash CLI, and six hook scripts.
+default (README.md:1-3). It ships 27 skills, a bash CLI, and seven hook scripts.
 
 Correction: as of 2026-10-30, v0.26.0 is the last keel release with Codex support, and keel now
 serves Claude Code only (ADR-0013).
@@ -43,11 +43,11 @@ manifest decides which hook guarantee holds.
 ```mermaid
 flowchart LR
     dev[Engineer] --> cc[Claude Code session]
-    cc -->|SessionStart| ss[session-start]
+    cc -->|SessionStart| ss[session-start, cli-path]
     cc -->|PreToolUse Bash| sg[sensitive-guard]
     cc -->|Stop, SubagentStop| dg[done-guard]
     cc -->|prompt, tool, compact| cw[context-watch]
-    cc -->|loads on demand| sk[25 skills]
+    cc -->|loads on demand| sk[27 skills]
     dev --> cli[keel CLI]
     cli -->|init, profile, doctor| proj[(project files<br/>profile, CLAUDE.md, settings, ci.yml)]
     cli -->|guard install, opt-in| git[git hooks<br/>pre-push, pre-commit]
@@ -75,30 +75,30 @@ It blocks the stop (`hooks/done-guard#if mode == "required":`) when `gates.done_
 ## 3. Repository structure
 
 ```
-bin/keel             CLI, 2288 lines: init, new, doctor, profile, apex-export, scan, guard, version
-bin/keel-fleet       doctor --json across many repositories
+cli/keel             CLI, 2288 lines: init, new, doctor, profile, apex-export, scan, guard, version
+cli/keel-fleet       doctor --json across many repositories
 hooks/               the four hook scripts plus hooks.json
 lib/detect-stack.sh  stack and verify-command detection, 956 lines
 lib/harness/         the Claude Code adapter and the capability manifest
 lib/*.py             APEX export and render, context watchdog
-skills/              25 skills, each a SKILL.md plus references/
+skills/              27 skills, each a SKILL.md plus references/
 templates/           profile schema, example profile, CLAUDE.md block
 tests/               17 bash test files, validators, evals under tests/evals/
 docs/                architecture, decisions, ideas, plans, PRDs, stories, audits, runbooks
 ```
 
 Read first, in order: README.md, docs/01-architecture.md, docs/profile-keys.md, then the
-dispatch table at `` bin/keel#init)        shift; cmd_init ``.
+dispatch table at `` cli/keel#init)        shift; cmd_init ``.
 
 ## 4. Feature analysis
 
 | Feature | Entry point | What it does | Tests |
 |---|---|---|---|
-| Project setup | `` bin/keel#cmd_init() { `` | Detects the stack, writes profile, CLAUDE.md block, settings, and CI if none exists | tests/test-keel.sh |
-| Profile editing | `` bin/keel#profile_set() { `` | Sets one dotted key; refuses unknown paths and init-owned keys | `` tests/test-keel.sh#profile set refuses a path the profile does not have `` |
-| Health check | `` bin/keel#cmd_doctor_text() { `` | Checks profile, gates, guardrails, verify commands; runs them unless `--fast` | tests/test-keel.sh to tests/test-keel-5.sh |
-| Generated CI | `` bin/keel#write_ci() { `` | Test step, one step per non-null verify command, dependency audit, key-material check | `` tests/test-keel-2.sh#write_ci reaches every verify.* command `` |
-| Git guard | `` bin/keel#cmd_guard() { `` | Opt-in pre-push scan and default-branch block, pre-commit gated on `gates.commit_guard` | tests/test-keel-4.sh, tests/test-keel-5.sh |
+| Project setup | `` cli/keel#cmd_init() { `` | Detects the stack, writes profile, CLAUDE.md block, settings, and CI if none exists | tests/test-keel.sh |
+| Profile editing | `` cli/keel#profile_set() { `` | Sets one dotted key; refuses unknown paths and init-owned keys | `` tests/test-keel.sh#profile set refuses a path the profile does not have `` |
+| Health check | `` cli/keel#cmd_doctor_text() { `` | Checks profile, gates, guardrails, verify commands; runs them unless `--fast` | tests/test-keel.sh to tests/test-keel-5.sh |
+| Generated CI | `` cli/keel#write_ci() { `` | Test step, one step per non-null verify command, dependency audit, key-material check | `` tests/test-keel-2.sh#write_ci reaches every verify.* command `` |
+| Git guard | `` cli/keel#cmd_guard() { `` | Opt-in pre-push scan and default-branch block, pre-commit gated on `gates.commit_guard` | tests/test-keel-4.sh, tests/test-keel-5.sh |
 | Session context | hooks/session-start | Injects the skill map and profile pointer | tests/test-session-start.sh <!-- keel:claim gate=session-start harness=claude --> |
 | Sensitive paths | hooks/sensitive-guard | Asks before Bash touches a hard-blocked path; fails closed | tests/test-sensitive-guard.sh <!-- keel:claim gate=sensitive-guard harness=claude --> |
 | Done check | hooks/done-guard | Blocks or warns when code was edited and the test command never appeared | tests/test-done-guard.sh <!-- keel:claim gate=done-guard harness=claude --> |
@@ -116,14 +116,14 @@ Prerequisites: bash, git, python3, shellcheck. No package install.
 ```bash
 tests/run-tests.sh                 # full suite, longest file first by .keel/test-durations, on KEEL_TEST_JOBS or up to 8 CPUs, silent until each file ends
 tests/test-keel.sh                 # one test file, per verify.test_one
-shellcheck -x bin/keel bin/keel-fleet lib/*.sh lib/harness/*.sh tests/*.sh \
-  tests/evals/run.sh tests/evals/stage.sh hooks/session-start hooks/context-watch \
+shellcheck -x cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh tests/*.sh \
+  tests/evals/run.sh tests/evals/stage.sh hooks/session-start hooks/cli-path hooks/context-watch \
   hooks/sensitive-guard hooks/done-guard
-bin/keel doctor --fast             # the repository's own health check
+cli/keel doctor --fast             # the repository's own health check
 ```
 
 Run on 2026-09-25: the full suite passes and the lint command exits 0 with no findings.
-`bin/keel doctor --fast` on keel itself reports **1 problem**: three permission guardrails missing
+`cli/keel doctor --fast` on keel itself reports **1 problem**: three permission guardrails missing
 from `.claude/settings.json`, see section 8.
 
 ## 6. Documentation assessment
@@ -161,7 +161,7 @@ goes into `write_ci` with no ADR (`docs/ideas/keel-checks-in-target-ci.md`).
 
 - **Gate values are never validated.** `profile set` accepts any string for a gate: run on
   2026-09-25, `keel profile set gates.security_audit reqired` exited 0 and wrote the typo
-  (`` bin/keel#profile_set() { ``). `doctor --fast` on a profile holding `reqired` and `maybe`
+  (`` cli/keel#profile_set() { ``). `doctor --fast` on a profile holding `reqired` and `maybe`
   said nothing about either. The schema declares the enums (templates/profile.schema.json) but no
   runtime code loads it.
 
@@ -178,7 +178,7 @@ Correction: as of 2026-09-26, not silently: `doctor` fails such a value and `pro
 it (61360b3, 06b8ef2, tasks 1 and 2). The Stop hook still reads it as `warn`.
 
 - **Generated CI ignores the default branch.** `write_ci` hardcodes `main` as the push trigger
-  (`` bin/keel#write_ci() { ``). On a repository whose default branch is `master`, `keel init`
+  (`` cli/keel#write_ci() { ``). On a repository whose default branch is `master`, `keel init`
   recorded `master` in the profile and wrote a workflow that never runs on a push to it.
 
 Correction: as of 2026-09-26, `write_ci` triggers on `conventions.default_branch`, falling back to
@@ -186,7 +186,7 @@ the repository's default branch without python3 (2d331ed, b36db4a, task 3 and fo
 workflow already written is not rewritten.
 
 - **The gate that stops pushes is opt-in and unreported.** `keel init` does not install the git
-  guard, and `doctor` does not report whether it is installed (`` bin/keel#cmd_doctor_text() { ``).
+  guard, and `doctor` does not report whether it is installed (`` cli/keel#cmd_doctor_text() { ``).
   This clone has no `core.hooksPath`, so keel itself runs without it.
 
 Correction: as of 2026-09-26, `doctor` warns when `conventions.protect_default_branch` is not
@@ -197,7 +197,7 @@ docs/plans/2026-09-26-guard-hooks-outside-the-working-tree.md.
 
 ### Change difficulty
 
-- `bin/keel` is 2288 lines with inline Python heredocs; every CLI change lands in one file.
+- `cli/keel` is 2288 lines with inline Python heredocs; every CLI change lands in one file.
 - `doctor` is at its budget of 10 python3 starts, asserted by
   `` tests/test-keel.sh#keel doctor starts python3 at most 10 times ``, so any new doctor check
   must share an existing interpreter start.
@@ -209,12 +209,12 @@ docs/plans/2026-09-26-guard-hooks-outside-the-working-tree.md.
   file was last written by `keel init` before those rules existed.
 
 Correction: as of 2026-09-26, `.claude/settings.json` has the three ask rules, and
-`bin/keel doctor --fast` on keel reports no problems and 5 warnings (9fb2b3b, task 7).
+`cli/keel doctor --fast` on keel reports no problems and 5 warnings (9fb2b3b, task 7).
 
 - **`verify.security` is never detected.** detect_verify has no security branch for any stack
   (lib/detect-stack.sh:811), while init writes `gates.security_audit: required`
-  (`` bin/keel#"security_audit": "required" ``). `write_ci` computes a dependency audit per
-  package manager (`` bin/keel#npm)  audit='npm audit --audit-level=high' ``) but does not record
+  (`` cli/keel#"security_audit": "required" ``). `write_ci` computes a dependency audit per
+  package manager (`` cli/keel#npm)  audit='npm audit --audit-level=high' ``) but does not record
   it as `verify.security`, so `doctor` and `ship` never see it.
 
 Correction: as of 2026-09-26, detect_verify sets `verify.security` for JavaScript and TypeScript
@@ -233,7 +233,7 @@ Correction: as of 2026-09-26, CI's `Python lint` job runs ruff over `lib/` with 
 `E4,E7,E9,F` (817e509, task 10). The local lint command still covers shell only.
 
 - **CI runs on Linux only** (.github/workflows/ci.yml:16). Stock macOS has no `timeout`, so
-  `doctor` runs verify commands unbounded there (`` bin/keel#ships neither `timeout` nor `gtimeout` ``); the Windows
+  `doctor` runs verify commands unbounded there (`` cli/keel#ships neither `timeout` nor `gtimeout` ``); the Windows
   fixes in `9c68003` have no CI coverage.
 
 Correction: as of 2026-09-26, CI also has an advisory `Tests on macOS` job (e242a88, task 9),
@@ -298,7 +298,7 @@ defaults 9, backlog 3, sample 6, departures 4.
 |---|---|---|
 | Test coverage | 17 test files for 2 CLIs, 4 hooks, 8 lib scripts; `lib/apex_render.py` has thin coverage | estimated, from a subagent's file map |
 | Documentation coverage | 6 of 8 section 6 artifacts accurate | measured |
-| Change difficulty | largest file `bin/keel` at 2288 lines | estimated |
+| Change difficulty | largest file `cli/keel` at 2288 lines | estimated |
 | Dependency freshness | no runtime dependencies | measured |
 | Bus factor | 1. One person authored 658 of 659 commits in the last year, under three identities | measured |
 | CI health | 19 of the last 20 runs passed | measured, `gh run list` |
@@ -320,7 +320,7 @@ Correction: as of 2026-09-26, done in plan tasks 1 and 2 (06b8ef2, 61360b3, 3c3c
 Correction: as of 2026-09-26, done in task 3 and follow-up A (2d331ed, b36db4a).
 
 3. **Make keel pass its own doctor.** Add the three missing ask rules and correct the stale
-   `keel_version`. Fix: a direct edit, checked by `bin/keel doctor --fast`. Effort: minutes.
+   `keel_version`. Fix: a direct edit, checked by `cli/keel doctor --fast`. Effort: minutes.
 
 Correction: as of 2026-09-26, done in task 7 (9fb2b3b), which also installed the push guard here.
 
