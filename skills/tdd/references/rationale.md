@@ -20,5 +20,7 @@ broken. `review-code` runs the suite or quotes a qualifying plan-end checkpoint;
 
 ## Exceptions, stated out loud
 
+Taking the exception is fine; taking it silently is not.
+
 The spike is deleted before implementing properly because "I will tidy it later" means the spike is
 production code with no tests.

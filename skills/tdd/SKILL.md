@@ -90,9 +90,8 @@ matched means the unit is done: record them and carry on. An unmatched red goes 
 
 ## Exceptions, stated out loud
 
-Not required for a throwaway spike, generated code, or pure configuration. Taking the exception is
-fine; taking it silently is not. Say which applies and why, then delete the spike before implementing
-properly.
+Not required for a throwaway spike, generated code, or pure configuration. Say which applies and
+why, then delete the spike before implementing properly.
 
 ### The project has no test tooling at all
 
@@ -100,8 +99,7 @@ properly.
 yourself. Ask, with the three options and their costs in
 [references/no-test-tooling.md](references/no-test-tooling.md).
 
-Code with no tests gets one for what you touch. Where no runner exists, this exception applies
-rather than installing one.
+Code with no tests gets one for what you touch.
 
 ## Red flags: stop and start over
 
@@ -121,5 +119,4 @@ are covered. Cannot claim all six? You skipped TDD.
 
 ## Bugs
 
-Never fix a bug without a test reproducing it first. See `keel:debug` for finding the root cause
-before you get here.
+Never fix a bug without a test reproducing it first. Root cause first: `keel:debug`.
