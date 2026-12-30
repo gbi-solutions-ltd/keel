@@ -48,7 +48,7 @@ content.
 behaviour, a security defect, data loss, or an unmet requirement"). So a pure standards violation
 that `review-code`'s rubric catches is reported, never blocking, regardless of what
 `gates.coding_standards` says. Confirmed this session by dispatching a real `review-code` run
-against a manufactured diff in a real repository (`agroplex-express-api`): it correctly found and
+against a manufactured diff in a real repository: it correctly found and
 reported a hand-rolled-rate-limiter-instead-of-reusing-the-existing-store finding, tagged
 `Should-fix`, not `Blocking`.
 
