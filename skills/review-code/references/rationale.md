@@ -56,5 +56,11 @@ decisions and the standards.
 The re-review dispatches step 3's pass again with the last round's item 6 survivors because a fix
 for a survivor is a new test whose power to fail is the whole point.
 
+In a delivery run the re-review also follows a fix for a `should fix`, and a `should fix` it
+returns goes to the person, because the run settles every follow-up before `ship` is named and has
+one fix pass and one re-review to do it in: each fix is new code for the next review to comment on,
+so a rule that re-reviews until nothing is found has no last round
+(`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+
 In a delivery run that `execute-plan` started, `ship` follows the review because the person chose
 the pull request as the gate when they approved the plan.

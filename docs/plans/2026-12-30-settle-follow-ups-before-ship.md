@@ -514,7 +514,7 @@ added task, still true), `docs/02-skill-catalog.md` (task 10).
 
 **Done when:** `tests/test-plan.sh` passes and `tests/validate-skills.sh` passes.
 
-- [ ] **Step 6.1: Build it test first**
+- [x] **Step 6.1: Build it test first**
 
 Follow `keel:tdd` for behaviours 1 to 10: add one `grep -qF` case per behaviour to the skills
 section of `tests/test-plan.sh`, and for behaviour 6 a case that the removed paragraph's sentence
@@ -527,7 +527,7 @@ your report.
 Run the lint command from Global constraints. Run no `tests/run-tests.sh`.
 Expected: PASS, or reds this task did not cause, each named and matched against the start record.
 
-- [ ] **Step 6.2: Hand over**
+- [x] **Step 6.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; suite: red at tree 69b9af0 tests/test-context-watch.sh (the start record's red, no other)
 
 ```bash
 git add skills/execute-plan/references/delivery.md \

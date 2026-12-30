@@ -72,9 +72,11 @@ around ten.
 Per finding: `file:line`, what is wrong, why it matters, and what to do. Do not rewrite it yourself;
 the author fixes it.
 
-When the author's fix for a blocking finding comes back, re-review once: dispatch step 3's pass
-again with the last round's item 6 survivors. If the re-review still finds anything blocking, take
-both reports to the person rather than start another round.
+When the author's fix for a blocking finding, or in a delivery run a should fix, comes back,
+re-review once: dispatch step 3's pass again with the last round's item 6 survivors. If the
+re-review still finds anything blocking, or in a delivery run a should fix, take both reports to
+the person rather than start another round. The delivery case:
+[references/step-detail.md](references/step-detail.md#step-5-report).
 
 Read [../keel/references/reporting-findings.md](../keel/references/reporting-findings.md) once: it
 carries the reason behind each rule.

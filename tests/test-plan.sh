@@ -4016,6 +4016,93 @@ case "$rec" in *'appended to the follow-up list in this section as `open: <rank>
   && ok "delivery's record writes a follow-up as open: <rank>: <finding> (<path>)" \
   || bad "delivery record form" "The record or its example block does not write - open: should fix: <finding> (<path>)"
 
+# ---- the fix pass takes should fix findings, and the rounds stay fixed ------------------------------
+
+# A section of delivery.md on one line. A heading ends it only outside a fence, as for "The record".
+dl_sec() {
+    awk -v h="## $1" '/^```/{c=!c} !c && $0 == h {f=1; next} !c && /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' '
+}
+dl_run="$(dl_sec 'The run')"
+dl_cases="$(dl_sec 'The cases named')"
+dl_never="$(dl_sec 'What the run never does')"
+dl_all="$(tr '\n' ' ' < "$f" | tr -s ' ')"
+
+printf '%s' "$dl_run" | grep -qF 'A blocking finding, a should fix finding, or a standards violation `ship` check 5 would refuse' \
+  && printf '%s' "$dl_run" | grep -qF 'gets one fix pass' \
+  && printf '%s' "$dl_run" | grep -qF 'given all of those findings' \
+  && ok "in a delivery run the fix pass runs for should fix as for blocking" \
+  || bad "fix pass takes should fix" \
+    "The run does not open its fix-pass paragraph with a blocking finding, a should fix finding, or a standards violation"
+
+printf '%s' "$dl_run" | grep -qF 'each `consider` it does not set to `declined: <reason>`' \
+  && printf '%s' "$dl_run" | grep -qF 'only `consider` findings it declines gets no fix pass' \
+  && ok "a consider from review-code goes to the same fix pass or is declined" \
+  || bad "fix pass consider" \
+    "The run does not give the fix pass each consider not declined, or run none for a review of declined considers only"
+
+printf '%s' "$rec" | grep -qF '`fixed: fix pass; should fix: <finding> (<path>)`' \
+  && printf '%s' "$rec" | grep -qF 'written in the fix pass'"'"'s own commit' \
+  && ok "a finding the fix pass fixed is recorded as fixed: fix pass, in the fix pass's own commit" \
+  || bad "fix pass states" \
+    "The record does not write fixed: fix pass; should fix: <finding> (<path>) in the fix pass's own commit"
+
+printf '%s' "$dl_run" | grep -qF 'A re-review that returns a `blocking` or a `should fix` finding stops the run and takes both reports to the person' \
+  && printf '%s' "$dl_cases" | grep -qF 're-review that returns a `blocking` or a `should fix` finding' \
+  && ! printf '%s' "$dl_all" | grep -qF 'second blocking round' \
+  && ok "the re-review stops the run on blocking or should fix, and The cases named lists it" \
+  || bad "re-review stops" \
+    "The run and The cases named do not say a re-review returning a blocking or a should fix finding stops the run"
+
+printf '%s' "$dl_run" | grep -qF 'A `consider` first found at the re-review does not stop the run' \
+  && printf '%s' "$dl_run" | grep -qF '`declined: found at the re-review, which allows no further fix pass; consider: <finding> (<path>)`' \
+  && ok "a consider first found at the re-review is declined and does not stop the run" \
+  || bad "re-review consider" \
+    "The run does not record a consider first found at the re-review as declined: found at the re-review, ..."
+
+printf '%s' "$dl_run" | grep -qF 'Exactly one re-review' \
+  && ! printf '%s' "$dl_all" | grep -qF 'Should fix and consider findings do not stop it' \
+  && ok "exactly one fix pass and one re-review, and no finding goes to the pull request body as it stood" \
+  || bad "rounds fixed" \
+    "Exactly one re-review is gone, or delivery.md still says Should fix and consider findings do not stop it"
+
+printf '%s' "$dl_run" | grep -qF 'runs no fix pass and no re-review' \
+  && printf '%s' "$rec" | grep -qF 'written as `- follow-up: none` by the `review-code` stage, and only if the list is still empty' \
+  && ok "a clean first review runs no fix pass and no re-review, and the follow-up: none rule is unchanged" \
+  || bad "clean first review" \
+    "The run does not say a clean first review runs no fix pass and no re-review, or the - follow-up: none rule changed"
+
+printf '%s' "$dl_never" | grep -qF 'Decline a should fix. Only the person defers one, by name.' \
+  && printf '%s' "$dl_never" | grep -qF 'Run a second closing task or a second fix pass.' \
+  && ok "the run never declines a should fix, nor runs a second closing task or fix pass" \
+  || bad "never does" "What the run never does lacks the lines on declining a should fix and on second rounds"
+
+grep -qxF -- '- review-code round 1: 1 blocking, 2 should fix (2026-10-16, base 57c1bc4)' "$f" \
+  && printf '%s' "$rec" | grep -qF 'naming the first review'"'"'s blocking and should fix findings' \
+  && printf '%s' "$rec" | grep -qF 'A `- review-code round 1:` line and no `- review-code:` line means the fix is committed and the re-review is not.' \
+  && ok "the round 1 line names the first review's blocking and should fix findings, read as before" \
+  || bad "round 1 line" \
+    "The record's round 1 line does not name blocking and should fix findings, or the resumed-session rule is gone"
+
+rc_skill="$ROOT/skills/review-code/SKILL.md"
+rc_words="$(awk 'NR == 1 && /^---$/ { fm = 1; next } fm && /^---$/ { fm = 0; next } !fm' "$rc_skill" | wc -w | tr -d ' ')"
+tr '\n' ' ' < "$rc_skill" | tr -s ' ' \
+    | grep -qF 'When the author'"'"'s fix for a blocking finding, or in a delivery run a should fix, comes back, re-review once' \
+  && grep -qF 'references/step-detail.md#step-5-report' "$rc_skill" \
+  && grep -qxF '## Step 5: Report' "$ROOT/skills/review-code/references/step-detail.md" \
+  && [ "$rc_words" -le 700 ] \
+  && ok "review-code step 5 covers the delivery case in one clause, with the detail in step-detail.md" \
+  || bad "review-code step 5" \
+    "step 5 does not re-review a delivery run's should fix, step-detail.md has no ## Step 5: Report, or the body is $rc_words words"
+
+tr '\n' ' ' < "$ROOT/skills/execute-plan/references/rationale.md" | tr -s ' ' \
+    | grep -qF 'each fix is new code for the next review to comment on' \
+  && awk '/^## Step 5: Report$/{f=1; next} /^## /{f=0} f' "$ROOT/skills/review-code/references/rationale.md" \
+    | grep -qF 'ADR-0027-a-plan-run-settles-its-follow-ups.md' \
+  && grep -qF 'ADR-0027-a-plan-run-settles-its-follow-ups.md' "$ROOT/skills/execute-plan/references/rationale.md" \
+  && ok "both rationale files give the reason for the fixed rounds and cite ADR-0027" \
+  || bad "fix pass rationale" \
+    "execute-plan's rationale does not say each fix is new code for the next review, or review-code's step 5 does not cite ADR-0027"
+
 f="$ROOT/skills/write-plan/references/plan-template.md"
 grep -qF 'header line, `**Suite start:** pass at <commit>`' "$f" \
   && ok "plan-template names the Suite start line" \
