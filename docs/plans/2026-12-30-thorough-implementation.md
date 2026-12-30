@@ -673,9 +673,22 @@ of every existing line citation (out of scope in the PRD).
 
 ## Delivery
 
+- checkpoint review after task 3: nothing blocking, 4 should fix, 4 consider; those 4 and the 2 open should fix items of the same passage fixed in 5688373; re-review: nothing blocking, 5 should fix, 3 consider; suite: red at tree 6c4f8c2 tests/test-context-watch.sh (root only, as at the start). The text built by task 3 stops the run here; the coordinator went on to task 4 with the 5 items open for the closing task, and asked the person whether that should be the rule
 - follow-up:
   - open: consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - open: consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
-  - open: should fix: nothing says whether a checkpoint's red is fixed before or after that checkpoint's review, or which review its fix commit falls in (skills/execute-plan/references/subagent-prompts.md)
-  - open: should fix: nothing says how a session resumes in the middle of a checkpoint review, whose record line is written only when the round ends (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: 5688373, the checkpoint fix pass; should fix: nothing says whether a checkpoint's red is fixed before or after that checkpoint's review, or which review its fix commit falls in (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: 5688373, the checkpoint fix pass; should fix: nothing says how a session resumes in the middle of a checkpoint review, whose record line is written only when the round ends (skills/execute-plan/references/subagent-prompts.md)
   - open: consider: the pull request's follow-up list is described without the checkpoint reviews' findings (skills/ship/references/step-detail.md)
+  - open: should fix: after a checkpoint red's fix task the suite is not rerun, so the review is handed a red already fixed and the last record still lists it (skills/execute-plan/references/subagent-prompts.md)
+  - open: should fix: a session resuming after the checkpoint fix commit has lost the first review's verdict and its consider findings, which are written only when the round ends (skills/execute-plan/references/subagent-prompts.md)
+  - open: should fix: two texts say only consider findings from checkpoint reviews enter the follow-up list, and a stopped re-review's should fix does too (skills/execute-plan/references/delivery.md, docs/02-skill-catalog.md)
+  - open: should fix: the end review's revert item requires no passing run before the revert, and the per-task text names it as the backstop (skills/review-code/references/rubric-pass.md)
+  - open: should fix: a line runs to 102 columns (skills/execute-plan/references/rationale.md)
+  - open: consider: the revert check's apply command fails on a staged binary file; `git diff --cached --binary` works (skills/execute-plan/references/subagent-prompts.md)
+  - open: consider: a task naming two test files falls back to `verify.test` for its reverts (skills/execute-plan/references/subagent-prompts.md)
+  - open: consider: the stated cost of a checkpoint review omits the suite run after its fix, and the plan template does not say the checkpoints line also sets how often quality is reviewed (skills/execute-plan/references/rationale.md, skills/write-plan/references/plan-template.md)
+  - open: consider: "it gets one at the next checkpoint" is untrue for a plan without checkpoints (skills/execute-plan/references/subagent-prompts.md)
+  - open: consider: nothing says to commit the `answered:` edit on a stopped line (skills/execute-plan/references/subagent-prompts.md)
+  - open: consider: a plan without checkpoints has no resume trace for its one review (skills/execute-plan/references/subagent-prompts.md)
+  - open: consider: "the only one that task gets" overstates the end review's revert item, which asks for one test in the diff (skills/execute-plan/references/subagent-prompts.md)
