@@ -926,12 +926,12 @@ approval. Two consider findings were not taken, with the reason:
 ## Delivery
 
 - follow-up:
-  - open: should fix: `- fixed: ;` with nothing after the `;` reads its detail as `;` and is not flagged as empty; task 11 covers it (cli/keel)
-  - open: should fix: the catalog's `ship` item 6 and pull request sentence hold only for a plan with the Follow-ups line and do not say so; task 11 covers it (docs/02-skill-catalog.md)
-  - open: consider: a detail holding a `;` is asserted only indirectly, as a declined item with no problem; task 11 covers it (tests/test-plan.sh)
-  - open: consider: the plan template's Self-review list has no item for the Follow-ups line; task 11 covers it (skills/write-plan/references/plan-template.md)
-  - open: consider: the paragraph on what ends the run before `ship` names only a blocking verdict or an open standards violation; task 11 covers it (skills/execute-plan/references/delivery.md)
-  - open: consider: the catalog's `write-plan` section does not say new plans carry the line; task 11 covers it (docs/02-skill-catalog.md)
+  - fixed: task 11; should fix: `- fixed: ;` with nothing after the `;` reads its detail as `;` and is not flagged as empty (cli/keel)
+  - fixed: task 11; should fix: the catalog's `ship` item 6 and pull request sentence hold only for a plan with the Follow-ups line and do not say so (docs/02-skill-catalog.md)
+  - fixed: task 11; consider: a detail holding a `;` is asserted only indirectly, as a declined item with no problem (tests/test-plan.sh)
+  - fixed: task 11; consider: the plan template's Self-review list has no item for the Follow-ups line (skills/write-plan/references/plan-template.md)
+  - fixed: task 11; consider: the paragraph on what ends the run before `ship` names only a blocking verdict or an open standards violation (skills/execute-plan/references/delivery.md)
+  - fixed: task 11; consider: the catalog's `write-plan` section does not say new plans carry the line (docs/02-skill-catalog.md)
   - declined: it matches `keel plan status`, which prints its counts for an empty list, and the document states it; consider: an empty list prints `follow-ups:` alone and `"follow_ups": []` (cli/keel)
   - declined: the gap lasts one commit, and `keel plan status` exits 1 with its problem line throughout, so `ship` is refused; consider: when only earlier tasks left items open the closing task is committed alone, so for one commit the plan reads `next: none` with an item open and no task for it (skills/execute-plan/references/subagent-prompts.md)
   - declined: no fixture's entry is tested, so this is the state of all 37 and not of this change; consider: nothing tests that the fixtures README has an entry for each fixture (tests/evals/fixtures/README.md)
