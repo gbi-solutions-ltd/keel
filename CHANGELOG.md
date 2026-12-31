@@ -23,9 +23,31 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - `execute-plan` adds one closing task after the last planned task while an item is open. It covers
   every open `should fix` and every open `consider` the coordinator does not decline with a reason.
   Only the person defers a `should fix`. There is never a second closing task.
-- In a delivery run the one fix pass takes `should fix` findings with the blocking ones, and each
-  `consider` the coordinator does not decline. A re-review that returns a `should fix` now stops the
-  run, where it used to pass to the pull request. A `consider` first found there is declined.
+- In a delivery run the fix pass takes `should fix` findings with the blocking ones, and each
+  `consider` the coordinator does not decline. A re-review that returns a `should fix` no longer
+  passes to the pull request: it gets the second fix pass below or stops the run. A `consider` first
+  found at the last re-review is declined.
+- **A delivery run may take a second fix pass** (ADR-0028), with its own re-review, when the first
+  re-review found nothing `blocking` and each `should fix` is in a file the first fix pass changed.
+  It needs `**Follow-ups:** settle` in the plan's header. There is never a third.
+- **Each task's review proves that a test can fail** (ADR-0028). In a throwaway worktree the
+  reviewer reverts a line the task's new test covers, at most 3 a task, and runs the one-test
+  command. A revert that turns no covering case red is a spec deviation. The tick note records the
+  result as `reverts:`, and a check that could not run there does not stop the tick.
+- **A quality review runs at each suite checkpoint of a plan run** (ADR-0028), over the tasks since
+  the last one that had no full-loop review. A `blocking` or `should fix` finding is fixed and
+  re-reviewed once before the next task, and a `consider` waits for the closing task. A run without
+  checkpoints gets the review once, before the closing task. `review-code` still reads the whole
+  change at the end.
+- New command `keel plan cites <plan>` lists the citations by line into the files a plan's tasks
+  modify, which an edit there may move. It exits 1 on a line of a `**Files:**` list it cannot read.
+  `write-plan`'s plan review runs it, and the task that moves a citation names the repair.
+- `review-code`'s rubric feeds a changed check, gate or parser input in a form it does not expect,
+  and input it cannot read that passes silently is `blocking`. `docs/standards.md` has the same rule
+  for this repository: a check fails on what it cannot read.
+- No change for a user of the plugin: the `execute-plan`, `ship` and `tdd` bodies are shorter, with
+  the text moved to their references, and this repository's `verify.test_affected` is
+  `tests/affected.sh {base}`, which runs only the tests a change affects.
 - `execute-plan`'s report opens with the count of open follow-ups and names no `ship` while one is
   open. `review-code` names `security-audit` and `ship` only with no `blocking` and no `should fix`
   finding.

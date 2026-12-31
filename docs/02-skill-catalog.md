@@ -261,10 +261,11 @@ the short path write `**Follow-ups:** settle` into every new plan's header.
 
 Ends with a self-review pass: does every story map to a task, are there placeholders left, do the
 type names used in task 7 match what task 3 defined. Those four are mechanical and run inline.
-`keel plan cites` then lists the citations by line into the files the plan modifies, and the task
-that moves one names its repair, unless the citing file is a record. A dispatched reviewer then
-covers what they cannot reach, because all four compare the plan to itself and none of them opens
-the codebase the plan will be built on.
+A dispatched plan review then covers what they cannot reach, because all four compare the plan to
+itself and none of them opens the codebase the plan will be built on. The plan review runs
+`keel plan cites`, before the dispatch and again in the reviewer: it lists the citations by line
+into the files the plan modifies, and the task that moves one names its repair, unless the citing
+file is a record.
 Approval asks one question on routing, checkpoints, delivery and commits that ask; a pull request
 runs `execute-plan` to one.
 
@@ -438,7 +439,9 @@ a second opinion on a diff.
 confidence-scored review beats a single inline pass, and dispatches its own rubric pass to a
 subagent on `inherit` either way, so that pass is not run by the context that wrote the code. Both
 passes stand and the rubric pass settles a conflict. The rubric covers correctness, standards, test
-coverage and honesty, error handling, performance, security, simplicity.
+coverage and honesty, error handling, performance, security, simplicity. Where the diff adds or
+changes a check, gate or parser, the pass feeds it input in a form it does not expect, and input it
+cannot read that passes silently is `blocking`.
 
 The house-specific additions the generic plugin will not know about: does the diff match the plan,
 does every changed line trace to the request (Karpathy's surgical-changes test), were the tests
@@ -450,9 +453,10 @@ With a `blocking` finding it names the fix and the re-review; with a `should fix
 blocking it names the fix, and the re-review only in a delivery run. A fix for a blocking finding is
 re-reviewed once. In a delivery run that `execute-plan` started, under a plan with
 `**Follow-ups:** settle`, a fix for a `should fix` alone is re-reviewed too, and a second round of
-fix and re-review follows only where `execute-plan`'s delivery reference allows it. Any other
-re-review that returns a `blocking` or a `should fix` finding goes to the person with all the
-reports. A `consider` first found at the last re-review does not stop the run.
+fix and re-review follows only where the re-review found nothing `blocking` and each `should fix` is
+in a file the first fix pass changed. Any other re-review that returns a `blocking` or a
+`should fix` finding goes to the person with all the reports. A `consider` first found at the last
+re-review does not stop the run.
 
 ### `security-audit`
 
