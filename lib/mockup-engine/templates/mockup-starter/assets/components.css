@@ -70,19 +70,19 @@
 .error-page__actions { justify-content: center; }
 
 /* TextField */
-.text-field { display: grid; gap: var(--space-1); }
+.text-field { min-width: 0; display: grid; gap: var(--space-1); }
 .text-field__label { font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .text-field__hint { margin: 0; font-size: var(--text-xs); color: var(--color-text-muted); }
-.text-field__input { min-height: var(--target-min); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
+.text-field__input { min-width: 0; min-height: var(--target-min); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
 .text-field__input[aria-invalid="true"] { border-color: var(--color-danger); }
 .text-field__error { margin: 0; font-size: var(--text-sm); color: var(--color-danger); }
 
 /* SelectField */
 /* appearance none, so the chevron sits at the text's inset, not the browser's 4px */
-.select-field { display: grid; gap: var(--space-1); }
+.select-field { min-width: 0; display: grid; gap: var(--space-1); }
 .select-field__label { font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .select-field__hint { margin: 0; font-size: var(--text-xs); color: var(--color-text-muted); }
-.select-field__input { appearance: none; min-height: var(--target-min); padding: 0 calc(var(--space-3) + var(--icon-chevron-size) + var(--space-2)) 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface) var(--icon-chevron-down) no-repeat right var(--space-3) center / var(--icon-chevron-size); color: var(--color-text); }
+.select-field__input { min-width: 0; appearance: none; min-height: var(--target-min); padding: 0 calc(var(--space-3) + var(--icon-chevron-size) + var(--space-2)) 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface) var(--icon-chevron-down) no-repeat right var(--space-3) center / var(--icon-chevron-size); color: var(--color-text); }
 
 /* MoneyField */
 .money-field { display: grid; gap: var(--space-1); min-width: 0; }
