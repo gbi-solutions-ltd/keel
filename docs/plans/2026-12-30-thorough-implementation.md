@@ -683,6 +683,8 @@ touch, say so and leave it unstaged.
 - Modify: `skills/review-code/references/rubric-pass.md`
 - Modify: `skills/ship/references/step-detail.md`
 - Modify: `skills/write-plan/references/plan-template.md`
+- Modify: `skills/tdd/SKILL.md`
+- Modify: `skills/tdd/references/no-test-tooling.md`
 - Modify: `tests/evals/scenarios/review-a-missing-behaviour.md`
 - Modify: `tests/evals/scenarios/review-a-planted-defect.md`
 - Modify: `tests/evals/scenarios/review-an-unvalidated-amount.md`
@@ -728,6 +730,8 @@ are edited only for the one citation each item names, an exception to Global con
 25. consider: no case requires `tests/test-harness-claims.sh`, the other whole-tree test, on every mapped path (tests/test-affected.sh)
 26. should fix: a record cites line 41 of the execute-plan body in a shorthand the citation check does not see, and task 8 moved that line (docs/prd/unhobbling-keel.md)
 27. consider: a table cell cites line 99 of the execute-plan body, stale since before this plan (docs/ideas/unhobbling-keel.md)
+28. should fix: "Code with no tests gets one for what you touch" lost the sentence that limited it to a project with a test runner, so a cold reader is told to write a test with nothing to run it (skills/tdd/SKILL.md, skills/tdd/references/no-test-tooling.md) Settled when: the body says "With a runner, code with no tests gets one for what you touch." and the reference says "With no runner, ask the question below instead." The body stays at 670 words or fewer as `tests/validate-skills.sh` counts it.
+29. consider: "over the tasks since the last one that had no full-loop review" can be read two ways (CHANGELOG.md) Settled when: it says the tasks since the last checkpoint, leaving out those a full-loop review read.
 
 **Done when:** `tests/test-plan.sh` and `tests/test-affected.sh` pass.
 
@@ -765,6 +769,7 @@ of every existing line citation (out of scope in the PRD).
 - checkpoint review after task 3: nothing blocking, 4 should fix, 4 consider; those 4 and the 2 open should fix items of the same passage fixed in 5688373; re-review: nothing blocking, 5 should fix, 3 consider; suite: red at tree 6c4f8c2 tests/test-context-watch.sh (root only, as at the start). The text built by task 3 stops the run here; the coordinator went on to task 4 with the 5 items open for the closing task, and the person then chose that as the rule (Bernard, 2026-12-30): only a blocking finding stops the run at a checkpoint
 - checkpoint review after task 6: 2 blocking, 3 should fix, 2 consider; all 5 fixed in 19c6fcc; re-review: nothing blocking, 2 should fix, 1 consider, left for the closing task; suite: red at tree 548ccaa tests/test-context-watch.sh (root only, as at the start)
 - checkpoint review after task 9: nothing blocking, 1 should fix, 1 consider; no fix pass ran, a departure from the rule: the should fix is one line number in a record no later task builds on, so it is left open for the closing task
+- checkpoint review after task 11: nothing blocking, 1 should fix, 1 consider; no separate fix pass ran, a departure from the rule: the closing task is the next task, so both are added to it
 - follow-up:
   - open: consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - declined: they already differed from the prompt before this plan, and a sync changes what those arms measure, so it belongs with a re-run this session cannot make; consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
@@ -797,3 +802,5 @@ of every existing line citation (out of scope in the PRD).
   - declined: only a malformed hooks file made it fail when tried, and tests the map already selects pin that file; consider: one test runs the plugin validator over skills, agents, hooks and output styles, and none of those paths select it (tests/affected-map.txt)
   - open: should fix: a record cites line 41 of the execute-plan body in a shorthand the citation check does not see, and task 8 moved that line (docs/prd/unhobbling-keel.md)
   - open: consider: a table cell cites line 99 of the execute-plan body, stale since before this plan (docs/ideas/unhobbling-keel.md)
+  - open: should fix: "Code with no tests gets one for what you touch" lost the sentence that limited it to a project with a test runner, so a cold reader is told to write a test with nothing to run it (skills/tdd/SKILL.md, skills/tdd/references/no-test-tooling.md)
+  - open: consider: "over the tasks since the last one that had no full-loop review" can be read two ways (CHANGELOG.md)
