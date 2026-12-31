@@ -14,6 +14,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   and set `gates.done_verified` to `required` where they find a test command. `init` prints the
   list to correct and names `keel guard install`. An existing profile keeps its values.
 - `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
+- `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests
+  and planted defects. It has not been run yet.
 
 ## 0.34.0 - 2026-12-31
 

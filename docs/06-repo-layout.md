@@ -204,6 +204,7 @@ keel/
 │   ├── test-claude-ai-install.sh
 │   ├── test-done-guard.sh
 │   ├── test-eval-harness.sh
+│   ├── test-eval-compare.sh
 │   ├── test-grep-quiet.sh
 │   ├── test-keel.sh
 │   ├── test-keel-2.sh
