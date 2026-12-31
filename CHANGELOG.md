@@ -60,6 +60,19 @@ Entries are terse by design; the narrative for each release is in this file's gi
   pull request body shows every item with its state, from `keel plan report`.
 - New scenario `finish-with-a-should-fix-open`, 37 in all. Its baseline and first treatment runs
   are owed, and it is out of the gate until both are recorded; the gate stays at seven.
+- The mockup engine's inventory flags a raw colour in every CSS form, `rgba()`, `hsla()`,
+  `oklch()` and named colours included, and one on a line that also uses a token. **A mockup that
+  passed before can fail on these**: move the value to `tokens.css`, or accept it in
+  `docs/inventory-accepted.json`. The previews rule also covers images and media, and the font rule
+  no longer flags a value of several keywords, such as `--font-synthesis: weight style`.
+- The mockup engine's inventory loads its screens on `--workers N` (default 4), each in its own
+  browser context, and writes the same report in the same order.
+- The mockup engine's `check-mockup.mjs` prints a line on stderr as each check ends, with its
+  outcome and time; stdout is unchanged. A run first removes the logs of the one before it, and a
+  folder at a log's path no longer stops the pass.
+- The mockup starter's `TextField` and `SelectField` shrink with a narrow container. In a wide system
+  font they spilled out of a 320px toolbar at 125% text and out of the `users-roles` dialog, so
+  `spill-check` failed a mockup nobody had changed.
 - `skills/` and `tests/evals/` changed since v0.33.0, so the release gate is owed.
 
 ## 0.33.0 - 2026-12-30

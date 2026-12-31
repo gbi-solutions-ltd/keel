@@ -17,7 +17,7 @@ which you skipped:
 
 ```
 tests/run-tests.sh
-shellcheck -x cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh tests/*.sh tests/evals/run.sh tests/evals/stage.sh hooks/session-start hooks/cli-path hooks/context-watch hooks/sensitive-guard hooks/done-guard
+shellcheck -x cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh tests/*.sh tests/evals/run.sh tests/evals/stage.sh tests/evals/gate.sh tests/evals/isolation-check.sh hooks/session-start hooks/cli-path hooks/context-watch hooks/sensitive-guard hooks/done-guard hooks/review-guard
 # no typecheck command in this project
 ```
 

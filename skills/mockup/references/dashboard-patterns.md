@@ -3,9 +3,11 @@
 Read this when mocking or converting an app with a dashboard, reports, or more than one role, which
 is most client web apps. Each pattern is in the example mockup (`examples/paydesk-mockup/` (in the proving repository)) and the
 React example, passes the visual diff and the quality check, and has the rules below. Where a rule
-is a keel standard, the standard is named; where it was new, it is now in `coding-standards`' `frontend.md` in keel. Copy a pattern's components from the modules (`templates/modules/`); the
-starter holds only the core (tables, states, skeletons, fields, the grid), so `FilterTabs`,
-`DetailList`, `Notice`, `StatTile` and the rest named below are in `examples/paydesk-mockup/` (in the proving repository) only.
+is a keel standard, the standard is named; where it was new, it is now in `coding-standards`' `frontend.md` in keel. The starter holds only the core (tables,
+states, skeletons, fields, the grid). Copy these from the modules (`templates/modules/`):
+`FilterTabs`, `ColumnMenu` and `ExportMenu` (`audit-log`), `DetailList` and `Notice`
+(`users-roles`). `CommandPalette`, `StatTile`, `StatTilesSkeleton`, `BarChart` and `ChartSkeleton`
+are in no template, only in the proving repository: build them to the rules below.
 
 | Pattern | Mockup | React example | Vue and Next.js |
 |---|---|---|---|

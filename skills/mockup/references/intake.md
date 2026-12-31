@@ -124,7 +124,8 @@ All go to the technical owner.
    this machine's history (`$XDG_STATE_HOME/keel/mockup-directions.jsonl`, else
    `~/.local/state/keel/`). Leave the top-level `locale` unset: the checks take it from
    `project.i18n.defaultLocale`.
-2. Run `node scripts/check-config.mjs <mockup>`. It needs no pages: it catches a malformed answer and
+2. Install the toolchain ("Before the first command" in the skill), then run
+   `node <S>/check-config.mjs <mockup>`. It needs no pages: it catches a malformed answer and
    prints `ready to port (decisions only):` with what is still open. The inventory runs the same
    checks with the pages, so run it once the starter is copied and each module's files are in
    (before that, a module that is on fails its `module-page` rule, as it should).

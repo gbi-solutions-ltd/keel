@@ -35,7 +35,7 @@ Start from `templates/mockup-starter/`, the minimal core: this layout, `mk.js`, 
 components every app needs (tables, states, skeletons, text and money fields, an ARIA grid), the
 `list-query`, `money` and `grid` helpers, and two sample pages. A module adds its own files (for
 tours: `assets/tours.js`, `assets/vendor/`, `data/help.js`; for exports: `data/exports/`), copied
-from the full example, `examples/paydesk-mockup/` (in the proving repository), when the client opts in ([modules.md](modules.md)).
+from `templates/modules/<module>/` when the client opts in ([modules.md](modules.md)).
 
 ## 1. Tokens: `assets/tokens.css`
 
@@ -99,8 +99,8 @@ MK.component('Badge', ({ tone, label }) => MK.html`
 - Interactive components take the name of a page action as a prop and put
   `data-action="${action}"` on the element; the page owns the handler (see the starter's
   `Pagination`). `FilterTabs`, `DetailList` and `Notice`, named in other references, are not in the
-  starter: they live in `examples/paydesk-mockup/components/` (in the proving repository) and may be copied from there, with
-  their `/* Name */` blocks.
+  starter: copy them from `templates/modules/users-roles/components/`, with their `/* Name */`
+  blocks from that module's `components.css`.
 - Always `MK.html`, which escapes; `MK.raw` only for trusted markup. **Quote every interpolated
   attribute**: `aria-label="${label}"`. Unquoted, a value with a space breaks the attribute.
 - Use the element that already does the job: `button`, `a`, `table` with `caption` and `scope`,
@@ -344,7 +344,7 @@ and the sign-off.
 - Add a CSS framework or UI kit the app will not use, or a web font the app will not load from the
   same files. Font differences are the most common visual diff failure.
 - Extend `mk.js` for one project. Anything the runtime can do, every conversion must reproduce.
-- Load a stylesheet or script from `previews/`; copy the chosen preview's files into the mockup
+- Load a stylesheet, script, image or font from `previews/`; copy the chosen preview's files into the mockup
   (`previews-asset`).
 
 ## 16. Behaviours: `docs/behaviours.json`

@@ -1,7 +1,8 @@
 # Step detail: Mock
 
-Read the section for a step before doing that step. `S` is the scripts folder Step 0's
-`toolchain.mjs --project` prints: the project's own install of the engine.
+Read the section for a step before doing that step. `S` is the scripts folder that
+`toolchain.mjs --project` prints ("Before the first command" in the skill): the project's own
+install of the engine.
 
 ## Step 4: the checks before the client sees it
 
@@ -28,6 +29,8 @@ Read the section for a step before doing that step. `S` is the scripts folder St
    3 at once, every check whatever another returned, and prints a line per check, in step order,
    naming its report, else its log (in `<mockup>/.mockup-engine/check-mockup/`), and its log when it
    could not run, was stopped or failed before writing its report, then `checks: <ok> of <run> ok`.
+   The summary comes at the end; until then a line on stderr says as each check ends (`3 of 8 ended:
+   quality-check: ok, 41.2s`).
    On a loaded machine (load average well above the core count), add `--jobs 1` to run them one at a
    time:
 

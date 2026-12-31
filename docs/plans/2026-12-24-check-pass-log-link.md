@@ -214,3 +214,12 @@ Bernard chose on 2026-12-24 to gather these in one cleanup plan after this branc
   exits 2 on a candidate `direction.json` with no colours rather than reporting it; the
   `previews-asset` rule misses images, CSS `@import`, font `url()` and root-relative links into
   `previews/`; the font rule flags multi-keyword values such as `--font-synthesis: weight style`.
+
+**Closed 2026-12-31** by a sweep of the mockup engine's plans. The report writers, `direction.mjs`,
+root-relative links and "ten fixtures" were already fixed. The sweep fixed the font rule, images
+under `previews/`, a folder at a log path, the keel-fleet comment, the lint line and the two
+documents; CSS `@import` and `url()` into `previews/` are refused by `check-config`. Left as they
+are, with the reason:
+- The mutant `wx` to `w`: only a link appearing between the remove and the open tells them apart.
+- `openapi.yaml:7` in the fixture `convert-a-changed-mockup`, "intake question 11": the file is
+  frozen by hash in that fixture's `docs/signoff.json`, as a client's would be.

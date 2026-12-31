@@ -336,7 +336,8 @@ one line each with no names.
 regions, figures, tables, the page header and navigation are built), settled on previews of the
 client's main screen: three to pick from for an open brand, one proposal for a fixed one. Builds to
 the conventions, handing every build and fix agent the direction verbatim, runs the engine's checks
-(inventory, quality, spill, behaviours, a pinned baseline), and signs off.
+(inventory, quality, spill, behaviours, a pinned baseline), has a fresh agent review the key screens
+against the direction, and signs off.
 
 ### `convert-mockup`
 
