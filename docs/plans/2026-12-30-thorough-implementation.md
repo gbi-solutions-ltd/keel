@@ -774,6 +774,7 @@ of every existing line citation (out of scope in the PRD).
 - review-code round 1 re-review: 1 blocking, 2 should fix, 3 consider (2026-12-31, on 82923f4; all 6 round 1 findings fixed as worded; 2 of 3 reverts killed; whole suite red only in the root-only case of the suite start line). A blocking finding at a re-review stops the run for the person. Blocking: an empty `- follow-up:` line followed by unindented items with no readable state reads as nothing open
 - extra fix pass: the six findings of that re-review, on the coordinator session's decision and not the person's (2026-12-31); it is past the one the rule allows, and one check follows it with no further pass
 - check of the extra fix pass: 0 blocking, 2 should fix, 3 consider (2026-12-31, on 8408037; whole suite red only in the root-only case of the suite start line). The first should fix was the wording of six records in the list below, corrected there; the second is open for the person, since no fix pass is left
+- the last two open items were fixed on the person's choice, "Fix both, then push and open" (2026-12-31), past the review limit, with one check after
 - follow-up:
   - fixed: task 12; consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - declined: they already differed from the prompt before this plan, and a sync changes what those arms measure, so it belongs with a re-run this session cannot make; consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
@@ -821,7 +822,7 @@ of every existing line citation (out of scope in the PRD).
   - fixed: extra fix pass, 8408037; consider: the code-span reader serves one rare shape and could go (cli/keel)
   - fixed: extra fix pass, 8408037; consider: the quote and bracket exclusions in the unread-line check have no case (cli/keel)
   - fixed: extra fix pass, 8408037; consider: one sentence says a red's fix task gets a checkpoint review where the bullets below it say it does not, and one line of the install document runs well past 100 columns (skills/execute-plan/references/subagent-prompts.md, docs/03-install-and-distribution.md)
-  - open: should fix: `fixed: should fix: a` and `deferred: should fix: a` pass as if the rank were the reason, so a should fix can read as deferred with none; older than this fix pass (cli/keel)
-  - open: consider: the changelog entry omits the empty-list problem and that the heading problem appears only at `next: none` (CHANGELOG.md)
+  - fixed: last two leftovers, the commit after bf53c07; should fix: `fixed: should fix: a` and `deferred: should fix: a` pass as if the rank were the reason, so a should fix can read as deferred with none; older than this fix pass (cli/keel)
+  - fixed: last two leftovers, the commit after bf53c07; consider: the changelog entry omits the empty-list problem and that the heading problem appears only at `next: none` (CHANGELOG.md)
   - declined: found at the last re-review, which allows no further fix pass; consider: a code span wrapped so that its next line starts with a state and a rank is reported, and rewrapping clears it (cli/keel)
   - declined: found at the last re-review, which allows no further fix pass; consider: a finished plan with `### Delivery guarantees` and no `## Delivery` section is refused until it has one (cli/keel)

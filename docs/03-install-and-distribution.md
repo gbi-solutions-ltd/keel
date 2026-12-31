@@ -469,8 +469,9 @@ A list inside a fence is not read, one outside the section is a problem as below
 An item is `<state>: <detail>; <rank>: <finding>`, with the state `open`, `fixed`, `declined` or
 `deferred` and the rank `should fix` or `consider`; `open` has no detail, an item with no state is
 open, and the detail ends at the first `; should fix: ` or `; consider: `, or with neither at the
-first `; ` or at a `;` that ends the item, which leaves the item without a rank. It exits 1, with a
-`problem:` line for each:
+first `; ` or at a `;` that ends the item, which leaves the item without a rank. A rank straight
+after the state, as in `fixed: should fix: a`, is the item's rank, and its detail is empty. It exits
+1, with a `problem:` line for each:
 `problem: <n> follow-up is open`, or `follow-ups are open` for more than one, only at `next: none`,
 since a run adds its findings while steps are still open;
 `problem: line <N> is a follow-up list with no items; write "- follow-up: none" if there are none`,

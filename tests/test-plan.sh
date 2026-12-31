@@ -638,6 +638,22 @@ want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 2 fixed, 1 declined
   && ok "status refuses a state whose detail is empty before a ; that nothing follows" \
   || bad "status follow-up state with a bare semicolon" "rc=$rc, got: $out"
 
+# A rank straight after the state is the item's rank and no detail, so each such item is a problem.
+# The items are lines 13 to 17.
+p="$d/fu-rank-as-detail.md"
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' \
+  '- follow-up:' '  - fixed: should fix: a' '  - deferred: should fix: a' '  - deferred: consider: a' \
+  '  - declined: consider: a' '  - declined: should fix: a'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+for want in "13 is fixed with nothing naming what fixed it" "14 is deferred with no reason" \
+            "15 is deferred with no reason" "16 is declined with no reason" "17 is declined with no reason
+problem: line 17 declines an item that is not a consider, which only the person can defer"; do
+  n="${want%% *}"
+  [ "$rc" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep "^problem: line $n ")" = "problem: line $want" ] \
+    && ok "status reads a rank straight after the state as no detail, line $n" \
+    || bad "status rank as detail, line $n" "rc=$rc, got: $out"
+done
+
 # The detail ends at the rank, not at its own first `; `: read short, this item would have no rank
 # and would be refused as a declined should fix.
 p="$d/fu-detail-semicolon.md"
@@ -2152,6 +2168,9 @@ mkplan "$rfu/semi.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- fo
 mkplan "$rfu/rank.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
   '  - fixed: task 2; consider: a; should fix: b (x.sh)' \
   '  - fixed: task 3; should fix: c; consider: d (x.sh)'
+# A rank straight after the state is no detail.
+mkplan "$rfu/nodetail.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+  '  - fixed: should fix: a (x.sh)' '  - deferred: consider: b (x.sh)'
 # A `- follow-up:` line with text after it that is not `none`: its items are still listed.
 mkplan "$rfu/trailing.md" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' \
   '- follow-up: two items' '  - open: should fix: a (x.sh)' '  - fixed: task 2; consider: b (x.sh)'
@@ -2192,6 +2211,11 @@ js="$("$KEEL" plan report "$rfu/rank.md" --json 2>&1)"; rc=$?
   && [ "$(jget "$js" 'd["follow_ups"][1]')" = "{'state': 'fixed', 'detail': 'task 3', 'rank': 'should fix', 'finding': 'c; consider: d (x.sh)'}" ] \
   && ok "report --json ranks an item by the first rank marker, the other rank's in its finding unread" \
   || bad "report json follow-up rank, first marker" "rc=$rc, got: $js"
+
+js="$("$KEEL" plan report "$rfu/nodetail.md" --json 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(jget "$js" 'd["follow_ups"]')" = "[{'state': 'fixed', 'detail': '', 'rank': 'should fix', 'finding': 'a (x.sh)'}, {'state': 'deferred', 'detail': '', 'rank': 'consider', 'finding': 'b (x.sh)'}]" ] \
+  && ok "report --json lists an item whose rank is straight after its state with that rank and no detail" \
+  || bad "report json follow-up rank with no detail" "rc=$rc, got: $js"
 
 out="$("$KEEL" plan report "$rfu/trailing.md" 2>&1)"; rc=$?
 [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | tail -3)" = "$(printf '%s\n' 'follow-ups:' \

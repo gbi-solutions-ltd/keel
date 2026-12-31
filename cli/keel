@@ -3517,7 +3517,8 @@ function step(line,   rest, i, j, t) {
 # blanks around it), frank (should fix, consider, or empty for an item with neither) and ftext (the
 # finding). The detail ends at the first `; should fix: ` or `; consider: `, so it may hold a `;`,
 # and with neither at the first `; `, or at a `;` that ends the item, so `fixed: ;` has an empty
-# detail. The list ends at the next line that is not blank and not
+# detail. A `should fix:` or `consider:` straight after the state is the rank, and the detail is
+# empty. The list ends at the next line that is not blank and not
 # indented; a blank line does not end it, since an item after one would otherwise go unread, and a
 # line indented further than the first bullet continues the item above it. A bullet so indented
 # whose text starts with a state or a rank is an item in the wrong place, and a bullet in the position of an
@@ -3537,11 +3538,12 @@ function step(line,   rest, i, j, t) {
 # only when fhead is not set, since a plan with the heading itself did not mean another by it. A
 # caller reads both only when no step is open, since a run writes the section and the list as it
 # goes.
-# fboth is 1 for an item with a state other than open whose text holds `; should fix: ` anywhere,
-# whatever its rank. It also sets fsettle at the header line, `**Follow-ups:**`, one or more spaces
-# or tabs, then `settle`, and fseen at a `- follow-up:` line that starts its line in the section. A
-# caller reads the states only when fsettle and fseen are set, and fproblem only when fsettle is
-# (ADR-0027), since a list in a plan without the header line keeps no states.
+# fboth is 1 for an item with a state other than open whose text holds `; should fix: ` anywhere, or
+# `should fix:` straight after the state, whatever its rank. It also sets fsettle at the header
+# line, `**Follow-ups:**`, one or more spaces or tabs, then `settle`, and fseen at a `- follow-up:`
+# line that starts its line in the section. A caller reads the states only when fsettle and fseen
+# are set, and fproblem only when fsettle is (ADR-0027), since a list in a plan without the header
+# line keeps no states.
 function followup(line,   t, ind, i, j, b) {
     sub(/\r$/, "", line)
     if (line ~ /^\*\*Follow-ups:\*\*[ \t]+settle[ \t]*$/) { fsettle = 1; return 0 }
@@ -3601,6 +3603,7 @@ function followup(line,   t, ind, i, j, b) {
         ftext = t
         return 1
     }
+    sub(/^[ \t]*should fix:[ \t]*/, "; should fix: ", t); sub(/^[ \t]*consider:[ \t]*/, "; consider: ", t)
     i = index(t, "; should fix: "); j = index(t, "; consider: "); fboth = (i > 0)
     if (j && (!i || j < i)) { i = j; frank = "consider" } else if (i) frank = "should fix"
     if (i) { fdetail = substr(t, 1, i - 1); ftext = substr(t, i + length(frank) + 4) }
