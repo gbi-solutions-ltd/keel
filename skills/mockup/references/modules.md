@@ -18,10 +18,12 @@ needed a domain; the modules work the same for a clinic, a school or a logistics
 
 in `mockup.config.json`. The inventory then checks that each module's pages exist
 (`module-page`), that a checklist answer does not contradict a module that is on, and for tours,
-that every step points at an anchor its page renders (`tour-anchor`). Copy the module's files from
-`templates/modules/<module>/` by the steps in
-[its README](../../../lib/mockup-engine/templates/modules/README.md), then replace the PayDesk copy
-and sample data. A conversion builds the module's screens from the mockup, by the tables below.
+that every step points at an anchor its page renders (`tour-anchor`). `scaffold.mjs` (the skill's
+Step 2) copies the files of each module in the list from `templates/modules/<module>/`, and names
+what is left to do by hand. For a module added to a mockup already started, follow the steps in
+[the modules' README](../../../lib/mockup-engine/templates/modules/README.md) yourself. Then replace
+the PayDesk copy and sample data. A conversion builds the module's screens from the mockup, by the
+tables below.
 
 **Module screens follow the direction.** Once copied in, a module's pages are rebuilt to
 `project.direction`'s five construction points like every other screen, keeping their component

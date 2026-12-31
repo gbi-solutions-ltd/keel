@@ -31,11 +31,12 @@ my-mockup/
     signoff.json          the sign-off record, written by signoff.mjs; never edited by hand
 ```
 
-Start from `templates/mockup-starter/`, the minimal core: this layout, `mk.js`, the shell, the
-components every app needs (tables, states, skeletons, text and money fields, an ARIA grid), the
+Start with `scaffold.mjs` (the skill's Step 2), which copies `templates/mockup-starter/`, the
+minimal core: this layout, `mk.js`, the shell, the components every app needs (tables, states,
+skeletons, text and money fields, an ARIA grid), the
 `list-query`, `money` and `grid` helpers, and two sample pages. A module adds its own files (for
 tours: `assets/tours.js`, `assets/vendor/`, `data/help.js`; for exports: `data/exports/`), copied
-from `templates/modules/<module>/` when the client opts in ([modules.md](modules.md)).
+from `templates/modules/<module>/` when the config names it ([modules.md](modules.md)).
 
 ## 1. Tokens: `assets/tokens.css`
 

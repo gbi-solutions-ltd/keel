@@ -73,6 +73,13 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup starter's `TextField` and `SelectField` shrink with a narrow container. In a wide system
   font they spilled out of a 320px toolbar at 125% text and out of the `users-roles` dialog, so
   `spill-check` failed a mockup nobody had changed.
+- New mockup engine command `scaffold.mjs --mockup <dir>` starts a mockup from what the intake wrote:
+  the starter, the files, styles, fixtures and screens of each module the config names, and the
+  chosen preview's tokens, shell and fonts. It overwrites nothing and prints what is left to do by
+  hand. The mockup skill's Step 2 runs it.
+- The mockup engine's `visual-diff.mjs --baseline` warns of each baseline PNG that matches no screen,
+  state and viewport in the config, which it used to skip in silence, and `check-mockup.mjs` prints
+  visual-diff's warnings in its summary. The exit status is unchanged.
 - `skills/` and `tests/evals/` changed since v0.33.0, so the release gate is owed.
 
 ## 0.33.0 - 2026-12-30
