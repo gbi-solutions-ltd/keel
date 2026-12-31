@@ -3410,9 +3410,9 @@ cmd_guard() {
 # step(line) returns 1 for a step line and sets sid, smark, stitle and stail. lastfield(tail, key,
 # numeric) reads one field of a step's note, the last of that name. followup(line) returns 1 for an
 # item of the plan's follow-up list and sets fstate, fdetail, frank and ftext; funread(text, bare)
-# and fspans(text) are its reading of every other line. islabel(s),
-# fileslabel(s) and fileitem(s) say what a line of a task's Files list is, and hidestask(s) whether
-# a line is a task heading in a form no command reads.
+# is its reading of every other line. islabel(s), fileslabel(s) and fileitem(s) say what a line of a
+# task's Files list is, and hidestask(s) whether a line is a task heading in a form no command
+# reads.
 PLAN_AWK_LIB='
 function lead(line,   i, c, n) {
     n = 0
@@ -3530,10 +3530,13 @@ function step(line,   rest, i, j, t) {
 # that line NR is an item under it; a line indented further than the first such item continues it.
 # Every other line it does not read, in the section or anywhere else in the plan, goes to funread(),
 # which adds it to fproblem when it is an item or the list line in another form, so a list a hand
-# wrote slightly off cannot hide an open item. An indented bullet after an unindented line that is
-# no bullet, below the list, is an item too, whatever it says: no other item can hold it. fnear holds
-# each heading that is nearly `## Delivery`, by level, case or words around it, and a caller reads it
-# only when fhead is not set, since a plan with the heading itself did not mean another by it.
+# wrote slightly off cannot hide an open item. fbare[1..nfbare] holds, for each list line of the
+# section, its line number when it has nothing after its colon and no item is read under it, else 0,
+# so a list whose lines are in no form this reads is not taken for an empty one. fnear holds each
+# heading that is nearly `## Delivery`, by level, case or words around it, and a caller reads it
+# only when fhead is not set, since a plan with the heading itself did not mean another by it. A
+# caller reads both only when no step is open, since a run writes the section and the list as it
+# goes.
 # fboth is 1 for an item with a state other than open whose text holds `; should fix: ` anywhere,
 # whatever its rank. It also sets fsettle at the header line, `**Follow-ups:**`, one or more spaces
 # or tabs, then `settle`, and fseen at a `- follow-up:` line that starts its line in the section. A
@@ -3543,9 +3546,8 @@ function followup(line,   t, ind, i, j, b) {
     sub(/\r$/, "", line)
     if (line ~ /^\*\*Follow-ups:\*\*[ \t]+settle[ \t]*$/) { fsettle = 1; return 0 }
     t = line; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
-    fspans(t)
     if (line ~ /^##?[ \t]/) {
-        fdeliv = (line ~ /^## Delivery[ \t]*$/); flist = fbroke = 0
+        fdeliv = (line ~ /^## Delivery[ \t]*$/); flist = 0
         if (fdeliv) { fhead = 1; return 0 }
     }
     if (tolower(line) ~ /^ ? ? ?#+[^a-z`]*delivery([^a-z]|$)/) { fnear[++nfnear] = NR; return 0 }
@@ -3557,11 +3559,12 @@ function followup(line,   t, ind, i, j, b) {
             fseen = 1; fiind = 0
             t = substr(t, 13); sub(/^[ \t]+/, "", t)
             flist = (t == "none") ? 2 : 1
+            fbare[++nfbare] = (t == "") ? NR : 0
             if (t != "" && t != "none")
                 fproblem[++nfproblem] = "line " NR " has text after \"- follow-up:\" that is not \"none\""
             return 0
         }
-        fbroke = ((flist || fbroke) && t !~ /^([-*+]|[0-9]+[.)])[ \t]/); flist = 0
+        flist = 0
         funread(t, 1)
         return 0
     }
@@ -3571,11 +3574,7 @@ function followup(line,   t, ind, i, j, b) {
     }
     b = t
     if (!sub(/^([-*+]|[0-9]+[.)])([ \t]+|$)/, "", b)) { funread(t); return 0 }
-    if (!flist) {
-        if (!funread(t, fseen) && fbroke)
-            fproblem[++nfproblem] = "line " NR " is an item after the line that ended the follow-up list, which is not read"
-        return 0
-    }
+    if (!flist) { funread(t, fseen); return 0 }
     if (!fiind) fiind = ind
     if (ind > fiind) {
         if (b ~ /^(open|fixed|declined|deferred|should fix|consider):/)
@@ -3589,6 +3588,7 @@ function followup(line,   t, ind, i, j, b) {
         return 0
     }
     t = substr(t, 3); sub(/^[ \t]+/, "", t)
+    fbare[nfbare] = 0
     fstate = "open"; fdetail = ""; frank = ""; fboth = 0
     if (match(t, /^(open|fixed|declined|deferred):/)) {
         fstate = substr(t, 1, RLENGTH - 1); t = substr(t, RLENGTH + 1)
@@ -3611,41 +3611,26 @@ function followup(line,   t, ind, i, j, b) {
     gsub(/^[ \t]+|[ \t]+$/, "", fdetail)
     return 1
 }
-# funread(t, bare) returns 1, and adds to fproblem, for a line followup did not read whose text t is an
-# item or the list line in another form. What opens the line, be it a bullet, a number, a box or
-# emphasis, is dropped, with a quote mark or a table bar in the section; a line that opens with a
-# backtick, or that begins inside a code span outside the section, is quoted text. An item is a state
-# and a colon, in any case, with a rank and a colon after it unless the line is in the section, where
-# the state is enough, and so is a rank when bare is set, since an item with no state is open. The list
-# line is any spelling of `follow-up:`: in the section a bullet or a heading, or a line of nothing
-# else, and outside it a bullet with nothing after the colon.
+# funread(t, bare) adds to fproblem a line followup did not read whose text t is an item or the list
+# line in another form. What opens the line, be it a bullet, a number, a box or emphasis, is
+# dropped, with a quote mark or a table bar in the section; a line that opens with a backtick is
+# quoted text. An item is a state and a colon, in any case, with a rank and a colon after it unless
+# the line is in the section, where the state is enough, and so is a rank when bare is set, since an
+# item with no state is open. The list line is any spelling of `follow-up:`: in the section a bullet
+# or a heading, or a line of nothing else, and outside it a bullet with nothing after the colon.
 function funread(t, bare,   r, rank, state, list) {
-    if (finspan && !fdeliv) return 0
-    r = tolower(t); sub(fdeliv ? "^[^a-z`\"\047<(]+" : "^[^a-z`\"\047<(>|]+", "", r)
+    r = tolower(t); sub(fdeliv ? "^[^a-z`]+" : "^[^a-z`>|]+", "", r)
     sub(/^x\][^a-z`]*/, "", r)
     rank = "(should[- \t]+fix|consider)[*_ \t]*:"
     state = "^(open|fixed|declined|deferred)[*_ \t]*:"
     if (r ~ (fdeliv ? state : state "(.*;)?[*_ \t]*" rank) || (bare && r ~ ("^" rank))) {
         fproblem[++nfproblem] = "line " NR " is a follow-up item outside the follow-up list, which is not read"
-        return 1
+        return
     }
     list = "^follow[-_ \t]*ups?([ \t]*[(][^)]*[)])?[*_ \t]*"
     if (t ~ (fdeliv ? "^[> \t]*([-*+#]|[0-9]+[.)])" : "^([-*+]|[0-9]+[.)])[ \t]") ? \
-        r ~ (list (fdeliv ? "(:|$)" : ":[*_ \t]*$")) : fdeliv && r ~ (list ":[*_ \t]*$")) {
+        r ~ (list (fdeliv ? "(:|$)" : ":[*_ \t]*$")) : fdeliv && r ~ (list ":[*_ \t]*$"))
         fproblem[++nfproblem] = "line " NR " looks like the \"- follow-up:\" line and is not that line in the \"## Delivery\" section, so its list is not read"
-        return 1
-    }
-    return 0
-}
-# fspans(t) sets finspan when the line t begins inside a code span opened on an earlier line of its
-# paragraph. A span ends with its block, so a backtick never closed hides no later one.
-function fspans(t) {
-    if (NR != fspanline + 1 || t == "" || t ~ /^([-*+]|[0-9]+[.)])[ \t]|^#/) fspan = 0
-    fspanline = NR; finspan = fspan
-    while (match(t, /`+/)) {
-        if (!fspan) fspan = RLENGTH; else if (fspan == RLENGTH) fspan = 0
-        t = substr(t, RSTART + RLENGTH)
-    }
 }
 # lastfield(tail, key, numeric) returns the field key in the note of a step that begins it or
 # follows "; ", the last such, as its text, or with numeric its leading digits. The note is the text
@@ -3742,17 +3727,19 @@ plan_unaddressable() {
 # after the `next:` and `warn:` lines and before any `problem:` line, counting the list as
 # followup() reads it (ADR-0027). Its problems, each exit 1 as any other: at `next: none`, the
 # number of open items, since a plan with every step done and a finding nobody settled is not
-# finished, and ship's gate reads this; at any time, by line, a declined or deferred item with no
+# finished, and ship's gate reads this, each `- follow-up:` line with nothing after it and no item
+# read under it, and each line of fnear; at any time, by line, a declined or deferred item with no
 # reason, a fixed item naming nothing that fixed it, and a declined item that is not a `consider`
 # or whose text holds `; should fix: `, since a should fix, or an item with no rank, is fixed or
 # deferred by the person, never declined, and a reason must not carry one past that. Also at any
 # time, with the header line: a `- follow-up:` line of the section with text after it that is not
 # `none`, whose items are still counted, one indented under another item, which is not read, each
 # item under `- follow-up: none`, which is not counted, each bullet in the list that is not a `- `
-# item, each bullet with a state or a rank indented under an item, and each line funread() or fnear
-# names: an item outside the list, wherever it is in the plan, and the list line or the heading in
-# another form, since any of them would otherwise hide an open item. An open item is no problem while a step is open,
-# because a run adds its findings as it goes. A plan without the header line prints none of this.
+# item, each bullet with a state or a rank indented under an item, and each line funread()
+# names: an item outside the list, wherever it is in the plan, and the list line in another form,
+# since any of them would otherwise hide an open item. An open item is no problem while a step is
+# open, because a run adds its findings as it goes. A plan without the header line prints none of
+# this.
 plan_status() {
     [ -f "$1" ] || die "no such plan: $1"
     local rc
@@ -3812,7 +3799,9 @@ plan_status() {
                 printf "follow-ups: %d open, %d fixed, %d declined, %d deferred\n",
                     fcount["open"], fcount["fixed"], fcount["declined"], fcount["deferred"]
             if (fsettle) for (k = 1; k <= nfproblem; k++) problem[++nproblem] = fproblem[k]
-            if (fsettle && !fhead) for (k = 1; k <= nfnear; k++)
+            if (fsettle && nextid == "") for (k = 1; k <= nfbare; k++) if (fbare[k])
+                problem[++nproblem] = "line " fbare[k] " is a follow-up list with no items; write \"- follow-up: none\" if there are none"
+            if (fsettle && nextid == "" && !fhead) for (k = 1; k <= nfnear; k++)
                 problem[++nproblem] = "line " fnear[k] " looks like the \"## Delivery\" heading and is not it, so what it holds is not read"
             if (fsettle && fseen) {
                 if (nextid == "" && fcount["open"] > 0)

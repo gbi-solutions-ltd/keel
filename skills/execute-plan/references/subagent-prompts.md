@@ -569,12 +569,13 @@ when task 1 is dispatched and a discarded attempt cannot take the record with it
 suite run, its `suite:` note and its checkpoint review, whether or not a closing task follows it. A
 closing task gets one further suite run, recorded in its own `suite:` note, and no checkpoint
 review. Any other task added after the last checkpoint is itself a checkpoint task, with its suite
-run, its note and its review; for a red's fix task, the bullets below say so. `keel plan status`
-prints a `warn:` line when a step is done and no `**Suite start:**` line has a value of `pass at `
-or `red at ` followed by a commit, and at `next: none` when the last task with a done step (a task
-whose steps are all deferred or not applicable is skipped) has no done step whose note's last
-`suite:` field starts `pass at tree ` or `red at tree `. A coordinator resuming a plan whose
-`**Suite checkpoints:**` line was written before this rule, and so has no `**Suite start:**` line,
+run, its note and its review, except a red's fix task, which the bullets below cover.
+`keel plan status` prints a `warn:` line when a step is done and no `**Suite start:**` line has a
+value of `pass at ` or `red at ` followed by a commit, and at `next: none` when the last task with a
+done step (a task whose steps are all deferred or not applicable is skipped) has no done step whose
+note's last `suite:` field starts `pass at tree ` or `red at tree `. A coordinator resuming a plan
+whose `**Suite checkpoints:**` line was written before this rule, and so has no
+`**Suite start:**` line,
 writes the line from the last checkpoint's record, naming the commit of the task whose note carries
 that `suite:` record, since the note names a tree and not a commit: `pass at <that task's commit>`
 (`red at <that task's commit> <names>` for a red one), committed alone as the repair, rather than

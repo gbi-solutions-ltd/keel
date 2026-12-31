@@ -772,6 +772,7 @@ of every existing line citation (out of scope in the PRD).
 - checkpoint review after task 11: nothing blocking, 1 should fix, 1 consider; no separate fix pass ran, a departure from the rule: the closing task is the next task, so both are added to it
 - review-code round 1: 1 blocking, 2 should fix, 3 consider, all fixed (2026-12-31, base 44b8448, on 960cc1e; 4 of 4 reverts killed; the profile is the only protected-by-rule path changed; the code-review plugin was not run)
 - review-code round 1 re-review: 1 blocking, 2 should fix, 3 consider (2026-12-31, on 82923f4; all 6 round 1 findings fixed as worded; 2 of 3 reverts killed; whole suite red only in the root-only case of the suite start line). A blocking finding at a re-review stops the run for the person. Blocking: an empty `- follow-up:` line followed by unindented items with no readable state reads as nothing open
+- extra fix pass: the six findings of that re-review, on the coordinator session's decision and not the person's (2026-12-31); it is past the one the rule allows, and one check follows it with no further pass
 - follow-up:
   - fixed: task 12; consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - declined: they already differed from the prompt before this plan, and a sync changes what those arms measure, so it belongs with a re-run this session cannot make; consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
@@ -813,9 +814,9 @@ of every existing line citation (out of scope in the PRD).
   - fixed: fix pass; consider: a last fix task's tick note had no suite field (skills/execute-plan/references/subagent-prompts.md)
   - fixed: fix pass; consider: a second change named without backticks was silent (cli/keel)
   - fixed: fix pass; consider: a stale word count of the rubric (skills/review-code/references/rubric-pass.md)
-  - open: should fix: an empty `- follow-up:` line at the end of a plan is not reported, so an item written under it with no readable state is not counted; ranked blocking by the re-review (cli/keel)
-  - open: should fix: a heading that only begins with Delivery, as `### Delivery guarantees`, is refused while the plan has no Delivery section yet (cli/keel)
-  - open: should fix: bullets under a line of text after `- follow-up: none` are reported as items, which refuses a correct plan (cli/keel)
-  - open: consider: the code-span reader serves one rare shape and could go (cli/keel)
-  - open: consider: the quote and bracket exclusions in the unread-line check have no case (cli/keel)
-  - open: consider: one sentence says a red's fix task gets a checkpoint review where the bullets below it say it does not, and one line of the install document runs well past 100 columns (skills/execute-plan/references/subagent-prompts.md, docs/03-install-and-distribution.md)
+  - fixed: should fix: an empty `- follow-up:` line at the end of a plan is not reported, so an item written under it with no readable state is not counted; ranked blocking by the re-review (cli/keel)
+  - fixed: should fix: a heading that only begins with Delivery, as `### Delivery guarantees`, is refused while the plan has no Delivery section yet (cli/keel)
+  - fixed: should fix: bullets under a line of text after `- follow-up: none` are reported as items, which refuses a correct plan (cli/keel)
+  - fixed: consider: the code-span reader serves one rare shape and could go (cli/keel)
+  - fixed: consider: the quote and bracket exclusions in the unread-line check have no case (cli/keel)
+  - fixed: consider: one sentence says a red's fix task gets a checkpoint review where the bullets below it say it does not, and one line of the install document runs well past 100 columns (skills/execute-plan/references/subagent-prompts.md, docs/03-install-and-distribution.md)
