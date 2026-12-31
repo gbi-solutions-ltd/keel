@@ -5410,6 +5410,29 @@ printf 'x\n' > "$r/Makefile"; ctplan '**Files:**' '- Modify: `Makefile`'; ct doc
   || bad "cites: a file whose name the pattern does not read is noted on stderr" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
 rm -f "$r/Makefile"
 
+# A cited path that also names something from the root is that thing, tested without opening it: a
+# link to /dev/zero never ends and a FIFO nothing writes to blocks its open. Each run is under the
+# one minute limit rk_timed sets above, so a regression fails here rather than hanging. A directory
+# there is no file, so the citation is of the plan's file, printed once however often it is written.
+mkfifo "$d/ct-fifo"; ctplan '**Files:**' '- Modify: `docs/x.md`'; ctcite docs/x.md x
+ctcite docs/notes.md 'x.md:3 docs/x.md:4'
+for t in /dev/zero "$d/ct-fifo" directory; do
+    if [ "$t" = directory ]; then
+        mkdir "$r/x.md"; ctcite docs/notes.md 'x.md:4 docs/x.md:4'
+    else ln -s "$t" "$r/x.md"; git -C "$r" add x.md; fi
+    ct_out="$(cd "$r" && "${rk_lim[@]}" "$KEEL" plan cites docs/p.md 2>"$d/ct.err")"; ct_rc=$?; ct_err="$(cat "$d/ct.err")"
+    ctis "a cited path that is ${t##*/} from the root is not opened" "docs/notes.md:1 -> docs/x.md:4"
+    git -C "$r" rm -qf --ignore-unmatch x.md; rm -rf "$r/x.md"
+done
+git -C "$r" rm -qf docs/x.md
+
+# awk takes an operand of the form name=value as an assignment and then reads its stdin.
+ctcite docs/notes.md lib/1.sh:1; ctplan '**Files:** none'; cp "$r/docs/p.md" "$d/ct-other.md"
+ctplan '**Files:**' '- Modify: `lib/1.sh`'; mv "$r/docs/p.md" "$r/docs/a=1.md"
+ct_out="$(cd "$r/docs" && "$KEEL" plan cites a=1.md 2>"$d/ct.err" <"$d/ct-other.md")"; ct_rc=$?; ct_err="$(cat "$d/ct.err")"
+ctis "a plan whose name has the form of an awk assignment is read, not stdin" "docs/notes.md:1 -> lib/1.sh:1"
+rm -f "$r/docs/a=1.md"
+
 # Bad use, and a plan or a tree that cannot be read.
 u='usage: keel plan cites <plan>'
 for args in "" "--json" "docs/p.md docs/p.md"; do

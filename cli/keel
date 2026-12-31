@@ -5112,6 +5112,7 @@ plan_cites() {
     # `P <line> <path>` for each path to modify, `C` in place of `P` for one the plan creates by
     # then, `X <line> <why>` for each line not read, and `S <line> <path>` for each path that an item
     # other than a Modify names after other text, which is a second change where the path is a file.
+    # The plan is awk's stdin, since awk takes an operand such as a=1.md as an assignment.
     # shellcheck disable=SC2016  # $0 is awk's record, not a shell expansion
     facts="$(LC_ALL=C awk "$PLAN_AWK_LIB$norm"'
         function problem(n, why) { print "X " n " " why }
@@ -5228,7 +5229,7 @@ plan_cites() {
                 print "" ((mod[k] in made) && made[mod[k]] <= mtask[k] ? "C " : "P ") mline[k] " " mod[k]
             if (infence) problem(fline, "opens a fence that never closes")
             if (!ntask) exit 3
-        }' "$plan")"
+        }' <"$plan")"
     rc=$?
     [ "$rc" -ne 3 ] || err "$plan has no ### Task heading outside a fenced block, so it has no tasks to read"
     [ "$rc" -eq 0 ] || return "$rc"
@@ -5258,10 +5259,12 @@ plan_cites() {
     done <<<"$facts"
     # Each citation comes back after a tab, so a line with none is a message from git, which fails
     # the run: a file git could not open may hold a citation. git grep exits 1 when it finds nothing.
+    # A path read from the citing file's directory comes from awk before its citation, which is
+    # dropped if that path is something from the root. The shell tests it, since awk can only open
+    # it, and a link to a device or a FIFO may never end. A directory is not a file a line cites.
     hits="$( { cd "$top" || { echo "fatal: cannot enter $top"; exit; }
         LC_ALL=C git grep --no-recurse-submodules -a -n -z --no-color -E "$re" 2>&3 | LC_ALL=C tr '\0' '\001' \
         | KEEL_PATHS="$names" LC_ALL=C awk "$norm"'
-            function exists(p,   x, r) { r = (getline x < p); close(p); return r >= 0 }
             BEGIN { n = split(ENVIRON["KEEL_PATHS"], p, "\n"); for (k = 1; k < n; k++) want[p[k]] = 1 }
             {
                 i = index($0, "\001"); file = substr($0, 1, i - 1); s = substr($0, i + 1)
@@ -5272,14 +5275,22 @@ plan_cites() {
                     cit = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
                     path = cit; sub(/:.*$/, "", path)
                     to = (path ~ /^\//) ? "" : norm(path)
+                    root = ""
                     if (!(to in want)) {
-                        to = norm(dir "/" path)
-                        if (!(to in want) || exists(path)) continue
+                        to = norm(dir "/" path); root = path
+                        if (!(to in want)) continue
                     }
-                    print "\t" file ":" at " -> " to substr(cit, length(path) + 1)
+                    print "\t" root "\t" file ":" at " -> " to substr(cit, length(path) + 1)
                 }
-            }' re="$re" - | LC_ALL=C sort -u
-        [[ "${PIPESTATUS[*]}" == [01]" 0 0 0" ]] || echo "fatal: the search failed"; } 3>&1 )"
+            }' re="$re" - \
+        | while IFS= read -r rest; do
+            if [[ "$rest" == $'\t'* ]]; then
+                rest="${rest#?}"; n="${rest%%$'\t'*}"; rest="${rest#"$n"}"
+                [ -e "$n" ] && [ ! -d "$n" ] && continue
+            fi
+            printf '%s\n' "$rest"
+        done | LC_ALL=C sort -u
+        [[ "${PIPESTATUS[*]}" == [01]" 0 0 0 0" ]] || echo "fatal: the search failed"; } 3>&1 )"
     while IFS= read -r rest; do
         case "$rest" in
             $'\t'*) found=1; printf '%s\n' "${rest#?}" ;;
