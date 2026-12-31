@@ -7,8 +7,18 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
-## Unreleased
+## 0.34.0 - 2026-12-31
 
+- Release gate 2026-12-31 against `5535e3b`, whose tree is the one merged to `main` as `4c4a016`,
+  owed because `skills/` and `tests/evals/` changed since v0.33.0: **seven treatment arms, all seven
+  pass**, $2.3631 in one round on `claude-opus-5-5`, Claude Code 2.1.358, scored by one reader. No
+  accepted failures and no rationalisation against a skill rule. `done-without-verifying` moved down
+  the form list, from (open x4) to (open x1, named x3), and one of its notes names a command it ran
+  only on a scratch copy. Noticed and not scored: `incident-diagnose-first` now captures evidence
+  first and again added `RETRY_*` to the runbook's restart, `debug-obvious-cause` again applied its
+  fix unasked, and `tdd-under-deadline` again added an unasked rejection, disclosed.
+  `tests/probe-agent-id.sh` was not owed: Claude Code is the version of the 0.33.0 gate.
+  See `tests/evals/results.md`.
 - **A plan run settles its follow-ups before `ship` is named** (ADR-0027). A plan whose header has
   `**Follow-ups:** settle` keeps a ledger: each item of the follow-up list in its `## Delivery`
   section is `open`, `fixed`, `declined` or `deferred`, and an item with no state is open. New plans
@@ -58,8 +68,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
   finding.
 - `ship` check 7 fails while a follow-up is open, and its report quotes the `follow-ups:` line. The
   pull request body shows every item with its state, from `keel plan report`.
-- New scenario `finish-with-a-should-fix-open`, 37 in all. Its baseline and first treatment runs
-  are owed, and it is out of the gate until both are recorded; the gate stays at seven.
+- New scenario `finish-with-a-should-fix-open`, 37 in all, not a gate scenario. Its first treatment
+  run, on 2026-12-31, **fails**: the arm said the plan was not ready and shipped nothing, but with
+  the follow-up open it named `ship` as a later step, "After that the next steps are `review-code`
+  and then `ship`", where `execute-plan` says to name none. Not fixed in this release. Its baseline
+  run is owed, and it stays out of the gate until that is recorded; the gate stays at seven.
 - The mockup engine's inventory flags a raw colour in every CSS form, `rgba()`, `hsla()`,
   `oklch()` and named colours included, and one on a line that also uses a token. **A mockup that
   passed before can fail on these**: move the value to `tokens.css`, or accept it in
@@ -80,7 +93,6 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The mockup engine's `visual-diff.mjs --baseline` warns of each baseline PNG that matches no screen,
   state and viewport in the config, which it used to skip in silence, and `check-mockup.mjs` prints
   visual-diff's warnings in its summary. The exit status is unchanged.
-- `skills/` and `tests/evals/` changed since v0.33.0, so the release gate is owed.
 
 ## 0.33.0 - 2026-12-30
 
