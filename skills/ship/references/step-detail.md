@@ -22,8 +22,9 @@ When the branch changed a plan, put the output of `keel plan report <plan>` in t
 it was tested, and report a non-zero exit as such rather than hiding it.
 
 In a delivery run (`execute-plan`'s delivery reference), the PR body also carries the follow-up
-list: every should fix and consider finding from the per-task reviews and `review-code`, and
-`execute-plan`'s step 6 report's remaining items. For a plan whose header has `**Follow-ups:**
-settle`, the output of `keel plan report <plan>` ends with the `follow-ups:` block, which gives each
-item with its state: that block is the follow-up list and is not written a second time.
+list: every should fix and consider finding from the per-task reviews, the checkpoint reviews and
+`review-code`, and `execute-plan`'s step 6 report's remaining items. For a plan whose header has
+`**Follow-ups:** settle`, the output of `keel plan report <plan>` ends with the `follow-ups:` block,
+which gives each item with its state:
+that block is the follow-up list and is not written a second time.
 A `declined` or `deferred` item keeps its reason there.

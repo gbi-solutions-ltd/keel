@@ -17,7 +17,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   with `**Follow-ups:** settle`. It also exits 1 on a `declined` or `deferred` item with no reason,
   a `fixed` one naming nothing, and a declined item that is not a `consider`, and on a list it
   cannot read whole: text after `- follow-up:` that is not `none`, a list nested under another
-  item, and an item under `- follow-up: none`. The `next:` line is unchanged.
+  item, an item under `- follow-up: none`, a bullet that is not a `- ` item, and one with a state
+  indented under an item. The `next:` line is unchanged.
 - `keel plan report` ends with a `follow-ups:` block giving each item with its state, and with
   `--json` a last key `follow_ups`, for such a plan.
 - `execute-plan` adds one closing task after the last planned task while an item is open. It covers
@@ -35,8 +36,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   command. A revert that turns no covering case red is a spec deviation. The tick note records the
   result as `reverts:`, and a check that could not run there does not stop the tick.
 - **A quality review runs at each suite checkpoint of a plan run** (ADR-0028), over the tasks since
-  the last one that had no full-loop review. A `blocking` or `should fix` finding is fixed and
-  re-reviewed once before the next task, and a `consider` waits for the closing task. A run without
+  the last checkpoint, leaving out those a full-loop review read. A `blocking` or `should fix`
+  finding is fixed and re-reviewed once before the next task. A re-review that returns a `blocking`
+  stops the run; its `should fix`, like a `consider`, waits for the closing task. A run without
   checkpoints gets the review once, before the closing task. `review-code` still reads the whole
   change at the end.
 - New command `keel plan cites <plan>` lists the citations by line into the files a plan's tasks

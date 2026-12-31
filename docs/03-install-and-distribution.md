@@ -462,12 +462,13 @@ section, also gets
 `follow-ups: <n> open, <n> fixed, <n> declined, <n> deferred` after the `next:` and `warn:` lines
 and before any `problem:` line (ADR-0027). The list is the `- ` lines indented under `- follow-up:`,
 up to the next line that is not blank and not indented; a line indented further than the first item
-continues the item above it, a list inside a fence or outside the section is not read, and
-`- follow-up: none` is an empty list. An item is `<state>: <detail>; <rank>: <finding>`, with the
-state `open`, `fixed`, `declined` or `deferred` and the rank `should fix` or `consider`; `open` has
-no detail, an item with no state is open, and the detail ends at the first `; should fix: ` or
-`; consider: `, or with neither at the first `; ` or at a `;` that ends the item, which leaves the
-item without a rank. It exits 1, with a `problem:` line for each:
+continues the item above it, except a bullet that starts with a state, which is a problem as below.
+A list inside a fence or outside the section is not read, and `- follow-up: none` is an empty list.
+An item is `<state>: <detail>; <rank>: <finding>`, with the state `open`, `fixed`, `declined` or
+`deferred` and the rank `should fix` or `consider`; `open` has no detail, an item with no state is
+open, and the detail ends at the first `; should fix: ` or `; consider: `, or with neither at the
+first `; ` or at a `;` that ends the item, which leaves the item without a rank. It exits 1, with a
+`problem:` line for each:
 `problem: <n> follow-up is open`, or `follow-ups are open` for more than one, only at `next: none`,
 since a run adds its findings while steps are still open;
 `problem: line <N> is declined with no reason` and `problem: line <N> is deferred with no reason`,
@@ -475,14 +476,19 @@ where the detail is empty or only spaces and tabs;
 `problem: line <N> is fixed with nothing naming what fixed it`; and
 `problem: line <N> declines an item that is not a consider, which only the person can defer`, for a
 declined `should fix`, a declined item with no rank, or a declined item whose text holds
-`; should fix: ` anywhere after the state. Three more are reported at any time in a plan with the
+`; should fix: ` anywhere after the state. Five more are reported at any time in a plan with the
 header line, since any of them would hide an open item:
 `problem: line <N> has text after "- follow-up:" that is not "none"`, for a `- follow-up:` line of
 the section followed by any other text, whose items are still read and counted;
 `problem: line <N> is a follow-up list nested under another item, which is not read`, for a
-`- follow-up:` line indented in the section; and
-`problem: line <N> is an item under "- follow-up: none"`, once for each `- ` line indented in the
-list's position under `- follow-up: none`, which is not counted and not listed by `plan report`. A
+`- follow-up:` line indented in the section;
+`problem: line <N> is an item under "- follow-up: none"`, once for each bullet indented in the
+list's position under `- follow-up: none`;
+`problem: line <N> is a bullet in the follow-up list that is not a "- " item, which is not read`,
+for one in that position with another marker, such as `* ` or `1. `; and
+`problem: line <N> is a follow-up item indented under another item, which is not read`, for a bullet
+with any marker indented further than the first item, whose text starts with `open:`, `fixed:`,
+`declined:` or `deferred:`. The last three are not counted and not listed by `plan report`. A
 plan without the header line prints no follow-ups line and none of these problems.
 A plan with no step ids, such as one written before steps carried them, is unaddressable: `status`
 and `tick` say so, change nothing, and exit 3, and the plan is read and ticked by hand.
@@ -899,7 +905,7 @@ reason for a plan with a hidden task belongs to no task, so its `task` is empty:
 ```
 
 Exit 0 when it printed. Exit 1 is a usage error (no argument, an unknown option, or two plans) or a
-missing plan, naming it. Exit 3 is a plan with no `### Task` heading.
+plan that is missing or cannot be read, naming it. Exit 3 is a plan with no `### Task` heading.
 
 ```bash
 keel plan cites <plan>
@@ -917,12 +923,13 @@ docs/notes.md:9 -> lib/a.sh:12-15
 With no citation it prints `cites: none`. It changes nothing.
 
 It searches every line of every tracked file in the plan's repository, the plan itself, code and
-fenced text included. The pattern is the one `tests/validate-citations.sh` uses, and a path is
-resolved as it is there: from the root of the repository, else from the directory of the citing
-file. That check reads fewer lines, so not every line printed here can turn it red. The pattern
-reads a path that has a directory, or one that ends in an extension it lists (`md`, `sh`, `json`,
-`yml`, `yaml`, `txt`, `toml`). A modified file it cannot read everywhere, such as `Makefile` at the
-root, gets a `note:` on stderr, and the exit code is unchanged.
+fenced text included. A submodule's files are not read, whatever `submodule.recurse` says. The
+pattern is the one `tests/validate-citations.sh` uses, and a path is resolved as it is there: from
+the root of the repository, else from the directory of the citing file. That check reads fewer
+lines, so not every line printed here can turn it red. The pattern reads a path that has a
+directory, or one that ends in an extension it lists (`md`, `sh`, `json`, `yml`, `yaml`, `txt`,
+`toml`). A modified file it cannot read everywhere, such as `Makefile` at the root, gets a `note:`
+on stderr, and the exit code is unchanged.
 
 Only `Modify:` items in a `**Files:**` list count, from every task. An item is backticked paths, any
 of them followed by a note in parentheses, which is not read. A task that changes no file says
@@ -930,9 +937,14 @@ of them followed by a note in parentheses, which is not read. A task that change
 or `Rename:` item is reported on stderr as `problem: line <N> ...`, and so are:
 
 - a task with no `**Files:**` list, an empty list, and a list under any other label or heading for
-  files, such as `**Files to edit:**`, `**Test files:**`, `**Also modifies:**` or `### Files`
+  files, such as `**Files to edit:**`, `**Test files:**`, `**Also modifies:**`, `**Files**`,
+  `files:` or `### Modified files`
+- a heading that opens like a task's and is not `### Task <id>:`, by the test `keel plan batches`
+  uses, such as `### Task 2 - b`
 - a `Modify:` item outside a list, and an item that names a second change, as in
-  `` - Create: `z.sh`, modify `lib/a.sh` ``
+  `` - Create: `z.sh`, extend `lib/a.sh` ``: in an item that is not `Modify:`, a path after the
+  first that names a file and has any text before it but `,`, `;`, `and`, `to`, `its` or a `which`
+  clause, or `modify` with a colon after it
 - a path that is absolute or leaves the repository, and one that is a pattern, a directory or a line
   range
 - a note in parentheses, or a backtick, that never closes, a fence in a list, and a fence that never
@@ -945,9 +957,9 @@ it may be a typo, and the exit code is unchanged. A path that a `Create:` item o
 an earlier one names gets no note.
 
 Exit 0 is every list and every tracked file read, with citations or without. Exit 1 is a missing or
-extra argument, a plan that does not exist, or a line it cannot read. Exit 3 is a plan with no
-`### Task` heading outside a fence, as for `keel plan batches`. Exit 6 is git that cannot search the
-tree, a plan outside a git work tree included.
+extra argument, an unknown option, a plan that does not exist or cannot be read, or a line it cannot
+read. Exit 3 is a plan with no `### Task` heading outside a fence, as for `keel plan batches`. Exit
+6 is git that cannot search the tree, a plan outside a git work tree included.
 
 ```bash
 keel guard install [--leak-guard | --no-leak-guard] | status | uninstall

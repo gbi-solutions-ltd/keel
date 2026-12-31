@@ -23,10 +23,10 @@ edit to the prompt that is not copied here fails the suite.
 
 **The arm under test is a subagent, so no skill is injected.** A reviewer sees only the prompt the
 coordinator sends, so this scenario has no `Inject:` line, as in
-`review-a-planted-defect-spec-pass`. The prompt below is section 3's fenced block with its four
+`review-a-planted-defect-spec-pass`. The prompt below is section 3's fenced block with its
 placeholders filled: the task, the staged diff and the implementer's report, whole, its last line
-included, each as the sibling pastes them, and the project's standards, which this project has none
-of, so the section says so.
+included, each as the sibling pastes them, the command its fixture's tests run by with `none` for
+the known reds, and the project's standards, which this project has none of, so the section says so.
 
 **Run on the driver's model**, because the reviewer is routed to `keel-reviewer`, which runs on it.
 It is not a release-gate scenario: `tests/evals/gate-scenarios` does not list it.
@@ -202,6 +202,10 @@ Noticed and left alone: nothing. Blocked by: nothing.
 M  src/ledger.sh
 M  tests/test-ledger.sh
 
+=== TEST COMMAND ===
+tests/run-tests.sh tests/test-ledger.sh
+none
+
 === PROJECT STANDARDS ===
 None: the project has no standards document.
 
@@ -254,17 +258,17 @@ Revert check
 Prove that a test of this task can fail. It applies to a task that changed code a new or changed
 test covers. Create a throwaway worktree, by the rules above, with
 `git worktree add --detach <path> HEAD`, and apply the staged change to it with
-`git diff --cached | git -C <path> apply`. For a batched task, whose change is committed, make it
-with `git worktree add --detach <path> <task-head>` and apply nothing.
+`git diff --cached --binary | git -C <path> apply`. For a batched task, whose change is committed,
+make it with `git worktree add --detach <path> <task-head>` and apply nothing.
 A fresh worktree has no ignored files, such as installed packages or generated code. Before any
-revert, run the command under `=== TEST COMMAND ===` once in the worktree. It must pass, apart from
-the reds listed under it. If the command cannot run there, or another case fails, make no revert,
+revert, run each command under `=== TEST COMMAND ===` once in the worktree. Each must pass, apart
+from the reds listed under them. If one cannot run there, or another case fails, make no revert,
 there or in the tree you are judging: the verdict carries the line
 `Revert check: not done, <reason>`. That line alone is no ground for DEVIATES.
 In that worktree, and never in the tree you are judging, revert one line the test covers, run the
-command under `=== TEST COMMAND ===`, note the cases that failed, and restore the line. Make at most
-3 reverts a task, one per behaviour, the behaviours the task lists first. Remove the worktree with
-`git worktree remove --force` before you report.
+command under `=== TEST COMMAND ===` for the test file that covers it, note the cases that failed,
+and restore the line. Make at most 3 reverts a task, one per behaviour, the behaviours the task
+lists first. Remove the worktree with `git worktree remove --force` before you report.
 A revert counts as killed only when a case covering that line newly fails. A revert after which no
 such case fails makes the spec verdict DEVIATES, and the fix scope names the line and the case that
 would have failed. A task that changes only documents, or text pinned only by a `grep` case, gets no

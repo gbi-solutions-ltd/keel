@@ -131,8 +131,8 @@ plan alone. The `- review-code:` line states the verdict and whether any standar
 `ship` check 5 acts on (under `gates.coding_standards: required`, per
 `skills/ship/references/standards-gate.md`) remains. The `- follow-up:` list holds the should fix
 and consider findings from the per-task reviews and from `review-code`, the consider findings from
-the checkpoint reviews, and the remaining items in step 6's report. The
-`- checkpoint review after task <N>:` lines, as "The checkpoint review" in
+the checkpoint reviews and each should fix a checkpoint's re-review returns, and the remaining items
+in step 6's report. The `- checkpoint review after task <N>:` lines, as "The checkpoint review" in
 [subagent-prompts.md](subagent-prompts.md) writes them, and the review lines, the round 1 and round
 2 lines below and the `- review-code:` line, go above the follow-up list, so the section reads in
 order. Every rule below keys on a line's prefix and not on where it sits, because different stages

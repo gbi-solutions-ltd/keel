@@ -47,8 +47,12 @@ The limits are fixed:
 - One fix pass and one re-review per checkpoint review. The review covers the commits since the
   last checkpoint, by `review-code`'s rubric pass, and leaves out a task the full loop already
   reviewed. A `blocking` or `should fix` is fixed and re-reviewed before the next task is
-  dispatched. A `consider` enters the follow-up list as `open` and is left to the closing task. A
-  run without checkpoints gets the review once, after the last task and before the closing task.
+  dispatched. A re-review that returns a `should fix` and nothing `blocking` appends each as `open`
+  for the closing task and the run goes on, by the person's choice on 2026-12-30: a small leftover
+  the run settles itself is not worth stopping it in the middle. One that returns a `blocking` stops
+  the run for the person, since the next task would build on it. A `consider` enters the follow-up
+  list as `open` and is left to the closing task. A run without checkpoints gets the review once,
+  after the last task and before the closing task.
 - Never a third fix pass. A delivery run's second fix pass has its own re-review, and what that
   re-review finds goes to the person as ADR-0027 says of the first. Where the condition for the
   second pass does not hold, the run stops after the first re-review, as before. The plan's
@@ -85,10 +89,10 @@ is found while its code is at most one checkpoint old. A small `should fix` at t
 file the fix pass just changed, no longer stops a delivery run for the person.
 
 **Harder:** a plan with checkpoints every 3 tasks takes one more reviewer dispatch per checkpoint,
-and a fix pass and a re-review at each checkpoint whose review finds a `blocking` or a `should
-fix`. A task's review runs the covering test once per revert, up to three times, which is slow
-where one test file is slow. A plan with no checkpoints and every task `loop: full` changes only by
-the revert check.
+and a fix pass, a suite run and a re-review at each checkpoint whose review finds a `blocking` or a
+`should fix`. A task's review runs the covering test once per revert, up to three times, which is
+slow where one test file is slow. A plan with no checkpoints and every task `loop: full` changes
+only by the revert check.
 
 **What changes in ADR-0027:** its "one fix pass, one re-review" becomes at most two of each in a
 delivery run. Its closing task, its states and its gate stand as written.

@@ -77,7 +77,10 @@ change the line before `execute-plan` runs: `execute-plan` reads the line from t
 the request, so the choice made at approval is the one a later session finds.
 
 **The suite checkpoints line** says how often `execute-plan`'s coordinator runs `verify.test`: once
-before the first dispatch, after every N committed tasks and after the last. Its implementers run
+before the first dispatch, after every N committed tasks and after the last. It also sets how often
+quality is reviewed: after each of those runs but the first, one review reads the tasks since the
+last checkpoint, leaving out those a full-loop review read
+(`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`). Its implementers run
 no `verify.test`; each starts from the last checkpoint's record. The coordinator, not the planner,
 records the first run in a header line, `**Suite start:** pass at <commit>` or `red at <commit>
 <names>`. `keel plan status` warns once a step is done and no such line has a value of `pass at `

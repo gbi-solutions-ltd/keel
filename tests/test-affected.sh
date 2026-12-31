@@ -234,7 +234,8 @@ maps tests/withheld.sh tests/test-withheld.sh tests/test-validate-citations.sh \
 maps tests/supply-chain-scan.sh tests/test-supply-chain.sh tests/test-leak-guard.sh
 
 # 8. The validators a full run reads the whole tree with run for every tracked path the map holds,
-# and so does tests/test-claude-ai-install.sh, which checks every tracked name.
+# and so do the two whole-tree tests: tests/test-claude-ai-install.sh, which checks every tracked
+# name, and tests/test-harness-claims.sh, which reads every tracked file.
 # Read by the globs themselves, since the script once for each of over a thousand paths is slow.
 validators="$(sed -n 's/^add "tests\/.* (against this repo)" *"\(.*\)"$/\1/p' tests/run-tests.sh)"
 globs=(); files=()
@@ -254,11 +255,11 @@ while IFS= read -r p; do
   done
   [ -n "$got" ] || continue
   mapped=$((mapped+1))
-  for v in $validators tests/test-claude-ai-install.sh; do
+  for v in $validators tests/test-claude-ai-install.sh tests/test-harness-claims.sh; do
     case "$got " in *" $v "*) ;; *) short="$short $p:$v" ;; esac
   done
 done < "$TMP/tracked"
-name="every mapped path runs the validators and tests/test-claude-ai-install.sh"
+name="every mapped path runs the validators and the two whole-tree tests"
 if [ -n "$validators" ] && [ "$mapped" -gt 0 ] && [ -z "$short" ]; then
   ok "$name"
 else

@@ -735,7 +735,7 @@ are edited only for the one citation each item names, an exception to Global con
 
 **Done when:** `tests/test-plan.sh` and `tests/test-affected.sh` pass.
 
-- [ ] **Step 12.1: Build it test first**
+- [x] **Step 12.1: Build it test first**
 
 Follow `keel:tdd`: write the cases for every item that changes code or a rule in skill text, run the
 two test files, and see them fail for the reason each item names. Then make the changes. Every new
@@ -745,7 +745,7 @@ one that fails when it is reverted. Compare `keel plan status`, `plan report`, `
 run the checks Global constraints names.
 Expected before: FAIL on the new cases. Expected after: PASS. Quote the failing output.
 
-- [ ] **Step 12.2: Hand over**
+- [x] **Step 12.2: Hand over** Note: rounds: 1; routing: inherit; loop: light; reverts: 3 of 3; suite: red at tree 4f3d95b tests/test-context-watch.sh (root only, as at the start)
 
 ```bash
 git add <each path changed, by name>
@@ -771,36 +771,38 @@ of every existing line citation (out of scope in the PRD).
 - checkpoint review after task 9: nothing blocking, 1 should fix, 1 consider; no fix pass ran, a departure from the rule: the should fix is one line number in a record no later task builds on, so it is left open for the closing task
 - checkpoint review after task 11: nothing blocking, 1 should fix, 1 consider; no separate fix pass ran, a departure from the rule: the closing task is the next task, so both are added to it
 - follow-up:
-  - open: consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
+  - fixed: task 12; consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - declined: they already differed from the prompt before this plan, and a sync changes what those arms measure, so it belongs with a re-run this session cannot make; consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
   - fixed: 5688373, the checkpoint fix pass; should fix: nothing says whether a checkpoint's red is fixed before or after that checkpoint's review, or which review its fix commit falls in (skills/execute-plan/references/subagent-prompts.md)
   - fixed: 5688373, the checkpoint fix pass; should fix: nothing says how a session resumes in the middle of a checkpoint review, whose record line is written only when the round ends (skills/execute-plan/references/subagent-prompts.md)
-  - open: consider: the pull request's follow-up list is described without the checkpoint reviews' findings (skills/ship/references/step-detail.md)
-  - open: should fix: after a checkpoint red's fix task the suite is not rerun, so the review is handed a red already fixed and the last record still lists it (skills/execute-plan/references/subagent-prompts.md)
-  - open: should fix: a session resuming after the checkpoint fix commit has lost the first review's verdict and its consider findings, which are written only when the round ends (skills/execute-plan/references/subagent-prompts.md)
-  - open: should fix: two texts say only consider findings from checkpoint reviews enter the follow-up list, and a stopped re-review's should fix does too (skills/execute-plan/references/delivery.md, docs/02-skill-catalog.md)
-  - open: should fix: the end review's revert item requires no passing run before the revert, and the per-task text names it as the backstop (skills/review-code/references/rubric-pass.md)
-  - open: should fix: a line runs to 102 columns (skills/execute-plan/references/rationale.md)
-  - open: consider: the revert check's apply command fails on a staged binary file; `git diff --cached --binary` works (skills/execute-plan/references/subagent-prompts.md)
-  - open: consider: a task naming two test files falls back to `verify.test` for its reverts (skills/execute-plan/references/subagent-prompts.md)
-  - open: consider: the stated cost of a checkpoint review omits the suite run after its fix, and the plan template does not say the checkpoints line also sets how often quality is reviewed (skills/execute-plan/references/rationale.md, skills/write-plan/references/plan-template.md)
-  - open: consider: "it gets one at the next checkpoint" is untrue for a plan without checkpoints (skills/execute-plan/references/subagent-prompts.md)
-  - open: consider: nothing says to commit the `answered:` edit on a stopped line (skills/execute-plan/references/subagent-prompts.md)
-  - open: consider: a plan without checkpoints has no resume trace for its one review (skills/execute-plan/references/subagent-prompts.md)
-  - open: consider: "the only one that task gets" overstates the end review's revert item, which asks for one test in the diff (skills/execute-plan/references/subagent-prompts.md)
-  - open: should fix: a checkpoint re-review that finds a should fix and nothing blocking stops the run, and by the person's choice it appends the item as open for the closing task and carries on; only a blocking finding stops, and ADR-0028 records the choice (skills/execute-plan/references/subagent-prompts.md, rationale.md, docs/02-skill-catalog.md, docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md)
-  - open: should fix: `keel plan status` still breaks the new standard: an item written with `* ` under `- follow-up:` gives 0 open and exit 0 (cli/keel)
-  - open: consider: an `open:` bullet indented under another item reads as that item's continuation, as documented, so it is not counted (cli/keel)
-  - open: consider: one record cites the renderer row of the standards file by a line number that now names another row (docs/ideas/standards-assessment-remedies.md)
-  - open: consider: the `keel plan cites` entry does not list an unknown option among its exit 1 causes (docs/03-install-and-distribution.md)
-  - open: should fix: `keel plan cites` drops a task heading it cannot read in silence, as `### Task 2 - b`, where `keel plan batches` names it (cli/keel)
-  - open: should fix: the test for a second change in one item is a list of verbs, which misses `extend` and `rewrite` and flags a plain sentence holding `changes to` (cli/keel)
-  - open: consider: `**Files**` with no colon, `files:` and `### Modified files` beside a good list still hide their paths (cli/keel)
-  - open: consider: a citation inside a submodule is searched or not by a personal git setting (cli/keel)
-  - open: consider: an unreadable plan exits 2 with awk's own message from `keel plan cites` and `keel plan batches`, a code neither documents (cli/keel)
-  - open: consider: no case requires `tests/test-harness-claims.sh`, the other whole-tree test, on every mapped path (tests/test-affected.sh)
+  - fixed: task 12; consider: the pull request's follow-up list is described without the checkpoint reviews' findings (skills/ship/references/step-detail.md)
+  - fixed: task 12; should fix: after a checkpoint red's fix task the suite is not rerun, so the review is handed a red already fixed and the last record still lists it (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: task 12; should fix: a session resuming after the checkpoint fix commit has lost the first review's verdict and its consider findings, which are written only when the round ends (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: task 12; should fix: two texts say only consider findings from checkpoint reviews enter the follow-up list, and a stopped re-review's should fix does too (skills/execute-plan/references/delivery.md, docs/02-skill-catalog.md)
+  - fixed: task 12; should fix: the end review's revert item requires no passing run before the revert, and the per-task text names it as the backstop (skills/review-code/references/rubric-pass.md)
+  - fixed: task 12; should fix: a line runs to 102 columns (skills/execute-plan/references/rationale.md)
+  - fixed: task 12; consider: the revert check's apply command fails on a staged binary file; `git diff --cached --binary` works (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: task 12; consider: a task naming two test files falls back to `verify.test` for its reverts (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: task 12; consider: the stated cost of a checkpoint review omits the suite run after its fix, and the plan template does not say the checkpoints line also sets how often quality is reviewed (skills/execute-plan/references/rationale.md, skills/write-plan/references/plan-template.md)
+  - fixed: task 12; consider: "it gets one at the next checkpoint" is untrue for a plan without checkpoints (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: task 12; consider: nothing says to commit the `answered:` edit on a stopped line (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: task 12; consider: a plan without checkpoints has no resume trace for its one review (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: task 12; consider: "the only one that task gets" overstates the end review's revert item, which asks for one test in the diff (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: task 12; should fix: a checkpoint re-review that finds a should fix and nothing blocking stops the run, and by the person's choice it appends the item as open for the closing task and carries on; only a blocking finding stops, and ADR-0028 records the choice (skills/execute-plan/references/subagent-prompts.md, rationale.md, docs/02-skill-catalog.md, docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md)
+  - fixed: task 12; should fix: `keel plan status` still breaks the new standard: an item written with `* ` under `- follow-up:` gives 0 open and exit 0 (cli/keel)
+  - fixed: task 12; consider: an `open:` bullet indented under another item reads as that item's continuation, as documented, so it is not counted (cli/keel)
+  - fixed: task 12; consider: one record cites the renderer row of the standards file by a line number that now names another row (docs/ideas/standards-assessment-remedies.md)
+  - fixed: task 12; consider: the `keel plan cites` entry does not list an unknown option among its exit 1 causes (docs/03-install-and-distribution.md)
+  - fixed: task 12; should fix: `keel plan cites` drops a task heading it cannot read in silence, as `### Task 2 - b`, where `keel plan batches` names it (cli/keel)
+  - fixed: task 12; should fix: the test for a second change in one item is a list of verbs, which misses `extend` and `rewrite` and flags a plain sentence holding `changes to` (cli/keel)
+  - fixed: task 12; consider: `**Files**` with no colon, `files:` and `### Modified files` beside a good list still hide their paths (cli/keel)
+  - fixed: task 12; consider: a citation inside a submodule is searched or not by a personal git setting (cli/keel)
+  - fixed: task 12; consider: an unreadable plan exits 2 with awk's own message from `keel plan cites` and `keel plan batches`, a code neither documents (cli/keel)
+  - fixed: task 12; consider: no case requires `tests/test-harness-claims.sh`, the other whole-tree test, on every mapped path (tests/test-affected.sh)
   - declined: only a malformed hooks file made it fail when tried, and tests the map already selects pin that file; consider: one test runs the plugin validator over skills, agents, hooks and output styles, and none of those paths select it (tests/affected-map.txt)
-  - open: should fix: a record cites line 41 of the execute-plan body in a shorthand the citation check does not see, and task 8 moved that line (docs/prd/unhobbling-keel.md)
-  - open: consider: a table cell cites line 99 of the execute-plan body, stale since before this plan (docs/ideas/unhobbling-keel.md)
-  - open: should fix: "Code with no tests gets one for what you touch" lost the sentence that limited it to a project with a test runner, so a cold reader is told to write a test with nothing to run it (skills/tdd/SKILL.md, skills/tdd/references/no-test-tooling.md)
-  - open: consider: "over the tasks since the last one that had no full-loop review" can be read two ways (CHANGELOG.md)
+  - fixed: task 12; should fix: a record cites line 41 of the execute-plan body in a shorthand the citation check does not see, and task 8 moved that line (docs/prd/unhobbling-keel.md)
+  - fixed: task 12; consider: a table cell cites line 99 of the execute-plan body, stale since before this plan (docs/ideas/unhobbling-keel.md)
+  - fixed: task 12; should fix: "Code with no tests gets one for what you touch" lost the sentence that limited it to a project with a test runner, so a cold reader is told to write a test with nothing to run it (skills/tdd/SKILL.md, skills/tdd/references/no-test-tooling.md)
+  - fixed: task 12; consider: "over the tasks since the last one that had no full-loop review" can be read two ways (CHANGELOG.md)
+  - open: consider: the end review applies an uncommitted change without `--binary`, which fails on a binary file (skills/review-code/references/rubric-pass.md)
+  - open: consider: the map's header names one of the two whole-tree tests its own test now requires (tests/affected-map.txt)

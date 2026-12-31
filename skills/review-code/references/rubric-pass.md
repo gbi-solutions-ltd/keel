@@ -84,8 +84,11 @@ standards first.
 4. Does it contradict an accepted decision? Look in the decisions directory above, and if it is
    empty look for a decision log before concluding there are none.
 5. Has any test in the diff been proved able to fail? A case nobody watched go red is unproven.
-   Revert the line it covers, run the test command above, restore it. A suite that cannot fail is
-   a finding.
+   Work in the throwaway worktree described below. Before any revert, run the test command above
+   once there: it must pass, apart from the reds the suite result lists, or a failure of its own
+   would read as a revert caught. Then revert the line the case covers, run the command again and
+   restore the line. A suite that cannot fail is a finding. Where the command cannot run there, or
+   another case fails, make no revert and report `Revert check: not done, <reason>`.
 6. Does every changed decision line on a sensitive path have a test that can fail on it? These are
    the paths a mistake costs most on, and a test that cannot fail on a changed guard is no evidence.
    For each changed decision line in a file under `Sensitive paths` that is production code, make

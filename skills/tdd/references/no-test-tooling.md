@@ -7,7 +7,7 @@ This is the gap between the two situations the skills already cover. Greenfield-
 handled by `write-plan` (task 1 builds the toolchain) and by `execute-plan`'s preconditions.
 Brownfield-with-poor-coverage is handled by the rationalisation "This code has no tests" -> "add one
 for what you touch". **Neither fits here**, and read literally the second one pushes toward
-installing a framework the team never asked for. With no runner, the exception applies instead.
+installing a framework the team never asked for. With no runner, ask the question below instead.
 
 A run that hit this said so plainly: *"The `tdd` exceptions list is closed and none of its three
 members covers 'the project has no runner'."* It stopped and asked, which was right, and it reported

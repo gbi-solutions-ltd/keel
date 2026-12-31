@@ -95,11 +95,11 @@ why, then delete the spike before implementing properly.
 
 ### The project has no test tooling at all
 
-`verify.test` and `verify.test_one` both `null`, and not greenfield? You do not resolve that
-yourself. Ask, with the three options and their costs in
+`verify.test` and `verify.test_one` both `null`, and not greenfield? Do not resolve that
+yourself. Ask, with the options and costs in
 [references/no-test-tooling.md](references/no-test-tooling.md).
 
-Code with no tests gets one for what you touch.
+With a runner, code with no tests gets one for what you touch.
 
 ## Red flags: stop and start over
 

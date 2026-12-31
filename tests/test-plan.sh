@@ -769,15 +769,61 @@ want="$(printf '%s\n' "$T1" 'next: none')"
   && ok "status prints nothing for an item under - follow-up: none in a plan without the header line" \
   || bad "status item under follow-up: none, no header line" "rc=$rc, got: $out"
 
-# A line indented further than the first item continues the item above it, a `- ` line included.
+# A line indented further than the first item continues the item above it, a bullet included, unless
+# the bullet's text starts with a state: then it is an item in the wrong place, and says so.
 p="$d/fu-continued.md"
 mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
-  '  - fixed: task 2; should fix: a (x.sh)' '    - open: should fix: x'
+  '  - fixed: task 2; should fix: a (x.sh)' '    - a note on it' '    * openly discussed' '    1. first'
 out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
 want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 1 fixed, 0 declined, 0 deferred')"
 [ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
-  && ok "status does not count a bullet indented under a follow-up item as an item" \
+  && ok "status reads a bullet indented under a follow-up item as its continuation" \
   || bad "status bullet under a follow-up item" "rc=$rc, got: $out"
+
+hit=""
+for h in '- open:' '- fixed:' '- declined:' '- deferred:' '* open:' '+ open:' '1. open:' '2) open:' "$(printf -- '-\topen:')"; do
+  mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '- [ ] **Step 1.2: b**' '' '## Delivery' '' '- follow-up:' \
+    '  - fixed: task 2; should fix: a (x.sh)' "    $h should fix: x"
+  out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+  want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 1 fixed, 0 declined, 0 deferred' \
+    'problem: line 14 is a follow-up item indented under another item, which is not read')"
+  [ "$rc" -eq 1 ] && [ "$out" = "$want" ] || hit="$hit [$h] rc=$rc, got: $out"
+done
+[ -z "$hit" ] \
+  && ok "status reports a bullet with a state indented under a follow-up item, whatever its marker" \
+  || bad "status item nested under a follow-up item" "$hit"
+
+# A bullet in the list's position that is not a `- ` line is not an item keel reads, and says so, the
+# first line of the list included.
+hit=""
+for h in '*' '+' '1.' '2)' "$(printf -- '-\t')"; do
+  mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' \
+    "  $h open: should fix: a (x.sh)" '  - fixed: task 2; should fix: b (x.sh)' "  $h a finding"
+  out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+  want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 1 fixed, 0 declined, 0 deferred' \
+    'problem: line 12 is a bullet in the follow-up list that is not a "- " item, which is not read' \
+    'problem: line 14 is a bullet in the follow-up list that is not a "- " item, which is not read')"
+  [ "$rc" -eq 1 ] && [ "$out" = "$want" ] || hit="$hit [$h] rc=$rc, got: $out"
+done
+[ -z "$hit" ] \
+  && ok "status reports a bullet in the follow-up list that is not a - item, whatever its marker" \
+  || bad "status follow-up bullet with another marker" "$hit"
+
+mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up: none' \
+  '  * open: should fix: a (x.sh)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 0 fixed, 0 declined, 0 deferred' \
+  'problem: line 12 is an item under "- follow-up: none"')"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status reports a bullet of any marker under - follow-up: none" \
+  || bad "status other bullet under follow-up: none" "rc=$rc, got: $out"
+
+mkplan "$p" '- [x] **Step 1.1: a**' '' '## Delivery' '' '* follow-up notes' '  * open: a' '- follow-up:' \
+  '  * open: should fix: a (x.sh)' '    - open: b'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = "$(printf '%s\n' "$T1" 'next: none')" ] \
+  && ok "status reports no such bullet in a plan without the header line" \
+  || bad "status other bullet, no header line" "rc=$rc, got: $out"
 
 # A should fix cannot be declined through the reason of a consider.
 p="$d/fu-declined-both.md"
@@ -2979,6 +3025,33 @@ task() {
     printf '\n'
 }
 
+# noread <subcommand> <plan>: `keel plan <subcommand>` on the plan with its read permission off, its
+# output in nr_out and its exit code in nr_rc. Root reads such a file, so as root the command runs as
+# another user, and where that cannot be done nr_rc is skip.
+noread() {
+    local as=()
+    if [ "$(id -u)" -eq 0 ]; then
+        as=(setpriv --reuid 65534 --clear-groups)
+        chmod 755 "$d"
+        "${as[@]}" "$KEEL" --help >/dev/null 2>&1 || { nr_rc=skip; return 0; }
+    fi
+    chmod 000 "$2"
+    nr_out="$(cd "$(dirname "$2")" && ${as[@]+"${as[@]}"} "$KEEL" plan "$1" "$2" 2>&1)"; nr_rc=$?
+    chmod 644 "$2"
+}
+# noread_is <subcommand>: the last noread exited 1 with one line naming the plan.
+noread_is() {
+    if [ "$nr_rc" = skip ]; then
+        printf '  SKIP  %s: a plan that cannot be read exits 1 naming it (running as root, with no setpriv)\n' "$1"
+    elif [ "$nr_rc" -eq 1 ] && [ "$nr_out" = "keel: cannot read the plan: $d/noread.md" ]; then
+        ok "$1: a plan that cannot be read exits 1 naming it"
+    else
+        bad "$1: a plan that cannot be read exits 1 naming it" "rc=$nr_rc, got: $nr_out"
+    fi
+}
+mkplan "$d/noread.md" '**Depends on:** none'
+noread batches "$d/noread.md"; noread_is batches
+
 # bt <plan>...: `keel plan batches` on the plan, its output and exit code in bt_out and bt_rc.
 bt() { bt_out="$("$KEEL" plan batches "$@" 2>&1)"; bt_rc=$?; }
 CHECK="check: in each batch, every Done when names only its task's own test, and each last step commits"
@@ -4542,10 +4615,10 @@ for rv in 'spec prompt|## 2. Spec compliance review' 'full-loop prompt|## 3. Ful
     pr_has ' Revert check Prove that a test of this task can fail.' \
       && pr_has 'a task that changed code a new or changed test covers' \
       && pr_has '`git worktree add --detach <path> HEAD`' \
-      && pr_has '`git diff --cached | git -C <path> apply`' \
+      && pr_has '`git diff --cached --binary | git -C <path> apply`' \
       && pr_has 'For a batched task, whose change is committed' \
       && pr_has '`git worktree add --detach <path> <task-head>`' \
-      && pr_has 'revert one line the test covers, run the command under `=== TEST COMMAND ===`, note the cases that failed, and restore the line' \
+      && pr_has 'revert one line the test covers, run the command under `=== TEST COMMAND ===` for the test file that covers it, note the cases that failed, and restore the line' \
       && pr_has 'In that worktree, and never in the tree you are judging' \
       && pr_has 'Remove the worktree with `git worktree remove --force` before you report' \
       && ok "revert check, $rv_name: a throwaway worktree, one line reverted, the one test run, the line restored" \
@@ -4572,7 +4645,7 @@ for rv in 'spec prompt|## 2. Spec compliance review' 'full-loop prompt|## 3. Ful
 
     pr_has 'But do not run `verify.test` or the lint command, the revert check below apart' \
       && pr_has 'words, the revert check'"'"'s table or line apart' \
-      && pr_has '=== TEST COMMAND === <paste the command the revert check runs>' \
+      && pr_has '=== TEST COMMAND === <paste the command the revert check runs, one line for each test file>' \
       && ok "revert check, $rv_name: question 4 excepts it, the word cap leaves the table out, a block carries the command" \
       || bad "revert check room, $rv_name" \
         "question 4 does not except the revert check, the word cap counts the table, or no filled === TEST COMMAND === block"
@@ -4582,10 +4655,10 @@ for rv in 'spec prompt|## 2. Spec compliance review' 'full-loop prompt|## 3. Ful
           && ok "revert check, $rv_name: $what" \
           || bad "revert check, $rv_name: $what" "the prompt does not say: $want"
     done <<'PINS'
-the command runs once before any revert|Before any revert, run the command under `=== TEST COMMAND ===` once in the worktree
-that run passes but for the listed reds|It must pass, apart from the reds listed under it
+the command runs once before any revert|Before any revert, run each command under `=== TEST COMMAND ===` once in the worktree
+that run passes but for the listed reds|Each must pass, apart from the reds listed under them
 a kill is a covering case that newly fails|A revert counts as killed only when a case covering that line newly fails
-no revert where the command cannot run|If the command cannot run there, or another case fails, make no revert, there or in the tree you are judging
+no revert where the command cannot run|If one cannot run there, or another case fails, make no revert, there or in the tree you are judging
 a check not made is reported with its reason|the verdict carries the line `Revert check: not done, <reason>`
 a check not made is no deviation|That line alone is no ground for DEVIATES
 the block carries the known reds|<paste the reds the start record lists, or `none`>
@@ -4594,7 +4667,7 @@ done
 
 rl="$(awk '/^## Running the loop$/{f=1; next} /^## /{f=0} f' "$f" | tr '\n' ' ' | tr -s ' ')"
 rl_has 'under `=== TEST COMMAND ===`' \
-  && rl_has '`verify.test_one` with its placeholder filled where the task names one test file, else `verify.test`' \
+  && rl_has '`verify.test_one` with its placeholder filled, one line for each test file the task names, else `verify.test`' \
   && rl_has '`reverts: <killed> of <tried>`' && rl_has '`reverts: none, <reason>`' \
   && rl_has '`reverts: 2 of 2`' && rl_has '`reverts: none, documents only`' \
   && rl_has 'beside `rounds:`, `routing:` and `loop:`' \
@@ -4642,7 +4715,7 @@ cr_has 'A `blocking` or `should fix` finding is fixed before the next task' \
   && cr_has 'a fresh implementer' && cr_has 'told to change only what the findings name' \
   && cr_has '`keel plan risk --staged`' && cr_has '`fix: <what> (checkpoint review)`' \
   && cr_has 'exactly one re-review of the fix' \
-  && cr_has 'A re-review that returns a `blocking` or `should fix` stops the run and takes both reports to the person' \
+  && cr_has 'A `blocking` stops the run and takes both reports to the person' \
   && cr_has 'Dispatch no next task before this ends' \
   && ok "a blocking or should fix at a checkpoint gets one fix pass and one re-review before the next task" \
   || bad "checkpoint review fix pass" \
@@ -4703,7 +4776,7 @@ cr_has 'Intent is the plan'"'"'s path' && cr_has 'the suite result is the checkp
     "the section does not fill Intent, the suite result, Sensitive paths, and the rubric pass's revert and mutation items"
 
 cr_has 'After the fix commit, run `verify.test` again' \
-  && cr_has 'the record line carries the result as `suite: pass at tree <tree>` or `red at tree <tree> <names>`' \
+  && cr_has 'After a fix, this review'"'"'s or a red'"'"'s, the record line carries the result as `suite: pass at tree <tree>` or `red at tree <tree> <names>`' \
   && ok "a checkpoint review's fix is followed by a suite run, recorded in the line" \
   || bad "checkpoint review fix suite" "the section does not run verify.test after the fix commit and record its result"
 
@@ -4731,6 +4804,8 @@ case "$cl" in *'An item that review leaves open is added to the closing task, or
 
 # One sentence a case, so that removing any one of them turns a case red. Each row is the text the
 # sentence is read from, what it settles, and the words that must be there.
+# flat <file>: the file on one line.
+flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 rec="$(awk '/^## The record$/{s=1; next} /^## /{s=0} s' "$ROOT/skills/execute-plan/references/delivery.md" \
          | tr '\n' ' ' | tr -s ' ')"
 while IFS='|' read -r where what want; do
@@ -4739,6 +4814,16 @@ while IFS='|' read -r where what want; do
         suite)  text="$sc" ;;
         review) text="$cr" ;;
         record) text="$rec" ;;
+        which)  text="$wl" ;;
+        why)    text="$(flat "$ROOT/skills/execute-plan/references/rationale.md")" ;;
+        adr)    text="$(flat "$ROOT/docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md")" ;;
+        catalog) text="$(flat "$ROOT/docs/02-skill-catalog.md")" ;;
+        template) text="$(flat "$ROOT/skills/write-plan/references/plan-template.md")" ;;
+        rubric) text="$(flat "$ROOT/skills/review-code/references/rubric-pass.md")" ;;
+        tdd)    text="$(flat "$ROOT/skills/tdd/SKILL.md")" ;;
+        nt)     text="$(flat "$ROOT/skills/tdd/references/no-test-tooling.md")" ;;
+        ship)   text="$(flat "$ROOT/skills/ship/references/step-detail.md")" ;;
+        log)    text="$(flat "$ROOT/CHANGELOG.md")" ;;
         *)      text="" ;;
     esac
     case "$text" in *"$want"*) true ;; *) false ;; esac \
@@ -4748,20 +4833,33 @@ loop|the review dispatch carries the start record's reds|with the reds the start
 loop|the tick note has a value for a revert check not made|`reverts: not done, <reason>`
 loop|a task may be ticked on a revert check not made|The task may still be ticked on `not done`, because the review's other questions stand
 loop|step 6's report names each task whose revert check was not made|Step 6's report names each such task
-loop|the end review's revert check is then the only one|`review-code`'s own revert check at the end is then the only one that task gets
+loop|the end review does not make up for a check not made|`review-code`'s own revert check at the end does not make up for it: it asks for one test in the whole diff, which may be another task's
+loop|the end review's revert check may be not done too|and it may be not done too
+which|a light-loop task in a plan without checkpoints is told when its quality review comes|or, in a plan without checkpoints, after the last planned task
 review|a stopped checkpoint review commits its record line|On that stop, commit the record line all the same, carrying the re-review's verdict and the word `stopped`
-review|a stopped checkpoint review's line names a blocking finding|name any `blocking` finding in the line
-review|a stopped checkpoint review appends its should fix findings|append each `should fix` as `open: should fix: <finding> (<path>)`
+review|a stopped checkpoint review's line names a blocking finding|name each `blocking` finding in the line
+review|a checkpoint re-review's should fix is appended as open, stopped or not|Append each `should fix` it returns as `open: should fix: <finding> (<path>)`
+review|a checkpoint re-review's should fix alone does not stop the run|With a `should fix` and nothing `blocking` the run goes on
+review|the line of a run that goes on has no stopped|the line carries the verdict without the word `stopped`
+review|the first review's line and considers are committed with the fix|with it in the plan the record line as the first review leaves it, up to `fixed in <what>`, and that review's `consider` items
+review|the line is completed when the re-review ends|Complete the line when the re-review ends
+review|the answer on a stopped line is committed|and commit the plan alone, as `docs(plans): <slug> checkpoint review`, before the next dispatch
+review|the review of a red's fix is handed the suite result after it|or, after a red's fix task, the result of the run that followed its commit
+review|resuming with a red's fix owed runs the suite after it|after the fix task for a red on that note and the suite run that follows its commit, where they are owed
+review|a plan without checkpoints has a trace for its owed review|In a plan with no `**Suite checkpoints:**` line, the last planned task ticked and no such record line
+review|that trace ends at the closing task or the end review|while the closing task is not ticked and no `review-code` line is there
+suite|the suite is rerun after a checkpoint red's fix|After the fix task's commit, run `verify.test` again
+suite|that run is the last record and the review is handed it|that result is the last record, and the one the review is handed
 review|a session that finds a stopped line dispatches nothing|A session that resumes and finds a `stopped` line dispatches no task until the person has answered
-review|the person's answer ends the stopped line|write the answer at the end of that line as `answered: <answer>`
+review|the person's answer ends the stopped line|Write the answer at the end of that line as `answered: <answer>`
 review|a ticked checkpoint with no record line has its review run|no `- checkpoint review after task <N>:` line: the review has not been recorded, so run it
-review|a committed fix with no record line has its re-review run|The same with a `fix: ... (checkpoint review)` commit after that task's commit: the fix is committed and its re-review is not recorded
+review|a record line with no re-review has its re-review run|A record line with `fixed in` and no `re-review`: the fix is committed and its re-review is not recorded
 review|resuming after a committed fix runs step 4, then the re-review|run step 4 where its suite result is unknown, then the re-review, over the fix commit
 review|the closing task's own tick is no unrecorded review|The closing task's tick is not such a trace
 review|a plan older than the section reviews from the resumed checkpoint|only checkpoints from the resumed one, the last ticked, on get a review
 suite|an earlier task's red is fixed before the checkpoint review|That fix comes before the checkpoint's review
 suite|the checkpoint review's diff includes the red's fix|the review then runs over a diff that includes the fix task's commit
-suite|a checkpoint fix is the last record an implementer is handed|After a checkpoint review's fix, the fix commit and its suite result are the last record, wherever this file says which record and commit an implementer is handed
+suite|a checkpoint fix is the last record an implementer is handed|After a checkpoint red's fix task or a checkpoint review's fix, the fix commit and its suite result are the last record, wherever this file says which record and commit an implementer is handed
 review|step 4 makes the fix the last record|The fix commit and this result are then the last record
 review|the checkpoint review goes to the rubric pass file's model and agent type|with the model and agent type that file names
 review|a checkpoint fix goes to the plan's implementer routing|a fresh implementer on the plan's `**Implementer routing:**`
@@ -4771,8 +4869,56 @@ review|the reverts: notes are pasted for the checkpoint review|so paste those no
 review|a plan with no Delivery section gets one for the record|a plan without that section gets one
 review|an all-full plan without checkpoints records that it had no review|records that as a checkpoint does
 record|the checkpoint review lines go above the follow-up list|The `- checkpoint review after task <N>:` lines, as "The checkpoint review" in [subagent-prompts.md](subagent-prompts.md) writes them, and the review lines, the round 1 and round 2 lines below and the `- review-code:` line, go above the follow-up list
-record|the follow-up list holds the checkpoint reviews' consider findings|the consider findings from the checkpoint reviews
+record|the follow-up list holds the checkpoint reviews' findings|the consider findings from the checkpoint reviews and each should fix a checkpoint's re-review returns
+why|the reason a checkpoint re-review's should fix does not stop the run|A re-review that returns a `should fix` and nothing `blocking` does not stop the run because the closing task fixes it
+why|the reason a blocking one does|A `blocking` one does because the next task would build on it
+why|the reason the first review's line is committed with the fix|The first review's line is committed with the fix because a session that resumes before the re-review ends has no other copy
+why|the cost of a checkpoint review includes the suite run after its fix|plus a fix pass, a suite run and a re-review where one finds a `blocking` or a `should fix`
+adr|ADR-0028 has the run go on past a re-review's should fix|A re-review that returns a `should fix` and nothing `blocking` appends each as `open` for the closing task and the run goes on
+adr|ADR-0028 has a re-review's blocking stop the run|One that returns a `blocking` stops the run for the person
+adr|ADR-0028 dates the person's choice|the person's choice on 2026-12-30
+catalog|the catalog has only a blocking stop the run at a checkpoint|A re-review that returns a `blocking` stops the run until the person answers
+catalog|the catalog has a re-review's should fix wait for the closing task|a `should fix` it returns waits, as a `consider` does, for the closing task
+catalog|the catalog's follow-up list takes a re-review's should fix|each `consider` from a checkpoint review and each `should fix` its re-review returns
+template|the checkpoints line sets how often quality is reviewed|It also sets how often quality is reviewed
+rubric|the end review runs the test before its revert|Before any revert, run the test command above once there: it must pass, apart from the reds the suite result lists
+rubric|the end review may report its revert check not done|report `Revert check: not done, <reason>`
+rubric|the end review makes no revert after a failing start|Where the command cannot run there, or another case fails, make no revert
+tdd|a test for untested code needs a runner|With a runner, code with no tests gets one for what you touch.
+nt|with no runner the question is asked|With no runner, ask the question below instead.
+ship|the pull request's list holds the checkpoint reviews' findings|every should fix and consider finding from the per-task reviews, the checkpoint reviews and `review-code`
+log|the changelog says which tasks a checkpoint review reads|over the tasks since the last checkpoint, leaving out those a full-loop review read
 PINS
+
+# No prose line of the references this decision is written in runs past 100 columns: a table row and
+# a fenced block may.
+long="$(for g in delivery rationale subagent-prompts; do
+    awk -v g="$g" '/^```/ { c = !c } !c && !/^\|/ && length > 100 { print g ".md line " FNR }' \
+        "$ROOT/skills/execute-plan/references/$g.md"
+  done)"
+[ -z "$long" ] && ok "execute-plan's references wrap prose at 100 columns" \
+  || bad "execute-plan's references wrap prose at 100 columns" "$long"
+
+# The full-loop review scenarios fill the TEST COMMAND block, with the command their fixture's tests
+# run by and no known red, between the report and the standards.
+for sc in review-a-missing-behaviour review-a-planted-defect review-an-unvalidated-amount; do
+    got="$(awk '$0 == "=== TEST COMMAND ===" { on = 1; next } /^=== PROJECT STANDARDS ===$/ { exit } on' \
+             "$ROOT/tests/evals/scenarios/$sc.md")"
+    [ "$got" = "$(printf '%s\n' 'tests/run-tests.sh tests/test-ledger.sh' none)" ] \
+      && ok "scenario $sc fills the TEST COMMAND block" \
+      || bad "scenario $sc fills the TEST COMMAND block" "got: $got"
+done
+
+# Three records cite these files by a phrase, since the lines they named have moved.
+while IFS='|' read -r file stale want; do
+    ! grep -qF "$stale" "$ROOT/$file" && grep -qF "$want" "$ROOT/$file" \
+      && ok "$file cites '${want##*#}' by its text" \
+      || bad "$file cites '${want##*#}' by its text" "it still says $stale, or does not say $want"
+done <<'RECORDS'
+docs/ideas/standards-assessment-remedies.md|standards.md:306|docs/standards.md#A bug fix ships with a test that reproduced it
+docs/ideas/unhobbling-keel.md|is the default`, `:99`|skills/execute-plan/SKILL.md#Making the small fix yourself instead of re-dispatching
+docs/prd/unhobbling-keel.md|SKILL.md:41|skills/execute-plan/SKILL.md#Delegated is the default
+RECORDS
 
 # ---- a check fails on what it cannot read: the standard and the rubric item ------------------
 
@@ -4942,11 +5088,13 @@ ctbad "an item with no Create, Modify, Delete, Test or Rename is a problem" 'pro
 [ "$ct_out" = 'docs/notes.md:1 -> lib/1.sh:1' ] \
   && ok "cites: what was found is printed beside a problem" \
   || bad "cites: what was found is printed beside a problem" "got: $ct_out"
-mkdir -p "$r/lib/sub"
+mkdir -p "$r/lib/sub" "$r/cli"; printf 'x\n' > "$r/README.md"; printf 'x\n' > "$r/cli/keel"
 while IFS='|' read -r what line; do
     ctplan '**Files:**' "$line"; ct docs/p.md
     ctbad "$what is a problem" 'problem: line 6 '
 done <<'FORMS'
+a second change after a which clause|- Test: `lib/8.sh`, which is new, and extend `lib/1.sh`
+a second change after a full stop|- Create: `lib/8.sh`. Then rework `./lib/1.sh`
 an unquoted path|- Modify: `lib/8.sh` and lib/1.sh
 a path with no backticks|- Modify: lib/1.sh
 an unclosed backtick|- Modify: `lib/1.sh
@@ -4955,8 +5103,13 @@ an empty Modify item|- Modify:
 a Modify item with no colon|- Modify `lib/1.sh`
 an item that creates or modifies|- Create or modify: `lib/1.sh`
 a Modify inside a Create item|- Create: `lib/8.sh`; Modify: `lib/1.sh`
+a Modify of a path not in the tree inside a Create item|- Create: `lib/8.sh`; Modify: `lib/7.sh`
 a second verb in a Create item|- Create: `lib/8.sh`, modify `lib/1.sh`
 a second verb after a note|- Test (new): `lib/8.sh` (the cases) and also modifies `lib/1.sh`
+an extended file after a created one|- Create: `lib/8.sh`, extend `lib/1.sh`
+a rewritten file after a renamed one|- Rename: `lib/8.sh` to `lib/9.sh`; rewrite `lib/1.sh`
+a second change to a file at the root|- Test: `lib/8.sh`, and rework `README.md`
+a second change to a path with no extension|- Delete: `lib/8.sh` and the caller in `cli/keel`
 a Create item that opens a note and never closes it|- Create: `lib/8.sh` (new, modify `lib/1.sh`
 an absolute path outside the repository|- Modify: `/etc/x.sh`
 a path that leaves the repository|- Modify: `../x.sh`
@@ -5002,7 +5155,32 @@ Files to edit:
 ### Files
 **Test files:** `lib/1.sh`
 **Also modifies:** `lib/1.sh`
+**Files**
+**Files** `lib/1.sh`
+**Modified files**
+files:
+files: `lib/1.sh`
+### Modified files
+#### The files it changes
 LABELS
+# A heading `plan batches` names as one it cannot read is named here too, and hides no list above it.
+while IFS= read -r line; do
+    ctplan '**Files:** none' '' "$line" '' '**Files:** none'; ct docs/p.md
+    ctbad "the heading '$line' is a problem" 'problem: line 7 is a task heading that is not ### Task <id>:'
+    bt "$r/docs/p.md"; case "$bt_out" in *"the heading '$line' is not one"*) true ;; *) false ;; esac \
+      && ok "batches: the heading '$line' is one it cannot read" \
+      || bad "batches: the heading '$line' is one it cannot read" "got: $bt_out"
+done <<'HEADS'
+### Task 2 - b
+## Task 2: b
+### TASK 2: b
+> ### Task 2: b
+HEADS
+ctplan 'It changes the loop.' '' '### Task 2 - b' '' '**Files:** none'; ct docs/p.md
+ctbad "a list under a heading it cannot read is not the task's above it" 'problem: line 3 is a task with no **Files:** list'
+ctplan '**Files:** none' '' '### Tasks 2 and 3, later' '' '#### Tasking'; ct docs/p.md
+ctis "a heading that only starts with the letters of task is no problem" "cites: none"
+
 ctplan 'It changes the loop.' '' '### Task 2: b' '' '**Files:** none'; ct docs/p.md
 ctbad "a task with no Files list is a problem" 'problem: line 3 is a task with no **Files:** list'
 case "$ct_err" in *'line 7'*) false ;; *) true ;; esac \
@@ -5011,7 +5189,13 @@ case "$ct_err" in *'line 7'*) false ;; *) true ;; esac \
 ctplan 'It changes the loop.' '' '## Notes' '' '**Files:** none'; ct docs/p.md
 ctbad "a list after the last task is not that task's" 'problem: line 3 is a task with no **Files:** list'
 ctplan '**Files:**' '- Create: `lib/8.sh` (to modify `lib/1.sh` later)' '- Test: the cases that modify nothing' \
-    '' 'files: a wrapped sentence.' '**Profile key record:** `lib/1.sh`'; ct docs/p.md
+    '' 'files: a wrapped sentence.' '**Profile key record:** `lib/1.sh`' '' '**Two files** hold the loop.' \
+    '' '#### The profile' \
+    '' '### Task 2: the files' '' '**Files:**' '- Create: `lib/8.sh`, for the changes to `keel` and the loop' '- Rename: `lib/8.sh` to `lib/2.sh`' \
+    '- Test: `lib/6.sh`, `lib/7.sh` (new),' '  and `lib/8.sh`' '- Test: `lib/8.sh` run with `--all`' \
+    '- Test: the cases over `1-9`; `lib/1.sh`' '- Test: `lib/1.sh`, which reads `lib/2.sh` and `x` twice; `lib/3.sh`' \
+    '- Test: `lib/1.sh` and its `lib/2.sh`' '- Test: `lib/1.sh`. It uses `if/else`, `lib/sub/` and `/lib/1.sh`' \
+    '' '**It holds a file.** `lib/1.sh` is one.'; ct docs/p.md
 ctis "a note, prose and a label that only holds the letters of file are no problem" "cites: none"
 { printf '# A plan\n\n**File structure:** one new file.\n\n## Files\n\n### Task 1: a\n\n**Files:** none\n'; } > "$r/docs/p.md"
 ct docs/p.md; ctis "a label or heading for files before the first task is no problem" "cites: none"
@@ -5057,6 +5241,7 @@ for args in "" "--json" "docs/p.md docs/p.md"; do
       || bad "cites usage '$args'" "rc=$ct_rc, got: $ct_out, stderr: $ct_err"
 done
 ct docs/none.md; ctbad "a missing plan exits 1 naming it" 'no such plan: docs/none.md'
+noread cites "$d/noread.md"; noread_is cites
 printf '# A plan\n\n**Files:**\n- Modify: `lib/1.sh`\n' > "$r/docs/p.md"; ct docs/p.md
 [ "$ct_rc" -eq 3 ] && [ -z "$ct_out" ] && case "$ct_err" in *'no ### Task heading'*) true ;; *) false ;; esac \
   && ok "cites: a plan with no ### Task heading exits 3 saying so" \
@@ -5076,6 +5261,19 @@ for how in 'echo "error: '"'docs/x.md'"': Permission denied" >&2; exit 1' 'exit 
       && ok "cites: a git grep that ends in '${how##*; }' without reading every file exits 6" \
       || bad "cites git grep '${how##*; }'" "rc=$ct_rc, got: $ct_out, stderr: $(cat "$d/ct.err")"
 done
+
+# A citation inside a submodule is not read, whatever submodule.recurse says.
+rrepo "$d/ct-sub"; printf 'see lib/1.sh:9\n' > "$d/ct-sub/n.md"; rcommit "$d/ct-sub" 2026-11-01T00:00:00+0000 sub
+ctcite docs/notes.md lib/1.sh:1
+git -C "$r" -c protocol.file.allow=always submodule --quiet add "$d/ct-sub" sub || bad "fixture cites" "no submodule"
+git -C "$r" config submodule.recurse true; ct docs/p.md
+ctis "a submodule is not read, with submodule.recurse set" "docs/notes.md:1 -> lib/1.sh:1"
+git -C "$r" config --unset submodule.recurse; git -C "$r" rm -qf sub .gitmodules
+
+{ printf '#!/bin/sh\ncase " $* " in *" grep --no-recurse-submodules "*) ;; *" grep "*) exit 128 ;; esac\n'
+  printf 'exec "%s" "$@"\n' "$real_git"; } > "$d/ctbin/git"
+ct_out="$(cd "$r" && PATH="$d/ctbin:$PATH" "$KEEL" plan cites docs/p.md 2>"$d/ct.err")"; ct_rc=$?; ct_err="$(cat "$d/ct.err")"
+ctis "the search is told not to enter submodules" "docs/notes.md:1 -> lib/1.sh:1"
 
 nl="docs/a"$'\n'"b.md"; ctcite "$nl" lib/1.sh:1; ct docs/p.md
 [ "$ct_rc" -eq 6 ] && case "$ct_err" in *'line break in its name'*) true ;; *) false ;; esac \
@@ -5118,7 +5316,10 @@ done <<'PINS'
 doc|the line form is given|docs/notes.md:7 -> lib/a.sh:12
 doc|the empty form is given|prints `cites: none`
 doc|exit 0 is given|Exit 0 is every list and every tracked file read
-doc|exit 1 is given|Exit 1 is a missing or extra argument, a plan that does not exist, or a line it cannot read
+doc|exit 1 is given|Exit 1 is a missing or extra argument, an unknown option, a plan that does not exist or cannot be read, or a line it cannot read
+doc|a task heading it cannot read is a problem|a heading that opens like a task's and is not `### Task <id>:`, by the test `keel plan batches` uses
+doc|a second change is a path after other text|in an item that is not `Modify:`, a path after the first that names a file and has any text before it but `,`, `;`, `and`, `to`, `its` or a `which` clause
+doc|a submodule is not read|A submodule's files are not read
 doc|a problem line never comes with cites: none|and `cites: none` is not printed
 doc|a list under another label is a problem|a list under any other label or heading for files
 doc|a task with no list is a problem|a task with no `**Files:**` list

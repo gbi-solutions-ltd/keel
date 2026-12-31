@@ -298,21 +298,21 @@ check is not done and the task may still be ticked. The tick note records which 
 
 At each suite checkpoint after the plan's start, one quality review reads the tasks since the last
 one, leaving out those the full loop reviewed. A `blocking` or `should fix` finding is fixed and
-re-reviewed once before the next task, and a re-review that finds either stops the run until the
-person answers; a `consider` waits for the closing task. A run without checkpoints gets the review
-once, before the closing task, and `review-code` still reads the whole change at the end (the same
-ADR).
+re-reviewed once before the next task. A re-review that returns a `blocking` stops the run until the
+person answers; a `should fix` it returns waits, as a `consider` does, for the closing task. A run
+without checkpoints gets the review once, before the closing task, and `review-code` still reads the
+whole change at the end (the same ADR).
 
 A run closes its follow-up list, in a plan whose header has `**Follow-ups:** settle`. Each
-`should fix` and `consider` finding from a task's review, and each `consider` from a checkpoint
-review, enters the list in the plan's `## Delivery` section as `open`. After the last task, one
-closing task fixes what those reviews left: every open `should fix`, and every open `consider` the
-coordinator does not set to `declined` with a reason. Only the person defers a `should fix`, by
-name. A plan approved for a pull request sends `should fix` findings, with the blocking ones, to a
-fix pass and a re-review. A re-review that finds nothing `blocking`, and `should fix` only in files
-that fix pass changed, gets a second fix pass and re-review (ADR-0028); any other that returns
-either stops the run. There is never a second closing task or a third fix pass. While an item is
-open the report opens with the count and names no `ship`
+`should fix` and `consider` finding from a task's review, each `consider` from a checkpoint review
+and each `should fix` its re-review returns, enters the list in the plan's `## Delivery` section as
+`open`. After the last task, one closing task fixes what those reviews left: every open
+`should fix`, and every open `consider` the coordinator does not set to `declined` with a reason.
+Only the person defers a `should fix`, by name. A plan approved for a pull request sends
+`should fix` findings, with the blocking ones, to a fix pass and a re-review. A re-review that finds
+nothing `blocking`, and `should fix` only in files that fix pass changed, gets a second fix pass and
+re-review (ADR-0028); any other that returns either stops the run. There is never a second closing
+task or a third fix pass. While an item is open the report opens with the count and names no `ship`
 (`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
 
 **REQUIRED SUB-SKILL:** `tdd` for every task, `debug` through Phase 3 for a failure the task caused.

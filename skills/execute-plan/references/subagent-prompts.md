@@ -134,7 +134,7 @@ asked. Ignore style, naming, and elegance entirely; a separate pass covers those
 <paste the implementer's report verbatim>
 
 === TEST COMMAND ===
-<paste the command the revert check runs>
+<paste the command the revert check runs, one line for each test file>
 <paste the reds the start record lists, or `none`>
 
 Do not change the tree you are judging. Run no git command that changes its index, working tree or
@@ -180,17 +180,17 @@ Revert check
 Prove that a test of this task can fail. It applies to a task that changed code a new or changed
 test covers. Create a throwaway worktree, by the rules above, with
 `git worktree add --detach <path> HEAD`, and apply the staged change to it with
-`git diff --cached | git -C <path> apply`. For a batched task, whose change is committed, make it
-with `git worktree add --detach <path> <task-head>` and apply nothing.
+`git diff --cached --binary | git -C <path> apply`. For a batched task, whose change is committed,
+make it with `git worktree add --detach <path> <task-head>` and apply nothing.
 A fresh worktree has no ignored files, such as installed packages or generated code. Before any
-revert, run the command under `=== TEST COMMAND ===` once in the worktree. It must pass, apart from
-the reds listed under it. If the command cannot run there, or another case fails, make no revert,
+revert, run each command under `=== TEST COMMAND ===` once in the worktree. Each must pass, apart
+from the reds listed under them. If one cannot run there, or another case fails, make no revert,
 there or in the tree you are judging: the verdict carries the line
 `Revert check: not done, <reason>`. That line alone is no ground for DEVIATES.
 In that worktree, and never in the tree you are judging, revert one line the test covers, run the
-command under `=== TEST COMMAND ===`, note the cases that failed, and restore the line. Make at most
-3 reverts a task, one per behaviour, the behaviours the task lists first. Remove the worktree with
-`git worktree remove --force` before you report.
+command under `=== TEST COMMAND ===` for the test file that covers it, note the cases that failed,
+and restore the line. Make at most 3 reverts a task, one per behaviour, the behaviours the task
+lists first. Remove the worktree with `git worktree remove --force` before you report.
 A revert counts as killed only when a case covering that line newly fails. A revert after which no
 such case fails makes the spec verdict DEVIATES, and the fix scope names the line and the case that
 would have failed. A task that changes only documents, or text pinned only by a `grep` case, gets no
@@ -237,7 +237,7 @@ previous verdict's `Fix scope:` line under the task.
 <paste the implementer's report verbatim>
 
 === TEST COMMAND ===
-<paste the command the revert check runs>
+<paste the command the revert check runs, one line for each test file>
 <paste the reds the start record lists, or `none`>
 
 === PROJECT STANDARDS ===
@@ -292,17 +292,17 @@ Revert check
 Prove that a test of this task can fail. It applies to a task that changed code a new or changed
 test covers. Create a throwaway worktree, by the rules above, with
 `git worktree add --detach <path> HEAD`, and apply the staged change to it with
-`git diff --cached | git -C <path> apply`. For a batched task, whose change is committed, make it
-with `git worktree add --detach <path> <task-head>` and apply nothing.
+`git diff --cached --binary | git -C <path> apply`. For a batched task, whose change is committed,
+make it with `git worktree add --detach <path> <task-head>` and apply nothing.
 A fresh worktree has no ignored files, such as installed packages or generated code. Before any
-revert, run the command under `=== TEST COMMAND ===` once in the worktree. It must pass, apart from
-the reds listed under it. If the command cannot run there, or another case fails, make no revert,
+revert, run each command under `=== TEST COMMAND ===` once in the worktree. Each must pass, apart
+from the reds listed under them. If one cannot run there, or another case fails, make no revert,
 there or in the tree you are judging: the verdict carries the line
 `Revert check: not done, <reason>`. That line alone is no ground for DEVIATES.
 In that worktree, and never in the tree you are judging, revert one line the test covers, run the
-command under `=== TEST COMMAND ===`, note the cases that failed, and restore the line. Make at most
-3 reverts a task, one per behaviour, the behaviours the task lists first. Remove the worktree with
-`git worktree remove --force` before you report.
+command under `=== TEST COMMAND ===` for the test file that covers it, note the cases that failed,
+and restore the line. Make at most 3 reverts a task, one per behaviour, the behaviours the task
+lists first. Remove the worktree with `git worktree remove --force` before you report.
 A revert counts as killed only when a case covering that line newly fails. A revert after which no
 such case fails makes the spec verdict DEVIATES, and the fix scope names the line and the case that
 would have failed. A task that changes only documents, or text pinned only by a `grep` case, gets no
@@ -371,11 +371,12 @@ round, and a second rejection goes to a person rather than to another agent. In 
 4. If it is anything else, because the fix touched a declared path or the command could not decide,
    discard the attempt and dispatch fresh in the full loop, `rounds` continuing.
 
-A light-loop task has had no quality review when it is committed. It gets one at the next
-checkpoint, as "The checkpoint review" below says, and again at the end, from `review-code`, which
-the Step 6 report names. `ship` step 5 enforces the project's standards through it only under
-`gates.coding_standards: required`; `warn` reports a violation and ships, and `off`, or no key, does
-not look. The review at the end is not an optional next step.
+A light-loop task has had no quality review when it is committed. It gets one at the next checkpoint
+or, in a plan without checkpoints, after the last planned task, as "The checkpoint review" below
+says, and again at the end, from `review-code`, which the Step 6 report names. `ship` step 5
+enforces the project's standards through it only under `gates.coding_standards: required`; `warn`
+reports a violation and ships, and `off`, or no key, does not look. The review at the end is not an
+optional next step.
 
 ## Running the loop
 
@@ -445,15 +446,16 @@ task was redone. Nothing decides a loop in inline mode: write the loop `keel pla
 printed if you ran it, and otherwise leave the field out.
 
 **Each review dispatch names the command the revert check runs**, under `=== TEST COMMAND ===`:
-`verify.test_one` with its placeholder filled where the task names one test file, else
+`verify.test_one` with its placeholder filled, one line for each test file the task names, else
 `verify.test`, with the reds the start record lists, or `none`, below it. The tick note of the
 task's hand-over step then carries what the passing review's revert check found, as a field beside
 `rounds:`, `routing:` and `loop:`:
 `reverts: <killed> of <tried>`, such as `reverts: 2 of 2`, or `reverts: none, <reason>`, such as
 `reverts: none, documents only`. Where the verdict carries `Revert check: not done, <reason>`, the
 field is `reverts: not done, <reason>`. The task may still be ticked on `not done`, because the
-review's other questions stand. Step 6's report names each such task, and `review-code`'s own revert
-check at the end is then the only one that task gets.
+review's other questions stand. Step 6's report names each such task. `review-code`'s own revert
+check at the end does not make up for it: it asks for one test in the whole diff, which may be
+another task's, and it may be not done too.
 [rationale.md](rationale.md) says why the reviewer makes the check, under "The reviewer proves a
 test can fail".
 
@@ -576,9 +578,9 @@ and records that run as the `**Suite start:**` line, committed alone as
 `docs(plans): <slug> suite start` before the next dispatch, as the first branch's line is; that
 run is the record the next implementer's `=== START RECORD ===` block carries. Fill each
 implementer's `=== START RECORD ===` block with the last checkpoint's record, its commit and the
-reds still on it. After a checkpoint review's fix, the fix commit and its suite result are the last
-record, wherever this file says which record and commit an implementer is handed. The record is
-yours because you are the one agent that sees every task.
+reds still on it. After a checkpoint red's fix task or a checkpoint review's fix, the fix commit and
+its suite result are the last record, wherever this file says which record and commit an implementer
+is handed. The record is yours because you are the one agent that sees every task.
 
 **At a checkpoint task the order is fixed:**
 
@@ -609,8 +611,11 @@ have hidden the break, so naming the staged task alone sends `debug` to the wron
   last committed task, as "Adding a task to an approved plan" in
   [plan-template.md](../../write-plan/references/plan-template.md) says. The earlier task is already
   committed, so the fix can only be a new commit, and dispatching past a known red would let later
-  tasks build on it. That fix comes before the checkpoint's review: the review then runs over a diff
-  that includes the fix task's commit.
+  tasks build on it. After the fix task's commit, run `verify.test` again, on the tree
+  `git rev-parse 'HEAD^{tree}'` names: that result is the last record, and the one the review is
+  handed, so no reviewer is sent after a red already fixed. A red in it that the previous record
+  does not list stops the run, as at any checkpoint. That fix comes before the checkpoint's review:
+  the review then runs over a diff that includes the fix task's commit.
 
 `ship`, CI and a declared batch's join gate still run the whole suite, and remain the backstop for
 what a checkpoint has not yet seen. `review-code` does too, except that it quotes the plan-end
@@ -635,10 +640,11 @@ review, so name its commits to the reviewer as already reviewed. A checkpoint wh
 `- checkpoint review after task 6: none, every task was full loop`.
 
 **What fills the prompt.** Intent is the plan's path, and the suite result is the checkpoint's
-`suite:` note. Sensitive paths is `none`, since a task that touched one was `loop: full`. Two of the
-prompt's items are not run here, and the dispatch says so: the revert item is answered from the
-tasks' `reverts:` notes and not run again, so paste those notes, and the mutation item is not
-applicable at a checkpoint, since that file says it runs once, in the final review.
+`suite:` note or, after a red's fix task, the result of the run that followed its commit. Sensitive
+paths is `none`, since a task that touched one was `loop: full`. Two of the prompt's items are not
+run here, and the dispatch says so: the revert item is answered from the tasks' `reverts:` notes and
+not run again, so paste those notes, and the mutation item is not applicable at a checkpoint, since
+that file says it runs once, in the final review.
 
 **A `blocking` or `should fix` finding is fixed before the next task.** Such findings get one fix
 pass, in this order:
@@ -647,44 +653,57 @@ pass, in this order:
    told to change only what the findings name.
 2. Run `keel plan risk --staged` on the result, and act on its answer as "The run" in
    [delivery.md](delivery.md) says of a fix.
-3. Commit it as `fix: <what> (checkpoint review)`.
+3. Commit it as `fix: <what> (checkpoint review)`, and with it in the plan the record line as the
+   first review leaves it, up to `fixed in <what>`, and that review's `consider` items.
 4. After the fix commit, run `verify.test` again. The tree for its record is
    `git rev-parse 'HEAD^{tree}'`, and a red not on the last record stops the run, as at any
    checkpoint. The fix commit and this result are then the last record.
-5. Dispatch exactly one re-review of the fix.
+5. Dispatch exactly one re-review of the fix. Complete the line when the re-review ends, with its
+   verdict and the suite result. Dispatch no next task before this ends.
 
-A re-review that returns a `blocking` or `should fix` stops the run and takes both reports to the
-person. Dispatch no next task before this ends. On that stop, commit the record line all the same,
-carrying the re-review's verdict and the word `stopped`: name any `blocking` finding in the line,
-and append each `should fix` as `open: should fix: <finding> (<path>)`, or with no state in a plan
-without `**Follow-ups:** settle`. A session that resumes and finds a `stopped` line dispatches no
-task until the person has answered; write the answer at the end of that line as
-`answered: <answer>`, so a later session does not ask again.
+**What the re-review returns decides whether the run goes on.** Append each `should fix` it returns
+as `open: should fix: <finding> (<path>)`, or with no state in a plan without
+`**Follow-ups:** settle`.
 
-**A `consider` waits for the closing task.** Append each `consider` to the follow-up list as
-`open: consider: <finding> (<path>)` in a plan with `**Follow-ups:** settle`, and with no state,
-`consider: <finding> (<path>)`, in a plan without the line.
+- With a `should fix` and nothing `blocking` the run goes on: the line carries the verdict without
+  the word `stopped`, and the closing task takes the items.
+- A `blocking` stops the run and takes both reports to the person. On that stop, commit the record
+  line all the same, carrying the re-review's verdict and the word `stopped`, and name each
+  `blocking` finding in the line. A session that resumes and finds a `stopped` line dispatches no
+  task until the person has answered. Write the answer at the end of that line as
+  `answered: <answer>`, and commit the plan alone, as `docs(plans): <slug> checkpoint review`,
+  before the next dispatch, so a later session does not ask again.
+
+**A `consider` waits for the closing task**, whichever of the two reviews found it. Append each
+`consider` to the follow-up list as `open: consider: <finding> (<path>)` in a plan with
+`**Follow-ups:** settle`, and with no state, `consider: <finding> (<path>)`, in a plan without the
+line.
 
 **The record is one line a round**, `- checkpoint review after task <N>: <verdict>`, in the plan's
-`## Delivery` section, above `- follow-up:`; a plan without that section gets one. After a fix the
-record line carries the result as `suite: pass at tree <tree>` or `red at tree <tree> <names>`. For
-example:
+`## Delivery` section, above `- follow-up:`; a plan without that section gets one. After a fix, this
+review's or a red's, the record line carries the result as `suite: pass at tree <tree>` or
+`red at tree <tree> <names>`. For example, the line as the fix commit has it, and then completed:
 
 ```
+- checkpoint review after task 3: nothing blocking, 1 should fix, 2 consider; fixed in <what>
 - checkpoint review after task 3: nothing blocking, 1 should fix, 2 consider; fixed in <what>; re-review clean; suite: pass at tree 3f9a1c2
 ```
 
 Commit the line and the appended items alone, as `docs(plans): <slug> checkpoint review`, so the
-tree is clean before the next dispatch.
+tree is clean before the next dispatch. After a fix, that is the commit that completes the line.
 
 **Resuming in the middle of one.** The plan and the log show where it stopped:
 
 - A checkpoint task ticked with a `suite:` note and no `- checkpoint review after task <N>:` line:
-  the review has not been recorded, so run it, after the fix task for a red on that note where one
-  is owed. The closing task's tick is not such a trace, since it gets no checkpoint review.
-- The same with a `fix: ... (checkpoint review)` commit after that task's commit: the fix is
-  committed and its re-review is not recorded, so run step 4 where its suite result is unknown, then
-  the re-review, over the fix commit.
+  the review has not been recorded, so run it, after the fix task for a red on that note and the
+  suite run that follows its commit, where they are owed. The closing task's tick is not such a
+  trace, since it gets no checkpoint review.
+- A record line with `fixed in` and no `re-review`: the fix is committed and its re-review is not
+  recorded, so run step 4 where its suite result is unknown, then the re-review, over the fix
+  commit, and complete the line.
+- In a plan with no `**Suite checkpoints:**` line, the last planned task ticked and no such record
+  line, while the closing task is not ticked and no `review-code` line is there: the plan's one
+  review has not been recorded, so run it before the closing task.
 
 Where earlier checkpoints have no such line either, the plan predates this section, and only
 checkpoints from the resumed one, the last ticked, on get a review.

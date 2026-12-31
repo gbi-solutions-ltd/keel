@@ -78,9 +78,9 @@ The command runs there once before any revert because a fresh worktree has no ig
 command that fails for want of an installed package would count every revert as killed.
 The check is capped at 3 reverts a task because each runs the test command once, which is slow where
 one test file is slow. A task that changes only documents, or text pinned only by a `grep` case,
-gets none because such a case restates the sentence it pins, so reverting the sentence shows only that
-`grep` works. The count goes in the tick note because the plan is the only record of what a review
-proved.
+gets none because such a case restates the sentence it pins, so reverting the sentence shows only
+that `grep` works. The count goes in the tick note because the plan is the only record of what a
+review proved.
 
 ## Quality is reviewed at checkpoints
 
@@ -91,10 +91,16 @@ already built on (`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes
 each checkpoint finds them while the code is at most one checkpoint old, and a fix before the next
 dispatch keeps the next task from building on the fault.
 
-The cost is one reviewer dispatch per checkpoint, plus a fix pass and a re-review where one finds a
-`blocking` or a `should fix`. A quality review per task was rejected at about three times that, with
-checkpoints every 3 tasks. There is one fix pass and one re-review because a review of a fix can
-always find something. The end review still runs because only it reads the whole change at once.
+The cost is one reviewer dispatch per checkpoint, plus a fix pass, a suite run and a re-review where
+one finds a `blocking` or a `should fix`. A quality review per task was rejected at about three
+times that, with checkpoints every 3 tasks. The first review's line is committed with the fix
+because a session that resumes before the re-review ends has no other copy of what it found.
+
+There is one fix pass and one re-review because a review of a fix can always find something. A
+re-review that returns a `should fix` and nothing `blocking` does not stop the run because the
+closing task fixes it, so stopping would bring the person to a small leftover the run settles
+itself. A `blocking` one does because the next task would build on it. The end review still runs
+because only it reads the whole change at once.
 
 ## One closing task, not a fix per task
 
