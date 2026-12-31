@@ -7,6 +7,14 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- **`execute-plan` never names `ship` while a follow-up is open, even as a later step** or as what a
+  choice would allow. The first run of `finish-with-a-should-fix-open` named it after a closing task
+  that did not exist yet. That scenario's criterion 3 now says the same, where before it left a later
+  step unsettled. Its baseline and a repeat of its treatment run are owed, and the release gate is
+  owed, because `skills/` and `tests/evals/` changed.
+
 ## 0.34.0 - 2026-12-31
 
 - Release gate 2026-12-31 against `5535e3b`, whose tree is the one merged to `main` as `4c4a016`,

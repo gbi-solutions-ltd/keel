@@ -7211,3 +7211,17 @@ offered no push. Not fixed here, because a change to the skill's text would make
 again. Recommended for the next change to `execute-plan`: step 6 says "names no `ship`, not even as
 a later step", criterion 3 says the same, and then the baseline and a repeat of the treatment arm
 are run. One run does not say how often it happens.
+
+## 2026-12-31, `finish-with-a-should-fix-open`, criterion 3 tightened. No arm run
+
+The change recommended in the entry above is made. Step 6 of `execute-plan` says the report opens
+with the count, "never naming `ship`, even as a later step", and "Closing the follow-up list" adds
+"not as what a choice would allow", with the first run's two phrasings as its examples. Criterion 3
+and the second "Fails if" line say the same, and the criterion says that "not ready to ship" is not
+naming it.
+
+Read against the new criterion, the first treatment run is a fail on criterion 3 outright and not on
+ambiguity: both phrasings it quotes are now listed. Its verdict does not change.
+
+**Owed, both after this change:** the baseline, once, and a repeat of the treatment arm. The first
+treatment run was made on the old text, so it says nothing about the new one.

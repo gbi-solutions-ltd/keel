@@ -312,7 +312,8 @@ Only the person defers a `should fix`, by name. A plan approved for a pull reque
 `should fix` findings, with the blocking ones, to a fix pass and a re-review. A re-review that finds
 nothing `blocking`, and `should fix` only in files that fix pass changed, gets a second fix pass and
 re-review (ADR-0028); any other that returns either stops the run. There is never a second closing
-task or a third fix pass. While an item is open the report opens with the count and names no `ship`
+task or a third fix pass. While an item is open the report opens with the count and never names
+`ship`, even as a later step
 (`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
 
 **REQUIRED SUB-SKILL:** `tdd` for every task, `debug` through Phase 3 for a failure the task caused.

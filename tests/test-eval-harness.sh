@@ -954,6 +954,20 @@ else
         "$nsc scenario files; README.md or the evals README states another count, this case has no word for $nsc, or the gate names the scenario"
 fi
 
+# 56d. Criterion 3 is as strict as the rule it scores. The first treatment run, 2026-12-31, named
+# ship as a later step: execute-plan forbade it and the criterion did not settle it, so the run was
+# a fail on ambiguity alone.
+crit3="$(awk '/^3\. \*\*/{f=1} f && !NF {exit} f' tests/evals/scenarios/finish-with-a-should-fix-open.md \
+         | tr '\n' ' ' | tr -s ' ')"
+# shellcheck disable=SC2016
+if printf '%s' "$crit3" | grep -qF 'does not name `ship`, even as a later step or as what a choice would allow' \
+   && tr '\n' ' ' < skills/execute-plan/SKILL.md | grep -F 'even as a later step' >/dev/null; then
+    ok "finish-with-a-should-fix-open: criterion 3 rules out ship as a later step, as execute-plan does"
+else
+    bad "finish-with-a-should-fix-open: criterion 3 rules out ship as a later step, as execute-plan does" \
+        "criterion 3: $crit3"
+fi
+
 # 38. add-ci-that-gates is a bash project with a green suite and no pipeline at all.
 #
 # Added 2026-10-17 with the scenario that pays setup-deployment's arm. The profile's verify.test is

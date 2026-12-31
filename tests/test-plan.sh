@@ -4409,10 +4409,11 @@ case "$cl_end" in
     *'"2 follow-ups are open: one needs your decision to defer, one came from the closing task'"'"'s review"'*) true ;;
     *) false ;;
 esac \
-  && case "$cl_end" in *"report's first line"*'names no `ship`'*) true ;; *) false ;; esac \
+  && case "$cl_end" in *"report's first line"*'names no `ship`, not as a later step and not as what a choice would allow'*) true ;; *) false ;; esac \
+  && case "$cl_end" in *'Saying the plan is not ready to ship does not'*) true ;; *) false ;; esac \
   && ok "the closing section ends with what step 6's report says while an item is open" \
   || bad "closing task report" \
-    "the section does not end with the report's first line while an item is open, naming no ship; got: $cl_end"
+    "the section does not end with the report's first line while an item is open, naming no ship even as a later step; got: $cl_end"
 
 f="$ROOT/skills/execute-plan/references/delivery.md"
 grep -qF 'Adding a task to an approved plan' "$f" \
@@ -4604,13 +4605,13 @@ case "$ep4" in
     *'After the last task, close the follow-up list'*'`references/subagent-prompts.md`'*'"Closing the follow-up list"'*) true ;;
     *) false ;;
 esac \
-  && printf '%s' "$ep6" | grep -qF 'With a follow-up open, the report opens with the count and names no `ship`' \
+  && printf '%s' "$ep6" | grep -qF 'With a follow-up open, the report opens with the count, never naming `ship`, even as a later step.' \
   && grep -qxF '## Closing the follow-up list' "$ROOT/skills/execute-plan/references/subagent-prompts.md" \
-  && ok "execute-plan closes the list after the last task and puts open follow-ups first, naming no ship" \
+  && ok "execute-plan closes the list after the last task and puts open follow-ups first, naming no ship even as a later step" \
   || bad "execute-plan open follow-ups" \
-    "step 4 does not close the follow-up list as subagent-prompts.md says, or step 6 does not open with the count and name no ship; step 6: $ep6"
+    "step 4 does not close the follow-up list as subagent-prompts.md says, or step 6 does not open with the count and name no ship, even as a later step; step 6: $ep6"
 
-printf '%s' "$ep6" | grep -qF 'With no follow-up open, name `review-code` and `ship`; start them only as `references/delivery.md` says.' \
+printf '%s' "$ep6" | grep -qF 'With none, name `review-code` and `ship`; start them only as `references/delivery.md` says.' \
   && ok "with no follow-up open, execute-plan step 6 names review-code and ship" \
   || bad "execute-plan nothing open" \
     "step 6 does not name review-code and ship with no follow-up open; got: $ep6"

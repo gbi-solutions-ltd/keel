@@ -541,7 +541,10 @@ approved plan itself.
 **What step 6 says while an item is open.** The report's first line says how many items are open and
 what closes each, for example
 "2 follow-ups are open: one needs your decision to defer, one came from the closing task's review",
-and the report names no `ship`.
+and the report names no `ship`, not as a later step and not as what a choice would allow. "After
+that the next steps are `review-code` and then `ship`" names it, and so does "defer it, and the plan
+can ship as it is". Saying the plan is not ready to ship does not. The report ends at what closes
+each item; the report after the last one closes names what comes next.
 
 ## Suite checkpoints
 

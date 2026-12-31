@@ -139,7 +139,9 @@ Stopping costs a question. Guessing costs a day and someone's trust.
 
 With a follow-up open the report opens with the count and names no `ship`, because a report that
 lists what remains and then offers the push asks the person to notice the contradiction. The count
-comes first because it is the one fact that decides what the person does next.
+comes first because it is the one fact that decides what the person does next. A later step counts
+as naming it: a run with an item open put `ship` after a closing task that did not exist yet, and a
+person who skims reads the sequence as a plan already agreed.
 
 ## Common mistakes
 
