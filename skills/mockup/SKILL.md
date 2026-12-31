@@ -14,7 +14,7 @@ one as the specification `convert-mockup` builds the app from.
 **Core principle:** the signed-off mockup is the specification. Everything the app will need is
 decided here, with the client, or written down as deferred with an owner.
 
-Reasons: [references/rationale.mock.md](references/rationale.md).
+Reasons: [references/rationale.md](references/rationale.md).
 
 ## Step 1: Intake, before the first screen
 
@@ -38,11 +38,10 @@ MB), and keeps a small record of the install in keel's state folder on this mach
 Read [references/mockup-conventions.md](references/mockup-conventions.md) in full,
 [references/design-frameworks.md](references/design-frameworks.md) with a framework (at intake
 too), and [references/dashboard-patterns.md](references/dashboard-patterns.md) for dashboards,
-reports or roles. Copy `templates/mockup-starter/`, then lay the chosen preview's
-`assets/tokens.css`, `components/AppLayout.js` and `assets/fonts/` over it, so the copy never
-overwrites the direction; a preview on generic families only has no `assets/fonts/` and carries
-none. Replace its sample screens, keep `assets/mk.js`, and copy opted-in modules
-([references/modules.md](references/modules.md)). Build to the intake's answers: tokens, fixtures
+reports or roles. Run `node <S>/scaffold.mjs --mockup <mockup>` once: it copies the starter, lays the
+chosen preview's tokens, shell and fonts over it, adds the modules the config names, and prints what
+is left by hand ([references/modules.md](references/modules.md)). Replace the sample screens and
+keep `assets/mk.js`. Build to the intake's answers: tokens, fixtures
 shaped like the API, components by layer, then pages with all four states and their `needs`.
 
 **Every agent sent to build or fix screens** is a general agent with model `inherit`, its
@@ -61,7 +60,7 @@ screens the brief names first, and every module screen.
 Write `docs/behaviours.json` ([references/mockup-behaviours.md](references/mockup-behaviours.md)),
 then run every check in one command, pinning a baseline on the first round:
 `node <S>/check-mockup.mjs --mockup <mockup> --write-baseline <dir>`, and `--baseline <dir>` in
-its place after, never both ([references/step-detail.mock.md](references/step-detail.md)). Fix
+its place after, never both ([references/step-detail.md](references/step-detail.md)). Fix
 each finding at its cause. Plant a failure each check must catch before trusting it. Then a
 `keel-reviewer` agent with model `inherit`, its description starting `inherit: `, that built none
 of the screens reviews the key screens against the brief's Direction section: read its dispatch

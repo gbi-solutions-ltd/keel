@@ -256,13 +256,18 @@ Every task has two steps: build it test first, following `keel:tdd`, and hand ov
 failing run quoted in the report; only a task in a declared concurrent batch commits, in its own
 worktree. Each task carries a `Depends on:` line, which lets
 `execute-plan` overlap work; the plan declares every batch `keel plan batches` prints, so the
-approver sees the overlap they approve. It also runs a short path for small work.
+approver sees the overlap they approve. It also runs a short path for small work. The template and
+the short path write `**Follow-ups:** settle` into every new plan's header.
 
 Ends with a self-review pass: does every story map to a task, are there placeholders left, do the
-type names used in task 7 match what task 3 defined. Those four are mechanical and run inline. A
-dispatched reviewer then covers what they cannot reach, because all four compare the plan to itself
-and none of them opens the codebase the plan will be built on. Approval asks one question on
-routing, checkpoints, delivery and commits that ask; a pull request runs `execute-plan` to one.
+type names used in task 7 match what task 3 defined. Those four are mechanical and run inline.
+A dispatched plan review then covers what they cannot reach, because all four compare the plan to
+itself and none of them opens the codebase the plan will be built on. The plan review runs
+`keel plan cites`, before the dispatch and again in the reviewer: it lists the citations by line
+into the files the plan modifies, and the task that moves one names its repair, unless the citing
+file is a record.
+Approval asks one question on routing, checkpoints, delivery and commits that ask; a pull request
+runs `execute-plan` to one.
 
 ### `execute-plan`
 
@@ -285,6 +290,31 @@ Stops and asks rather than guessing when it hits a blocker, a failing verificati
 explain, or an instruction it does not understand. Never starts on the default branch without
 consent. A plan approved for a pull request runs on through `review-code` and `ship`.
 
+Each task's review proves that a test can fail. In a throwaway worktree the reviewer reverts a line
+the task's new test covers, at most 3 a task, and runs the one-test command: a revert after which
+no case covering the line newly fails is a spec deviation. Where the command cannot run there, the
+check is not done and the task may still be ticked. The tick note records which as `reverts:`
+(`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`).
+
+At each suite checkpoint after the plan's start, one quality review reads the tasks since the last
+one, leaving out those the full loop reviewed. A `blocking` or `should fix` finding is fixed and
+re-reviewed once before the next task. A re-review that returns a `blocking` stops the run until the
+person answers; a `should fix` it returns waits, as a `consider` does, for the closing task. A run
+without checkpoints gets the review once, before the closing task, and `review-code` still reads the
+whole change at the end (the same ADR).
+
+A run closes its follow-up list, in a plan whose header has `**Follow-ups:** settle`. Each
+`should fix` and `consider` finding from a task's review, each `consider` from a checkpoint review
+and each `should fix` its re-review returns, enters the list in the plan's `## Delivery` section as
+`open`. After the last task, one closing task fixes what those reviews left: every open
+`should fix`, and every open `consider` the coordinator does not set to `declined` with a reason.
+Only the person defers a `should fix`, by name. A plan approved for a pull request sends
+`should fix` findings, with the blocking ones, to a fix pass and a re-review. A re-review that finds
+nothing `blocking`, and `should fix` only in files that fix pass changed, gets a second fix pass and
+re-review (ADR-0028); any other that returns either stops the run. There is never a second closing
+task or a third fix pass. While an item is open the report opens with the count and names no `ship`
+(`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+
 **REQUIRED SUB-SKILL:** `tdd` for every task, `debug` through Phase 3 for a failure the task caused.
 
 ---
@@ -306,7 +336,8 @@ one line each with no names.
 regions, figures, tables, the page header and navigation are built), settled on previews of the
 client's main screen: three to pick from for an open brand, one proposal for a fixed one. Builds to
 the conventions, handing every build and fix agent the direction verbatim, runs the engine's checks
-(inventory, quality, spill, behaviours, a pinned baseline), and signs off.
+(inventory, quality, spill, behaviours, a pinned baseline), has a fresh agent review the key screens
+against the direction, and signs off.
 
 ### `convert-mockup`
 
@@ -409,12 +440,24 @@ a second opinion on a diff.
 confidence-scored review beats a single inline pass, and dispatches its own rubric pass to a
 subagent on `inherit` either way, so that pass is not run by the context that wrote the code. Both
 passes stand and the rubric pass settles a conflict. The rubric covers correctness, standards, test
-coverage and honesty, error handling, performance, security, simplicity.
+coverage and honesty, error handling, performance, security, simplicity. Where the diff adds or
+changes a check, gate or parser, the pass feeds it input in a form it does not expect, and input it
+cannot read that passes silently is `blocking`.
 
 The house-specific additions the generic plugin will not know about: does the diff match the plan,
 does every changed line trace to the request (Karpathy's surgical-changes test), were the tests
 written first, is any accepted decision contradicted, and has a test been proved able to fail. A
 change to a sensitive path gets one mutant per changed decision line, and a survivor blocks.
+
+It names `security-audit` and `ship` as next only with no `blocking` and no `should fix` finding.
+With a `blocking` finding it names the fix and the re-review; with a `should fix` and nothing
+blocking it names the fix, and the re-review only in a delivery run. A fix for a blocking finding is
+re-reviewed once. In a delivery run that `execute-plan` started, under a plan with
+`**Follow-ups:** settle`, a fix for a `should fix` alone is re-reviewed too, and a second round of
+fix and re-review follows only where the re-review found nothing `blocking` and each `should fix` is
+in a file the first fix pass changed. Any other re-review that returns a `blocking` or a
+`should fix` finding goes to the person with all the reports. A `consider` first found at the last
+re-review does not stop the run.
 
 ### `security-audit`
 
@@ -520,11 +563,17 @@ anything is red.
    values
 4. `review-code` run and blocking findings resolved
 5. Docs updated when behaviour changed
-6. Plan checkboxes all ticked, or the remainder explicitly deferred
+6. `keel plan status <plan>` prints `next: none` and exits 0. In a plan with
+   `**Follow-ups:** settle` the plan check fails while a follow-up is open, as it does on an
+   unticked step, and the report quotes the `follow-ups:` line.
+   Where `keel` cannot run, the plan is read by hand: every checkbox ticked and no follow-up open,
+   or the remainder explicitly deferred
 7. Commit message follows the convention, with no attribution footers
 
 Then it writes a PR body from the plan and the diff: what changed, why, how it was tested,
-risk, and rollback.
+risk, and rollback. When the branch changed a plan, the body carries `keel plan report <plan>`'s
+output, whose `follow-ups:` block, there for a plan with `**Follow-ups:** settle`, shows each
+follow-up with its state and, for a `declined` or `deferred` one, its reason.
 
 ---
 

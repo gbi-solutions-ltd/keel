@@ -16,6 +16,9 @@ to the starter's layout: copy the starter first, then add only the modules the c
 
 ## Adding a module
 
+`scripts/scaffold.mjs` does steps 1 to 4 for every module in the `modules` of a new mockup's config,
+apart from rebuilding the pages to the direction. Do them by hand for a mockup already started.
+
 1. Copy its `pages/`, `components/` and any `assets/` and `data/` files into the mockup, at the
    same paths. A component the mockup already has (two modules share `Dialog`, `Notice` and
    others) is the same file: keep one.

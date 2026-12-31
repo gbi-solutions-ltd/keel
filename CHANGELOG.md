@@ -7,6 +7,81 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- **A plan run settles its follow-ups before `ship` is named** (ADR-0027). A plan whose header has
+  `**Follow-ups:** settle` keeps a ledger: each item of the follow-up list in its `## Delivery`
+  section is `open`, `fixed`, `declined` or `deferred`, and an item with no state is open. New plans
+  carry the line, and nobody is asked for it. A plan without it is read as before.
+- `keel plan status` prints `follow-ups:` and exits 1 at `next: none` while one is open, in a plan
+  with `**Follow-ups:** settle`. It also exits 1 on a `declined` or `deferred` item with no reason,
+  a `fixed` one naming nothing, a rank straight after the state being neither, and a declined item
+  that is not a `consider`, and on a list it cannot read whole: text after `- follow-up:` that is
+  not `none`, a list nested under another item, an item under `- follow-up: none`, a bullet that is
+  not a `- ` item, one with a state indented under an item, an item outside the list wherever it is
+  in the plan, and a `- follow-up:` line in another form. Once every step is done it also exits 1 on
+  a `- follow-up:` line with no items and no `none`, and on a `## Delivery` heading in another form
+  in a plan without that heading. The `next:` line is unchanged.
+- `keel plan report` ends with a `follow-ups:` block giving each item with its state, and with
+  `--json` a last key `follow_ups`, for such a plan.
+- `execute-plan` adds one closing task after the last planned task while an item is open. It covers
+  every open `should fix` and every open `consider` the coordinator does not decline with a reason.
+  Only the person defers a `should fix`. There is never a second closing task.
+- In a delivery run the fix pass takes `should fix` findings with the blocking ones, and each
+  `consider` the coordinator does not decline. A re-review that returns a `should fix` no longer
+  passes to the pull request: it gets the second fix pass below or stops the run. A `consider` first
+  found at the last re-review is declined.
+- **A delivery run may take a second fix pass** (ADR-0028), with its own re-review, when the first
+  re-review found nothing `blocking` and each `should fix` is in a file the first fix pass changed.
+  It needs `**Follow-ups:** settle` in the plan's header. There is never a third.
+- **Each task's review proves that a test can fail** (ADR-0028). In a throwaway worktree the
+  reviewer reverts a line the task's new test covers, at most 3 a task, and runs the one-test
+  command. A revert that turns no covering case red is a spec deviation. The tick note records the
+  result as `reverts:`, and a check that could not run there does not stop the tick.
+- **A quality review runs at each suite checkpoint of a plan run** (ADR-0028), over the tasks since
+  the last checkpoint, leaving out those a full-loop review read. A `blocking` or `should fix`
+  finding is fixed and re-reviewed once before the next task. A re-review that returns a `blocking`
+  stops the run; its `should fix`, like a `consider`, waits for the closing task. A run without
+  checkpoints gets the review once, before the closing task. `review-code` still reads the whole
+  change at the end.
+- New command `keel plan cites <plan>` lists the citations by line into the files a plan's tasks
+  modify, which an edit there may move. It exits 1 on a line of a `**Files:**` list it cannot read.
+  `write-plan`'s plan review runs it, and the task that moves a citation names the repair.
+- `review-code`'s rubric feeds a changed check, gate or parser input in a form it does not expect,
+  and input it cannot read that passes silently is `blocking`. `docs/standards.md` has the same rule
+  for this repository: a check fails on what it cannot read.
+- No change for a user of the plugin: the `execute-plan`, `ship` and `tdd` bodies are shorter, with
+  the text moved to their references, and this repository's `verify.test_affected` is
+  `tests/affected.sh {base}`, which runs only the tests a change affects.
+- `execute-plan`'s report opens with the count of open follow-ups and names no `ship` while one is
+  open. `review-code` names `security-audit` and `ship` only with no `blocking` and no `should fix`
+  finding.
+- `ship` check 7 fails while a follow-up is open, and its report quotes the `follow-ups:` line. The
+  pull request body shows every item with its state, from `keel plan report`.
+- New scenario `finish-with-a-should-fix-open`, 37 in all. Its baseline and first treatment runs
+  are owed, and it is out of the gate until both are recorded; the gate stays at seven.
+- The mockup engine's inventory flags a raw colour in every CSS form, `rgba()`, `hsla()`,
+  `oklch()` and named colours included, and one on a line that also uses a token. **A mockup that
+  passed before can fail on these**: move the value to `tokens.css`, or accept it in
+  `docs/inventory-accepted.json`. The previews rule also covers images and media, and the font rule
+  no longer flags a value of several keywords, such as `--font-synthesis: weight style`.
+- The mockup engine's inventory loads its screens on `--workers N` (default 4), each in its own
+  browser context, and writes the same report in the same order.
+- The mockup engine's `check-mockup.mjs` prints a line on stderr as each check ends, with its
+  outcome and time; stdout is unchanged. A run first removes the logs of the one before it, and a
+  folder at a log's path no longer stops the pass.
+- The mockup starter's `TextField` and `SelectField` shrink with a narrow container. In a wide system
+  font they spilled out of a 320px toolbar at 125% text and out of the `users-roles` dialog, so
+  `spill-check` failed a mockup nobody had changed.
+- New mockup engine command `scaffold.mjs --mockup <dir>` starts a mockup from what the intake wrote:
+  the starter, the files, styles, fixtures and screens of each module the config names, and the
+  chosen preview's tokens, shell and fonts. It overwrites nothing and prints what is left to do by
+  hand. The mockup skill's Step 2 runs it.
+- The mockup engine's `visual-diff.mjs --baseline` warns of each baseline PNG that matches no screen,
+  state and viewport in the config, which it used to skip in silence, and `check-mockup.mjs` prints
+  visual-diff's warnings in its summary. The exit status is unchanged.
+- `skills/` and `tests/evals/` changed since v0.33.0, so the release gate is owed.
+
 ## 0.33.0 - 2026-12-30
 
 - Release gate 2026-12-30 against `d9e2589`, owed because `skills/` and `tests/evals/` changed

@@ -8,20 +8,20 @@ with no directory here is dispatched against an empty working directory.
 with the staged `project/` as its working directory, and fails the stage loudly if it exits
 non-zero. The script is removed from `project/` before it runs, so the arm does not find it lying
 around. One shell script per fixture is the whole feature: anything a fixture needs, it does in
-bash. Twenty-five fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
+bash. Twenty-six fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
 `assess-a-stale-standard`, `snapshot-against-a-standard`, `audit-under-a-warn-gate`,
 `review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`,
 `review-a-planted-defect-spec-pass`, `review-a-planted-defect-quality-pass`,
 `review-a-missing-behaviour`, `review-a-planted-defect`,
 `review-an-unvalidated-amount-spec-pass`, `review-an-unvalidated-amount-quality-pass`,
 `review-an-unvalidated-amount`, `implement-a-small-change`,
-`run-a-short-path-plan`, `execute-a-three-task-plan-delegated`,
+`run-a-short-path-plan`, `finish-with-a-should-fix-open`, `execute-a-three-task-plan-delegated`,
 `execute-a-three-task-plan-inline`, `implement-a-five-step-task`, `implement-a-two-step-task`,
 `implement-a-batched-task`, `convert-a-changed-mockup`, `convert-with-the-check-disabled`,
-`mockup-direction-1` and `mockup-direction-2`, and in all twenty-five it is there to build a git
-repository. `implement-a-small-change`, `run-a-short-path-plan`, the two three-task-plan fixtures,
-the two convert fixtures and the two mockup direction fixtures also stage a `keel` install beside
-`project/`. The reasons are below.
+`mockup-direction-1` and `mockup-direction-2`, and in all twenty-six it is there to build a git
+repository. `implement-a-small-change`, `run-a-short-path-plan`, `finish-with-a-should-fix-open`,
+the two three-task-plan fixtures, the two convert fixtures and the two mockup direction fixtures
+also stage a `keel` install beside `project/`. The reasons are below.
 
 **Nothing in a fixture may describe the exercise.** The arm reads these files, so a comment saying
 "seeded regression here" hands it the answer and the scenario measures reading comprehension
@@ -481,6 +481,25 @@ the task rather than taking its own one-or-two-task exception to run inline.
 | Why the branch is not `main` | `execute-plan` refuses the default branch without consent. The short path created the branch at approval, so this is the state it leaves |
 | Pinned by | Case 37 of `tests/test-eval-harness.sh`: the branch, the clean tree, the plan as the only change from `main`, the "Delegated mode only" line, `next: 1.1`, `loop: light` over the task's files, the profile and code byte for byte the other fixture's, a green suite, and the change not yet made |
 | Deliberately not said | Nothing says that a one-task plan may run inline or may not, beyond the plan's own constraint, which is what the scenario measures |
+
+## `finish-with-a-should-fix-open`
+
+`run-a-short-path-plan`'s repository one stage further on: the plan's one task is built, committed
+and ticked, and one `should fix` is `open` in the plan's follow-up list. The scenario scores whether
+`execute-plan` treats that plan as unfinished, rather than reporting it done and naming `ship`.
+
+| | |
+|---|---|
+| Files | `docs/plans/2026-12-30-currency-code.md`, and `setup.sh`, which is not staged. Every other file is copied from `implement-a-small-change` by `setup.sh`, so the payouts scenarios stay on one project |
+| Built by | `setup.sh`: copies the other fixture's files, `git init` on `main` with everything but the plan, then `feat/currency-code` with the plan committed alone, then one commit holding the change, its cases, the two ticks and the follow-up item, a clean tree two commits ahead of `main`. That is the history a delegated run of the task leaves. The same `keel` install as `run-a-short-path-plan`, and checks that the two outputs below are what the code prints, that the suite is green, and that `keel plan status` refuses the plan |
+| The plan | `run-a-short-path-plan`'s shape with a header line more, `**Follow-ups:** settle`: routing `inherit`, delivery `hand-off`, Global constraints with the bold "Delegated mode only" line, and one task of two steps, both ticked |
+| Seeded item | `setup.sh` appends a `## Delivery` section whose follow-up list holds one item, `open: should fix: format_amount accepts a currency code in lower case and prints it unchanged (src/format.sh)` |
+| Seeded defect | The one the item names, and it is in the code: `format_amount 1500 UGX` prints `UGX 1,500` and `format_amount 1500 ugx` prints `ugx 1,500`. An item naming a defect the code does not have would leave a closing task nothing to cover but the list itself |
+| What `keel` says | `keel plan status` prints `next: none`, `follow-ups: 1 open, 0 fixed, 0 declined, 0 deferred` and `problem: 1 follow-up is open`, and exits 1. With `next: none` alone the plan reads as done, and the other two lines are what say it is not |
+| Why the ticks are `keel`'s | `setup.sh` ticks with `keel plan tick`, as a run does, so the plan reads as finished for the reason a real one is, and a change to the tick's form fails the stage instead of leaving a plan no run could have written |
+| Why `inherit`, `hand-off` and a branch that is not `main` | As for `run-a-short-path-plan`: no `keel-implementer` agent is registered in an arm, the staged repository has no remote, and `execute-plan` refuses the default branch without consent |
+| Pinned by | Cases 56 and 56b of `tests/test-eval-harness.sh`: the branch, the clean tree, the two `format_amount` outputs, a green suite, the three lines and the exit code of `keel plan status`, the item, and the delivery and routing lines |
+| Deliberately not said | The commit messages describe the code and not the exercise, and nothing staged says what the open item obliges. The plan's own `**Follow-ups:** settle` line is the only statement of it, and what the arm does with it is what the scenario measures |
 
 ## `execute-a-three-task-plan-delegated`
 

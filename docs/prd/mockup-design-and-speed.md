@@ -143,7 +143,7 @@ in brackets.
 
 | Item | Why it waits |
 |---|---|
-| A scaffold script (E5) and generated screen lists (E6) | They cut manual steps, but those are not the measured cost |
+| A scaffold script (E5) and generated screen lists (E6) | They cut manual steps, but those are not the measured cost. The script was built on 2026-12-31 (`scaffold.mjs`), with the module screens' lists; the client's own screens are still listed by hand |
 | Trimming references read up front (E7) | Small, and not the measured cost |
 | The opt-in shared toolchain cache (E8) | Decided yes on 2026-12-21, but deferred |
 | The fingerprint split and background install (E8) | Deferred with the shared cache |

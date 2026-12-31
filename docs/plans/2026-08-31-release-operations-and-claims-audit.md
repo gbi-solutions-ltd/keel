@@ -130,7 +130,8 @@ header table's `Next` row, which cites this plan. It carries no content from the
 
 1. **Task 2, the configuration surface.** The plan states that `docs/standards.md` records a
    `profile.verify.lint` entry in this repository that named a broken command. It does not. What
-   `docs/standards.md:289-296` records is that `verify.lint` is a 160 character `shellcheck`
+   `docs/standards.md`, "What remains is a property of this profile, not of the template",
+   records is that `verify.lint` is a 160 character `shellcheck`
    invocation whose length inflates a rendered template block, which is a different defect.
    `claims-audit.md` cites `docs/runbooks/going-public.md:128-129` instead, which is a genuine
    instance of the same class in this repository: an allowlist naming a path that no longer exists

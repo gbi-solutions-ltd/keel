@@ -29,6 +29,12 @@ and that task runs alone.
 Declare every batch `keel plan batches` prints in the header because the approver can only approve
 overlap they can see.
 
+Write `**Follow-ups:** settle` in the header of every plan because `keel plan status` holds a
+finished plan back for an open follow-up only where the plan has that line, and without it a run
+names `ship` with review findings open. It is written and not asked because settling the list is
+the rule and not a choice, by ADR-0027
+(`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+
 ## Step 4: No placeholders
 
 These are plan failures, not shortcuts. Each one moves a decision from you to someone with less

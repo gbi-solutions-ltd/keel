@@ -95,6 +95,18 @@ defect; too strict teaches people to ignore checks, which is unrecoverable.
 **Example:** `tests/test-validate-skills.sh` carries two must-not-reject cases: prose naming the
 default docs root, and a template comment doing the same. See `docs/02-skill-catalog.md`.
 
+## A check fails on what it cannot read
+
+**Rule:** a check, gate or parser that reads a hand-written format reports a line it cannot read,
+and exits non-zero on it. It never counts that line as empty or absent.
+
+**Why:** over three review rounds on 2026-12-30, forms of the follow-up list came up that hid an
+open item: `- follow-up: two items`, a nested list, and an item under `- follow-up: none`.
+`keel plan status` read each as nothing open, so a gate passed with work open.
+
+**Example:** `followup()` in `cli/keel` finds each of those forms, and `keel plan status` prints it
+as a `problem: line <N> ...` line and exits 1.
+
 ## Prose wraps at 100 columns; tables do not
 
 **Rule:** wrap prose at 100. Leave table rows and code blocks on one line however long.

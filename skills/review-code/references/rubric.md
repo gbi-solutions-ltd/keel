@@ -12,6 +12,9 @@ blocker.
 - Off-by-one, boundary, and empty-collection cases.
 - `null` and `undefined` paths, especially where the type system is not strict.
 - Error paths: what does a caller see when each dependency fails?
+- Where the diff adds or changes a check, gate or parser: feed it input in a form it does not expect
+  (trailing text, wrong nesting, an empty marker with content under it, CRLF, a tab) and say what it
+  printed and its exit code. Input it cannot read that passes silently is Blocking.
 - Concurrency: two callers at once, a retry arriving after a timeout, the same request twice.
 - For anything with money: currency source, rounding direction, idempotency, and whether a
   balance stays reconcilable.

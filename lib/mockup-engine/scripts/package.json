@@ -10,6 +10,7 @@
   "scripts": {
     "check-config": "node check-config.mjs",
     "check-mockup": "node check-mockup.mjs",
+    "scaffold": "node scaffold.mjs",
     "inventory": "node inventory.mjs",
     "diff": "node visual-diff.mjs",
     "oracle": "node dom-oracle.mjs",

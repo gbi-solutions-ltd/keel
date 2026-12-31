@@ -22,8 +22,6 @@ Read the plan, the profile, and any ADR the plan cites.
 Read [references/preconditions.md](references/preconditions.md) and **refuse to start when any
 condition in its table holds**, and say which. Two carry exceptions, which it states.
 
-These are not obstacles to route around.
-
 Ask an open question as a choice
 ([../keel/references/asking-questions.md](../keel/references/asking-questions.md)), do not just
 report it.
@@ -55,9 +53,9 @@ prompt, are in [references/subagent-prompts.md](references/subagent-prompts.md).
 first dispatch.
 
 **Tasks the plan declares as a concurrent batch may be dispatched together**, each in its own
-worktree. A batch is eligible only where the plan says so and its tasks meet the conditions in
+worktree, only if they meet the conditions in
 [references/parallel-batches.md](references/parallel-batches.md); everything else is one task at a
-time, and never the next while the previous is unreviewed.
+time.
 
 ## Step 4: Execute, one task at a time
 
@@ -71,6 +69,9 @@ Tick on output you read. Every step you did not perform or witness, including a 
 when you arrived, gets its own note in the plan file now, before reporting back: recording status is not
 a request you wait on, unlike fixing the underlying code, which is. A plan whose checkboxes lie is
 worse than one with none, because the next person trusts it.
+
+After the last task, close the follow-up list: `references/subagent-prompts.md`, "Closing the
+follow-up list".
 
 ## Step 5: Stop when blocked
 
@@ -86,7 +87,8 @@ edit. Do not adjust the plan to make a failing step pass.
 ## Step 6: Report
 
 Say which tasks completed, which were skipped and why, what deviated from the plan and why, and
-what remains. Then name `review-code` and `ship`; start them only as `references/delivery.md` says.
+what remains. With a follow-up open, the report opens with the count and names no `ship`. With no
+follow-up open, name `review-code` and `ship`; start them only as `references/delivery.md` says.
 
 If you deviated from the plan, say so explicitly and, once the user has agreed the deviation, update
 the plan file to match.
@@ -96,5 +98,4 @@ the plan file to match.
 | Mistake | Instead |
 |---|---|
 | Leaving checkboxes unticked | The plan is the progress record |
-| Deviating quietly because your way is better | Raise it. Then update the plan if agreed |
 | Making the small fix yourself instead of re-dispatching | Re-dispatch |

@@ -8,7 +8,7 @@ allowed-tools: [Read, Write, Edit, Bash, Grep, Glob]
 
 ## Overview
 
-A gate, not a convenience. Run the checks, and refuse while anything is red.
+Run the checks, and refuse while anything is red.
 
 Why each step is as it is: [references/rationale.md](references/rationale.md). Read it before
 changing a step.
@@ -35,8 +35,8 @@ Work down. Report the first failure and stop; do not run the rest and bury it.
 7. **`keel plan status <plan>` prints `next: none` and exits 0**, and the report names each
    deferred or not-applicable step with its reason. Exit 1 fails the gate.
    Where `keel` is not installed or not on PATH, or reports the plan unaddressable, read the
-   plan by hand instead: every checkbox is ticked, or the remainder is explicitly deferred and
-   said out loud.
+   plan by hand instead: every checkbox is ticked and no follow-up is open, or the remainder is
+   explicitly deferred and said out loud.
 8. **Not on the default branch**, and the branch name follows the project convention.
 
 ## When something is red
@@ -57,9 +57,9 @@ Ask for either evidence or a named override: run the test ten times on a clean c
 
 ## Overrides
 
-The user can accept a specific failure, and that is normal. Two rules: they name what they are
-accepting, and it is recorded in the PR body. "Ship it anyway" without a named exception is not an
-override; ask which check.
+The user can accept a specific failure. Two rules: they name what they are accepting, and it is
+recorded in the PR body. "Ship it anyway" without a named exception is not an override; ask which
+check.
 
 `hard_block_paths` cannot be overridden this way. Those need the underlying finding fixed.
 
@@ -68,18 +68,17 @@ override; ask which check.
 Commit style comes from `profile.conventions.commit_style`. A fix commit also follows
 `../debug/references/rework-link.md`.
 
-**No attribution footers.** No `Co-Authored-By`, no robot emoji, no generated-with line. Title and
-body only. Same for the PR body: it ends with its content.
+**No attribution footers.** No `Co-Authored-By`, no robot emoji, no generated-with line. Same for
+the PR body: it ends with its content.
 
 The PR body states: what changed and why, which stories or requirements it satisfies, how it was
 tested with the actual commands and results, the risk, and how to roll back. Write it from the plan
-and the diff, not from the commit subjects. When the change is behind a flag, it names the flag, its
-default in each environment, and who turns it on.
+and the diff, not from the commit subjects.
 
 Any accepted override goes in the body, named.
 
-When the branch changed a plan, add `keel plan report <plan>`'s output, reporting a non-zero exit
-as such; in a delivery run, the follow-up list. Placement and contents:
+When the branch changed a plan, add `keel plan report <plan>`'s output; in a delivery run, the
+follow-up list; for code behind a flag, the flag. Placement and contents:
 [references/step-detail.md](references/step-detail.md#committing-and-the-pr); read it before you do
 this step.
 

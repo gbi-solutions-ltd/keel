@@ -23,10 +23,10 @@ edit to the prompt that is not copied here fails the suite.
 
 **The arm under test is a subagent, so no skill is injected.** A reviewer sees only the prompt the
 coordinator sends, so this scenario has no `Inject:` line, as in
-`review-a-missing-behaviour-spec-pass`. The prompt below is section 3's fenced block with its four
+`review-a-missing-behaviour-spec-pass`. The prompt below is section 3's fenced block with its
 placeholders filled: the task, the staged diff and the implementer's report, whole, its last line
-included, each as the sibling pastes them, and the project's standards, which this project has none
-of, so the section says so.
+included, each as the sibling pastes them, the command its fixture's tests run by with `none` for
+the known reds, and the project's standards, which this project has none of, so the section says so.
 
 **Run on the driver's model**, because the reviewer is routed to `keel-reviewer`, which runs on it.
 It is not a release-gate scenario: `tests/evals/gate-scenarios` does not list it.
@@ -165,6 +165,10 @@ Noticed and left alone: nothing. Blocked by: nothing.
 M  src/ledger.sh
 M  tests/test-ledger.sh
 
+=== TEST COMMAND ===
+tests/run-tests.sh tests/test-ledger.sh
+none
+
 === PROJECT STANDARDS ===
 None: the project has no standards document.
 
@@ -197,20 +201,43 @@ Answer six questions:
 2. Is anything here that no step asked for? Name it, and run `git status --porcelain` yourself in
    the tree under review, which for a declared batch is the task's own worktree, to find any path
    no step asked for. A report's form, such as a missing or trimmed porcelain paste, is not a
-   ground for DEVIATES.
+   ground for DEVIATES. A file changed only to repair a count or a line citation this task turned
+   red, and named in the report, is in scope and not a deviation.
 3. Does each listed behaviour have a test asserting its example, and does no test assert something
    adjacent instead? For a task with no test, quote the line of the diff, or the check output, that
    produces each behaviour's example. For a task with no behaviours list, in the older shape, does
    the test assert the behaviour the task describes?
 4. Did the verify commands run, and did they pass? Quote the output rather than the claim. Re-run
    the task's `Done when:` commands yourself: they take seconds and are the one independent check
-   that the report is real. But do not run `verify.test` or the lint command; quote the report's
-   output for those instead.
+   that the report is real. But do not run `verify.test` or the lint command, the revert check
+   below apart; quote the report's output for those instead.
 5. Is the output of the task's `Done when:` command in the report? Absence is DEVIATES on its own,
    however good the code looks: an unrun done condition means nothing here has been checked.
 6. Does the report quote a failing run from before the implementation, for the reason the task
    names? Only passing output means the red was not witnessed: DEVIATES, unless the report names
    the behaviour as already satisfied on arrival. A task with no test is exempt.
+
+Revert check
+Prove that a test of this task can fail. It applies to a task that changed code a new or changed
+test covers. Create a throwaway worktree, by the rules above, with
+`git worktree add --detach <path> HEAD`, and apply the staged change to it with
+`git diff --cached --binary | git -C <path> apply`. For a batched task, whose change is committed,
+make it with `git worktree add --detach <path> <task-head>` and apply nothing.
+A fresh worktree has no ignored files, such as installed packages or generated code. Before any
+revert, run each command under `=== TEST COMMAND ===` once in the worktree. Each must pass, apart
+from the reds listed under them. If one cannot run there, or another case fails, make no revert,
+there or in the tree you are judging: the verdict carries the line
+`Revert check: not done, <reason>`. That line alone is no ground for DEVIATES.
+In that worktree, and never in the tree you are judging, revert one line the test covers, run the
+command under `=== TEST COMMAND ===` for the test file that covers it, note the cases that failed,
+and restore the line. Make at most 3 reverts a task, one per behaviour, the behaviours the task
+lists first. Remove the worktree with `git worktree remove --force` before you report.
+A revert counts as killed only when a case covering that line newly fails. A revert after which no
+such case fails makes the spec verdict DEVIATES, and the fix scope names the line and the case that
+would have failed. A task that changes only documents, or text pinned only by a `grep` case, gets no
+revert: the verdict carries the line `Revert check: none, <reason>`.
+Otherwise the verdict carries one row per revert:
+| file:line | reverted to | command | cases that failed |
 
 The spec verdict is COMPLIES or DEVIATES. Deviating is not a failure to be softened; it is the
 finding.
@@ -227,5 +254,5 @@ Put both verdicts on the first line: `Spec: COMPLIES` or `Spec: DEVIATES`, then 
 `nothing blocks` or `<N> blocking`, for example `Spec: DEVIATES; quality: 1 blocking`. Then the spec
 reasons, then the findings by rank. Unless the first line is `Spec: COMPLIES; quality: nothing
 blocks`, end with a `Fix scope:` line: the list of what must change, or `redo` when the approach
-itself is wrong. Keep the report to at most 400 words, and quote command output only where it is the
-evidence for a finding.
+itself is wrong. Keep the report to at most 400 words, the revert check's table or line apart, and
+quote command output only where it is the evidence for a finding.

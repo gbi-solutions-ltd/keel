@@ -1,0 +1,128 @@
+# What tests/affected.sh runs for a changed path. A line is a glob, then the test files that read
+# what it matches. The glob matches as a shell `case` pattern does, so `*` crosses a `/`. A path
+# gets the files of every line that matches it.
+#
+# A path no line matches runs the whole suite. tests/run-tests.sh and tests/grep-quiet.sh are left
+# out so that they do: the tests run through them. So are .gitignore, .shellcheckrc and .claude/.
+#
+# Every mapped path also gets the four validators a full run reads the whole tree with, and two
+# whole-tree tests: tests/test-harness-claims.sh, which reads every tracked file, and
+# tests/test-claude-ai-install.sh, which checks every tracked name. tests/test-affected.sh fails
+# when a mapped path lacks a validator, tests/test-harness-claims.sh or
+# tests/test-claude-ai-install.sh, when a test file is in no line, and when a line names one that is
+# not there.
+
+# The CLI and what it sources or copies.
+cli/* tests/test-harness-claims.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh tests/test-plan.sh tests/test-keel-fleet.sh tests/test-leak-guard.sh tests/test-eval-harness.sh tests/test-context-watch.sh tests/test-mockup-engine.sh tests/test-apex-export.sh tests/test-ci-review.sh tests/test-cache-install.sh tests/test-claude-ai-install.sh tests/test-profile-keys.sh tests/test-doc-claims.sh tests/test-grep-quiet.sh
+lib/*.sh tests/test-harness-claims.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh tests/test-plan.sh tests/test-keel-fleet.sh tests/test-leak-guard.sh tests/test-eval-harness.sh tests/test-context-watch.sh tests/test-mockup-engine.sh tests/test-apex-export.sh tests/test-ci-review.sh tests/test-cache-install.sh tests/test-claude-ai-install.sh tests/test-profile-keys.sh tests/test-grep-quiet.sh
+lib/harness/* tests/test-harness-claims.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh tests/test-plan.sh tests/test-keel-fleet.sh tests/test-leak-guard.sh tests/test-eval-harness.sh tests/test-context-watch.sh tests/test-mockup-engine.sh tests/test-apex-export.sh tests/test-ci-review.sh tests/test-cache-install.sh tests/test-claude-ai-install.sh tests/test-profile-keys.sh tests/test-harness-resolve.sh tests/test-subagent-statusline.sh tests/test-grep-quiet.sh
+templates/* tests/test-harness-claims.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh tests/test-plan.sh tests/test-keel-fleet.sh tests/test-leak-guard.sh tests/test-eval-harness.sh tests/test-context-watch.sh tests/test-mockup-engine.sh tests/test-apex-export.sh tests/test-ci-review.sh tests/test-cache-install.sh tests/test-claude-ai-install.sh tests/test-profile-keys.sh tests/test-doc-claims.sh
+VERSION tests/test-harness-claims.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh tests/test-plan.sh tests/test-keel-fleet.sh tests/test-leak-guard.sh tests/test-eval-harness.sh tests/test-context-watch.sh tests/test-mockup-engine.sh tests/test-apex-export.sh tests/test-ci-review.sh tests/test-cache-install.sh tests/test-claude-ai-install.sh tests/test-profile-keys.sh tests/test-session-start.sh
+lib/deny-list.sh tests/test-no-leaks.sh
+lib/retired-keys.sh tests/test-doc-claims.sh
+lib/context_watch.py tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-context-watch.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh tests/test-plan.sh tests/test-keel-fleet.sh tests/test-leak-guard.sh tests/test-eval-harness.sh
+lib/apex_*.py tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-apex-export.sh tests/test-eval-harness.sh
+lib/subagent_statusline.py tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-subagent-statusline.sh tests/test-eval-harness.sh
+lib/mockup-engine/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-mockup-engine.sh tests/test-eval-harness.sh tests/test-grep-quiet.sh
+
+# The hooks.
+hooks/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-harness-resolve.sh tests/test-grep-quiet.sh
+hooks/cli-path tests/test-claude-ai-install.sh
+hooks/context-watch tests/test-context-watch.sh
+hooks/done-guard tests/test-done-guard.sh
+hooks/review-guard tests/test-review-guard.sh
+hooks/sensitive-guard tests/test-sensitive-guard.sh tests/test-plan.sh
+hooks/session-start tests/test-session-start.sh
+hooks/hooks.json tests/test-context-watch.sh tests/test-doc-claims.sh
+
+# The skills and the agents.
+skills/* tests/test-harness-claims.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-plan.sh tests/test-validate-skills.sh tests/test-eval-harness.sh tests/test-doc-claims.sh tests/test-claude-ai-install.sh tests/test-agents.sh
+skills/coding-standards/* tests/test-keel.sh
+skills/write-prd/* tests/test-keel.sh
+agents/* tests/test-harness-claims.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-agents.sh tests/test-plan.sh tests/test-claude-ai-install.sh tests/test-validate-skills.sh
+output-styles/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-eval-harness.sh tests/test-validate-skills.sh
+
+# The documents.
+docs/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
+docs/0[1-6]*.md tests/test-plan.sh
+docs/0*.md tests/test-eval-harness.sh
+docs/README.md tests/test-eval-harness.sh
+docs/harness-support.md tests/test-eval-harness.sh
+docs/prompting.md tests/test-eval-harness.sh
+docs/profile-keys.md tests/test-eval-harness.sh tests/test-keel-4.sh tests/test-profile-keys.sh
+docs/snapshot.md tests/test-eval-harness.sh tests/test-run-tests.sh
+docs/standards.md tests/test-eval-harness.sh tests/test-plan.sh
+docs/runbooks/* tests/test-eval-harness.sh
+docs/03-* tests/test-keel.sh tests/test-leak-guard.sh tests/test-cache-install.sh
+docs/04-* tests/test-keel-4.sh
+docs/decisions/* tests/test-plan.sh
+docs/plans/* tests/test-plan.sh
+docs/ideas/* tests/test-plan.sh
+docs/prd/* tests/test-plan.sh
+
+# The top level.
+CHANGELOG.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh tests/test-keel-4.sh tests/test-plan.sh
+CLAUDE.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
+CONTRIBUTING.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
+LICENSE tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
+NOTICE tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
+README.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh tests/test-cache-install.sh tests/test-eval-harness.sh tests/test-profile-keys.sh
+SECURITY.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
+SOURCES.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
+THIRD-PARTY-LICENSES.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
+settings.json tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-subagent-statusline.sh
+.claude-plugin/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-keel-4.sh
+.github/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh
+.keel/profile.json tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-keel-5.sh tests/test-plan.sh
+
+# The tests: the scripts under test, what they share, and each test file, which runs itself.
+tests/affected.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-affected.sh
+tests/affected-map.txt tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-affected.sh
+tests/check-dco.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-check-dco.sh
+tests/generate-harness-artifacts.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-harness-resolve.sh tests/test-subagent-statusline.sh
+tests/generate-profile-keys.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-profile-keys.sh tests/test-keel-4.sh
+tests/keel-test-lib.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh
+tests/no-internal-leaks.sh tests/no-internal-leaks.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-no-leaks.sh
+tests/probe-agent-id.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh
+tests/supply-chain-scan.sh tests/supply-chain-scan.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/test-grep-quiet.sh tests/test-supply-chain.sh tests/test-doc-claims.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh tests/test-leak-guard.sh
+tests/validate-citations.sh tests/validate-citations.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-validate-citations.sh tests/test-plan.sh
+tests/validate-skills.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-validate-skills.sh tests/test-doc-claims.sh tests/test-keel-4.sh
+tests/withheld.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-withheld.sh tests/test-validate-citations.sh tests/test-validate-skills.sh
+tests/evals/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-eval-harness.sh tests/test-doc-claims.sh tests/test-grep-quiet.sh
+tests/evals/scenarios/* tests/test-plan.sh
+tests/plugin-evals/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh
+tests/fixtures/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh
+tests/fixtures/apex/* tests/test-apex-export.sh
+tests/fixtures/transcripts/* tests/test-context-watch.sh tests/test-done-guard.sh
+tests/test-*.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-affected.sh
+tests/test-agents.sh tests/test-agents.sh
+tests/test-apex-export.sh tests/test-apex-export.sh
+tests/test-cache-install.sh tests/test-cache-install.sh
+tests/test-check-dco.sh tests/test-check-dco.sh
+tests/test-ci-review.sh tests/test-ci-review.sh
+tests/test-claude-ai-install.sh tests/test-claude-ai-install.sh
+tests/test-context-watch.sh tests/test-context-watch.sh
+tests/test-doc-claims.sh tests/test-doc-claims.sh tests/test-keel-4.sh
+tests/test-done-guard.sh tests/test-done-guard.sh
+tests/test-eval-harness.sh tests/test-eval-harness.sh
+tests/test-harness-resolve.sh tests/test-harness-resolve.sh
+tests/test-keel-2.sh tests/test-keel-2.sh
+tests/test-keel-3.sh tests/test-keel-3.sh
+tests/test-keel-4.sh tests/test-keel-4.sh
+tests/test-keel-5.sh tests/test-keel-5.sh
+tests/test-keel-fleet.sh tests/test-keel-fleet.sh
+tests/test-keel.sh tests/test-keel.sh
+tests/test-leak-guard.sh tests/test-leak-guard.sh
+tests/test-mockup-engine.sh tests/test-mockup-engine.sh
+tests/test-no-leaks.sh tests/test-no-leaks.sh
+tests/test-plan.sh tests/test-plan.sh
+tests/test-profile-keys.sh tests/test-profile-keys.sh
+tests/test-review-guard.sh tests/test-review-guard.sh
+tests/test-run-tests.sh tests/test-run-tests.sh
+tests/test-sensitive-guard.sh tests/test-sensitive-guard.sh
+tests/test-session-start.sh tests/test-session-start.sh
+tests/test-subagent-statusline.sh tests/test-subagent-statusline.sh
+tests/test-supply-chain.sh tests/test-supply-chain.sh
+tests/test-validate-citations.sh tests/test-validate-citations.sh
+tests/test-validate-skills.sh tests/test-validate-skills.sh
+tests/test-withheld.sh tests/test-withheld.sh

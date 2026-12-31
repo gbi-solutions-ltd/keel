@@ -1092,7 +1092,8 @@ from **you** to `keel init`. The page committed in task 3 is stale from that mom
 rule does not catch it because the change is in the column, not the schema. Task 4's does, in the
 slow suite. This task closes it deliberately rather than leaving it to be discovered.
 
-`docs/standards.md:129-130` and the Commits and review section of `CONTRIBUTING.md` require
+`docs/standards.md`, "Documentation lands with the change, not after", and the Commits and review
+section of `CONTRIBUTING.md` require
 `CHANGELOG.md` in the same commit as
 the change. It was missed on the previous plan and caught at the ship gate.
 

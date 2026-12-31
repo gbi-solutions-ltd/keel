@@ -151,7 +151,7 @@ got="$(printf '%s\n' "$out" | awk -F'\t' -v r="$repo_a" '$1 == r { print $2 }')"
   || bad "keel-fleet" "with CDPATH set the row was: $out"
 
 # keel-fleet asks Claude Code for its version once per run: each ask can take five seconds when
-# claude hangs, so a fleet of forty repositories asked forty times. The stub counts its runs.
+# claude hangs, and a fleet can hold forty repositories. The stub counts its runs.
 # The stub runs once, and the counter is emptied, before counting: under load the first run of a
 # new executable can be held past doctor's 5 second ask, and a stub killed there counts nothing.
 counter="$(mktemp)"

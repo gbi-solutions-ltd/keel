@@ -184,6 +184,8 @@ keel/
 │   └── keel-terse.md
 │
 ├── tests/
+│   ├── affected-map.txt                # which test files read which paths
+│   ├── affected.sh                     # runs the tests a change since a commit affects, by that map
 │   ├── check-dco.sh
 │   ├── generate-profile-keys.sh
 │   ├── grep-quiet.sh
@@ -191,6 +193,7 @@ keel/
 │   ├── no-internal-leaks.sh
 │   ├── run-tests.sh
 │   ├── supply-chain-scan.sh
+│   ├── test-affected.sh
 │   ├── test-agents.sh
 │   ├── test-apex-export.sh
 │   ├── test-cache-install.sh
@@ -222,7 +225,7 @@ keel/
 │   ├── validate-skills.sh
 │   ├── withheld.sh
 │   ├── fixtures/                       # per-stack detection fixtures, and an APEX capture
-│   ├── evals/                          # 36 scenarios, 36 fixtures, results.md
+│   ├── evals/                          # 37 scenarios, 37 fixtures, results.md
 │   └── plugin-evals/                   # 2 pilot cases for `claude plugin eval`, run by hand
 │
 ├── .github/

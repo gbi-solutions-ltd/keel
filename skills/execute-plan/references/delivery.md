@@ -44,7 +44,8 @@ decision the run makes alone.
   eligible. It is proposed for the user to rule on. A tightening edit, such as withdrawing a wrong
   batch declaration or recording a verdict, stays the coordinator's.
 - An empty join diff, which is reviewed as nothing and passes as everything.
-- `review-code`'s second blocking round, whose two reports go to the person.
+- A `review-code` re-review that returns a `blocking` or a `should fix` finding, unless it gets the
+  second fix pass "The run" allows. All the reports so far go to the person.
 - Any red `ship` check, apart from the `profile.verify.format_fix` exception that `ship` itself
   allows. A gate that repairs its own failures is not a gate.
 - Any `security-audit` finding, under `required` or `warn`. Under `required` only a finding the
@@ -63,32 +64,59 @@ decision the run makes alone.
 ## The run
 
 Once every task is ticked and committed, the coordinator runs `review-code` over the whole change,
-then `ship`. The review's base is `git merge-base <default_branch> HEAD`, which is what `ship`
-opens the pull request against, so the review sees the diff the pull request will show and not
-only the last task's. Step 6's report is still written first, and the follow-up list below draws
-on it.
+then `ship`. The review's base is `git merge-base <default_branch> HEAD`, which is what `ship` opens
+the pull request against, so the review sees the diff the pull request will show and not only the
+last task's. The whole-change `review-code` runs as before: the checkpoint reviews do not replace
+it. Step 6's report is still written first, and the follow-up list below draws on it.
 
-A blocking finding, or a standards violation `ship` check 5 would refuse under
-`gates.coding_standards: required`, gets one fix pass:
+A blocking finding, a should fix finding, or a standards violation `ship` check 5 would refuse
+under `gates.coding_standards: required`, gets one fix pass. So does an item still `open` in the
+follow-up list, which the closing task's own review can leave. The coordinator also gives the fix
+pass each `consider` it does not set to `declined: <reason>`, as "Closing the follow-up list" in
+[subagent-prompts.md](subagent-prompts.md) lets it. A review that returns only `consider` findings
+it declines gets no fix pass. A review that leaves nothing for a fix pass, a clean one included,
+runs no fix pass and no re-review. The fix pass is:
 
-1. A fresh implementer on the plan's `**Implementer routing:**`, given the findings and told to
-   change only what they name. The coordinator writes no code (ADR-0002), review fixes included.
+1. A fresh implementer on the plan's `**Implementer routing:**`, given all of those findings and
+   told to change only what they name. The coordinator writes no code (ADR-0002), review fixes
+   included.
 2. `keel plan risk --staged` on the result, as for any task's staged change.
-3. The coordinator commits it as `fix: <what> (review-code)`, naming the paths.
+3. The coordinator commits it as `fix: <what> (review-code)`, naming the paths, with the plan's
+   record of each finding, as "The record" below says.
 4. Exactly one re-review.
 
 If `keel plan risk` answers `loop: full` for the fix, the fix gets a full-loop review
 (section 3 of [subagent-prompts.md](subagent-prompts.md)) before the re-review, as any task would;
 exit 4 stops the run, as the case above says.
 
-The person may instead add tasks from the `review-code` or audit findings in place of the one fix
-pass. Each is written as "Adding a task to an approved plan" in
+The person may instead add tasks from the `review-code` or audit findings in place of a fix pass.
+Each is written as "Adding a task to an approved plan" in
 [plan-template.md](../../write-plan/references/plan-template.md) says and runs through the loop as
 any task does; the fix pass itself stays a `fix: <what> (review-code)` commit outside the task list.
 
-A second blocking round stops the run, because `review-code` step 5 takes two blocking reports to
-the person rather than start a third round. Should fix and consider findings do not stop it; they
-go into the pull request body as the follow-up list that `ship` writes.
+A re-review that found nothing `blocking` and at least one `should fix`, each in a file the first
+fix pass changed, gets a second fix pass and a second re-review, run as the first. The second fix
+pass is given the re-review's `should fix` findings and each `consider` the coordinator does not set
+to `declined: <reason>`. It is committed as `fix: <what> (review-code)`, and the items it fixed
+become `fixed: fix pass`. A second re-review that returns a `blocking` or a `should fix` finding
+stops the run and takes all the reports to the person, with its `should fix` appended as `open` in
+the same way.
+
+Any other re-review that returns a `blocking` or a `should fix` finding, such as a `should fix` in a
+file the fix pass did not change, stops the run and takes both reports to the person. A `should fix`
+it returns is appended to the follow-up list as `open`, so `keel plan status` refuses the finished
+plan until the person settles it.
+
+A re-review with only `consider` findings gets no second fix pass and does not stop the run. Each is
+recorded as
+`declined: found at the re-review, which allows no further fix pass; consider: <finding> (<path>)`.
+A `consider` first found at the second re-review does not stop the run either, and is recorded as
+`declined: found at the last re-review, which allows no further fix pass; consider: <finding>
+(<path>)`.
+
+In a plan with no `**Follow-ups:** settle` line, the fix pass takes only the blocking findings and
+the standards violations, only a blocking re-review stops the run, and the other findings are
+appended to the follow-up list with no state. Such a plan gets no second fix pass.
 
 The `security-audit` report file `ship` writes is committed on its own before the pull request, so
 the audit the gate relied on travels with the branch and the tree is clean when the pull request
@@ -97,75 +125,104 @@ compare URL, reported as such.
 
 ## The record
 
-After each stage the coordinator adds to a `## Delivery` section of the plan, and commits it
-with the stage. A stage with no commit of its own, such as a clean `review-code`, gets a commit of
-the plan alone. The `- review-code:` line states the verdict and whether any standards violation
-that `ship` check 5 acts on (under `gates.coding_standards: required`, per
+After each stage the coordinator adds to a `## Delivery` section of the plan, and commits it with
+the stage. A stage with no commit of its own, such as a clean `review-code`, gets a commit of the
+plan alone. The `- review-code:` line states the verdict and whether any standards violation that
+`ship` check 5 acts on (under `gates.coding_standards: required`, per
 `skills/ship/references/standards-gate.md`) remains. The `- follow-up:` list holds the should fix
-and consider findings from the per-task reviews and from `review-code`, plus the remaining items
-in step 6's report. Both review lines, the `- review-code round 1:` line below and the
-`- review-code:` line, go above the follow-up list, so the section reads in order. Every rule
-below keys on a line's prefix and not on where it sits, because different stages add the lines and
-a rule that counted positions would break the first time one landed elsewhere. For example:
+and consider findings from the per-task reviews and from `review-code`, the consider findings from
+the checkpoint reviews and each should fix a checkpoint's re-review returns, and the remaining items
+in step 6's report. The `- checkpoint review after task <N>:` lines, as "The checkpoint review" in
+[subagent-prompts.md](subagent-prompts.md) writes them, and the review lines, the round 1 and round
+2 lines below and the `- review-code:` line, go above the follow-up list, so the section reads in
+order. Every rule below keys on a line's prefix and not on where it sits, because different stages
+add the lines and a rule that counted positions would break the first time one landed elsewhere. For
+example:
 
 ```
 ## Delivery
 
 - review-code: nothing blocking, no standards violation open (2026-10-16, base 57c1bc4)
 - follow-up:
-  - should fix: <finding> (<path>)
-  - consider: <finding> (<path>)
+  - open: should fix: <finding> (<path>)
+  - fixed: task 6; should fix: <finding> (<path>)
+  - fixed: fix pass; should fix: <finding> (<path>)
+  - declined: <reason>; consider: <finding> (<path>)
+  - deferred: <reason>, <who> <date>; should fix: <finding> (<path>)
 ```
 
 When each task is ticked, its should fix and consider findings are appended to the follow-up list
-in this section, and committed with that task. A task with none appends nothing. An empty list is
+in this section as `open: <rank>: <finding> (<path>)`, and committed with that task. An item is
+`<state>: <detail>; <rank>: <finding> (<path>)`, and `open` has no detail and no `;`.
+"Closing the follow-up list" in [subagent-prompts.md](subagent-prompts.md) says who sets each other
+state. The states apply in a plan whose header has `**Follow-ups:** settle`, which gets this section
+and this list whatever its `**Delivery:**` line; a plan without the line writes an item with no
+state. A task with none appends nothing. An empty list is
 written as `- follow-up: none` by the `review-code` stage, and only if the list is still empty
 then, so that an empty list and an unwritten one differ.
 
-When a `review-code` is blocking, or leaves a standards violation `ship` check 5 would refuse, and
-its fix pass is committed, a `- review-code round 1:` line naming the first review's blocking
-findings is committed with that fix commit:
+When a `review-code` gets a fix pass and the fix is committed, a `- review-code round 1:` line
+naming the first review's blocking and should fix findings is committed with that fix commit:
 
 ```
-- review-code round 1: 2 blocking (2026-10-16, base 57c1bc4)
+- review-code round 1: 1 blocking, 2 should fix (2026-10-16, base 57c1bc4)
   - <finding> (<path>)
 ```
 
-A review that gets a fix pass writes no `- review-code:` line; the round 1 line is its record,
-because a `- review-code:` line written before the fix would tell a resumed session the review is
-done.
+A second fix pass's commit carries a `- review-code round 2:` line for the re-review it answers,
+with the same fields as the round 1 line:
 
-The first review's should fix and consider findings are appended to the follow-up list in that
-same commit. The fix pass does not change them, and otherwise they reach the pull request body only
-if the re-review happens to find them again. The list is then no longer empty, so the
+```
+- review-code round 2: nothing blocking, 1 should fix (2026-10-16, base 57c1bc4)
+  - <finding> (<path>)
+```
+
+A review that gets a fix pass writes no `- review-code:` line; its round line is its record, because
+a `- review-code:` line written before the fix would tell a resumed session the review is done.
+
+The first review's should fix and consider findings go into the follow-up list with their states,
+written in the fix pass's own commit. A finding the fix pass fixed is
+`fixed: fix pass; should fix: <finding> (<path>)`, an `open` item it fixed becomes
+`fixed: fix pass`, and a `consider` the coordinator declined is
+`declined: <reason>; consider: <finding> (<path>)`. A blocking finding is not a follow-up: the round
+1 line is its record. The findings of a re-review that gets the second fix pass go into the list in
+the same way, in that pass's commit. With no fix pass, the declined `consider` findings are
+committed with the `- review-code:` line. The list is then no longer empty, so the
 `- follow-up: none` rule above is unchanged: it is written only when nothing was appended.
 
-After a fix pass the final `- review-code:` line records the re-review's verdict, not the first
-review's; the round 1 line stays. `ship` gets no record line of its own: the plan is committed
-before the pull request opens, so a line added after would never be pushed, and the pull request
-URL in the report is the record.
+After a fix pass the final `- review-code:` line records the last re-review's verdict, not an
+earlier review's; the round lines stay. `ship` gets no record line of its own: the plan is committed
+before the pull request opens, so a line added after would never be pushed, and the pull request URL
+in the report is the record.
 
 **Why:** a resumed session has lost what the first one saw. After a compaction, in either mode, or
 a context-watch block in the stop and handoff mode, it reads the plan's `**Delivery:**` line,
 `keel plan status` and this section. It re-runs
 `review-code` unless the section holds both a `- review-code:` line with its standards state and
 the `- follow-up:` list, because a review that ran and left only half its result is not evidence
-that it did, and without the list the pull request body would be written from memory the session
-no longer has. A `- review-code round 1:` line alone does not satisfy it: it records the first
-review, which the fix pass answered, not the verdict on the change as it now stands. Per-task
-entries in the list with no `- review-code:` line show only that tasks were ticked, not that the
-review ran. `ship` check 5 reads the `- review-code:` line in a delivery run for the same reason:
-a session that never saw the review has nothing else to check "has run" against.
+that it did, and without the list the pull request body would be written from memory the session no
+longer has. A round 1 or round 2 line alone does not satisfy it: it records a review that a fix pass
+answered, not the verdict on the change as it now stands. Per-task entries in the list with no
+`- review-code:` line show only that tasks were ticked, not that the review ran. `ship` check 5
+reads the `- review-code:` line in a delivery run for the same reason: a session that never saw the
+review has nothing else to check "has run" against.
 
-A `- review-code round 1:` line and no `- review-code:` line means the fix is committed and the
-re-review is not. The session runs the re-review as the last round, over the base on that line,
-and a blocking result there stops the run and takes both reports to the person, the first from the
-round 1 line. A fresh first review would instead find the fix's leftovers, spend a second fix pass
-this file allows no one, and lose the first report.
+A `- review-code round 1:` line with no round 2 line and no `- review-code:` line means the first
+fix is committed and its re-review is not. The session runs that re-review over the base on the
+line, and acts on the result as "The run" says, a second fix pass included. A fresh first review
+would instead find the fix's leftovers, start the count of fix passes again, and lose the first
+report.
+
+A `- review-code round 1:` and a `- review-code round 2:` line with no `- review-code:` line mean
+the second fix is committed and its re-review is not. The session runs that re-review as the last
+round, over the base on the round 2 line, and a `blocking` or `should fix` result there stops the
+run and takes all the reports to the person, the earlier ones from the round lines.
 
 A `- review-code:` line whose verdict is blocking, or that leaves a standards violation open, ends
-the run before `ship`, with both reports to the person (the first from the round 1 line), because
-`ship` would only refuse it at check 5 without them.
+the run before `ship`, with all the reports to the person (the earlier ones from the round lines),
+because `ship` would only refuse it at check 5 without them. So does, in a plan with
+`**Follow-ups:** settle`, a last re-review that returned a `should fix`, whose item is `open` in the
+list: `ship` would refuse that at its plan check.
 
 ## What the run never does
 
@@ -173,6 +230,9 @@ the run before `ship`, with both reports to the person (the first from the round
 - Override a gate on the person's behalf. An override is a failure the person names.
 - Accept a finding the person has not named. Acceptance is how a blocking finding passes without a
   fix, and it is theirs.
+- Decline a should fix. Only the person defers one, by name.
+- Run a second closing task or a third fix pass. A review of a fix can always find something, so the
+  rounds are fixed.
 - Start `ship` from a `review-code` that `execute-plan` did not start in a delivery run. Only that
   review has the recorded base and the line that check 5 reads; a review someone else began has
   neither, and `review-code` step 5 allows the continuation for no other.

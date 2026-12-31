@@ -36,6 +36,7 @@ that has loaded nothing else.
 **Architecture:** two or three sentences on the approach.
 **Implementer routing:** inherit
 **Suite checkpoints:** every 3 tasks
+**Follow-ups:** settle
 **Commits that ask:** none
 **Delivery:** hand-off
 
@@ -76,7 +77,10 @@ change the line before `execute-plan` runs: `execute-plan` reads the line from t
 the request, so the choice made at approval is the one a later session finds.
 
 **The suite checkpoints line** says how often `execute-plan`'s coordinator runs `verify.test`: once
-before the first dispatch, after every N committed tasks and after the last. Its implementers run
+before the first dispatch, after every N committed tasks and after the last. It also sets how often
+quality is reviewed: after each of those runs but the first, one review reads the tasks since the
+last checkpoint, leaving out those a full-loop review read
+(`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`). Its implementers run
 no `verify.test`; each starts from the last checkpoint's record. The coordinator, not the planner,
 records the first run in a header line, `**Suite start:** pass at <commit>` or `red at <commit>
 <names>`. `keel plan status` warns once a step is done and no such line has a value of `pass at `
@@ -91,6 +95,13 @@ name `verify.test`, or `verify.test_affected` where set, as the boundary run. `e
 such a plan checkpoints when it has 3 or more open tasks, and on a yes rewrites those steps to the
 checkpoint form below. An open task has a step not done, deferred or not applicable, as
 `keel plan status` counts it.
+
+**The follow-ups line** is `settle` in every plan, and nobody is asked for it. With it, each item
+of the follow-up list in the plan's `## Delivery` section carries one of four states, `open`,
+`fixed`, `declined` or `deferred`, and an item with none is open. `keel plan status` counts them on
+a `follow-ups:` line and exits 1 at `next: none` while one is open, so a finished plan with a review
+finding still open does not read as finished. A plan without the line is read as it was: its list
+is not counted and changes no exit code.
 
 **The commits that ask line** names each task that stages a `hard_block_paths` path, with those
 paths, or says `none`. `hooks/sensitive-guard` asks the person at each such commit, and only the
@@ -430,10 +441,14 @@ is worse than an honest gap because it reads as coverage.
 
 A task added after approval, by the coordinator, the person or a review, carries a line under its
 heading, `**Task <id> added:** <date>, <source and who decided>`, for example
-`**Task 4a added:** 2026-11-16, from the task-6 checkpoint red, decided by the coordinator`. In the
+`**Task 4a added:** 2026-11-16, from the task-6 checkpoint red, decided by the coordinator`. The
+task that closes the follow-up list is one more source:
+`**Task 9 added:** 2026-12-30, closing the follow-up list, decided by the coordinator`. In the
 same edit, every header line that names tasks is rewritten to match: `**Commits that ask:**` names
 the new task when it stages a `hard_block_paths` path, `**Concurrent batches:**` is rewritten from a
-fresh `keel plan batches` run, and a new last task moves the plan-end checkpoint to it.
+fresh `keel plan batches` run. A task added after the last planned one takes nothing from it: the
+last planned task still gets its suite run, `suite:` note and checkpoint review. A closing task gets
+one further suite run and no checkpoint review.
 
 Write the task where it runs, straight after the last committed task, so file order stays run order
 and the last task `keel plan status` reads is the last one run. One reviewed plan wrote 4a between
@@ -466,6 +481,7 @@ two feature commits, where the plan change read as part of the feature.
    test, whose `<task>.1` is the human check.
 8. Every behaviour has an example a test, or for a no-test task a check command or a reader, can
    assert.
+9. The header has `**Follow-ups:** settle`.
 
 Fix inline. Then report coverage and hand off.
 

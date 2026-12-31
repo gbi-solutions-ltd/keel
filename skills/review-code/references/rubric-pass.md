@@ -18,7 +18,7 @@ A reviewer that wrote the code, or watched it being written, is anchored on it: 
 meant rather than what is there.
 [../../write-plan/references/plan-review.md](../../write-plan/references/plan-review.md) makes the
 same argument for plans. No instance of it is on record for code review, so this brief rests on the
-argument and not on a measurement. The rubric is also 2,574 words the driver does not need to load,
+argument and not on a measurement. The rubric is also long, and the driver does not need to load it,
 so the brief hands the subagent a path to it and the driver never reads it.
 
 ## What the driver must hand over
@@ -84,8 +84,11 @@ standards first.
 4. Does it contradict an accepted decision? Look in the decisions directory above, and if it is
    empty look for a decision log before concluding there are none.
 5. Has any test in the diff been proved able to fail? A case nobody watched go red is unproven.
-   Revert the line it covers, run the test command above, restore it. A suite that cannot fail is
-   a finding.
+   Work in the throwaway worktree described below. Before any revert, run the test command above
+   once there: it must pass, apart from the reds the suite result lists, or a failure of its own
+   would read as a revert caught. Then revert the line the case covers, run the command again and
+   restore the line. A suite that cannot fail is a finding. Where the command cannot run there, or
+   another case fails, make no revert and report `Revert check: not done, <reason>`.
 6. Does every changed decision line on a sensitive path have a test that can fail on it? These are
    the paths a mistake costs most on, and a test that cannot fail on a changed guard is no evidence.
    For each changed decision line in a file under `Sensitive paths` that is production code, make
@@ -121,10 +124,10 @@ Look up the short commit first and write the name out in full. If the path exist
 letters; never reuse or remove a worktree you did not create. Write `<path>` as
 `"${TMPDIR:-/tmp}/<name>"` or a literal path under the temp directory, because a hook
 refuses a target it cannot resolve, such as one held in `"$wt"`, and `TMPDIR` is often unset on
-Linux. If the change is not committed, apply it there with `git diff HEAD | git -C <path> apply`,
-but skip that when `git diff HEAD` is empty (only new files changed): `apply` rejects empty input,
-and a failed step must not stop the copy that follows. Then copy in the untracked files, from the
-repository root:
+Linux. If the change is not committed, apply it there with
+`git diff HEAD --binary | git -C <path> apply`, but skip that when `git diff HEAD`
+is empty (only new files changed): `apply` rejects empty input, and a failed step must not stop the
+copy that follows. Then copy in the untracked files, from the repository root:
 `git ls-files -z --others --exclude-standard | tar --null -T - -cf - | tar -xf - -C <path>`.
 `git diff` lists no untracked file, and item 6 must be able to mutate a new file on a sensitive
 path. Remove it with `git worktree remove --force <path>` after item 6 and before you report,

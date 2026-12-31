@@ -56,5 +56,21 @@ decisions and the standards.
 The re-review dispatches step 3's pass again with the last round's item 6 survivors because a fix
 for a survivor is a new test whose power to fail is the whole point.
 
+In a delivery run the re-review also follows a fix for a `should fix`, and a `should fix` it returns
+at the last round goes to the person, because the run settles every follow-up before `ship` is named
+and has a fixed number of rounds to do it in: each fix is new code for the next review to comment
+on, so a rule that re-reviews until nothing is found has no last round
+(`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
+
+A delivery run may take a second round without the person when what the re-review found is small.
+Files the first fix pass changed stand in for "small", because a list of files can be checked and
+the size of a fix not yet written cannot. The number of rounds is still fixed, at two
+(`docs/decisions/ADR-0028-a-plan-run-proves-its-work-as-it-goes.md`).
+
 In a delivery run that `execute-plan` started, `ship` follows the review because the person chose
 the pull request as the gate when they approved the plan.
+
+With a `blocking` or a `should fix` finding the report names the fix and the re-review, because a
+report that lists what to fix and then offers `ship` asks the author to notice the contradiction.
+`ship` is named only once nothing above a `consider` stands, which is when a pull request is the
+next step.
