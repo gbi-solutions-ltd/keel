@@ -7,6 +7,15 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- **No shipped code names another harness** (ADR-0029, superseding ADR-0015). `sensitive-guard` asks
+  and no longer refuses a commit under Codex, where its ask is discarded, so `hard_block_paths` is
+  not enforced there. `keel doctor` no longer reports files an earlier keel left under `.codex/`.
+  `keel init --harness` and a profile's `harnesses` key get the same treatment as before, in words
+  that name Claude Code only.
+- The README and the current docs no longer mention other harnesses or how to install v0.26.0.
+
 ## 0.34.0 - 2026-12-31
 
 - Release gate 2026-12-31 against `5535e3b`, whose tree is the one merged to `main` as `4c4a016`,

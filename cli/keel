@@ -602,7 +602,7 @@ cmd_init() {
             -y|--yes) ;;
             --team) team=1 ;;
             --force) FORCE=1 ;;
-            --harness|--harness=*) die "--harness is no longer accepted: this plugin serves Claude Code only, and Codex support ended at v0.26.0." ;; # names Codex: the v0.26.0 notice
+            --harness|--harness=*) die "--harness is no longer accepted: this plugin serves Claude Code only." ;;
         esac
         shift
     done
@@ -1432,11 +1432,6 @@ PY
         harness_provides claude pretooluse_ask \
           || warn "this repository declares hard_block_paths, which is not enforced for its claude users"
     fi
-    # Agent files an earlier keel wrote, left in place because they may have been edited since.
-    { [ -f .codex/agents/keel-fanout.toml ] || [ -f .codex/agents/keel-implementer.toml ]; } && warn "keel wrote .codex/agents/keel-fanout.toml and .codex/agents/keel-implementer.toml for Codex, and this plugin no longer manages them: Codex support ended at v0.26.0. Delete them unless something else here uses them." # names Codex: the v0.26.0 notice
-    # The managed block the same keel appended to that harness's config, found by its start marker,
-    # so a config holding only the repository's own settings gets no line.
-    grep -q '^# keel:start v1 - managed by keel init' .codex/config.toml 2>/dev/null && warn "keel wrote a managed block into .codex/config.toml for Codex, from its '# keel:start v1' line to its '# keel:end' line, and nothing in this plugin uses it: Codex support ended at v0.26.0. The block can be deleted." # names Codex: the v0.26.0 notice
 
     local root; root="$(docs_root)"
     check_docs_ignored "$root" && good "docs root '$root' is not gitignored" \

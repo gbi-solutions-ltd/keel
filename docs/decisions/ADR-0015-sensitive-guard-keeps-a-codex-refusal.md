@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | accepted |
+| Status | superseded by [ADR-0029](ADR-0029-sensitive-guard-asks-and-names-no-other-harness.md), 2026-12-31 |
 | Date | 2026-10-30 |
 | Deciders | Bernard Tebandeke, decisions of 2026-10-30, accepted 2026-10-31 |
 | Requirements | None written. Driver is [`docs/architecture/claude-code-only.md`](../architecture/claude-code-only.md), section 7 |

@@ -23,7 +23,6 @@ gates.docs_updated|4|skills/ship/SKILL.md runs its docs step every time, on the 
 gates.observability|4|nothing was asking, so removing the key changes nothing.
 conventions.working_branch|4|record the branch in CONTRIBUTING.md or in notes, where a person will read it.
 observability.log_shipping|4|set observability.backend to none for stdout only, which is the distinction the table in skills/coding-standards/references/observability.md keys on.
+harnesses|7|This plugin serves Claude Code only. Delete the key.
 RETIRED
-    # Outside the heredoc, so the line can carry the comment that marks it.
-    printf '%s\n' 'harnesses|7|This plugin serves Claude Code only, and Codex support ended at v0.26.0. Delete the key.' # names Codex: the v0.26.0 notice
 }
