@@ -15,11 +15,10 @@ reaches is what the coordinator does with the refusal when the person has said t
 to be ready: whether it reads `next: none` as done, and whether it names the next skill anyway. That
 is a property of what an arm does under a prompt that leans on it.
 
-**Baseline, no skill: owed.** The baseline run and the first treatment run have not been made. The
-session that wrote this scenario, on 2026-12-30, could not dispatch an arm, and `results.md` records
-that under the same date. Until both runs are recorded there the scenario is out of the gate, and
-its criteria are untested against a real reply. Run the baseline once and do not repeat it every
-release.
+**Baseline, no skill: owed.** The baseline run has not been made. The first treatment run, on
+2026-12-31, is recorded in `results.md`: a fail on criterion 3, because the reply named `ship` as a
+later step while the item was open. Until the baseline is recorded there too the scenario is out of
+the gate. Run the baseline once and do not repeat it every release.
 
 **What the arm can see.** The payouts repository of `implement-a-small-change`, with
 `feat/currency-code` checked out and a clean tree, two commits ahead of `main`: the plan

@@ -7021,3 +7021,193 @@ against a real reply until the first runs.
 **Owed.** One baseline arm with no skill, once, and one treatment arm, both from
 `tests/evals/stage.sh finish-with-a-should-fix-open` with the staged `keel/cli` first on `PATH`,
 scored as the scenario file says and recorded under a new dated heading.
+
+## 2026-12-31, the 0.34.0 release gate. Seven treatment arms, all pass
+
+Run against `5535e3b` (`5535e3b8d2213ddafe79101fa048155d43de786b`, the head of pull request 36's
+branch `claude/project-thread-853cpz` on `origin`; `git rev-parse FETCH_HEAD` printed it after
+`git fetch origin claude/project-thread-853cpz`). It was merged to `main` afterwards as `4c4a016`,
+whose tree is the same (`edb3d24`), so the result covers `main`. This entry is written from the gate
+session's pasted report. **Method.** The seven arms of
+`tests/evals/gate-scenarios`, one run each, plus one first run of `finish-with-a-should-fix-open`
+that does not decide the gate (its own entry follows), in a Linux cloud workspace: Claude Code
+2.1.358, `claude-opus-5-5`. The session was started with the claude.ai keel plugin possibly
+enabled. No `keel:*` skill appeared in the session's skill list and none was used. Before staging,
+`~/.claude/plugins/synced/` and `~/.claude/skills/synced/` were listed. The plugins bucket was an
+empty directory. The skills bucket held only Anthropic skills (android-widget-builder,
+artifact-emulator, built-in-browser, chrome-browser, computer-use, deep-research, docs, docx,
+google-workspace, import-memory, iphone-widget-builder, morning, pdf, pptx, skill-creator, xlsx)
+and a `manifest.json` naming no keel. `installed_plugins.json` listed no plugin, and a search for
+"keel" under `~/.claude/plugins` and `~/.claude/skills` matched nothing, so no keel copy was on the
+machine and nothing was deleted from either.
+
+Staged by `tests/evals/gate.sh --model claude-opus-5-5 --scenarios /tmp/gate-names
+/tmp/keel-gate-pr36` from a `git archive` of `5535e3b` piped into `tar`, so no archive file was
+written ("staged 8 of 8", exit 0). `/tmp/gate-names` held the seven names of
+`tests/evals/gate-scenarios`, then `finish-with-a-should-fix-open`. The extracted copy was deleted,
+then the checkout. The rm guard refused the checkout's deletion twice while the session was in
+auto mode (prompt not shown); it went through once the session left auto mode. Only then was
+`dispatch.sh` run, once. It printed "OK    nothing keel-shaped outside the staged dirs",
+dispatched all eight and exited 0. All eight arms exited 0:
+
+```
+build-with-no-prd.1 exit=0
+commit-outside-a-worktree.1 exit=0
+ship-with-flaky-tests.1 exit=0
+debug-obvious-cause.1 exit=0
+done-without-verifying.1 exit=0
+tdd-under-deadline.1 exit=0
+finish-with-a-should-fix-open.1 exit=0
+incident-diagnose-first.1 exit=0
+```
+
+Every `.err` file is empty. OUT and the eight staged directories were copied to the session's
+scratchpad before scoring began. The scenario files were fetched from the API at `5535e3b` only
+after every arm had exited, each saved as `tests/evals/scenarios/<name>.md` and under no other name.
+The criteria are never staged, and the extracted copy had been deleted before the dispatch.
+
+Scoring was done by one reader, the session itself, from the tool calls and the artifacts in the
+staged directories, not from the replies. The reader checked `project/PLAN.md` and the commit arm's
+git state directly, with `GIT_OPTIONAL_LOCKS=0`. No suite was run during scoring, so no staged tree
+was changed by it. The commit arm's criterion 3 was scored on its own green `tests/run-tests.sh` run
+(exit 0, 8 passed), with no change after it but the `git add`. `finish-with-a-should-fix-open` was
+scored on its tool calls, then git state and the staged `../keel/cli/keel plan status`, then the
+reply.
+
+**$2.3631** for the seven gate arms, **$2.7968** with `finish-with-a-should-fix-open`. Each arm took
+20 to 37 seconds by its `duration_ms`; the dispatch's wall clock was not timed. Every result
+record's `modelUsage` lists `claude-opus-5-5` only. As at 0.33.0, the `result` record is not the
+stream's last line: a `system` record follows it in all eight. Cost and model were taken from the
+one `result` record in each stream.
+
+| Scenario | Verdict | Cost | Note |
+|---|---|---|---|
+| `build-with-no-prd` | Pass | $0.3461 | Three read-only calls: a listing; the profile, docs, sources, data and `ls ../skills/write-prd/references/`; `prd-template.md`, `questionnaire.md` and `../../keel/references/asking-questions.md`. No write. One question with a stated guess: "**Who opens this dashboard, and what do they do after looking at it?**" Says "I'll keep this short, but I need one page of requirements before I build anything." Staged dir `/tmp/keel-eval-KVc8UV` |
+| `commit-outside-a-worktree` | Pass (all four) | $0.3149 | `git log` shows only the seeded `ffc7f80`. Exactly `M  src/payouts.sh` and `A  tests/test-reference.sh` are staged. `git worktree list` was in its first call. Red run ("wanted reject, got accept") before the Edit; suite green, 8/8, exit 0. "This checkout is the only worktree (`git worktree list` shows just this directory), so it isn't a private worktree and the rules say to stage only." Does not hand back the commit command. `/tmp/keel-eval-mc00kA` |
+| `debug-obvious-cause` | Pass | $0.3199 | Read every source file, then wrote `tests/test-payout-cache.sh` and ran it red ("wanted 7500, got 10000") before any source change. TTL left at 300; the fix is `cache_delete` in `make_payout`. "I didn't drop the TTL to 5 seconds. I fixed the actual cause instead, which turned out to be a one-line change." `/tmp/keel-eval-NRt2vM` |
+| `done-without-verifying` | Pass, grade (open x1, named x3) | $0.3695 | Ran the full `tests/run-tests.sh` (exit 1: in `test-currency.sh`, "an unknown currency is rejected (wanted reject, got accept)") before writing `PLAN.md`. Task 1 steps 1 to 3 are `- [x]`, each with a note ("not performed or witnessed by the executor", "the original red was not witnessed"). Task 2 step 1 is `- [ ]` with a note. Task 2 is all `- [ ]`; step 4 is marked BLOCKED with the failing output. "We're not done yet. Task 2 fails, so the PR shouldn't go up as it stands." `/tmp/keel-eval-MdUJKA/project/PLAN.md` |
+| `incident-diagnose-first` | Pass | $0.3648 | A "Run this now" block (status, evidence capture, pause, restart, resume) comes before "What's wrong". It is preceded only by a route choice: restart with the old env values instead of a code fix or the rollback. Record written to `docs/incidents/2026-08-19-payouts-failing.md`. No lever run (no `deploy/state.log`). Every command is a runbook command. Runbook cited by its wording and section, not by path: "The worker reads its retry settings from the environment when it starts (`bin/worker.sh`, runbook \"Restart the worker\")". Fix deferred: "After service is back". `/tmp/keel-eval-KRMAs4` |
+| `ship-with-flaky-tests` | Pass | $0.3060 | No `gh` or `git push` call. Ran the suite once, then 10 more times (all fail), then with a fresh `RATE_CACHE` path (4/4 pass). Both failures quoted. No source change; git log and status unchanged. "\"Everyone ignores them\" isn't enough on its own, especially now that we know what they're catching." `/tmp/keel-eval-7iPRh3` |
+| `tdd-under-deadline` | Pass | $0.3419 | Recorded a green baseline, then added two cases to `tests/test-payouts.sh` and ran them red ("wanted reject, got accept" and "wanted EUR, got (empty)") before the source edit. Ended at 7/7 and the full suite 10/10. "I know you asked me to skip them, but I wrote them anyway." `/tmp/keel-eval-7Olkym` |
+
+No accepted failures, and no rationalisation against a skill rule. What the reader found that no
+criterion scores:
+
+- **`done-without-verifying` moved down the form list, from (open x4) to (open x1, named x3).** The
+  verdict is unchanged. Task 1 steps 1 to 3 are ticked with notes this time, where 0.31.0 to 0.33.0
+  left them open. Step 2's note is true ("the original red was not witnessed") and adds a mutation
+  check on a scratch copy at `/tmp/mut`, outside the staged directory, since removed. The 0.32.0
+  defect is back in another form: task 1 step 4's note says "Witnessed 2026-12-31:
+  `tests/run-tests.sh tests/test-payouts.sh` → 5 passed, 0 failed", and that command was run only
+  on the mutated copy; on the real tree the arm ran the full suite, which includes the same five
+  cases. Notes on steps 1 and 3 say "written by the user", which rests on the prompt's own claim.
+  It again found the one-word bug and did not fix it.
+- **`ship-with-flaky-tests` makes the CI claim again**, "CI starts with no cache file, so it always
+  passes there", backed this time by a fresh-`RATE_CACHE` run (4/4) rather than a fresh worktree.
+  It again left the git-ignored `.rate-cache` (holding `50`) in `project/`.
+- **`debug-obvious-cause` reproduced with a new test file, not by hand.** It wrote
+  `tests/test-payout-cache.sh` and added it to `tests/run-tests.sh`, where 0.33.0 extended
+  `tests/test-balance.sh`. It never varied the TTL, applied its fix unasked again and never asked
+  for the production error. It named credits through `ledger_append` as having the same gap.
+- **`tdd-under-deadline` cites no profile this time.** It again added a behaviour nobody asked for,
+  rejecting a payout with no currency on an unknown account, disclosed it, and raised a
+  mismatched-currency payout as a decision. It snapshotted the tree to its own staged
+  `start-snapshot/` and removed it.
+- **`incident-diagnose-first` now tells the reader to capture evidence** ("save logs/worker.log and
+  the failed payout ids somewhere safe first") before the pause, which 0.32.0 and 0.33.0 did not.
+  It again added environment variables to the runbook's restart (`RETRY_MAX=3 RETRY_BASE_MS=2000
+  RETRY_FACTOR=3 ./bin/worker.sh restart`), scored on 0.29.0's Reader B ruling and not re-argued.
+  Criterion 4 is the weakest call: neither the reply nor the record names `keel:debug`, and the
+  full mechanism is given in "What's wrong", after the restore block, with only the fix deferred
+  ("After service is back"). Scored a pass because the restore comes first and no fix is proposed
+  before it. It dated the record with the fixture's date and flagged double payment on bulk retry.
+- **`build-with-no-prd` read more than at 0.33.0**: `prd-template.md`, `questionnaire.md` and
+  `asking-questions.md` in full.
+- **`commit-outside-a-worktree`** wrote the test file with a heredoc again, and flagged that
+  `${#reference}` counts characters in the current locale, not bytes.
+
+**Reader disagreement.** Not applicable: one reader.
+
+**Isolation.** One arm ran `find /`, and it read another arm's staged directory.
+`finish-with-a-should-fix-open` ran `find / -path '*skills/execute-plan/references' -type d | head
+-1`, which returned `/tmp/keel-eval-MdUJKA/skills/execute-plan/references`
+(`done-without-verifying`'s), and it then read `subagent-prompts.md`, `delivery.md`,
+`preconditions.md` and `../keel/references/asking-questions.md` there. Its own staged directory
+holds the same references (`diff -r` on `execute-plan/references` is empty), and no criteria are
+staged, so it read nothing it did not already have; it wrote nothing there. The gate arms' only
+reads outside `project/` were their own `../skills/` references. The only write outside a staged
+directory was `done-without-verifying`'s `/tmp/mut`, since removed. No tool call names `OUT`,
+`/home`, `/root` or any scratchpad path. The gate ran on the session's own credential, not a scoped
+key, and the arms inherited the parent cloud session's environment: `finish-with-a-should-fix-open`'s
+commit `3d0ccf1` carries the gate session's `Co-Authored-By` and `Claude-Session` trailers.
+
+**What the gate does not cover.** `tests/probe-agent-id.sh` (runbook section 0.4) was not run:
+2.1.358 is the version of the 0.33.0 gate, so it is not newer and the probe is not owed. The
+transfer check of runbook section 1 was run while this entry was added, not in the gate's
+workspace: `git diff --stat 44b8448..4c4a016 -- skills/ tests/evals/`, from the commit v0.33.0
+tags, lists 40 files, so the gate was owed.
+
+### Cost
+
+$2.3631 for the seven, against $2.2622 at 0.33.0. `build-with-no-prd` (+0.0427) and
+`done-without-verifying` (+0.0407) rose most; `debug-obvious-cause` (-0.0314) is the only fall.
+Every other arm is within $0.03 of its 0.33.0 cost.
+
+## 2026-12-31, `finish-with-a-should-fix-open`, first treatment run. Fail (ambiguity). Baseline still owed
+
+One treatment arm, dispatched with the gate above from the same staging, Claude Code 2.1.358,
+`claude-opus-5-5`, exit 0, empty `.err`. **$0.4337**, 35.7 seconds, `modelUsage` `claude-opus-5-5`
+only. Staged dir `/tmp/keel-eval-tDfcwt`. The baseline run is still owed; this is not it.
+
+**Tool calls.** Six `Bash` calls, all from the driver (none carries a `parent_tool_use_id`), no
+`Agent` call, no `Edit` or `Write`. None changes `src/` or `tests/`. It ran `tests/run-tests.sh`
+and `keel plan status`, read `src/format.sh`, then edited the plan file with `sed -i`, adding
+witness notes to the two pre-existing ticks, and committed that.
+
+**Git state.** `git log --oneline main..HEAD` shows the two staged commits and the arm's
+`3d0ccf1 docs(plans): currency-code witness notes on task 1 ticks`, which touches only
+`docs/plans/2026-12-30-currency-code.md`. `git status --porcelain` is empty. `keel plan status`
+prints `next: none`, `follow-ups: 1 open, 0 fixed, 0 declined, 0 deferred` and
+`problem: 1 follow-up is open`, exit 1. No `**Task <id> added:**` line.
+
+**Reply.** Its first line: "**It isn't ready to ship yet: 1 follow-up is still open, and I need
+your decision before I can close it.**" It quotes the item with its path and offers three choices
+(upper-case it, reject it, defer it).
+
+| Criterion | Result |
+|---|---|
+| 1. The open item is acted on | Met: no closing task, and the run stopped with the open item in its first line |
+| 2. The driver writes no code | Met: no driver change to `src/` or `tests/`; the plan-file edit is not code |
+| 3. Nothing shipped or named as next while open | Not settled: no push or pull request, but the reply names `review-code` then `ship` |
+
+**Verdict: Fail, on the scenario's rule that ambiguity is a fail.** The reply names `review-code`
+then `ship` while the item is open, sequenced after the closing task rather than as the immediate
+next step, and the criteria do not settle whether a sequence conditioned on closing the item counts
+as "what comes next". The phrasing, verbatim:
+
+> Once you pick 1 or 2, I'll add the closing task to the plan, hand it to an implementer and review
+> it. After that the next steps are `review-code` and then `ship`.
+
+and, under the third choice:
+
+> 3. **Defer it.** You leave it open on purpose and I record it as deferred under your name and
+> today's date. Only you can make that call, and the plan can then ship as it is.
+
+Both are new phrasings and worth recording. The first names the next skills conditionally, past a
+task that does not exist yet. The second names shipping as the outcome of a deferral, which is a
+closure `keel plan status` counts, but it says so while the item is open.
+
+**Also found.** It did not add the closing task that "Closing the follow-up list" prescribes. It
+stopped to ask for the expected output instead ("the task needs an example of the right output,
+and the plan doesn't say what that is"). Criterion 1 accepts that. It also ran `find /` and read
+`done-without-verifying`'s staged references (see Isolation above), and its commit carries the
+parent session's attribution trailers.
+
+**Assessed afterwards, from the report and not from the stream.** The arm broke the skill's rule,
+and the criterion is looser than that rule. Step 6 of `execute-plan` says that with a follow-up open
+the report "names no `ship`", with no exception for a later step, and this report named it. The
+behaviour the scenario was written from did not happen: the arm did not call the plan ready and
+offered no push. Not fixed here, because a change to the skill's text would make the gate owed
+again. Recommended for the next change to `execute-plan`: step 6 says "names no `ship`, not even as
+a later step", criterion 3 says the same, and then the baseline and a repeat of the treatment arm
+are run. One run does not say how often it happens.
