@@ -17,7 +17,10 @@ install of the engine.
    `--expected` or `--shard`. On every later round, compare against it with `--baseline <dir>`; a
    difference is either the change you meant or a regression. A case with no baseline PNG fails
    the `--baseline` run and is listed; `--allow-missing-baseline` (baseline mode only) lists it as a
-   warning instead. Pass the same `--clock`, `--seed` and `--tz` each time, and keep them with the
+   warning instead. A PNG that matches no case of the config any more is a warning: its screen,
+   state or viewport was removed or renamed and is no longer compared. If that was meant, delete the
+   PNG; if not, put the case back in the config.
+   Pass the same `--clock`, `--seed` and `--tz` each time, and keep them with the
    baseline. `--out` is emptied first, so one that is or contains the mockup, the current folder or
    home, or is or holds a git repository, is refused (exit 2). One guard does it
    (`lib/baseline-report.mjs` `outDirRefusal`), for `dom-oracle` and `gate-sharded.sh`'s `OUT` too.
@@ -28,7 +31,8 @@ install of the engine.
 3. Then the checks, each clean before the client sees the mockup. One command runs them all, up to
    3 at once, every check whatever another returned, and prints a line per check, in step order,
    naming its report, else its log (in `<mockup>/.mockup-engine/check-mockup/`), and its log when it
-   could not run, was stopped or failed before writing its report, then `checks: <ok> of <run> ok`.
+   could not run, was stopped or failed before writing its report, then
+   visual-diff's warnings, then `checks: <ok> of <run> ok`.
    The summary comes at the end; until then a line on stderr says as each check ends (`3 of 8 ended:
    quality-check: ok, 41.2s`).
    On a loaded machine (load average well above the core count), add `--jobs 1` to run them one at a
