@@ -8,8 +8,9 @@
 # Every mapped path also gets the four validators a full run reads the whole tree with, and two
 # whole-tree tests: tests/test-harness-claims.sh, which reads every tracked file, and
 # tests/test-claude-ai-install.sh, which checks every tracked name. tests/test-affected.sh fails
-# when a mapped path lacks a validator or tests/test-claude-ai-install.sh, when a test file is in no
-# line, and when a line names one that is not there.
+# when a mapped path lacks a validator, tests/test-harness-claims.sh or
+# tests/test-claude-ai-install.sh, when a test file is in no line, and when a line names one that is
+# not there.
 
 # The CLI and what it sources or copies.
 cli/* tests/test-harness-claims.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests/test-keel-4.sh tests/test-keel-5.sh tests/test-plan.sh tests/test-keel-fleet.sh tests/test-leak-guard.sh tests/test-eval-harness.sh tests/test-context-watch.sh tests/test-mockup-engine.sh tests/test-apex-export.sh tests/test-ci-review.sh tests/test-cache-install.sh tests/test-claude-ai-install.sh tests/test-profile-keys.sh tests/test-doc-claims.sh tests/test-grep-quiet.sh
@@ -56,9 +57,11 @@ docs/03-* tests/test-keel.sh tests/test-leak-guard.sh tests/test-cache-install.s
 docs/04-* tests/test-keel-4.sh
 docs/decisions/* tests/test-plan.sh
 docs/plans/* tests/test-plan.sh
+docs/ideas/* tests/test-plan.sh
+docs/prd/* tests/test-plan.sh
 
 # The top level.
-CHANGELOG.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh tests/test-keel-4.sh
+CHANGELOG.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh tests/test-keel-4.sh tests/test-plan.sh
 CLAUDE.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
 CONTRIBUTING.md tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
 LICENSE tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-doc-claims.sh tests/test-validate-citations.sh
@@ -86,6 +89,7 @@ tests/validate-citations.sh tests/validate-citations.sh tests/test-harness-claim
 tests/validate-skills.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-validate-skills.sh tests/test-doc-claims.sh tests/test-keel-4.sh
 tests/withheld.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-withheld.sh tests/test-validate-citations.sh tests/test-validate-skills.sh
 tests/evals/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-eval-harness.sh tests/test-doc-claims.sh tests/test-grep-quiet.sh
+tests/evals/scenarios/* tests/test-plan.sh
 tests/plugin-evals/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh
 tests/fixtures/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh
 tests/fixtures/apex/* tests/test-apex-export.sh

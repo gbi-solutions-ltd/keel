@@ -18,7 +18,7 @@ A reviewer that wrote the code, or watched it being written, is anchored on it: 
 meant rather than what is there.
 [../../write-plan/references/plan-review.md](../../write-plan/references/plan-review.md) makes the
 same argument for plans. No instance of it is on record for code review, so this brief rests on the
-argument and not on a measurement. The rubric is also 2,574 words the driver does not need to load,
+argument and not on a measurement. The rubric is also long, and the driver does not need to load it,
 so the brief hands the subagent a path to it and the driver never reads it.
 
 ## What the driver must hand over
@@ -124,10 +124,10 @@ Look up the short commit first and write the name out in full. If the path exist
 letters; never reuse or remove a worktree you did not create. Write `<path>` as
 `"${TMPDIR:-/tmp}/<name>"` or a literal path under the temp directory, because a hook
 refuses a target it cannot resolve, such as one held in `"$wt"`, and `TMPDIR` is often unset on
-Linux. If the change is not committed, apply it there with `git diff HEAD | git -C <path> apply`,
-but skip that when `git diff HEAD` is empty (only new files changed): `apply` rejects empty input,
-and a failed step must not stop the copy that follows. Then copy in the untracked files, from the
-repository root:
+Linux. If the change is not committed, apply it there with
+`git diff HEAD --binary | git -C <path> apply`, but skip that when `git diff HEAD`
+is empty (only new files changed): `apply` rejects empty input, and a failed step must not stop the
+copy that follows. Then copy in the untracked files, from the repository root:
 `git ls-files -z --others --exclude-standard | tar --null -T - -cf - | tar -xf - -C <path>`.
 `git diff` lists no untracked file, and item 6 must be able to mutate a new file on a sensitive
 path. Remove it with `git worktree remove --force <path>` after item 6 and before you report,

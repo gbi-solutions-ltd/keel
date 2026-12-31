@@ -3409,7 +3409,8 @@ cmd_guard() {
 # none, as CommonMark rules. A closing fence may end in CR, since a CRLF checkout adds one.
 # step(line) returns 1 for a step line and sets sid, smark, stitle and stail. lastfield(tail, key,
 # numeric) reads one field of a step's note, the last of that name. followup(line) returns 1 for an
-# item of the plan's follow-up list and sets fstate, fdetail, frank and ftext. islabel(s),
+# item of the plan's follow-up list and sets fstate, fdetail, frank and ftext; funread(text, bare)
+# and fspans(text) are its reading of every other line. islabel(s),
 # fileslabel(s) and fileitem(s) say what a line of a task's Files list is, and hidestask(s) whether
 # a line is a task heading in a form no command reads.
 PLAN_AWK_LIB='
@@ -3519,7 +3520,7 @@ function step(line,   rest, i, j, t) {
 # detail. The list ends at the next line that is not blank and not
 # indented; a blank line does not end it, since an item after one would otherwise go unread, and a
 # line indented further than the first bullet continues the item above it. A bullet so indented
-# whose text starts with a state is an item in the wrong place, and a bullet in the position of an
+# whose text starts with a state or a rank is an item in the wrong place, and a bullet in the position of an
 # item with any marker but `- ` is none this function reads: each is no item, and adds to
 # fproblem[1..nfproblem] that line NR is one, since it may hold an open item. `- follow-up: none`
 # opens no list; `- follow-up:` followed by any other text opens one, so its items are still read,
@@ -3527,6 +3528,12 @@ function step(line,   rest, i, j, t) {
 # indented in the section opens no list and adds to fproblem that it is nested. An item under
 # `- follow-up: none`, with any marker, is no item: followup returns 0 for it and adds to fproblem
 # that line NR is an item under it; a line indented further than the first such item continues it.
+# Every other line it does not read, in the section or anywhere else in the plan, goes to funread(),
+# which adds it to fproblem when it is an item or the list line in another form, so a list a hand
+# wrote slightly off cannot hide an open item. An indented bullet after an unindented line that is
+# no bullet, below the list, is an item too, whatever it says: no other item can hold it. fnear holds
+# each heading that is nearly `## Delivery`, by level, case or words around it, and a caller reads it
+# only when fhead is not set, since a plan with the heading itself did not mean another by it.
 # fboth is 1 for an item with a state other than open whose text holds `; should fix: ` anywhere,
 # whatever its rank. It also sets fsettle at the header line, `**Follow-ups:**`, one or more spaces
 # or tabs, then `settle`, and fseen at a `- follow-up:` line that starts its line in the section. A
@@ -3535,20 +3542,27 @@ function step(line,   rest, i, j, t) {
 function followup(line,   t, ind, i, j, b) {
     sub(/\r$/, "", line)
     if (line ~ /^\*\*Follow-ups:\*\*[ \t]+settle[ \t]*$/) { fsettle = 1; return 0 }
-    if (line ~ /^##?[ \t]/) { fdeliv = (line ~ /^## Delivery[ \t]*$/); flist = 0; return 0 }
-    if (!fdeliv) return 0
     t = line; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
+    fspans(t)
+    if (line ~ /^##?[ \t]/) {
+        fdeliv = (line ~ /^## Delivery[ \t]*$/); flist = fbroke = 0
+        if (fdeliv) { fhead = 1; return 0 }
+    }
+    if (tolower(line) ~ /^ ? ? ?#+[^a-z`]*delivery([^a-z]|$)/) { fnear[++nfnear] = NR; return 0 }
     if (t == "") return 0
+    if (!fdeliv) { funread(t); return 0 }
     ind = lead(line)
     if (ind == 0) {
-        flist = 0
         if (t ~ /^- follow-up:/) {
             fseen = 1; fiind = 0
             t = substr(t, 13); sub(/^[ \t]+/, "", t)
             flist = (t == "none") ? 2 : 1
             if (t != "" && t != "none")
                 fproblem[++nfproblem] = "line " NR " has text after \"- follow-up:\" that is not \"none\""
+            return 0
         }
+        fbroke = ((flist || fbroke) && t !~ /^([-*+]|[0-9]+[.)])[ \t]/); flist = 0
+        funread(t, 1)
         return 0
     }
     if (t ~ /^- follow-up:/) {
@@ -3556,11 +3570,17 @@ function followup(line,   t, ind, i, j, b) {
         return 0
     }
     b = t
-    if (!flist || !sub(/^([-*+]|[0-9]+[.)])([ \t]+|$)/, "", b)) return 0
+    if (!sub(/^([-*+]|[0-9]+[.)])([ \t]+|$)/, "", b)) { funread(t); return 0 }
+    if (!flist) {
+        if (!funread(t, fseen) && fbroke)
+            fproblem[++nfproblem] = "line " NR " is an item after the line that ended the follow-up list, which is not read"
+        return 0
+    }
     if (!fiind) fiind = ind
     if (ind > fiind) {
-        if (b ~ /^(open|fixed|declined|deferred):/)
+        if (b ~ /^(open|fixed|declined|deferred|should fix|consider):/)
             fproblem[++nfproblem] = "line " NR " is a follow-up item indented under another item, which is not read"
+        else funread(t, 1)
         return 0
     }
     if (flist == 2) { fproblem[++nfproblem] = "line " NR " is an item under \"- follow-up: none\""; return 0 }
@@ -3590,6 +3610,42 @@ function followup(line,   t, ind, i, j, b) {
     else { fdetail = t; ftext = "" }
     gsub(/^[ \t]+|[ \t]+$/, "", fdetail)
     return 1
+}
+# funread(t, bare) returns 1, and adds to fproblem, for a line followup did not read whose text t is an
+# item or the list line in another form. What opens the line, be it a bullet, a number, a box or
+# emphasis, is dropped, with a quote mark or a table bar in the section; a line that opens with a
+# backtick, or that begins inside a code span outside the section, is quoted text. An item is a state
+# and a colon, in any case, with a rank and a colon after it unless the line is in the section, where
+# the state is enough, and so is a rank when bare is set, since an item with no state is open. The list
+# line is any spelling of `follow-up:`: in the section a bullet or a heading, or a line of nothing
+# else, and outside it a bullet with nothing after the colon.
+function funread(t, bare,   r, rank, state, list) {
+    if (finspan && !fdeliv) return 0
+    r = tolower(t); sub(fdeliv ? "^[^a-z`\"\047<(]+" : "^[^a-z`\"\047<(>|]+", "", r)
+    sub(/^x\][^a-z`]*/, "", r)
+    rank = "(should[- \t]+fix|consider)[*_ \t]*:"
+    state = "^(open|fixed|declined|deferred)[*_ \t]*:"
+    if (r ~ (fdeliv ? state : state "(.*;)?[*_ \t]*" rank) || (bare && r ~ ("^" rank))) {
+        fproblem[++nfproblem] = "line " NR " is a follow-up item outside the follow-up list, which is not read"
+        return 1
+    }
+    list = "^follow[-_ \t]*ups?([ \t]*[(][^)]*[)])?[*_ \t]*"
+    if (t ~ (fdeliv ? "^[> \t]*([-*+#]|[0-9]+[.)])" : "^([-*+]|[0-9]+[.)])[ \t]") ? \
+        r ~ (list (fdeliv ? "(:|$)" : ":[*_ \t]*$")) : fdeliv && r ~ (list ":[*_ \t]*$")) {
+        fproblem[++nfproblem] = "line " NR " looks like the \"- follow-up:\" line and is not that line in the \"## Delivery\" section, so its list is not read"
+        return 1
+    }
+    return 0
+}
+# fspans(t) sets finspan when the line t begins inside a code span opened on an earlier line of its
+# paragraph. A span ends with its block, so a backtick never closed hides no later one.
+function fspans(t) {
+    if (NR != fspanline + 1 || t == "" || t ~ /^([-*+]|[0-9]+[.)])[ \t]|^#/) fspan = 0
+    fspanline = NR; finspan = fspan
+    while (match(t, /`+/)) {
+        if (!fspan) fspan = RLENGTH; else if (fspan == RLENGTH) fspan = 0
+        t = substr(t, RSTART + RLENGTH)
+    }
 }
 # lastfield(tail, key, numeric) returns the field key in the note of a step that begins it or
 # follows "; ", the last such, as its text, or with numeric its leading digits. The note is the text
@@ -3693,8 +3749,9 @@ plan_unaddressable() {
 # time, with the header line: a `- follow-up:` line of the section with text after it that is not
 # `none`, whose items are still counted, one indented under another item, which is not read, each
 # item under `- follow-up: none`, which is not counted, each bullet in the list that is not a `- `
-# item, and each bullet with a state indented under an item, since any of them would otherwise hide
-# an open item. An open item is no problem while a step is open,
+# item, each bullet with a state or a rank indented under an item, and each line funread() or fnear
+# names: an item outside the list, wherever it is in the plan, and the list line or the heading in
+# another form, since any of them would otherwise hide an open item. An open item is no problem while a step is open,
 # because a run adds its findings as it goes. A plan without the header line prints none of this.
 plan_status() {
     [ -f "$1" ] || die "no such plan: $1"
@@ -3755,6 +3812,8 @@ plan_status() {
                 printf "follow-ups: %d open, %d fixed, %d declined, %d deferred\n",
                     fcount["open"], fcount["fixed"], fcount["declined"], fcount["deferred"]
             if (fsettle) for (k = 1; k <= nfproblem; k++) problem[++nproblem] = fproblem[k]
+            if (fsettle && !fhead) for (k = 1; k <= nfnear; k++)
+                problem[++nproblem] = "line " fnear[k] " looks like the \"## Delivery\" heading and is not it, so what it holds is not read"
             if (fsettle && fseen) {
                 if (nextid == "" && fcount["open"] > 0)
                     problem[++nproblem] = fcount["open"] (fcount["open"] == 1 ? \
@@ -5036,8 +5095,8 @@ plan_batches() {
 # empty list, a task with no list (one that changes no file says `**Files:** none`), a list under
 # another label or heading, a task heading plan batches cannot read either, a Modify outside a list,
 # and a path outside the repository. So is a second change in an item that is not a Modify: the word
-# modify with a colon after it, or, after its first path, the path of a file in the tree with text
-# before it that is not `,`, `;`, `and`, `to`, `its` or a `which` clause, whatever verb that text
+# modify with a colon after it, or, after its first path, the path of a file in the tree, in
+# backticks or bare, with text before it that is not `,`, `;`, `and`, `to`, `its` or a `which` clause, whatever verb that text
 # uses. What was found is still printed. A path not in the tree gets a `note:`, unless the `Create:`
 # item of that task or an earlier one names it.
 plan_cites() {
@@ -5066,24 +5125,38 @@ plan_cites() {
         function problem(n, why) { print "X " n " " why }
         # plain(r): r is a Modify item with nothing but paths, each cut to one backtick, so far.
         function plain(r) { return r ~ /^modify([^a-z:`][^:`]*)?:([ \t,;:.`]|and[ \t])*$/ }
+        # ispath(p): p has the form of a path. joins(w): w, up to the backtick of the next path, only
+        # joins two paths.
+        function ispath(p) { return p ~ /^[^\/].*\/|^[^\/]*\.[A-Za-z][A-Za-z0-9]*$/ }
+        function joins(w) {
+            return w ~ /^((.*;)?([ \t,]|and[ \t]|to[ \t]|its[ \t])*|,?[ \t]*which[ \t][^,;.]*)`$/
+        }
         # enditem(): the item is whole, its continuation lines joined to it, so it can be read. r is
         # its text with each backticked span, kept in sp, cut to one backtick and each note dropped.
         # A Modify item is read up to the first text that is neither, so what it names is not lost.
-        function enditem(   s, r, c, i, k, n, m, nl, at, depth, sp, later, p, w) {
+        # A path after the first is later[], with backticks or bare, unless the text before it, from
+        # the path before that, only joins the two; bat is where that text starts for a bare one.
+        function enditem(   s, r, c, i, k, n, m, nl, at, bat, depth, sp, later, p, w) {
             if (item == "") return
-            s = item; item = ""; r = ""; at = 1; n = m = nl = depth = 0
+            s = item; item = ""; r = ""; at = 1; bat = n = m = nl = depth = 0
             for (i = 1; i <= length(s); i++) {
                 c = substr(s, i, 1)
                 if (c == "(") depth++
                 else if (c == ")" && depth) depth--
                 else if (!depth) {
+                    if (substr(s, i - 1, 1) !~ /[A-Za-z0-9._\/-]/ && match(substr(s, i), /^[A-Za-z0-9._\/-]+/)) {
+                        w = substr(s, i, RLENGTH); sub(/[.]+$/, "", w)
+                        if (ispath(w)) {
+                            if (bat && !joins(substr(r, bat) "`")) later[++nl] = w
+                            bat = length(r) + length(w) + 1
+                        }
+                    }
                     r = r tolower(c)
                     if (c == "`") {
                         k = index(substr(s, i + 1), "`"); if (!k) { depth = 1; break }
                         sp[++n] = substr(s, i + 1, k - 1); i += k
-                        w = substr(r, at); at = length(r) + 1
-                        if (n > 1 && sp[n] ~ /^[^\/].*\/|^[^\/]*\.[A-Za-z][A-Za-z0-9]*$/ &&
-                            w !~ /^((.*;)?([ \t,]|and[ \t]|to[ \t]|its[ \t])*|,?[ \t]*which[ \t][^,;.]*)`$/) later[++nl] = sp[n]
+                        w = substr(r, at); at = bat = length(r) + 1
+                        if (n > 1 && ispath(sp[n]) && !joins(w)) later[++nl] = sp[n]
                         if (r ~ /^create/ || plain(r)) m = n
                     }
                 }

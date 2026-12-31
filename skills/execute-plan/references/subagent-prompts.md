@@ -512,6 +512,9 @@ task's own review leaves an item open, the closing task is written in the same p
 task's tick and committed with it, and dispatched after the checkpoint review. An item that review
 leaves open is added to the closing task, or the task is written for it, in the plan edit that
 records the review, so the plan never reads `next: none` with an item open and no task for it.
+The last planned task's suite run, `suite:` note and checkpoint review come first, and are never
+left to the closing task. The closing task gets one further suite run, recorded in its own `suite:`
+note, and no checkpoint review.
 
 **Who settles what.** A `should fix` is always covered, and so is an item with no rank. A `consider`
 is covered, or set to `declined: <reason>` by the coordinator in the same plan edit: an open
@@ -562,13 +565,15 @@ The first run is the plan-start record: its commit and the tests red on it. Writ
 header as the line `**Suite start:**`, `pass at <commit>` or `red at <commit> <names>`, and commit
 the plan alone as `docs(plans): <slug> suite start` before the first dispatch, so the tree is clean
 when task 1 is dispatched and a discarded attempt cannot take the record with it. With N 3, a
-10-task plan runs it at start and after tasks 3, 6, 9 and 10. A task appended after the last
-checkpoint moves the plan-end checkpoint to the new last task; the checkpoint review ran at the last
-planned task and is not run again for the closing task. `keel plan status` prints a `warn:`
-line when a step is done and no `**Suite start:**` line has a value of `pass at ` or `red at `
-followed by a commit, and at `next: none` when the last task with a done step (a task whose steps
-are all deferred or not applicable is skipped) has no done step whose note's last `suite:` field
-starts `pass at tree ` or `red at tree `. A coordinator resuming a plan whose
+10-task plan runs it at start and after tasks 3, 6, 9 and 10. The last planned task always gets its
+suite run, its `suite:` note and its checkpoint review, whether or not a closing task follows it. A
+closing task gets one further suite run, recorded in its own `suite:` note, and no checkpoint
+review. Any other task added after the last checkpoint is itself a checkpoint task, with its suite
+run, its note and its review; for a red's fix task, the bullets below say so. `keel plan status`
+prints a `warn:` line when a step is done and no `**Suite start:**` line has a value of `pass at `
+or `red at ` followed by a commit, and at `next: none` when the last task with a done step (a task
+whose steps are all deferred or not applicable is skipped) has no done step whose note's last
+`suite:` field starts `pass at tree ` or `red at tree `. A coordinator resuming a plan whose
 `**Suite checkpoints:**` line was written before this rule, and so has no `**Suite start:**` line,
 writes the line from the last checkpoint's record, naming the commit of the task whose note carries
 that `suite:` record, since the note names a tree and not a commit: `pass at <that task's commit>`
@@ -614,8 +619,11 @@ have hidden the break, so naming the staged task alone sends `debug` to the wron
   tasks build on it. After the fix task's commit, run `verify.test` again, on the tree
   `git rev-parse 'HEAD^{tree}'` names: that result is the last record, and the one the review is
   handed, so no reviewer is sent after a red already fixed. A red in it that the previous record
-  does not list stops the run, as at any checkpoint. That fix comes before the checkpoint's review:
-  the review then runs over a diff that includes the fix task's commit.
+  does not list stops the run, as at any checkpoint. A fix task that is the last task follows the
+  order above instead: `verify.test` runs on its staged tree, and its tick note carries the result
+  as `suite:`, so no run follows its commit and the plan does not end without a `suite:` note. That
+  fix comes before the checkpoint's review: the review then runs over a diff that includes the fix
+  task's commit.
 
 `ship`, CI and a declared batch's join gate still run the whole suite, and remain the backstop for
 what a checkpoint has not yet seen. `review-code` does too, except that it quotes the plan-end
@@ -640,7 +648,7 @@ review, so name its commits to the reviewer as already reviewed. A checkpoint wh
 `- checkpoint review after task 6: none, every task was full loop`.
 
 **What fills the prompt.** Intent is the plan's path, and the suite result is the checkpoint's
-`suite:` note or, after a red's fix task, the result of the run that followed its commit. Sensitive
+`suite:` note or, after a red's fix task, the result of that task's suite run. Sensitive
 paths is `none`, since a task that touched one was `loop: full`. Two of the prompt's items are not
 run here, and the dispatch says so: the revert item is answered from the tasks' `reverts:` notes and
 not run again, so paste those notes, and the mutation item is not applicable at a checkpoint, since
@@ -695,9 +703,10 @@ tree is clean before the next dispatch. After a fix, that is the commit that com
 **Resuming in the middle of one.** The plan and the log show where it stopped:
 
 - A checkpoint task ticked with a `suite:` note and no `- checkpoint review after task <N>:` line:
-  the review has not been recorded, so run it, after the fix task for a red on that note and the
-  suite run that follows its commit, where they are owed. The closing task's tick is not such a
-  trace, since it gets no checkpoint review.
+  the review has not been recorded, so run it, after the fix task for a red on that note and that
+  task's suite run, where they are owed. The closing task's tick is not such a trace, since it gets
+  no checkpoint review, and neither is a red's fix task's, since the red checkpoint's review covers
+  it.
 - A record line with `fixed in` and no `re-review`: the fix is committed and its re-review is not
   recorded, so run step 4 where its suite result is unknown, then the re-review, over the fix
   commit, and complete the line.

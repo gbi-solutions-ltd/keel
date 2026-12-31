@@ -462,8 +462,10 @@ section, also gets
 `follow-ups: <n> open, <n> fixed, <n> declined, <n> deferred` after the `next:` and `warn:` lines
 and before any `problem:` line (ADR-0027). The list is the `- ` lines indented under `- follow-up:`,
 up to the next line that is not blank and not indented; a line indented further than the first item
-continues the item above it, except a bullet that starts with a state, which is a problem as below.
-A list inside a fence or outside the section is not read, and `- follow-up: none` is an empty list.
+continues the item above it, except one that starts with a state, or a bullet that starts with a
+rank, which is a problem as below.
+A list inside a fence is not read, one outside the section is a problem as below, and
+`- follow-up: none` is an empty list.
 An item is `<state>: <detail>; <rank>: <finding>`, with the state `open`, `fixed`, `declined` or
 `deferred` and the rank `should fix` or `consider`; `open` has no detail, an item with no state is
 open, and the detail ends at the first `; should fix: ` or `; consider: `, or with neither at the
@@ -476,7 +478,7 @@ where the detail is empty or only spaces and tabs;
 `problem: line <N> is fixed with nothing naming what fixed it`; and
 `problem: line <N> declines an item that is not a consider, which only the person can defer`, for a
 declined `should fix`, a declined item with no rank, or a declined item whose text holds
-`; should fix: ` anywhere after the state. Five more are reported at any time in a plan with the
+`; should fix: ` anywhere after the state. Nine more are reported at any time in a plan with the
 header line, since any of them would hide an open item:
 `problem: line <N> has text after "- follow-up:" that is not "none"`, for a `- follow-up:` line of
 the section followed by any other text, whose items are still read and counted;
@@ -485,11 +487,29 @@ the section followed by any other text, whose items are still read and counted;
 `problem: line <N> is an item under "- follow-up: none"`, once for each bullet indented in the
 list's position under `- follow-up: none`;
 `problem: line <N> is a bullet in the follow-up list that is not a "- " item, which is not read`,
-for one in that position with another marker, such as `* ` or `1. `; and
+for one in that position with another marker, such as `* ` or `1. `;
 `problem: line <N> is a follow-up item indented under another item, which is not read`, for a bullet
 with any marker indented further than the first item, whose text starts with `open:`, `fixed:`,
-`declined:` or `deferred:`. The last three are not counted and not listed by `plan report`. A
-plan without the header line prints no follow-ups line and none of these problems.
+`declined:`, `deferred:`, `should fix:` or `consider:`;
+`problem: line <N> is a follow-up item outside the follow-up list, which is not read`, for a line
+anywhere in the plan that starts with a state, a colon and a rank with its colon, or with a settled
+state that has a rank after a later `;`;
+`problem: line <N> is an item after the line that ended the follow-up list, which is not read`, for
+an indented bullet below an unindented line of text that ended the list;
+`problem: line <N> looks like the "- follow-up:" line and is not that line in the "## Delivery" section, so its list is not read`,
+for the line with another bullet, case or spelling, such as `* follow-up:` or `- follow-ups:`, and
+for one outside the section with nothing after its colon; and
+`problem: line <N> looks like the "## Delivery" heading and is not it, so what it holds is not read`,
+for one of another level or case or with other words after it, such as `### Delivery` or
+`## Delivery log`, in a plan that has no `## Delivery` heading. None of these lines but the first is
+counted or listed by `plan report`.
+What opens a line outside the list, such as a bullet, a number, a checkbox or bold, does not matter,
+nor does its case. In the section a state and a colon are enough without a rank, and so is a rank
+without a state on an unindented line, or on a bullet below the `- follow-up:` line. A line that
+opens with a backtick, or outside the section begins inside a code span or opens with a quote mark
+or a table bar, is quoted text and no item. A bullet with neither a state nor a rank under a record
+such as `- review-code round 1:` is that record's text and is not reported.
+A plan without the header line prints no follow-ups line and none of these problems.
 A plan with no step ids, such as one written before steps carried them, is unaddressable: `status`
 and `tick` say so, change nothing, and exit 3, and the plan is read and ticked by hand.
 
@@ -942,8 +962,8 @@ or `Rename:` item is reported on stderr as `problem: line <N> ...`, and so are:
 - a heading that opens like a task's and is not `### Task <id>:`, by the test `keel plan batches`
   uses, such as `### Task 2 - b`
 - a `Modify:` item outside a list, and an item that names a second change, as in
-  `` - Create: `z.sh`, extend `lib/a.sh` ``: in an item that is not `Modify:`, a path after the
-  first that names a file and has any text before it but `,`, `;`, `and`, `to`, `its` or a `which`
+  `` - Create: `z.sh`, extend `lib/a.sh` `` or `` - Create: `z.sh`, and rewrite lib/a.sh ``: in an item that is not `Modify:`, a path after the
+  first, in backticks or bare, that names a file and has any text before it but `,`, `;`, `and`, `to`, `its` or a `which`
   clause, or `modify` with a colon after it
 - a path that is absolute or leaves the repository, and one that is a pattern, a directory or a line
   range

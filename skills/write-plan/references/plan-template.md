@@ -446,7 +446,9 @@ task that closes the follow-up list is one more source:
 `**Task 9 added:** 2026-12-30, closing the follow-up list, decided by the coordinator`. In the
 same edit, every header line that names tasks is rewritten to match: `**Commits that ask:**` names
 the new task when it stages a `hard_block_paths` path, `**Concurrent batches:**` is rewritten from a
-fresh `keel plan batches` run, and a new last task moves the plan-end checkpoint to it.
+fresh `keel plan batches` run. A task added after the last planned one takes nothing from it: the
+last planned task still gets its suite run, `suite:` note and checkpoint review. A closing task gets
+one further suite run and no checkpoint review.
 
 Write the task where it runs, straight after the last committed task, so file order stays run order
 and the last task `keel plan status` reads is the last one run. One reviewed plan wrote 4a between

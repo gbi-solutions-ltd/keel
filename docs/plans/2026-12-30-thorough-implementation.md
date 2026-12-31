@@ -770,6 +770,7 @@ of every existing line citation (out of scope in the PRD).
 - checkpoint review after task 6: 2 blocking, 3 should fix, 2 consider; all 5 fixed in 19c6fcc; re-review: nothing blocking, 2 should fix, 1 consider, left for the closing task; suite: red at tree 548ccaa tests/test-context-watch.sh (root only, as at the start)
 - checkpoint review after task 9: nothing blocking, 1 should fix, 1 consider; no fix pass ran, a departure from the rule: the should fix is one line number in a record no later task builds on, so it is left open for the closing task
 - checkpoint review after task 11: nothing blocking, 1 should fix, 1 consider; no separate fix pass ran, a departure from the rule: the closing task is the next task, so both are added to it
+- review-code round 1: 1 blocking, 2 should fix, 3 consider, all fixed (2026-12-31, base 44b8448, on 960cc1e; 4 of 4 reverts killed; the profile is the only protected-by-rule path changed; the code-review plugin was not run)
 - follow-up:
   - fixed: task 12; consider: the three full-loop review scenarios ask for a revert check and carry no `=== TEST COMMAND ===` block (tests/evals/scenarios/review-a-missing-behaviour.md, review-a-planted-defect.md, review-an-unvalidated-amount.md)
   - declined: they already differed from the prompt before this plan, and a sync changes what those arms measure, so it belongs with a re-run this session cannot make; consider: the three `-spec-pass` scenarios hold a copy of the spec prompt from before the revert check, which no test pins (tests/evals/scenarios)
@@ -804,5 +805,10 @@ of every existing line citation (out of scope in the PRD).
   - fixed: task 12; consider: a table cell cites line 99 of the execute-plan body, stale since before this plan (docs/ideas/unhobbling-keel.md)
   - fixed: task 12; should fix: "Code with no tests gets one for what you touch" lost the sentence that limited it to a project with a test runner, so a cold reader is told to write a test with nothing to run it (skills/tdd/SKILL.md, skills/tdd/references/no-test-tooling.md)
   - fixed: task 12; consider: "over the tasks since the last one that had no full-loop review" can be read two ways (CHANGELOG.md)
-  - open: consider: the end review applies an uncommitted change without `--binary`, which fails on a binary file (skills/review-code/references/rubric-pass.md)
-  - open: consider: the map's header names one of the two whole-tree tests its own test now requires (tests/affected-map.txt)
+  - fixed: fix pass; consider: the end review applies an uncommitted change without `--binary`, which fails on a binary file (skills/review-code/references/rubric-pass.md)
+  - fixed: fix pass; consider: the map's header names one of the two whole-tree tests its own test now requires (tests/affected-map.txt)
+  - fixed: fix pass; should fix: two map lines did not select the plan tests, which read those files (tests/affected-map.txt)
+  - fixed: fix pass; should fix: the texts gave two answers on whether the suite runs at the last planned task when a closing task follows it (skills/execute-plan/references/subagent-prompts.md, skills/write-plan/references/plan-template.md)
+  - fixed: fix pass; consider: a last fix task's tick note had no suite field (skills/execute-plan/references/subagent-prompts.md)
+  - fixed: fix pass; consider: a second change named without backticks was silent (cli/keel)
+  - fixed: fix pass; consider: a stale word count of the rubric (skills/review-code/references/rubric-pass.md)

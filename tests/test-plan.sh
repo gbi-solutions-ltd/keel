@@ -674,13 +674,19 @@ out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
   && ok "status does not read a follow-up list inside a fence" \
   || bad "status fenced follow-up list" "rc=$rc, got: $out"
 
+# A list outside the section is not counted. It and each state line under it are problems, since
+# nothing else says they are not read.
 p="$d/fu-outside.md"
 mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '- follow-up:' '  - open: should fix: a (x.sh)' '' \
   '## Delivery' '' '- review-code: nothing blocking' '' '## Notes' '' '- follow-up:' \
   '  - open: should fix: b (x.sh)'
+L='looks like the "- follow-up:" line and is not that line in the "## Delivery" section, so its list is not read'
+I='is a follow-up item outside the follow-up list, which is not read'
 out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
-[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
-  && ok "status does not read a follow-up list outside the Delivery section" \
+want="$(printf '%s\n' "$T1" 'next: none' "problem: line 9 $L" "problem: line 10 $I" \
+  "problem: line 18 $L" "problem: line 19 $I")"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status reports a follow-up list outside the Delivery section, and does not count it" \
   || bad "status follow-up list outside Delivery" "rc=$rc, got: $out"
 
 p="$d/fu-list-ends.md"
@@ -688,10 +694,125 @@ mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up:' 
   '  - fixed: task 1; should fix: a (x.sh)' '- review-code round 1: 1 blocking' \
   '  - open: should fix: b (x.sh)'
 out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
-want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 1 fixed, 0 declined, 0 deferred')"
-[ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
-  && ok "status ends the follow-up list at the next line not indented under it" \
+want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 1 fixed, 0 declined, 0 deferred' \
+  "problem: line 14 $I")"
+[ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
+  && ok "status ends the follow-up list at the next line not indented under it, and reports an item after it" \
   || bad "status follow-up list end" "rc=$rc, got: $out"
+
+# fumiss <name> <problem>... -- <line>...: a finished plan with the header line, whose lines after
+# its step are these, gets exactly these problems, each `<line of the plan> <text>`, and exits 1, or
+# 0 with none. The first of the lines is line 9.
+fumiss() {
+    local name="$1" got want=""; shift
+    while [ "$1" != -- ]; do want="${want}problem: line $1"$'\n'; shift; done
+    shift
+    mkplan "$d/fumiss.md" "$FU" '' '- [x] **Step 1.1: a**' '' "$@"
+    out="$("$KEEL" plan status "$d/fumiss.md" 2>&1)"; rc=$?
+    got="$(printf '%s\n' "$out" | grep '^problem:')"
+    [ "$got" = "${want%$'\n'}" ] && [ "$rc" -eq $((${#want} > 0)) ] \
+      && ok "status: $name" || bad "status: $name" "rc=$rc, got: $out"
+}
+D='## Delivery'; F='- follow-up:'
+B='is an item after the line that ended the follow-up list, which is not read'
+N='is a follow-up item indented under another item, which is not read'
+H='looks like the "## Delivery" heading and is not it, so what it holds is not read'
+
+# A state line the list does not hold is a problem wherever it is, whatever opens it.
+fumiss "an item not indented under the list line is reported" "11 $I" -- \
+  "$D" "$F" '- open: should fix: a (x)'
+fumiss "a state line under an item with no bullet is reported" "12 $I" -- \
+  "$D" "$F" '  - fixed: task 1; should fix: a (x)' '    open: should fix: b (x)'
+fumiss "a state line in the list with no bullet is reported" "11 $I" -- "$D" "$F" '  open: should fix: b (x)'
+fumiss "an item after an unindented line of text is reported" "12 $I" -- \
+  "$D" "$F" 'Some text.' '  - open: should fix: a (x)'
+fumiss "an item with no state after an unindented line of text is reported" "13 $B" "14 $B" -- \
+  "$D" "$F" 'Some text.' 'More text.' '  - fix a (x)' '  * fix b (x)'
+fumiss "a bullet under a line of text above the list is that line's" -- \
+  "$D" 'Reviews:' '  - it read 3 files' "$F" 'Some text.' "$D" 'Reviews:' '  - it read 3 files'
+fumiss "a state line in another form under an item is reported" "12 $I" -- \
+  "$D" "$F" '  - fixed: task 1; should fix: a (x)' '    - **Open:** should fix: b (x)'
+fumiss "a bullet under a record after the list is that record's" -- \
+  "$D" "$F" 'Some text.' '- review-code: clean' '  - it read 3 files'
+fumiss "a state with no rank in the section is reported" "11 $I" "12 $I" -- \
+  "$D" '- review-code: clean' '  - open: a (x)' '- fixed: task 1'
+fumiss "a state line outside the section needs a rank" -- \
+  'fixed: the loop' '- declined: it is a preference' '- open: a question' "$D" '- follow-up: none'
+fumiss "a settled state with a rank is reported outside the section" "9 $I" "10 $I" "11 $I" -- \
+  '- fixed: task 1; should fix: a (x)' '- declined: no; consider: b (x)' '- deferred: no, A 2026-12-30; should fix: c (x)'
+i=0
+for s in '- open: should fix: a' '* open: consider: a' '+ open: should fix: a' '12. open: should fix: a' \
+         '3) open: should fix: a' 'open: should fix: a' '      open: should fix: a' $'\topen:\tshould  fix: a' \
+         '- Open: Should fix: a' '- **open:** should fix: a' '- **Open**: *consider*: a' '- - open: should fix: a' \
+         '- [x] open: should fix: a' '• open: should fix: a' '### open: should-fix: a' '- open : consider : a'; do
+    i=$((i+1)); fumiss "state line form $i outside the section is reported" "9 $I" -- "$s"
+    fumiss "state line form $i before the list is reported" "10 $I" -- "$D" "$s" '- follow-up: none'
+done
+fumiss "a quoted or tabled state line is reported in the section only" "12 $I" "13 $I" -- \
+  '> open: should fix: a' '| open: should fix: a |' "$D" '> - open: should fix: a' '| open: should fix: a |'
+
+# With no state an item is open, so a rank alone is one too, but for a line that is an item's or a
+# record's own text, and for a record's findings above the list.
+fumiss "an unindented item with a rank and no state is reported" "10 $I" "13 $I" -- \
+  "$D" '- should fix: a (x)' "$F" '  - fixed: task 1; should fix: b (x)' 'consider: c (x)'
+fumiss "a bullet with a rank and no state under an item is reported" "12 $N" -- \
+  "$D" "$F" '  - fixed: task 1; should fix: b (x)' '    - should fix: a (x)'
+fumiss "a bullet with a rank and no state under a record after the list is reported" "13 $I" -- \
+  "$D" "$F" '  - fixed: task 1; should fix: b (x)' '- review-code: 1 should fix' '  - should fix: a (x)'
+fumiss "a record above the list may name its findings, and an item may wrap before its rank" -- \
+  "$D" '- review-code: 1 should fix' '  - should fix: a (x)' "$F" '  - fixed: task 1;' '    should fix: b (x)'
+
+# A line inside backticks or a fence is no state line, whichever line of the paragraph opens them.
+fumiss "a state line inside backticks or a fence is no problem" -- \
+  '- `open: should fix: a` is an item, and so is `- fixed: task 1;' '  fixed: task 1; should fix: a`.' \
+  'An item is ``- follow-up:' 'open: should fix: `a` ``, or' '`open: should fix: a`.' \
+  'Say `` a ` b' 'open: should fix: a`` c.' '```' '- open: should fix: a' '- follow-up:' '## Delivery log' '```' '- say `open: should fix: a`' \
+  "$D" '- `open: should fix: a` was quoted' '- follow-up: none'
+fumiss "a backtick never closed hides no item of a later block" "10 $I" "13 $I" "18 $I" "21 $I" -- \
+  'A stray ` here.' '- open: should fix: a' 'A stray ` here.' '' 'open: should fix: b' \
+  'A stray ` here.' '```' 'x' '```' 'open: should fix: c' 'A stray ` here.' '#### b' 'open: should fix: d'
+fumiss "a backtick never closed hides no state line of the section" "11 $I" -- \
+  "$D" '- review-code: a stray ` here' '  open: should fix: a' '- follow-up: none'
+fumiss "prose that names a state or a rank is no problem" -- \
+  'The run is' 'open: it goes on.' '- Fixed: each width waits.' '- it is open: should fix: is a rank' \
+  '- opened: should fix: a' "$D" '- review-code round 1: nothing blocking, 2 should fix, 1 consider; fixed in 5688373' \
+  '- follow-ups taken as tasks 4 and 5: all' '- the list is a' '  follow-up: of the record' '- follow-up: none'
+
+# A near miss of the list line.
+i=0
+for s in '* follow-up:' '- Follow-up:' '- follow-ups:' '1. follow-up:' '- followup: none' '- follow up:' \
+         'follow-up:' '- **Follow-up:**' '- follow-up (2):' '- follow-up' '-  follow-up:' '### Follow-ups' \
+         '- follow-up : a' '  * follow-ups:' '> - follow-up:'; do
+    i=$((i+1)); fumiss "list line near miss $i is reported" "10 $L" -- "$D" "$s"
+done
+fumiss "a list line outside the section is reported, and one with no list is not" "9 $L" -- \
+  '- **Follow-ups:**' '- follow-up: none' '**Follow-up:** item 7' 'follow-up:' '## Follow-ups' '- follow-up'
+
+# A near miss of the heading, where the plan has no heading that is it.
+i=0
+for s in '### Delivery' '# Delivery' '## Delivery log' '## delivery' '## DELIVERY' '##Delivery' '## Delivery:' \
+         ' ## Delivery' '## **Delivery**' '## 5. Delivery'; do
+    i=$((i+1)); fumiss "heading near miss $i is reported" "9 $H" -- "$s" '- review-code: clean'
+    fumiss "heading near miss $i is no problem beside the heading" -- "$s" '- review-code: clean' "$D" "$F"
+done
+fumiss "a heading that only holds the word is no problem" -- '### Task 2: Delivery' '## Deliverying' '## The delivery'
+fumiss "a list under a near miss of the heading is reported whole" "11 $L" "12 $I" "9 $H" -- \
+  '### Delivery' '' "$F" '  - open: should fix: a (x)'
+fumiss "a CRLF near miss is read as its LF form" "10 $I" "9 $H" -- '## Delivery log'$'\r' '- open: should fix: a'$'\r'
+
+# The install document gives each of these problems.
+fdoc="$(tr '\n' ' ' < "$ROOT/docs/03-install-and-distribution.md" | tr -s ' ')"
+for s in "$I" "$B" "$L" "$H" "$N"; do
+    case "$fdoc" in *"\`problem: line <N> $s\`"*) true ;; *) false ;; esac \
+      && ok "the install document gives: $s" || bad "the install document gives: $s" "it does not"
+done
+
+# Without the header line none of it is a problem.
+mkplan "$p" '- [x] **Step 1.1: a**' '' '### Delivery' '' '* follow-up:' '- open: should fix: a (x)'
+out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = "$(printf '%s\n' "$T1" 'next: none')" ] \
+  && ok "status reports no line it did not read in a plan without the header line" \
+  || bad "status unread lines, no header line" "rc=$rc, got: $out"
 
 # A `- follow-up:` line with text after it that is not `none` is a problem at any time, and the
 # items under it are still counted, so a malformed list cannot hide an open item.
@@ -722,7 +843,8 @@ mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- review-code:
   '  - follow-up:' '    - open: should fix: a (x.sh)'
 out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
 want="$(printf '%s\n' "$T1" 'next: none' \
-  'problem: line 12 is a follow-up list nested under another item, which is not read')"
+  'problem: line 12 is a follow-up list nested under another item, which is not read' \
+  "problem: line 13 $I")"
 [ "$rc" -eq 1 ] && [ "$out" = "$want" ] \
   && ok "status reports a follow-up list nested under another item" \
   || bad "status nested follow-up list" "rc=$rc, got: $out"
@@ -753,7 +875,7 @@ want="$(printf '%s\n' "$T2" 'next: 1.2' 'follow-ups: 0 open, 0 fixed, 0 declined
 
 p="$d/fu-none-alone.md"
 mkplan "$p" "$FU" '' '- [x] **Step 1.1: a**' '' '## Delivery' '' '- follow-up: none' \
-  '- review-code round 1: nothing blocking' '  - open: should fix: a (x.sh)'
+  '- review-code round 1: nothing blocking' '  - it read 3 files'
 out="$("$KEEL" plan status "$p" 2>&1)"; rc=$?
 want="$(printf '%s\n' "$T1" 'next: none' 'follow-ups: 0 open, 0 fixed, 0 declined, 0 deferred')"
 [ "$rc" -eq 0 ] && [ "$out" = "$want" ] \
@@ -4104,7 +4226,7 @@ grep -qF 'task'"'"'s steps with `keel plan tick <plan> <id>`' "$f" \
 
 grep -qF '`**Suite start:**`' "$f" \
   && grep -qF 'docs(plans): <slug> suite start' "$f" \
-  && grep -qF 'moves the plan-end checkpoint' "$f" \
+  && grep -qF 'The last planned task always gets its' "$f" \
   && ok "subagent-prompts keeps the plan-start record in the Suite start line" \
   || bad "subagent-prompts suite start" "the Suite checkpoints section does not name the Suite start line"
 
@@ -4786,7 +4908,7 @@ cr_has 'a red not on the last record stops the run, as at any checkpoint' \
 
 sc="$(sp_sec 'Suite checkpoints')"
 cl="$(sp_sec 'Closing the follow-up list')"
-case "$sc" in *'moves the plan-end checkpoint to the new last task; the checkpoint review ran at the last planned task and is not run again for the closing task.'*) true ;; *) false ;; esac \
+case "$sc" in *'A closing task gets one further suite run'*'and no checkpoint review.'*) true ;; *) false ;; esac \
   && case "$cl" in *'Once the last planned task is ticked and its checkpoint review has ended'*) true ;; *) false ;; esac \
   && case "$cl" in *'so the plan never reads `next: none` with an item open and no task for it'*) true ;; *) false ;; esac \
   && cr_has 'A plan with no checkpoints whose tasks were all `loop: full` runs no review' \
@@ -4812,6 +4934,7 @@ while IFS='|' read -r where what want; do
     case "$where" in
         loop)   text="$rl" ;;
         suite)  text="$sc" ;;
+        close)  text="$cl" ;;
         review) text="$cr" ;;
         record) text="$rec" ;;
         which)  text="$wl" ;;
@@ -4844,10 +4967,20 @@ review|the line of a run that goes on has no stopped|the line carries the verdic
 review|the first review's line and considers are committed with the fix|with it in the plan the record line as the first review leaves it, up to `fixed in <what>`, and that review's `consider` items
 review|the line is completed when the re-review ends|Complete the line when the re-review ends
 review|the answer on a stopped line is committed|and commit the plan alone, as `docs(plans): <slug> checkpoint review`, before the next dispatch
-review|the review of a red's fix is handed the suite result after it|or, after a red's fix task, the result of the run that followed its commit
-review|resuming with a red's fix owed runs the suite after it|after the fix task for a red on that note and the suite run that follows its commit, where they are owed
+review|the review of a red's fix is handed the suite result after it|or, after a red's fix task, the result of that task's suite run
+review|resuming with a red's fix owed runs the suite after it|after the fix task for a red on that note and that task's suite run, where they are owed
+review|a red's fix task's own tick is no unrecorded review|and neither is a red's fix task's, since the red checkpoint's review covers it
 review|a plan without checkpoints has a trace for its owed review|In a plan with no `**Suite checkpoints:**` line, the last planned task ticked and no such record line
 review|that trace ends at the closing task or the end review|while the closing task is not ticked and no `review-code` line is there
+suite|the last planned task always gets its suite run, note and review|The last planned task always gets its suite run, its `suite:` note and its checkpoint review, whether or not a closing task follows it
+suite|a closing task gets one further suite run and no checkpoint review|A closing task gets one further suite run, recorded in its own `suite:` note, and no checkpoint review
+suite|any other task added last is a checkpoint task with its review|Any other task added after the last checkpoint is itself a checkpoint task, with its suite run, its note and its review
+suite|a fix task that is last follows the checkpoint order|A fix task that is the last task follows the order above instead: `verify.test` runs on its staged tree, and its tick note carries the result as `suite:`
+close|the last planned task's checkpoint is not moved to the closing task|The last planned task's suite run, `suite:` note and checkpoint review come first, and are never left to the closing task
+close|the closing task gets one further suite run and no checkpoint review|The closing task gets one further suite run, recorded in its own `suite:` note, and no checkpoint review
+template|a task added last keeps the last planned task's checkpoint|A task added after the last planned one takes nothing from it: the last planned task still gets its suite run, `suite:` note and checkpoint review
+template|a closing task gets one further suite run and no checkpoint review|A closing task gets one further suite run and no checkpoint review
+rubric|an uncommitted change with a binary file is applied|`git diff HEAD --binary | git -C <path> apply`
 suite|the suite is rerun after a checkpoint red's fix|After the fix task's commit, run `verify.test` again
 suite|that run is the last record and the review is handed it|that result is the last record, and the one the review is handed
 review|a session that finds a stopped line dispatches nothing|A session that resumes and finds a `stopped` line dispatches no task until the person has answered
@@ -5108,6 +5241,10 @@ a second verb in a Create item|- Create: `lib/8.sh`, modify `lib/1.sh`
 a second verb after a note|- Test (new): `lib/8.sh` (the cases) and also modifies `lib/1.sh`
 an extended file after a created one|- Create: `lib/8.sh`, extend `lib/1.sh`
 a rewritten file after a renamed one|- Rename: `lib/8.sh` to `lib/9.sh`; rewrite `lib/1.sh`
+a second change with no backticks|- Create: `lib/8.sh`, and rewrite lib/1.sh
+a second change with no backticks that ends a sentence|- Test: `lib/8.sh`. Then extend README.md.
+a second change where neither path has backticks|- Create: lib/8.sh, and rewrite ./lib/1.sh
+a second change with backticks after a bare path|- Create: `lib/8.sh`, extend lib/none.sh and `lib/1.sh`
 a second change to a file at the root|- Test: `lib/8.sh`, and rework `README.md`
 a second change to a path with no extension|- Delete: `lib/8.sh` and the caller in `cli/keel`
 a Create item that opens a note and never closes it|- Create: `lib/8.sh` (new, modify `lib/1.sh`
@@ -5194,7 +5331,9 @@ ctplan '**Files:**' '- Create: `lib/8.sh` (to modify `lib/1.sh` later)' '- Test:
     '' '### Task 2: the files' '' '**Files:**' '- Create: `lib/8.sh`, for the changes to `keel` and the loop' '- Rename: `lib/8.sh` to `lib/2.sh`' \
     '- Test: `lib/6.sh`, `lib/7.sh` (new),' '  and `lib/8.sh`' '- Test: `lib/8.sh` run with `--all`' \
     '- Test: the cases over `1-9`; `lib/1.sh`' '- Test: `lib/1.sh`, which reads `lib/2.sh` and `x` twice; `lib/3.sh`' \
-    '- Test: `lib/1.sh` and its `lib/2.sh`' '- Test: `lib/1.sh`. It uses `if/else`, `lib/sub/` and `/lib/1.sh`' \
+    '- Test: `lib/1.sh` and its `lib/2.sh`' '- Delete: lib/1.sh' '- Test: `lib/8.sh`, lib/1.sh and lib/2.sh' \
+    '- Test: `lib/8.sh`, which reads lib/1.sh' '- Create: `lib/8.sh`, beside lib/none.sh and xlib/1.sh' \
+    '- Create: `lib/8.sh` (then lib/1.sh)' '- Create: `lib/8.sh`, as in /lib/1.sh' '- Test: `lib/1.sh`. It uses `if/else`, `lib/sub/` and `/lib/1.sh`' \
     '' '**It holds a file.** `lib/1.sh` is one.'; ct docs/p.md
 ctis "a note, prose and a label that only holds the letters of file are no problem" "cites: none"
 { printf '# A plan\n\n**File structure:** one new file.\n\n## Files\n\n### Task 1: a\n\n**Files:** none\n'; } > "$r/docs/p.md"
@@ -5318,7 +5457,7 @@ doc|the empty form is given|prints `cites: none`
 doc|exit 0 is given|Exit 0 is every list and every tracked file read
 doc|exit 1 is given|Exit 1 is a missing or extra argument, an unknown option, a plan that does not exist or cannot be read, or a line it cannot read
 doc|a task heading it cannot read is a problem|a heading that opens like a task's and is not `### Task <id>:`, by the test `keel plan batches` uses
-doc|a second change is a path after other text|in an item that is not `Modify:`, a path after the first that names a file and has any text before it but `,`, `;`, `and`, `to`, `its` or a `which` clause
+doc|a second change is a path after other text|in an item that is not `Modify:`, a path after the first, in backticks or bare, that names a file and has any text before it but `,`, `;`, `and`, `to`, `its` or a `which` clause
 doc|a submodule is not read|A submodule's files are not read
 doc|a problem line never comes with cites: none|and `cites: none` is not printed
 doc|a list under another label is a problem|a list under any other label or heading for files

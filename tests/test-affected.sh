@@ -220,7 +220,9 @@ maps cli/keel tests/test-keel.sh tests/test-keel-2.sh tests/test-keel-3.sh tests
   tests/test-keel-5.sh tests/test-plan.sh
 maps skills/example/SKILL.md tests/test-plan.sh tests/test-validate-skills.sh \
   tests/test-eval-harness.sh
-maps docs/ideas/example.md tests/test-doc-claims.sh tests/test-validate-citations.sh
+maps docs/ideas/example.md tests/test-doc-claims.sh tests/test-validate-citations.sh tests/test-plan.sh
+maps docs/prd/example.md tests/test-plan.sh
+maps tests/evals/scenarios/example.md tests/test-plan.sh
 maps hooks/cli-path tests/test-claude-ai-install.sh
 for h in context-watch done-guard review-guard sensitive-guard session-start; do
   maps "hooks/$h" "tests/test-$h.sh"
@@ -228,6 +230,7 @@ done
 for f in *.md LICENSE NOTICE; do
   maps "$f" tests/test-doc-claims.sh tests/test-validate-citations.sh
 done
+maps CHANGELOG.md tests/test-plan.sh
 for f in tests/test-*.sh; do maps "$f" "$f"; done
 maps tests/withheld.sh tests/test-withheld.sh tests/test-validate-citations.sh \
   tests/test-validate-skills.sh
@@ -265,6 +268,14 @@ if [ -n "$validators" ] && [ "$mapped" -gt 0 ] && [ -z "$short" ]; then
 else
   bad "$name" "$mapped mapped, validators: $validators, short: ${short:0:600}"
 fi
+
+# The map's header says which files that check requires, both whole-tree tests included.
+head="$(sed -n '/^#/!q; s/^# *//p' "$MAP" | tr '\n' ' ')"
+case "$head" in
+  *'when a mapped path lacks a validator, tests/test-harness-claims.sh or tests/test-claude-ai-install.sh'*)
+    ok "the map's header names both whole-tree tests its check requires" ;;
+  *) bad "the map's header names both whole-tree tests its check requires" "got: $head" ;;
+esac
 
 # 9. The suite runs this file.
 if grep -qE '^add "tests/test-affected\.sh" +"tests/test-affected\.sh"$' tests/run-tests.sh; then
