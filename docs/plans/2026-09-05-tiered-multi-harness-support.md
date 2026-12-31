@@ -1884,7 +1884,7 @@ touch, say so and leave it unstaged.
 >    tagging this check's own header says destroys it, so lines inside a fence are skipped and a
 >    fixture pins that a fenced line is skipped where an unfenced one is not. **`docs/06` needed no
 >    edit at all** once the scan stopped being wrong about it.
-> 4. **`README.md:236` was a false positive and was reworded, not tagged.** It is a credit table
+> 4. **`README.md#session start hook pattern` was a false positive and was reworded, not tagged.** It is a credit table
 >    line reading "session-start hook pattern", crediting a pattern borrowed from another project.
 >    Tagging it would assert a gate claim the sentence is not making.
 > 5. **`tests/validate-skills.sh` needed the same treatment `tests/supply-chain-scan.sh` needed in

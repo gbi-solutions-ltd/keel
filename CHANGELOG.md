@@ -7,6 +7,14 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- **A new project enforces from the start** (ADR-0030). `keel init` and `keel new` draft
+  `hard_block_paths` from path names (auth, money movement, credentials, migrations, CI workflows)
+  and set `gates.done_verified` to `required` where they find a test command. `init` prints the
+  list to correct and names `keel guard install`. An existing profile keeps its values.
+- `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
+
 ## 0.34.0 - 2026-12-31
 
 - Release gate 2026-12-31 against `5535e3b`, whose tree is the one merged to `main` as `4c4a016`,
