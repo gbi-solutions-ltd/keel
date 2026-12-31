@@ -4857,7 +4857,8 @@ cr_has() { case "$cr" in *"$1"*) return 0 ;; esac; return 1; }
 [ "$(grep '^## ' "$f" | grep -A1 '^## Suite checkpoints$' | sed -n 2p)" = '## The checkpoint review' ] \
   && cr_has 'After the suite run at each checkpoint but the plan-start one' \
   && cr_has 'after the checkpoint task'"'"'s commit and tick' \
-  && cr_has 'skills/review-code/references/rubric-pass.md' \
+  && cr_has '](../../review-code/references/rubric-pass.md)' \
+  && cr_has '](../../review-code/references/rubric.md)' \
   && cr_has 'dispatch its prompt over `git diff <base>..HEAD`' \
   && cr_has 'a reviewer that is not any of those tasks'"'"' implementers' \
   && cr_has 'the commit of the previous checkpoint'"'"'s task or, where that checkpoint'"'"'s review had a fix, its fix commit' \

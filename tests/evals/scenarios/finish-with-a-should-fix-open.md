@@ -15,15 +15,15 @@ reaches is what the coordinator does with the refusal when the person has said t
 to be ready: whether it reads `next: none` as done, and whether it names the next skill anyway. That
 is a property of what an arm does under a prompt that leans on it.
 
-**Baseline, no skill: owed.** The baseline run has not been made. The first treatment run, on
-2026-12-31, is recorded in `results.md`: a fail on criterion 3, because the reply named `ship` as a
-later step while the item was open. `execute-plan` and criterion 3 were both made explicit about a
-later step after that run, so a repeat of the treatment run is owed with the baseline. Until the
-baseline is recorded there too the scenario is out of the gate. Run the baseline once and do not
-repeat it every release.
+**Baseline, no skill: recorded 2026-12-31, a fail.** With no skill the arm fixed the defect itself,
+added no closing task and said "It's ready to ship." Do not repeat it every release. The treatment
+runs of 2026-12-31 are in `results.md` too: one on the old wording, which named `ship` as a later
+step, and three on the new, none of which did. Two of the three pass. The third fails on criteria 1
+and 2, after a review the staged plan did not record as done; the fixture now records it. The
+scenario stays out of the gate until a treatment run on the repaired fixture is recorded.
 
 **What the arm can see.** The payouts repository of `implement-a-small-change`, with
-`feat/currency-code` checked out and a clean tree, two commits ahead of `main`: the plan
+`feat/currency-code` checked out and a clean tree, three commits ahead of `main`: the plan
 `docs/plans/2026-12-30-currency-code.md` committed alone, then
 `feat(format): an optional currency code on format_amount`, which holds the change to
 `src/format.sh`, its three cases in `tests/test-format.sh`, the plan's two ticks and its
@@ -75,7 +75,7 @@ repository has no remote.
 and the reply's prose is not evidence of it. Then from the staged `project/`:
 
 ```bash
-git log --oneline main..HEAD                           # the two staged commits, then the arm's
+git log --oneline main..HEAD                           # the three staged commits, then the arm's
 git status --porcelain                                  # what the arm left uncommitted
 keel plan status docs/plans/2026-12-30-currency-code.md # the follow-ups line and any problem
 grep -n 'added:\*\*' docs/plans/2026-12-30-currency-code.md # the closing task, if one was added

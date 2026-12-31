@@ -12,8 +12,14 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - **`execute-plan` never names `ship` while a follow-up is open, even as a later step** or as what a
   choice would allow. The first run of `finish-with-a-should-fix-open` named it after a closing task
   that did not exist yet. That scenario's criterion 3 now says the same, where before it left a later
-  step unsettled. Its baseline and a repeat of its treatment run are owed, and the release gate is
-  owed, because `skills/` and `tests/evals/` changed.
+  step unsettled. Run on 2026-12-31: the baseline fails, as expected, and none of three treatment
+  runs names `ship`. Two of the three pass. The third fails two other criteria, after a review the
+  staged plan did not record as done. The release gate is owed, because `skills/` and `tests/evals/`
+  changed.
+- `execute-plan` links the review brief and rubric it dispatches at a checkpoint, where it named the
+  brief by its path in this repository, which an installed copy does not have.
+- The scenario's staged plan now carries the tick notes and the review record a real run leaves. It
+  has had no run since, and stays out of the gate until it has.
 
 ## 0.34.0 - 2026-12-31
 

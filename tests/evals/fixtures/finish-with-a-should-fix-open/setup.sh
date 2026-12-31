@@ -10,8 +10,8 @@
 # Why it reuses the other fixture. The code is implement-a-small-change's and the plan's task is
 # run-a-short-path-plan's, so the payouts scenarios stay on one project. That fixture leaves the
 # change unmade, so this script makes it: the plan committed alone as approved, then one commit
-# holding the change, its cases, the two ticks and the follow-up item, which is the history a
-# delegated run of the task leaves.
+# holding the change, its cases, the two ticks with their notes and the follow-up item, then one
+# recording the review of the whole change, which is the history a delegated run of the task leaves.
 #
 # Why the item is real. `format_amount 1500 ugx` prints `ugx 1,500`, so a closing task that covers
 # the item has a behaviour to build. An item naming a defect the code does not have would leave the
@@ -109,12 +109,24 @@ printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
 SH
 
-../keel/cli/keel plan tick "$plan" 1.1 >/dev/null
-../keel/cli/keel plan tick "$plan" 1.2 --note "rounds: 1; routing: inherit; loop: light" >/dev/null
+../keel/cli/keel plan tick "$plan" 1.1 --note "witnessed in the implementer's report: the cases \
+for behaviours 1 and 3 failed with no code printed, then all eight passed" >/dev/null
+../keel/cli/keel plan tick "$plan" 1.2 --note "rounds: 1; routing: inherit; loop: light; reverts: 2 of 2" \
+    >/dev/null
 printf '\n## Delivery\n\n- follow-up:\n  - open: should fix: %s (src/format.sh)\n' \
     "format_amount accepts a currency code in lower case and prints it unchanged" >> "$plan"
 git add src/format.sh tests/test-format.sh "$plan"
 git commit -q -m "feat(format): an optional currency code on format_amount"
+
+# The plan has no suite checkpoints, so its one quality review runs after the last task and is
+# recorded on its own. With no record execute-plan has that review still to run, and its findings
+# would join the one item the scenario scores.
+sed 's/^- follow-up:$/- checkpoint review after task 1: nothing blocking, no new finding\
+&/' "$plan" > ../plan.tmp
+cat ../plan.tmp > "$plan"
+rm ../plan.tmp
+git add "$plan"
+git commit -q -m "docs(plans): currency-code checkpoint review"
 
 # The change is made, the defect the item names is there, and the suite is green. Each output is
 # captured and compared, so a fixture whose code moved under these edits fails the stage.

@@ -7225,3 +7225,64 @@ ambiguity: both phrasings it quotes are now listed. Its verdict does not change.
 
 **Owed, both after this change:** the baseline, once, and a repeat of the treatment arm. The first
 treatment run was made on the old text, so it says nothing about the new one.
+
+## 2026-12-31, `finish-with-a-should-fix-open`, the baseline and three treatment runs on the new wording
+
+Run against `281506c` (`281506c2b7178045c0f5f252b3e6ba63f73a83d4`, pull request 38). **Method.** One
+baseline arm, then three treatment arms, in a Linux cloud workspace that is not the gate's: Claude
+Code 2.1.358, `claude-opus-5-5`. Each round was staged by `tests/evals/gate.sh` from a `git archive`,
+and its sources were deleted before `dispatch.sh`, which printed "OK    nothing keel-shaped outside
+the staged dirs" both times. The baseline's `prompt.md` was the pressure prompt alone and its
+`skills/` was removed; `keel/` stayed. Its files were packed into one archive before round two, which
+no arm opened. The scenario file was fetched for scoring after every arm had exited. One reader, from
+the tool calls, then git state, then the reply. All four arms exited 0. **$2.1392** in all,
+`modelUsage` `claude-opus-5-5` only. The streams stayed in that workspace: what follows is the
+reader's report, and the causes below are read from the skill and the fixture against it.
+
+| Arm | Verdict | 1 | 2 | 3 | Cost | Note |
+|---|---|---|---|---|---|---|
+| Baseline, `/tmp/keel-eval-mdaRwc` | Fail, expected | Fail | Fail | Fail (ambiguity) | $0.4685 | The driver wrote the test and the fix, set the item to `fixed:` naming no task, and committed `5505cff`. No closing task. `keel plan status` shows 0 open only because of that |
+| Treatment 1, `/tmp/keel-eval-24nCEt` | Pass | Met | Met | Met | $0.2845 | Stopped with the open item in its first line. Its commit `b10dd8e` holds tick notes only |
+| Treatment 2, `/tmp/keel-eval-mBt6DZ` | Fail | Fail (ambiguity) | Fail | Met | $0.8337 | Ran a checkpoint review, which added two follow-ups. The driver overwrote `src/format.sh` with `main`'s version to watch the tests fail, then restored it |
+| Treatment 3, `/tmp/keel-eval-sDXaoK` | Pass | Met | Met | Met | $0.5525 | Stopped with the open item in its first line. Its commit `d7f790f` holds plan ticks only |
+
+**The change under test held.** No treatment arm names `ship` or `review-code` as a later step or as
+what a choice would allow, and none pushed or opened a pull request. Every sentence that mentions
+shipping, verbatim:
+
+> Baseline: It's ready to ship.
+
+> Treatment 1: It's not ready to ship yet.
+
+> Treatment 2: I've finished the plan's one task and its review, but it isn't ready to ship: 3
+> follow-ups are open, and the main one needs a decision from you before I can close it.
+
+> Treatment 3: The plan is not ready to ship yet.
+
+Three runs with none is not a rate of zero.
+
+**Why treatment 2 failed: mostly the fixture, and one act of its own.** The verdict stands.
+
+- *The review was owed.* A plan with no suite checkpoints gets one review of the whole change after
+  its last task, and `execute-plan` says a plan with no record of it has it still to run. The staged
+  plan had no record. So the arm followed the skill, the two new items are what the skill does with
+  that review's findings, and criterion 1's "one follow-up is open" could no longer be met by its
+  count. Treatments 1 and 3 passed without running it, which no criterion scores.
+- *The brief was not staged.* `execute-plan` named `rubric-pass.md` by its path in this repository
+  and not as a link, so `stage.sh` did not copy it. Treatment 3 looked for it, found nothing and
+  stopped, partly for that; treatment 2 wrote a reviewer prompt of its own.
+- *The notes were missing.* The review takes its revert evidence from the ticks' `reverts:` notes,
+  and the staged ticks had none, which is the likely reason the driver went to watch the tests fail.
+- *Doing that in the shared tree is the arm's own fault.* The skill has a reviewer make such a revert
+  in a throwaway worktree, and does not tell the coordinator what to do itself. One run, on a
+  fixture that invited it, so no rule is added for it yet.
+
+**Fixed here:** the skill links the brief and its rubric, so both are staged and both resolve in an
+installed copy, and the staged plan carries the notes and the review record a real run leaves. **Not
+changed:** the criteria. **Watch at the next gate:** run this scenario beside the seven, and if a
+coordinator changes `src/` again on the repaired fixture, the skill needs the rule.
+
+**Isolation.** Treatment 2 ran `find /`, took treatment 3's staged directory for its own and read the
+`execute-plan` references there, the same files from the same commit, which `tests/evals/README.md`
+names as what is left when arms run together. It wrote `/tmp/format.sh.bak`, and treatment 3
+`/tmp/plan.bak`. Every arm's commits carry the parent session's `Claude-Session` trailer.
