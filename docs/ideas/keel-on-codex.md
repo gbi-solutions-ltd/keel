@@ -104,7 +104,7 @@ nothing else: no skills, no gates, no `keel` CLI. The cost is that keel's reach 
 Claude Code's, and the house cannot standardise delivery across people who have already picked a
 different tool.
 
-**Evidence.** Partial. `docs/03-install-and-distribution.md#Cursor, Codex,` already names Codex as
+**Evidence.** Partial. The install document (`docs/03-install-and-distribution.md`) named Codex as
 an `AGENTS.md` reader, so the gap was anticipated at Layer 2 on 2026-08-16. Nobody named a specific
 person blocked on this, and no dated instance of someone asking for keel-on-Codex was found in the
 repository. **The driver stated for this record is adoption in the abstract, not an observed

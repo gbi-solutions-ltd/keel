@@ -13,20 +13,13 @@ that needs two pilots and a verified install from a second machine.
 /plugin install keel@gbi
 ```
 
-That is the whole install **on Claude Code**, once Anthropic's marketplace is added. If it is
+That is the whole install, once Anthropic's marketplace is added. If it is
 not, first run `/plugin marketplace add anthropics/claude-plugins-official`: keel needs three
 plugins from it and fails to load without them. The `cli-path` hook puts `keel` on the Bash tool's
 PATH: restart, then `keel version` prints its version. <!-- keel:claim gate=cli-path harness=claude -->
 
 keel needs Claude Code <!-- keel:min-claude-code -->2.1.302<!-- /keel:min-claude-code --> or
 later, the highest version a gate's primitive was verified on. `keel doctor` checks yours.
-
-keel serves Claude Code only. **v0.26.0 is the last keel release with Codex support.** A separate
-keel plugin for Codex is planned; until it ships, a Codex user installs the v0.26.0 tag:
-
-```bash
-codex plugin marketplace add gbi-solutions-ltd/keel --ref v0.26.0 && codex plugin add keel@gbi
-```
 
 The marketplace is cloned over HTTPS, so nothing needs configuring and `gh` is not required.
 
