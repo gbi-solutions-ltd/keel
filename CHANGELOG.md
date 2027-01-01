@@ -17,8 +17,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
   and builds them test first, with no plan and no approval question, when there are at most 5 and no
   sensitive file. A plan of up to three tasks with no sensitive file is built in the session instead
   of by separate agents. Requirements, stories and plans are for work that spans sessions or people,
-  or when asked for. Sensitive changes keep the full process. `skills/` changed, so the release gate
-  is due, and `implement-a-small-change` is rewritten and not run yet.
+  or when asked for. Sensitive changes keep the full process. Its first run left one
+  defect in 12 and cost $0.34 a run, over its $0.27 mark, and no run checked for a sensitive file
+  before editing one, so the decision is being revisited. `skills/` changed, so the release gate is
+  due, and `implement-a-small-change` is rewritten and not run yet.
 - `tdd` asks for a case for each project-wide rule a change must follow, such as an audit entry.
 - `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
 - `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests

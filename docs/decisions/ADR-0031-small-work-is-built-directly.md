@@ -55,6 +55,12 @@ this does not touch long work.
 
 ## Verification
 
-Rerun keel's arm on the four tasks of `tests/evals/compare/`, three runs each. It holds if keel leaves
-at most one defect in the 12 runs and costs at most $0.27 a run on average, 1.5 times what plain
-Claude Code cost on 2027-01-01. If not, this decision is revisited. Not run yet.
+Run on 2027-01-01, keel's arm on the four tasks of `tests/evals/compare/`, three runs each. The mark,
+set before it, was at most one defect in the 12 runs and $0.27 a run. **Cost missed it**: one defect,
+and $0.343 a run (`tests/evals/compare/results.md`).
+
+- Those tasks never used a plan, an approval or a separate agent, so they could not show a saving.
+- No run checked for a sensitive file before it edited one, and none listed its behaviours first.
+  With a person there, this path could build a sensitive change that used to wait for approval.
+
+The decision is being revisited. It should not ship until the sensitive check works before the edit.
