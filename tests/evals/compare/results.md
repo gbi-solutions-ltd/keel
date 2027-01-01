@@ -121,5 +121,10 @@ support the same conclusion, since the README calls a gap of two chance. No defe
   the second file and left the rounding alone.
 - No keel run stopped to ask, had a call refused or met the $3 limit.
 
+**keel's guards were not working in this run**, found on 2027-01-01 after it. On Linux none of the three
+could read its event (`CHANGELOG.md`, Unreleased), so nothing would have held a keel run that ended
+without a test. The defect counts stand, since they come from hidden tests. The cost is that of keel
+without its guards.
+
 **Not measured:** a person answering, commits and shipping, large projects, several people, or code
 that lives for a year.

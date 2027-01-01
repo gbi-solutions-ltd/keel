@@ -82,7 +82,7 @@ case "$profile_text" in
 esac
 
 # Read the event before anything can fail, so the harness never sees a hook that ignored its stdin.
-event="$(</dev/stdin)"
+IFS= read -r -d '' event || :   # not /dev/stdin: Claude Code passes a socket, and Linux can't reopen one
 
 if ! command -v python3 >/dev/null 2>&1; then
     warn_and_exit "this repository declares gates.done_verified and python3 is absent, so this turn was not checked."
