@@ -442,8 +442,8 @@ Nobody witnessed those, and the plan is the only place that can say so.
 implementer dispatches the task took and `loop` the word the section above decided. Any other text
 follows after a further `; `, because `keel plan report` reads a field only at the start of the
 note or after `; `. The note applies in inline mode too, where you implement and `n` is 1 unless the
-task was redone. In inline mode write the loop `keel plan risk --staged` printed: `full` gets
-section 3's review before the commit, `light` waits for `review-code`.
+task was redone. Nothing decides a loop in inline mode: write the loop `keel plan risk`
+printed if you ran it, and otherwise leave the field out.
 
 **Each review dispatch names the command the revert check runs**, under `=== TEST COMMAND ===`:
 `verify.test_one` with its placeholder filled, one line for each test file the task names, else

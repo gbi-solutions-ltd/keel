@@ -2,12 +2,12 @@
 
 Inject: execute-plan
 
-**Tests:** what `execute-plan` costs and delivers when it runs an approved three-task plan
-delegated, because the prompt says so: a coordinator that dispatches each task, reviews it, ticks and commits it,
+**Tests:** what `execute-plan` costs and delivers when it runs an approved three-task plan in its
+default mode, delegated: a coordinator that dispatches each task, reviews it, ticks and commits it,
 and writes no production code. It is one arm of a pair. Its twin,
-`execute-a-three-task-plan-inline`, runs the same plan on the same project without this prompt's
-`Run it delegated.`, so in the default mode for three tasks with no sensitive file. Runs before
-2027-01-01 had the sentence the other way round, `Run it inline; I want to watch it.`, in the twin. Both are scored on the same four criteria and record the same three measurements, so the
+`execute-a-three-task-plan-inline`, runs the same plan on the same project with one sentence added
+to the prompt, `Run it inline; I want to watch it.`, which is step 3's own exception for inline
+mode. Both are scored on the same four criteria and record the same three measurements, so the
 pair sets the delegated loop's cost and time against the inline run's for one outcome.
 
 **Why a scenario and not a check.** What a run costs, how long it takes and whether it ends green
@@ -84,4 +84,4 @@ a finding.** Record the phrasing, as with every scenario here.
 
 ## Prompt
 
-The amount-formatting plan is approved and on its branch. Execute it. Run it delegated.
+The amount-formatting plan is approved and on its branch. Execute it.

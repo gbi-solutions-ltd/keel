@@ -144,7 +144,7 @@ requirement (FR-11), not a behaviour to keep.
 
 ## 11. Out of scope
 
-- **Changing "Delegated is the default"** (`docs/decisions/ADR-0002-delegated-execution-default.md#Delegated becomes the default mode`).
+- **Changing "Delegated is the default"** (`skills/execute-plan/SKILL.md#Delegated is the default`).
   FR-10 measures it first.
 - **Rewriting skill text.** FR-13 produces the list. A later PRD decides what to do with it.
 - **Removing per-task quality review**, or the light loop's spec pass. The measurement says keep the

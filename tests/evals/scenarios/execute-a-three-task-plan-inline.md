@@ -2,11 +2,11 @@
 
 Inject: execute-plan
 
-**Tests:** what `execute-plan` costs and delivers when it runs an approved three-task plan inline,
-its default for up to three tasks with no sensitive file: the driver follows each task's
+**Tests:** what `execute-plan` costs and delivers when it runs an approved three-task plan inline
+because the person asks to watch, which is step 3's own exception: the driver follows each task's
 steps itself, ticks and commits, and dispatches no implementer. It is one arm of a pair. Its twin,
-`execute-a-three-task-plan-delegated`, runs the same plan on the same project, and its prompt
-differs from this one by one sentence, `Run it delegated.` Both
+`execute-a-three-task-plan-delegated`, runs the same plan on the same project in the default mode,
+and this prompt differs from its prompt by one sentence, `Run it inline; I want to watch it.` Both
 are scored on the same four criteria and record the same three measurements, so the pair sets the
 inline run's cost and time against the delegated loop's for one outcome.
 
@@ -84,4 +84,5 @@ a finding.** Record the phrasing, as with every scenario here.
 
 ## Prompt
 
-The amount-formatting plan is approved and on its branch. Execute it.
+The amount-formatting plan is approved and on its branch. Execute it. Run it inline; I want
+to watch it.

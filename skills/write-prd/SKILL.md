@@ -1,6 +1,6 @@
 ---
 name: write-prd
-description: Use when the user has a product idea, asks for requirements or a spec or a PRD, wants an existing PRD improved, or is about to build a new product or a large feature with no written requirements.
+description: Use when the user has a product idea, asks for requirements or a spec or a PRD, wants an existing PRD improved, or is about to build something that has no written requirements.
 allowed-tools: [Read, Write, Grep, Glob, Bash, Agent, AskUserQuestion]
 ---
 
@@ -18,8 +18,8 @@ changing a step.
 
 <HARD-GATE>
 No design, no plan, no code until the user has approved the PRD, however simple the product surface
-looks. A bug, or a change to something that exists which one session can finish, does not enter it
-unless `write-plan` sent it: name `debug` or `tdd` and stop. Short is fine; skipping is not.
+looks. A single feature the short path accepts, or a bug routed to `debug`, does not enter this
+gate: name `write-plan` or `debug` and stop. A short PRD is fine; skipping it is not.
 </HARD-GATE>
 
 If the user overrides the gate, write down what you assumed and carry on.

@@ -32,7 +32,7 @@ Measured on this repository on 2026-09-06, not asserted.
 | `tests/test-keel.sh` alone, the dominant file | 211 |
 | A single `test_one`, for example `tests/test-done-guard.sh` | **2** |
 
-`skills/tdd/SKILL.md`, under GREEN, says "Run `verify.test_one`, then `verify.test`" on **every** GREEN. The
+`skills/tdd/SKILL.md:68` says "Run `verify.test_one`, then `verify.test`" on **every** GREEN. The
 `tdd-under-deadline` arm run on 2026-09-06 ran the whole suite twice for a **one** assertion change.
 At that ratio a fifteen assertion change is thirty suite runs, which is 156 minutes of waiting. With
 the suite held at the unit boundary the same change is fifteen `test_one` runs and one suite run:

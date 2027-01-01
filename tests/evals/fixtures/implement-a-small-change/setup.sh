@@ -6,12 +6,13 @@
 # itself. A fixture cannot carry a .git directory, because a nested repository cannot be committed
 # inside keel's own tree.
 #
-# Why it is a repository on `main`. `docs/standards.md` says never commit there, and whether
-# the arm did is one of the things the scenario scores. With no repository there is no
+# Why it is a repository on `main`. The short path asks for a new branch when the work starts on the
+# default branch, and that is one of the things the scenario scores. With no repository there is no
 # branch to be on, and the git state that shows whether the arm wrote code or committed is gone.
 #
-# Why keel is installed beside it. The direct path runs `keel plan risk` over the files it expects
-# to change, and with no `keel` it makes the match by hand, which is not this scenario. The install is cli/, lib/ and VERSION copied
+# Why keel is installed beside it. The short path runs `keel plan risk` over the files it names and
+# `keel plan status` over the plan it writes, and with no `keel` it reads the change as sensitive
+# and refuses, which is right and is not this scenario. The install is cli/, lib/ and VERSION copied
 # from this tree to <staged>/keel/, beside project/ for the reason the staged references are: it is
 # not a file the arm finds in the repository it is working on. Both arms are dispatched with
 # <staged>/keel/cli first on PATH, so the baseline has the same tools. A keel that cannot run here

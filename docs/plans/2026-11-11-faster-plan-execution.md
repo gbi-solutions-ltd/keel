@@ -69,7 +69,7 @@ wrong, behaviours without examples, path comparison) and three to consider. All 
 ## Evidence gathered while planning, 2026-11-11
 
 - **Each implementer runs the whole suite twice.** `skills/tdd/SKILL.md:38-40`: the first unit's
-  start record "costs one `verify.test`", and `skills/tdd/SKILL.md#The unit ends with one` ends the unit with
+  start record "costs one `verify.test`", and `skills/tdd/SKILL.md:84-86` ends the unit with
   `verify.test` when no `test_affected` is set. An implementer is a fresh `tdd` session, so both
   happen per task. The postal client's suite is ~300 s, of which `api/v1test` is 244 s (session
   `07cd31ed`).

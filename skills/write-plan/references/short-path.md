@@ -1,9 +1,8 @@
 # The short path
 
-Read at `write-plan` step 1 when no stories exist, the work is small and the person asked for a
-plan. A small change asked for with no plan is built directly by `keel:tdd`. This path writes the
-same one-task plan the [template](plan-template.md) defines, from a behaviour list the person
-approves, and runs it through `execute-plan`'s existing delivery.
+Read at `write-plan` step 1 when no stories exist and the work is small. It writes the same
+one-task plan the [template](plan-template.md) defines, from a behaviour list the person approves,
+and runs it through `execute-plan`'s existing delivery.
 
 **Why it exists:** the long chain (PRD, stories, plan, reviewer, hand-offs) is sized for work that
 needs a requirement written down. For a small change the behaviour list with its examples is the
@@ -54,12 +53,13 @@ behaviours with examples, on a project whose profile has `verify.test` and `veri
    - The header is the template's, with `**Stories:** none, short path: behaviours approved by
      <person>, <date>`, `**ADRs:**` from the decisions step 1 read (`none` when none govern the
      change), then `**Implementer routing:**`, `**Delivery:**` and `**Follow-ups:** settle`. The
-     routing line says `inherit`, because `execute-plan` builds a one-task plan inline unless it is
-     sensitive. The Stories and delivery lines are filled when the person answers (step 5), and
-     nothing else is left open. The Follow-ups line is written as it stands: it is not a question
-     for the person.
+     Stories, routing and delivery lines are filled when the person answers (step 5), and nothing
+     else is left open. The Follow-ups line is written as it stands: it is not a question for the
+     person.
    - **Global constraints** copied in full from the profile and `<docs_root>/standards.md`, as the
-     template says, because a task is read by someone who sees nothing else.
+     template says, because a task is read by someone who sees nothing else. They include this
+     line, in bold: **Delegated mode only: do not run inline, because the spec pass is this plan's
+     only per-task review and no plan reviewer ran.**
    - One task, with its `**Files:**`, `**Depends on:** none`, `**Behaviours:**` and
      `**Done when:**`, and its steps. The `Done when:` is the profile's `test_one` command and its
      passing result, scoped to the task's own test as the template requires. The steps are the
@@ -69,15 +69,15 @@ behaviours with examples, on a project whose profile has `verify.test` and `veri
      `refund_exceeds_payment`", with the values: refunding 1500 on a payment of 1000 gives
      `refund_exceeds_payment`.
 
-4. **Run the template's mechanical self-review items.** No placeholders other than the two header
-   lines step 5 fills (`**Stories:**` and `**Delivery:**`), commands
+4. **Run the template's mechanical self-review items.** No placeholders other than the three header
+   lines step 5 fills (`**Stories:**`, `**Implementer routing:**` and `**Delivery:**`), commands
    from the profile, `keel plan status <plan>` exits 0, and every behaviour has an example. They
    cost nothing and catch what a reviewer would.
 
-5. **Ask one question** carrying the behaviours and the delivery choice, following
+5. **Ask one question** carrying the behaviours, the routing and the delivery choice, following
    [asking-questions.md](../../keel/references/asking-questions.md), with "deliver to a pull
-   request" first and "hand off" second, for example "Approve these 3 behaviours, deliver to a
-   pull request". The pull request is first because it is the path's
+   request" first and "hand off" second, for example "Approve these 3 behaviours, implement on
+   keel-implementer, deliver to a pull request". The pull request is first because it is the path's
    purpose: the person approved a list small enough to review once, and the gates after it are
    `review-code` and `ship`. **On the default branch** the question also names a new branch, for
    example "... on new branch `feat/<slug>`", and on approval the short path creates it
@@ -95,8 +95,8 @@ behaviours with examples, on a project whose profile has `verify.test` and `veri
 ## What it skips, and why
 
 No stories, no plan reviewer and no file map beyond the one task's `**Files:**`. A one-task plan
-whose behaviours the person approved has little a reviewer can add that
+whose behaviours the person approved has little a reviewer can add that the spec pass and
 `review-code` will not catch, and the file map and story coverage have nothing to map.
 
-It skips nothing in the build: `execute-plan` runs the plan under `tdd`, with a full-loop review
-where `keel plan risk --staged` prints `loop: full`, then `review-code` and `ship`.
+It skips nothing in the build: `execute-plan` runs the plan under `tdd`, the review loop that
+`keel plan risk --staged` picks, `review-code` and `ship`, as for any plan.

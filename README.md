@@ -139,8 +139,8 @@ in
 
 Today every engineer prompts Claude Code differently, so quality varies per person and
 per repo. keel makes the process the default: the same discovery, planning, TDD,
-security, review, and shipping steps run on every project, greenfield or ten years old, without
-being asked for. A small change that touches nothing sensitive is built directly, test first.
+security, review, and shipping steps run on every project, whether it is greenfield or
+a ten-year-old service, and whether the engineer remembers to ask for them or not.
 
 ## Skills
 

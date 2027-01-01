@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Use when writing implementation code for any feature, bugfix or behaviour change, including a small change the user asks for directly and each task a plan dispatches.
+description: Use when writing implementation code for any feature, bugfix or behaviour change, including each task a plan dispatches; a small change the user asks for directly, outside a plan, starts at write-plan's short path.
 allowed-tools: [Read, Write, Edit, Bash, Grep, Glob, AskUserQuestion]
 ---
 
@@ -23,11 +23,6 @@ Wrote code before the test? Delete it and start over.
 
 **No exceptions.** Not as reference, not adapted while writing the test, not looked at. Delete means
 delete, then implement fresh from the test.
-
-## Asked for directly, with no plan
-
-Read [references/direct-change.md](references/direct-change.md) first: it checks size and
-sensitive files.
 
 ## Commands come from the profile
 
