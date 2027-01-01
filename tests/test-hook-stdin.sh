@@ -12,7 +12,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 pass=0
 fail=0
 
-r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; exit 1; }
+r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 trap 'rm -rf "$r"' EXIT
 mkdir -p "$r/.keel" "$r/src/payments"
 printf '{"verify": {"test": "npm test"}, "gates": {"done_verified": "required"}, "hard_block_paths": ["src/payments"]}\n' \
