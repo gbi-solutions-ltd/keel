@@ -3,6 +3,8 @@
 The same four tasks, given to Claude Code with keel and without it. Every other eval here asks
 whether a skill's rule holds. This one asks whether a project is better off for having keel.
 
+What it has found so far is in [results.md](results.md).
+
 | Task | What it is like |
 | --- | --- |
 | `small-feature` | Discount codes, with their rules in a document |

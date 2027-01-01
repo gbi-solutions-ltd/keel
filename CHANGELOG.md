@@ -15,7 +15,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   list to correct and names `keel guard install`. An existing profile keeps its values.
 - `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
 - `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests
-  and planted defects. It has not been run yet.
+  and planted defects. First run, 2027-01-01: neither left a defect in 12 runs, and keel cost $0.32 a
+  run against $0.18. On these tasks keel is not worth its price (`tests/evals/compare/results.md`).
 
 ## 0.34.0 - 2026-12-31
 

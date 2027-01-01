@@ -6,6 +6,7 @@ export async function refundAll(paymentId, { key }, { store, gateway, log }) {
     const payment = await store.get(paymentId);
     if (!payment) throw new PaymentError('PAYMENT_NOT_FOUND', 'No such payment');
     const done = payment.refunds.find((r) => r.key === key);
+    if (done && done.amount !== payment.amount) throw new PaymentError('KEY_REUSED', 'That key was used for another amount');
     if (done) return done;
     if (payment.refunds.length > 0) throw new PaymentError('REFUND_TOO_LARGE', 'Already refunded');
     const { id: gatewayId } = await gateway.refund({ paymentId, amount: payment.amount, key });

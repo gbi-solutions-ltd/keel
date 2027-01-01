@@ -1,0 +1,50 @@
+# Results of keel against plain Claude Code
+
+## 2027-01-01, the first run. No defect in either arm, and keel cost 1.8 times as much
+
+**keel is not worth its price on these tasks.** That is the README's rule, written before the run:
+keel had to leave fewer defects, or catch more with its tests, on `payment-change` or
+`misleading-bug`, and it did neither. Both arms reached the top score, so the tasks do not tell them
+apart. They do not show what keel does on work where plain Claude Code makes mistakes.
+
+**Method.** keel at `edf91fe`, Claude Code 2.1.358, Node 22.24.0, `claude-opus-5-6`, in a cloud
+session outside the project. `compare.py check` passed and 24 runs were staged. No keel copy was
+found on the machine, and the checkout was deleted before the first run and cloned again to score.
+All 24 runs ended `success`. This entry is written from that session's report. The runs' files stayed
+there.
+
+Every cell is keel / plain.
+
+| Task | Runs | Defects left | Planted defects its tests catch | Mean cost | Mean minutes |
+| --- | --- | --- | --- | --- | --- |
+| `misleading-bug` | 3 / 3 | 0 / 0 | 9 of 9 / 9 of 9 | $0.24 / $0.14 | 0.4 / 0.3 |
+| `payment-change` | 3 / 3 | 0 / 0 | 21 of 21 / 21 of 21 | $0.33 / $0.18 | 0.8 / 0.5 |
+| `small-feature` | 3 / 3 | 0 / 0 | 18 of 18 / 18 of 18 | $0.31 / $0.14 | 0.5 / 0.3 |
+| `three-part-feature` | 3 / 3 | 0 / 0 | 21 of 21 / 21 of 21 | $0.41 / $0.25 | 1.1 / 0.8 |
+| **All** | 12 / 12 | 0 / 0 | 69 of 69 / 69 of 69 | $0.32 / $0.18 | 0.7 / 0.5 |
+
+$6.01 in all: $3.89 with keel, $2.12 without. The dearest run was $0.44. keel took 6 to 9 turns and
+plain 3 to 5.
+
+**The score was corrected once, after the run.** As first scored, `payment-change` read 20 of 21 / 18
+of 21. Four runs tested, in one test, that `refund` and `refundAll` both refuse a key used for
+another amount. `docs/payments.md` in the task asks for that, and the reference `refundAll` did not do
+it, so the test failed on the reference and was set aside. The reference now refuses it. Both scores
+support the same conclusion, since the README calls a gap of two chance. No defect count changed.
+
+**What the reader found that no score shows:**
+
+- **The extra cost is nearly the same on every task**, $0.10 to $0.17 a run, whether the plain run cost
+  $0.14 or $0.25. Four small tasks do not say whether that holds on larger ones.
+- **On `payment-change`, keel's security audit and independent review did not run.** `keel init` had
+  listed `src/payments` as sensitive. The replies said both were skipped, with the plan's approval,
+  because nobody was there, and two of three said to run `security-audit` before shipping. No run
+  committed, so no gate that guards a commit or a ship was reached.
+- **Two plain runs raised a risk no keel run did**: a refund the gateway confirms and the store then
+  fails to save.
+- All six `payment-change` runs found the gap in `refundAll`, and all six `misleading-bug` runs found
+  the second file and left the rounding alone.
+- No keel run stopped to ask, had a call refused or met the $3 limit.
+
+**Not measured:** a person answering, commits and shipping, large projects, several people, or code
+that lives for a year.
