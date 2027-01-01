@@ -50,7 +50,7 @@ ask() {
 # further down; any other unexpected exit asks.
 trap 'case $? in 0|2) ;; *) ask "the guard failed unexpectedly, so it cannot tell whether this commit touches a sensitive path. Approving is a human decision." ;; esac' EXIT
 
-IFS= read -r -d '' event || :   # not /dev/stdin: Claude Code passes a socket, and Linux can't reopen one
+event="$(cat 2>/dev/null)" || IFS= read -r -d '' event || :   # /dev/stdin is a socket, which Linux can't reopen; read is slow
 
 # This filter runs before anything can fail closed, and before any external command. Without it, a
 # machine with no python3 would get a permission prompt on every Bash command, which is how a gate
