@@ -29,9 +29,9 @@ lib/mockup-engine/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh
 hooks/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-harness-resolve.sh tests/test-grep-quiet.sh
 hooks/cli-path tests/test-claude-ai-install.sh
 hooks/context-watch tests/test-context-watch.sh
-hooks/done-guard tests/test-done-guard.sh
-hooks/review-guard tests/test-review-guard.sh
-hooks/sensitive-guard tests/test-sensitive-guard.sh tests/test-plan.sh
+hooks/done-guard tests/test-done-guard.sh tests/test-hook-stdin.sh
+hooks/review-guard tests/test-review-guard.sh tests/test-hook-stdin.sh
+hooks/sensitive-guard tests/test-sensitive-guard.sh tests/test-plan.sh tests/test-hook-stdin.sh
 hooks/session-start tests/test-session-start.sh
 hooks/hooks.json tests/test-context-watch.sh tests/test-doc-claims.sh
 
@@ -108,6 +108,7 @@ tests/test-done-guard.sh tests/test-done-guard.sh
 tests/test-eval-harness.sh tests/test-eval-harness.sh
 tests/test-eval-compare.sh tests/test-eval-compare.sh
 tests/test-harness-resolve.sh tests/test-harness-resolve.sh
+tests/test-hook-stdin.sh tests/test-hook-stdin.sh
 tests/test-keel-2.sh tests/test-keel-2.sh
 tests/test-keel-3.sh tests/test-keel-3.sh
 tests/test-keel-4.sh tests/test-keel-4.sh
