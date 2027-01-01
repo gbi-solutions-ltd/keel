@@ -24,8 +24,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
   of by separate agents. Requirements, stories and plans are for work that spans sessions or people,
   or when asked for. Sensitive changes keep the full process. The session start
   names the sensitive paths, because in its first test, 12 runs, the check for them always came too
-  late. That test left one defect and missed its cost mark, $0.34 a run against $0.27, on tasks that
-  never used what this removes. `skills/` changed, so the release gate is
+  late. In the second all three sensitive changes asked first and all three small ones did not. Small
+  work still misses its cost mark, $0.34 a run against $0.27. `skills/` changed, so the release gate is
   due, and `implement-a-small-change` is rewritten and not run yet.
 - `tdd` asks for a case for each project-wide rule a change must follow, such as an audit entry.
 - `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
