@@ -93,7 +93,7 @@
 
 set -uo pipefail
 
-IFS= read -r -d '' event || :   # not /dev/stdin: Claude Code passes a socket, and Linux can't reopen one
+event="$(cat 2>/dev/null)" || IFS= read -r -d '' event || :   # /dev/stdin is a socket, which Linux can't reopen; read is slow
 
 # The cheap filter, with no external command, because it runs on every Bash call of every session.
 case "$event" in
