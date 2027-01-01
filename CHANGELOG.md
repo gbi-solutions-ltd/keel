@@ -17,7 +17,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests
   and planted defects. First run, 2027-01-01: neither left a defect in 12 runs, and keel cost $0.32 a
   run against $0.18. On these tasks keel is not worth its price (`tests/evals/compare/results.md`).
-  A harder set of six tasks, `hard/`, is added and has not been run.
+  On a harder set of six, `hard/`, plain Claude Code alone left no defect in 12 runs either, so keel
+  was not run on it.
 
 ## 0.34.0 - 2026-12-31
 

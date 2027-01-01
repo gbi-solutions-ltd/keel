@@ -1,5 +1,37 @@
 # Results of keel against plain Claude Code
 
+## 2027-01-01, the hard set, round 1. Plain Claude Code left no defect, so keel was not run
+
+**Plain Claude Code gets this work right too.** It ran alone, twice on each of the six tasks, and left no
+defect in any of the 12 runs. No task was kept, fewer than two kept tasks ends the comparison, and round 2
+was not staged. That is the README's rule, written before the run. It does not show that keel makes no
+difference on this set, because keel never ran on it. It shows there was no mistake left for it to prevent.
+
+**Method.** Commit `0b3c198`, Claude Code 2.1.358, Node 22.24.0, `claude-opus-5-6`, in a cloud session
+outside the project. The checkout was deleted before the runs and cloned again to score. All 12 ended
+`success`, in 4 or 5 turns, and none asked, was refused or met the $3 limit. This entry is written from
+that session's report.
+
+| Task | Runs | Defects left | Planted defects its tests catch | Mean cost | Mean minutes |
+| --- | --- | --- | --- | --- | --- |
+| `credit` | 2 | 0 | 7 of 12 | $0.31 | 0.6 |
+| `erase-customer` | 2 | 0 | 11 of 14 | $0.35 | 0.7 |
+| `new-currencies` | 2 | 0 | 12 of 12 | $0.34 | 0.6 |
+| `page-invoices` | 2 | 0 | 5 of 8 | $0.30 | 0.6 |
+| `renewal-day` | 2 | 0 | 6 of 6 | $0.23 | 0.4 |
+| `seats` | 2 | 0 | 14 of 14 | $0.44 | 1.1 |
+| **All** | 12 | 0 | 55 of 66 | $0.33 | 0.7 |
+
+$3.95 in all.
+
+**What its tests missed, and how far to trust that.** Of the 11 planted defects not caught, 6 were a missing
+audit entry or event, which the code did write. The count can be too low: in 8 of the 12 runs some of its
+own tests also fail on the reference, for instance over the wording of an invoice line, and the scorer sets
+those aside. keel has no figure to set beside it.
+
+**Not measured, in either comparison:** a person approving, work over several sessions or people, and a
+codebase too large to read in one go. This one has some 600 lines.
+
 ## 2027-01-01, the first run. No defect in either arm, and keel cost 1.8 times as much
 
 **keel is not worth its price on these tasks.** That is the README's rule, written before the run:
