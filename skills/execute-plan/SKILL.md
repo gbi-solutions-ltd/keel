@@ -34,16 +34,17 @@ behaviour with no example, and anything contradicting an accepted ADR.
 
 Raise all of it now.
 
-## Step 3: Delegate, unless you say why not
+## Step 3: Pick the mode
 
-**Delegated is the default.** You are the coordinator: you dispatch, review, tick, commit and
-report, and you write no production code.
+**A plan of up to three tasks runs inline** when `keel plan risk` over its tasks' files prints
+`loop: light`: you build it. **Any other plan is delegated**: you are the coordinator, you dispatch,
+review, tick, commit and report, and you write no production code. The user's word or a line in the
+plan overrides either. **Name the mode and why in one line.**
 
-Inline is still right for a plan of one or two tasks, or when the user asks to watch. Five tasks is
-not short. Take it by **naming it and why in one line**, not
-by drifting into it. Step 4's execution is written for whoever holds the keyboard: in inline mode
-that is you, in delegated mode the implementer. Ticking, stopping (step 5) and reporting (step 6)
-are yours in both modes.
+Ticking, stopping (step 5) and reporting (step 6) are yours in both modes.
+
+In inline mode, run `keel plan risk --staged` before each commit. `loop: full` means that task gets
+the full loop's review first.
 
 In delegated mode, dispatch the task **verbatim** plus the plan's whole Global constraints block.
 Then review as the references direct.
@@ -98,4 +99,4 @@ the plan file to match.
 | Mistake | Instead |
 |---|---|
 | Leaving checkboxes unticked | The plan is the progress record |
-| Making the small fix yourself instead of re-dispatching | Re-dispatch |
+| In delegated mode, making the small fix yourself | Re-dispatch |

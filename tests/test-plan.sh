@@ -4702,6 +4702,30 @@ esac \
   || bad "short-path follow-ups line" \
     "step 3 does not name **Follow-ups:** settle with the routing and delivery lines, as not a question for the person"
 
+# ADR-0031: a small change is built directly, and a short plan runs inline unless it is sensitive.
+grep -qF 'Delegated mode only' "$f" \
+  && bad "short-path mode" "the short path still writes a Delegated mode only constraint" \
+  || ok "short-path leaves the mode to execute-plan"
+
+f="$ROOT/skills/execute-plan/SKILL.md"
+st3="$(awk '/^## Step 3/ { on = 1; next } /^## / { on = 0 } on' "$f" | tr '\n' ' ' | tr -s ' ')"
+case "$st3" in
+    *'up to three tasks runs inline'*'`loop: light`'*'`loop: full`'*'review'*) true ;;
+    *) false ;;
+esac \
+  && ok "execute-plan runs up to three light tasks inline, and reviews one that turns out sensitive" \
+  || bad "execute-plan mode rule" "step 3 does not give the three-task limit, the light test and the full-loop review"
+
+grep -qE '^\| implement X, .*\| `tdd` \|$' "$ROOT/skills/keel/SKILL.md" \
+  && ok "the router sends a small change to tdd" \
+  || bad "router small change" "'implement X' does not route to tdd"
+
+f="$ROOT/skills/tdd/references/direct-change.md"
+grep -qF 'references/direct-change.md' "$ROOT/skills/tdd/SKILL.md" && grep -qF 'loop: full' "$f" \
+  && grep -qF '`keel:write-plan`' "$f" \
+  && ok "tdd checks a direct change for size and sensitive files, and names write-plan" \
+  || bad "tdd direct change" "no direct-change reference, or it does not send a sensitive change to write-plan"
+
 f="$ROOT/docs/03-install-and-distribution.md"
 grep -qF 'warn: no **Suite start:** line' "$f" \
   && grep -qF 'carries no suite: note' "$f" \
@@ -5089,8 +5113,8 @@ while IFS='|' read -r file stale want; do
       || bad "$file cites '${want##*#}' by its text" "it still says $stale, or does not say $want"
 done <<'RECORDS'
 docs/ideas/standards-assessment-remedies.md|standards.md:306|docs/standards.md#A bug fix ships with a test that reproduced it
-docs/ideas/unhobbling-keel.md|is the default`, `:99`|skills/execute-plan/SKILL.md#Making the small fix yourself instead of re-dispatching
-docs/prd/unhobbling-keel.md|SKILL.md:41|skills/execute-plan/SKILL.md#Delegated is the default
+docs/ideas/unhobbling-keel.md|is the default`, `:99`|docs/decisions/ADR-0002-delegated-execution-default.md#The coordinator writes no production
+docs/prd/unhobbling-keel.md|SKILL.md:41|docs/decisions/ADR-0002-delegated-execution-default.md#Delegated becomes the default mode
 RECORDS
 
 # ---- a check fails on what it cannot read: the standard and the rubric item ------------------

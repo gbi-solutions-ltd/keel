@@ -162,6 +162,13 @@ boundary, and the same request twice.
 
 The happy path is the case least likely to be broken and the one most likely to be the only test.
 
+## Test the rules that hold everywhere
+
+A project often has rules every change must follow: an audit entry for each write, an event for
+each state change, a permission check on each route. Give each one that applies to your change its
+own case. They are easy to get right in the code and forget in the tests, and then the next change
+breaks them with the suite green.
+
 ## Keep test-only code out of production
 
 A method that exists so a test can reach inside is a design problem the test has surfaced.

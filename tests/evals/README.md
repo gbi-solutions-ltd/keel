@@ -200,9 +200,8 @@ into `project/` at staging time. A scenario without one gets an empty directory.
 **A fixture whose skill runs `keel` stages an install of it beside `project/`**, at
 `<staged dir>/keel/`, from its `setup.sh`: `cli/`, `lib/` and `VERSION` copied from this tree. Put
 `<staged dir>/keel/bin` first on `PATH` for both arms of that scenario, so the baseline has the same
-tools. `implement-a-small-change` and `run-a-short-path-plan` are two, added 2026-10-17: the
-short path reads a missing `keel` as a sensitive change and refuses, which is right and is not what
-either scenario measures. `convert-a-changed-mockup` and `convert-with-the-check-disabled`, added
+tools. `implement-a-small-change` and `run-a-short-path-plan` are two, added 2026-10-17: with no
+`keel` the sensitive-file check is made by hand, which is not what either scenario measures. `convert-a-changed-mockup` and `convert-with-the-check-disabled`, added
 2026-11-22, and `mockup-direction-1` and `mockup-direction-2`, added 2026-12-22, are the others:
 the convert-mockup and mockup skills find their engine through `keel mockup-engine path`. Every
 other scenario runs with no `keel`, and says so where it matters.
@@ -256,8 +255,9 @@ injects a skill that fans out, and it does not dispatch the fan-out. Checked 202
 `security-audit`. None of `repo-snapshot`, `port-assess`, `apex-port-plan`, `write-plan`,
 `shape-idea` or `write-docs`.
 
-Since 2026-10-17 `implement-a-small-change` injects `write-plan`, for its short path, which writes
-a one-task plan and dispatches nothing, so it leaves the hole as it was.
+`implement-a-small-change` injected `write-plan` from 2026-10-17 to 2027-01-01 and now injects
+`tdd` (ADR-0031). It dispatches nothing, so it leaves the hole as it was, and **no scenario injects
+`write-plan`**.
 
 Since 2026-12-12 `execute-a-three-task-plan-delegated` and `execute-a-three-task-plan-inline` inject
 `execute-plan` over a three-task plan, and record the number of `Agent` dispatches each run made.

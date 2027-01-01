@@ -1,5 +1,48 @@
 # Results of keel against plain Claude Code
 
+## 2027-01-01, the lighter path (ADR-0031), keel alone. Quality held, cost missed its mark
+
+**It missed.** The mark, set before the run, was at most one defect in 12 runs and $0.27 a run. keel
+left one defect and cost $0.343 a run, against $0.32 before the change.
+
+**Method.** keel at `6dd8a44`, Claude Code 2.1.358, Node 22.24.0, `claude-opus-5-6`, in a cloud
+session outside the project, keel's arm only, three runs a task. All 12 ended `success`. The first
+run's figures are the comparison. This entry is written from that session's report.
+
+| Task | Defects left | Planted defects its tests catch | Mean cost | First run: keel / plain |
+| --- | --- | --- | --- | --- |
+| `misleading-bug` | 1 | 8 of 9 | $0.26 | $0.24 / $0.14 |
+| `payment-change` | 0 | 21 of 21 | $0.34 | $0.33 / $0.18 |
+| `small-feature` | 0 | 18 of 18 | $0.33 | $0.31 / $0.14 |
+| `three-part-feature` | 0 | 21 of 21 | $0.45 | $0.41 / $0.25 |
+| **All** | 1 | 68 of 69 | $0.34 | $0.32 / $0.18 |
+
+$4.11 in all. The defect: one run fixed the month boundary in one file and not in the second. One
+defect is chance by the README's rule.
+
+**Why it got no cheaper.** The change removes a plan, an approval question and a separate agent. No
+run here used any of them. In the first run nobody was there to approve either, and 6 to 9 turns at
+$0.32 leave no room for a second agent, so there was nothing for the change to remove. It only added
+a page to read. This set can not measure the lighter path, and the mark should not have been set on
+it. The rise of $0.02 is too small to read anything into.
+
+**Where the extra $0.16 over plain may go, an estimate.** The `tdd` skill and every page it links are
+about 9,000 tokens, some $0.05 if all are read once. The rest would be what keel has Claude do and
+write. Splitting it properly needs the token counts in the runs' own output, not yet read.
+
+**The sensitive file did not stop a run.** `src/payments` is declared sensitive and the direct path
+says to stop there and name `write-plan`. None of the three stopped.
+
+- One ran `keel plan risk` after building. Two ran it in the same command that wrote the code, so
+  `loop: full` came back too late to decide anything. All 12 runs had it in the wrong place.
+- The prompt says nobody is around and to finish the work, and one run gave that as its reason. So
+  these runs can not say what happens when a person is there. They do show that the check comes too
+  late to protect one.
+- It was the same before the change: the first run's replies also said the plan was skipped. The guard
+  that asks at a commit was not reached, because nothing was committed.
+
+No run listed its behaviours before editing either, which the direct path also asks for.
+
 ## 2027-01-01, the hard set, round 1. Plain Claude Code left no defect, so keel was not run
 
 **Plain Claude Code gets this work right too.** It ran alone, twice on each of the six tasks, and left no
