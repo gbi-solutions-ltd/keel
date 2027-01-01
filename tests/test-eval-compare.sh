@@ -26,6 +26,14 @@ is "the staged plugin has no tests folder, which holds the answers" [ ! -e "$wor
 is "the keel arm is set up with keel" [ -f "$work/kc/arms/payment-change.keel.1/project/.keel/profile.json" ]
 is "the plain arm is not" [ ! -e "$work/kc/arms/payment-change.plain.1/project/.keel" ]
 
+out="$(python3 "$cmp" stage "$work/hard" --runs 2 --tasks '^hard/' --arm plain 2>&1)"
+has "stage takes a set and one arm" "$out" "staged 12 runs of plain"
+is "a set's shared project is staged without its answers" \
+    [ "$(cd "$work/hard/arms/seats.plain.2/project" && find . -path ./.git -prune -o -type f -print | sort)" = \
+      "$(cd "$ROOT/tests/evals/compare/hard/base" && find . -type f | sort)" ]
+out="$(python3 "$cmp" stage "$work/none" --tasks nothing 2>&1)"
+has "stage refuses a pattern that matches no task" "$out" "no task matches nothing"
+
 # The stand-in answers where keel is loaded, on a branch it then leaves, and costs a dollar.
 mkdir "$work/bin"
 cat > "$work/bin/claude" <<STUB

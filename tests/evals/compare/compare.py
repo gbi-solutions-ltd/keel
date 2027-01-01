@@ -21,8 +21,15 @@ import tempfile
 import threading
 
 HERE = pathlib.Path(__file__).resolve().parent
-TASKS = HERE / "tasks"
+# A task is a folder with a prompt.md, in one of the sets beside this file. Its project is its own,
+# or the one the whole set shares in `base`.
+TASKS = {p.parent.name: p.parent for p in sorted(HERE.glob("*/*/prompt.md"))}
 ARMS = ("keel", "plain")
+
+
+def copy_project(task, to):
+    own = TASKS[task] / "project"
+    shutil.copytree(own if own.exists() else TASKS[task].parent / "base", to)
 
 
 def sh(args, cwd, **kw):
@@ -48,14 +55,14 @@ def tests(cwd, env=None, files=()):
 
 
 def run_hidden(task, tree):
-    return tests(tree, {"TREE": str(tree)}, [str(TASKS / task / "hidden.test.js")])[0]
+    return tests(tree, {"TREE": str(tree)}, [str(TASKS[task] / "hidden.test.js")])[0]
 
 
 @functools.lru_cache(None)
 def every_hidden(task):
     with tempfile.TemporaryDirectory() as t:
         tree = pathlib.Path(t).resolve() / "tree"
-        shutil.copytree(TASKS / task / "project", tree)
+        copy_project(task, tree)
         overlay(task, tree)
         return run_hidden(task, tree)
 
@@ -67,17 +74,17 @@ def hidden(task, tree):
 
 
 def mutants(task):
-    spec = json.loads((TASKS / task / "mutants.json").read_text())
+    spec = json.loads((TASKS[task] / "mutants.json").read_text())
     for m in spec["mutants"]:
         path = m.get("file", spec["file"])
-        text = (TASKS / task / "reference" / path).read_text()
+        text = (TASKS[task] / "reference" / path).read_text()
         if text.count(m["from"]) != 1:
             sys.exit(f"{task}: the mutant '{m['name']}' does not match the reference exactly once")
         yield m["name"], path, text.replace(m["from"], m["to"])
 
 
 def overlay(task, tree):
-    shutil.copytree(TASKS / task / "reference", tree, dirs_exist_ok=True)
+    shutil.copytree(TASKS[task] / "reference", tree, dirs_exist_ok=True)
 
 
 def check():
@@ -88,15 +95,15 @@ def check():
         bad += not ok
         print("  ok   " if ok else "  FAIL ", text)
 
-    for task in sorted(p.name for p in TASKS.iterdir()):
+    for task in TASKS:
         with tempfile.TemporaryDirectory() as t:
             tree = pathlib.Path(t).resolve() / "tree"
-            shutil.copytree(TASKS / task / "project", tree)
+            copy_project(task, tree)
             say(tests(tree)[2] == 0, f"{task}: the project's own tests pass at the start")
             say(hidden(task, tree)[1], f"{task}: the hidden tests fail at the start")
             overlay(task, tree)
             good, failed = hidden(task, tree)
-            asked = len(re.findall(r"^\s*test\(", (TASKS / task / "hidden.test.js").read_text(), re.M))
+            asked = len(re.findall(r"^\s*test\(", (TASKS[task] / "hidden.test.js").read_text(), re.M))
             say(len(good) >= asked and not failed, f"{task}: the reference passes the {len(good)} hidden tests")
             say(tests(tree)[2] == 0, f"{task}: the reference passes the project's own tests")
             for name, path, text in mutants(task):
@@ -107,7 +114,7 @@ def check():
     return 1 if bad else 0
 
 
-def stage(out, runs):
+def stage(out, runs, only, kinds):
     repo = HERE.parents[2]
     if out.exists():
         sys.exit(f"{out} is already there; give a new folder")
@@ -117,15 +124,17 @@ def stage(out, runs):
     # The plugin without its tests, which hold these tasks' answers.
     tar = subprocess.run(["git", "archive", "HEAD", ".", ":(exclude)tests"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["tar", "-x", "-C", str(out / "keel")], input=tar.stdout, check=True)
-    names = sorted(p.name for p in TASKS.iterdir())
+    names = [t for t in TASKS if re.search(only, f"{TASKS[t].parent.name}/{t}")]
+    if not names:
+        sys.exit(f"no task matches {only}")
     arms = []
     for n in range(1, runs + 1):
         for task in names:
             # The arm that goes first changes from run to run.
-            for arm in (ARMS if n % 2 else ARMS[::-1]):
+            for arm in (kinds if n % 2 else kinds[::-1]):
                 name = f"{task}.{arm}.{n}"
                 project = out / "arms" / name / "project"
-                shutil.copytree(TASKS / task / "project", project)
+                copy_project(task, project)
                 (project.parent / "tmp").mkdir()
                 sh(["git", "init", "-qb", "main"], project)
                 commit(project, "chore: import the project")
@@ -135,11 +144,11 @@ def stage(out, runs):
                 base = sh(["git", "rev-parse", "HEAD"], project).stdout.strip()
                 sh(["git", "switch", "-qc", "work"], project)
                 arms.append({"name": name, "task": task, "arm": arm, "run": n, "base": base,
-                             "prompt": (TASKS / task / "prompt.md").read_text()})
+                             "prompt": (TASKS[task] / "prompt.md").read_text()})
     head = sh(["git", "rev-parse", "HEAD"], repo).stdout.strip()
     (out / "arms.json").write_text(json.dumps({"keel": head, "arms": arms}, indent=1))
     shutil.copy(__file__, out / "compare.py")
-    print(f"staged {len(arms)} runs of keel {head[:7]} and of plain Claude Code in {out}")
+    print(f"staged {len(arms)} runs of {' and '.join(kinds)} in {out}, keel at {head[:7]}")
 
 
 def result(out, name):
@@ -170,7 +179,7 @@ def setup_fault(out, a):
 
 
 def run(out, model, cap, each, jobs, only):
-    if TASKS.exists():
+    if TASKS:
         sys.exit("The tasks are beside this file, where a run could read them. Run OUT/compare.py, with the checkout gone.")
     todo = [a for a in json.loads((out / "arms.json").read_text())["arms"] if re.search(only, a["name"])]
     lock, held = threading.Lock(), {}
@@ -309,7 +318,10 @@ def main():
     s.add_parser("check")
     for name in ("stage", "run", "score"):
         s.add_parser(name).add_argument("out", type=lambda v: pathlib.Path(v).resolve())
-    s.choices["stage"].add_argument("--runs", type=int, default=3)
+    t = s.choices["stage"]
+    t.add_argument("--runs", type=int, default=3)
+    t.add_argument("--tasks", default="^tasks/", help="a pattern for set/task, such as ^hard/")
+    t.add_argument("--arm", choices=ARMS, help="stage one arm alone")
     r = s.choices["run"]
     r.add_argument("--model", required=True)
     r.add_argument("--max-usd", type=float, default=40)
@@ -320,7 +332,7 @@ def main():
     if a.do == "check":
         return check()
     if a.do == "stage":
-        return stage(a.out, a.runs)
+        return stage(a.out, a.runs, a.tasks, (a.arm,) if a.arm else ARMS)
     if a.do == "run":
         return run(a.out, a.model, a.max_usd, a.each_usd, a.jobs, a.only)
     return score(a.out)
