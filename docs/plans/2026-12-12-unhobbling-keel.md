@@ -662,7 +662,7 @@ repository"), so the audit is committed in that repository and this tree changes
    with no stated reason), and a verdict of keep, cut or measure. A keep cites the reason from that
    skill's `references/rationale.md`, or from its body where the skill has no rationale file (14 of
    27 have none). A keep with no stated reason anywhere is recorded as "rule with no stated reason".
-   Example: a row `skills/execute-plan/SKILL.md#Delegated is the default`
+   Example: a row `docs/decisions/ADR-0002-delegated-execution-default.md#Delegated becomes the default mode`
    `| mandatory delegation | measure | task 7's pair`.
 3. The audit names all 27 skills, with "no candidates" for any that has none. Example: a coverage
    table of 27 rows.

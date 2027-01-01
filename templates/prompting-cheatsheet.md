@@ -26,13 +26,12 @@ If nothing fires and you expected it to, say `/keel` and describe the task.
 | "mock up a screen for the client", "prototype this app", "the client wants a change to the mockup" | `mockup` | a mockup folder, signed off in `docs/signoff.json` |
 | "convert the signed-off mockup to Vue", "build the app from the mockup" | `convert-mockup` | `{{DOCS_ROOT}}/mockups/<name>/conversion-plan.md`, then the app and `gaps.md` |
 | "I have an idea", "is this worth building", "help me think this through" | `shape-idea` | `{{DOCS_ROOT}}/ideas/<slug>.md` |
-| "I want to build X", "write requirements", "we need a PRD", "spec this out" | `write-prd` | `{{DOCS_ROOT}}/prd/<slug>.md` |
+| "I want to build a new product", "write requirements", "we need a PRD", "spec this out" | `write-prd` | `{{DOCS_ROOT}}/prd/<slug>.md` |
 | "break this into stories", "create tickets", "write epics" | `write-user-stories` | `{{DOCS_ROOT}}/stories/<slug>.md` |
 | "how should we build this", "what stack", "which database", "design the system" | `design-architecture` | architecture doc plus ADRs |
 | "write the implementation plan", "plan this out" | `write-plan` | `{{DOCS_ROOT}}/plans/<date>-<slug>.md` |
 | "execute the plan", "start building", "go" | `execute-plan` | code and commits |
-| "implement X", "add feature Y", "a small change" | `write-plan` (short path) | `{{DOCS_ROOT}}/plans/<date>-<slug>.md` once you approve the behaviours, then code, and a pull request if you choose it |
-| "just write the code for X", "no PR" | `tdd` | failing test first, then code, and no pull request |
+| "implement X", "add feature Y", "a small change", "just write the code for X" | `tdd` | failing test first, then code, left uncommitted unless you ask; a sensitive or larger change is sent to `write-plan` |
 | "what are our conventions", "set up linting", "enforce style", "does the code still follow our standards" | `coding-standards` | `{{DOCS_ROOT}}/standards.md` plus lint config, or `{{DOCS_ROOT}}/audits/<date>-standards.md` in assess mode, or `{{DOCS_ROOT}}/audits/<date>-standards-audit.md` in audit mode |
 | "production is down", "we have an outage", "customers are affected" | `incident-response` | a restored service, then an incident record |
 | "this is broken", "why does X fail", "this test is flaky", "fix bug Z", "wtf" | `debug` | root cause, then a failing test, then the fix |
@@ -97,7 +96,7 @@ and using it is a normal thing to do.
 
 | Gate | How to pass it deliberately |
 |---|---|
-| PRD required before building | "Skip the PRD, this is a one-line config change" |
+| PRD before a new product or a large feature | "Skip the PRD, I have told you all there is" |
 | Test before code | "Throwaway spike, no tests, I will delete this branch" |
 | Security audit before ship | "Accept the <finding> finding, <reason>", one per finding; a hard-block path cannot be accepted |
 | Review before PR | "Self-review only, this is a revert of my own commit" |

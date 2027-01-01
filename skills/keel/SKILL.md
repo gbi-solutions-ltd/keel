@@ -19,13 +19,12 @@ Route to one skill and follow it. Do not do the work in this skill.
 | mock up or prototype a client's app or screen, change a mockup the client is reviewing | `mockup` |
 | turn a signed-off mockup into a React, Vue or Next.js app, take it through the production bar | `convert-mockup` |
 | I have an idea, is this worth building, help me think this through, talk this through with me | `shape-idea` |
-| I want to build X, write requirements, spec this out, we need a PRD | `write-prd` |
+| I want to build a new product or a large feature, write requirements, spec this out, we need a PRD | `write-prd` |
 | break this down, create tickets, write epics or stories | `write-user-stories` |
 | how should we build this, what stack, which database, record a decision | `design-architecture` |
 | write the implementation plan, plan this out | `write-plan` |
 | execute the plan, start building, go | `execute-plan` |
-| implement X, add feature Y, a small change | `write-plan` (short path) |
-| just write the code for X, no PR | `tdd` |
+| implement X, add feature Y, a small change, just write the code for X | `tdd` |
 | **production is down right now**, on call, outage, customers affected | `incident-response` |
 | this is broken, why does X fail, this test is flaky, fix bug Z | `debug` |
 | what are our conventions, set up linting, does the code still follow our standards | `coding-standards` |
@@ -48,6 +47,10 @@ approach and may invoke the other itself. `debug` before `tdd` for a bug; `shape
 **`incident-response` before `debug`** when it is happening now: restoring outranks explaining.
 
 **Announce it in one line**, then follow that skill exactly.
+
+**Match the process to the work.** A change one session can finish goes to `tdd`, however it is
+phrased. Requirements, stories and plans are for when the user asks for them, or the work spans
+sessions or people.
 
 **When nothing fits, answer directly.** Not every request needs a skill, and forcing one is worse
 than answering.

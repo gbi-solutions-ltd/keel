@@ -13,6 +13,13 @@ Entries are terse by design; the narrative for each release is in this file's gi
   `hard_block_paths` from path names (auth, money movement, credentials, migrations, CI workflows)
   and set `gates.done_verified` to `required` where they find a test command. `init` prints the
   list to correct and names `keel guard install`. An existing profile keeps its values.
+- **Small work is built directly** (ADR-0031). "Implement X" goes to `tdd`: it lists the behaviours
+  and builds them test first, with no plan and no approval question, when there are at most 5 and no
+  sensitive file. A plan of up to three tasks with no sensitive file is built in the session instead
+  of by separate agents. Requirements, stories and plans are for work that spans sessions or people,
+  or when asked for. Sensitive changes keep the full process. `skills/` changed, so the release gate
+  is due, and `implement-a-small-change` is rewritten and not run yet.
+- `tdd` asks for a case for each project-wide rule a change must follow, such as an audit entry.
 - `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
 - `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests
   and planted defects. First run, 2027-01-01: neither left a defect in 12 runs, and keel cost $0.32 a
