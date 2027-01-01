@@ -55,5 +55,6 @@ this does not touch long work.
 
 ## Verification
 
-Rerun the four tasks of `tests/evals/compare/` on this version. keel should leave no defect and cost
-clearly less than 1.8 times plain Claude Code. If not, this decision is undone. Not run yet.
+Rerun keel's arm on the four tasks of `tests/evals/compare/`, three runs each. It holds if keel leaves
+at most one defect in the 12 runs and costs at most $0.27 a run on average, 1.5 times what plain
+Claude Code cost on 2027-01-01. If not, this decision is revisited. Not run yet.
