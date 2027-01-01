@@ -7,8 +7,10 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
-## Unreleased
+## 0.34.1 - 2027-01-01
 
+- The release gate of 0.34.0 transfers: nothing under `skills/` or `tests/evals/` changed since.
+  `tests/probe-agent-id.sh` was not owed: Claude Code is the version of that gate, 2.1.358.
 - **Fixed: the three guards did nothing on Linux**, in 0.34.0 too. Claude Code hands a hook its event
   on a socket, which Linux will not reopen through `/dev/stdin`, so `sensitive-guard`, `review-guard`
   and `done-guard` read nothing: a commit of a declared sensitive file went through unasked, a
