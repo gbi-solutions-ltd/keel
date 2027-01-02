@@ -1,0 +1,42 @@
+{
+  "file": "src/handlers/subscriptions.js",
+  "mutants": [
+    {
+      "name": "fewer seats start at once",
+      "from": "seats: now + added, nextSeats: seats }",
+      "to": "seats, nextSeats: seats }"
+    },
+    {
+      "name": "all the seats are billed again",
+      "from": "plan.price * added",
+      "to": "plan.price * (added && seats)"
+    },
+    {
+      "name": "the upcoming invoice counts today's seats",
+      "from": "plan.price * (subscription.nextSeats ?? 1)",
+      "to": "plan.price * (subscription.seats ?? 1)"
+    },
+    {
+      "name": "a change of plan forgets the seats",
+      "from": "partOf(price * (subscription.seats ?? 1),",
+      "to": "partOf(price,"
+    },
+    {
+      "name": "501 seats are accepted",
+      "from": "seats > 500",
+      "to": "seats > 5000"
+    },
+    {
+      "name": "renewals bill one seat",
+      "from": "amount: plan.price * seats }",
+      "to": "amount: plan.price }",
+      "file": "src/jobs/renew.js"
+    },
+    {
+      "name": "renewed seats are not stored",
+      "from": "{ periodStart, periodEnd, seats });\n        publish",
+      "to": "{ periodStart, periodEnd });\n        publish",
+      "file": "src/jobs/renew.js"
+    }
+  ]
+}

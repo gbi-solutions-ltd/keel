@@ -1,0 +1,25 @@
+{
+  "file": "src/lib/page.js",
+  "mutants": [
+    {
+      "name": "invoices of one moment are lost",
+      "from": "const place = (row) => `${row.createdAt} ${row.id}`;",
+      "to": "const place = (row) => row.createdAt;"
+    },
+    {
+      "name": "a full last page has a next",
+      "from": "rest.length > limit",
+      "to": "rest.length >= limit"
+    },
+    {
+      "name": "the row at the cursor comes twice",
+      "from": "place(row) > after",
+      "to": "place(row) >= after"
+    },
+    {
+      "name": "a bad cursor is accepted",
+      "from": "if (Number.isNaN(Date.parse(after.split(' ')[0]))) throw invalid('bad cursor');",
+      "to": ""
+    }
+  ]
+}

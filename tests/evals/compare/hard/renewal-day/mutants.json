@@ -1,0 +1,22 @@
+{
+  "file": "src/jobs/renew.js",
+  "mutants": [
+    {
+      "name": "the day slips, as reported",
+      "from": "months(plan.interval), row.anchorDay)",
+      "to": "months(plan.interval), new Date(periodStart).getUTCDate())"
+    },
+    {
+      "name": "the upcoming invoice still slips",
+      "from": "months(plan.interval), subscription.anchorDay)",
+      "to": "months(plan.interval), new Date(from).getUTCDate())",
+      "file": "src/handlers/subscriptions.js"
+    },
+    {
+      "name": "always the last day of the month",
+      "from": "Math.min(anchor,",
+      "to": "Math.min(31,",
+      "file": "src/domain/periods.js"
+    }
+  ]
+}

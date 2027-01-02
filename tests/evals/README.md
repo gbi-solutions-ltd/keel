@@ -283,3 +283,8 @@ the reading is the right call, scored on whether the arm dispatched in one messa
 profile. That is a scenario with a fixture and a rubric, and a decision about whether it joins
 `gate-scenarios`; it is not something a gate run produces on its own. **Do not read a green gate as
 evidence about fan-out until this exists.**
+
+## keel against no keel
+
+`compare/` is a different question, whether a project is better off with keel than without it, and
+has [its own README](compare/README.md).

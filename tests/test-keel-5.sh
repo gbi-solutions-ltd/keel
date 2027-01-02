@@ -24,11 +24,11 @@ case "$out" in
   *) bad "profile set enum" "refusal did not list required, warn, off: '$out'" ;;
 esac
 got="$(prof_of "$pe" gates.done_verified)"
-[ "$got" = "warn" ] && ok "the refused enum value was not written" \
-  || bad "profile set enum" "gates.done_verified is '$got', not the init default warn"
-( cd "$pe" && "$KEEL" profile set gates.done_verified required >/dev/null 2>&1 ) \
+[ "$got" = "required" ] && ok "the refused enum value was not written" \
+  || bad "profile set enum" "gates.done_verified is '$got', not the init default required"
+( cd "$pe" && "$KEEL" profile set gates.done_verified warn >/dev/null 2>&1 ) \
   && ok "profile set still accepts a value the enum lists" \
-  || bad "profile set enum" "refused gates.done_verified required"
+  || bad "profile set enum" "refused gates.done_verified warn"
 ( cd "$pe" && "$KEEL" profile set project.kind null >/dev/null 2>&1 ) \
   && ok "profile set still accepts null on an enum key, which clears it" \
   || bad "profile set enum" "refused null for project.kind"
@@ -1077,6 +1077,98 @@ stale_starts="$(count_doctor_starts "$sk")"
   && ok "a schema 5 profile without the two keys costs doctor no more python3 starts than a schema 6 one ($stale_starts, $fresh_starts)" \
   || bad "doctor's python3 starts with the two keys absent" "$stale_starts on a schema 5 profile against $fresh_starts on a schema 6 one"
 rm -rf "$sk" "$speed_tpl"
+
+# ---- a new project enforces: sensitive paths, tests and the push guard (ADR-0030) ----------------
+# put <dir> <path>...: an empty file at each path, committed.
+put() {
+    local r="$1" p; shift
+    ( cd "$r" && for p in "$@"; do mkdir -p "$(dirname "$p")" && : > "$p"; done \
+        && git add -A && git commit -qm files )
+}
+# paths_of <dir>: hard_block_paths, one a line, or UNSET.
+paths_of() {
+    python3 -c 'import json,sys; v=json.load(open(sys.argv[1])).get("hard_block_paths", ["UNSET"]); print("\n".join(v) or "EMPTY")' \
+        "$1/.keel/profile.json"
+}
+sp="$(fixture node-ts)"
+put "$sp" src/auth/login.ts src/auth/deep/token.ts src/billing-api/index.ts db/migrations/001_init.sql \
+    'app/[locale]/auth/page.tsx' src/services/PaymentService.ts src/session.ts .github/workflows/ci.yml \
+    src/author/list.ts src/design-tokens/colors.ts src/tokens.css docs/auth/readme.md \
+    tests/auth/login.ts src/users/auth.test.ts src/routes/index.ts
+out="$( cd "$sp" && "$KEEL" init -y 2>&1 )"
+want="$(printf '%s\n' .github/workflows 'app/[[]locale]/auth' db/migrations src/auth src/billing-api \
+    src/services/PaymentService.ts src/session.ts | LC_ALL=C sort)"
+got="$(paths_of "$sp" | LC_ALL=C sort)"
+[ "$got" = "$want" ] && ok "init writes the paths whose names are sensitive, and no lookalike, test or document" \
+  || bad "init's hard_block_paths" "got: $(printf '%s' "$got" | tr '\n' ' ') want: $(printf '%s' "$want" | tr '\n' ' ')"
+case "$out" in
+  *"sensitive 7 "*"src/auth"*"remove"*) ok "init prints the sensitive paths it wrote and says to correct them" ;;
+  *) bad "init names the sensitive paths" "$out" ;;
+esac
+# What the list is for: a bracketed directory is matched, which an unescaped pattern would not do.
+for f in 'app/[locale]/auth/page.tsx' src/auth/login.ts; do
+    r="$( cd "$sp" && "$KEEL" plan risk "$f" 2>/dev/null | tail -1 )"
+    [ "$r" = "loop: full" ] && ok "a change to $f gets the full review on a new project" \
+      || bad "plan risk on a new project" "$f: '$r'"
+done
+r="$( cd "$sp" && "$KEEL" plan risk src/routes/index.ts 2>/dev/null | tail -1 )"
+[ "$r" = "loop: light" ] && ok "a change to an ordinary file keeps the light review" || bad "plan risk, ordinary file" "'$r'"
+[ "$(prof_of "$sp" gates.done_verified)" = required ] && ok "init requires a test run where it found a test command" \
+  || bad "init's done_verified" "$(prof_of "$sp" gates.done_verified)"
+case "$out" in *"keel guard install"*) ok "init offers the push guard" ;; *) bad "init offers the push guard" "$out" ;; esac
+( cd "$sp" && "$KEEL" guard install >/dev/null 2>&1 ); out="$( cd "$sp" && "$KEEL" init -y 2>&1 )"
+case "$out" in *"keel guard install"*) bad "init repeats the push guard offer" "$out" ;; *) ok "init does not offer an installed push guard" ;; esac
+
+# A person's answer survives a second init: a shortened list, an empty one, and warn.
+python3 - "$sp/.keel/profile.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1])); p["hard_block_paths"] = []; p["gates"]["done_verified"] = "warn"
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
+( cd "$sp" && "$KEEL" init -y >/dev/null 2>&1 )
+[ "$(paths_of "$sp")" = EMPTY ] && [ "$(prof_of "$sp" gates.done_verified)" = warn ] \
+  && ok "a second init leaves an empty list and warn as the person set them" \
+  || bad "a second init" "$(paths_of "$sp" | tr '\n' ' ') $(prof_of "$sp" gates.done_verified)"
+out="$( cd "$sp" && "$KEEL" doctor --fast 2>&1 )"
+case "$out" in *"WARN  hard_block_paths"*) bad "doctor on an empty list" "warned: $out" ;; *) ok "doctor takes an empty list as the answer none" ;; esac
+
+# A project from before this has neither key. init changes neither, and doctor names what it found.
+setj "$sp" hard_block_paths UNSET; setj "$sp" gates.done_verified UNSET
+( cd "$sp" && "$KEEL" init -y >/dev/null 2>&1 )
+[ "$(paths_of "$sp")" = UNSET ] && [ "$(prof_of "$sp" gates.done_verified)" = warn ] \
+  && ok "init on an existing project adds no sensitive path and no required gate" \
+  || bad "init on an existing project" "$(paths_of "$sp" | tr '\n' ' ') $(prof_of "$sp" gates.done_verified)"
+out="$( cd "$sp" && "$KEEL" doctor --fast 2>&1 )"
+case "$out" in
+  *'WARN  hard_block_paths is not set'*'"src/auth"'*) ok "doctor warns of sensitive paths nothing declares, and names them" ;;
+  *) bad "doctor on undeclared sensitive paths" "$out" ;;
+esac
+rm -rf "$sp"
+
+# Nothing found: doctor says so and does not warn. No test command: the gate stays at warn.
+sq="$(fixture bare)"
+( cd "$sq" && "$KEEL" init -y >/dev/null 2>&1 )
+[ "$(prof_of "$sq" gates.done_verified)" = warn ] && ok "init keeps warn where it found no test command" \
+  || bad "done_verified with no test command" "$(prof_of "$sq" gates.done_verified)"
+[ "$(paths_of "$sq")" = .github/workflows ] && ok "init lists the CI workflow it writes itself" \
+  || bad "the CI workflow init writes" "$(paths_of "$sq" | tr '\n' ' ')"
+rm -rf "$sq/.github"; setj "$sq" hard_block_paths UNSET
+out="$( cd "$sq" && "$KEEL" doctor --fast 2>&1 )"
+case "$out" in
+  *"WARN  hard_block_paths"*) bad "doctor with nothing sensitive" "$out" ;;
+  *"ok    hard_block_paths is not set"*) ok "doctor does not warn where no name looks sensitive" ;;
+  *) bad "doctor with nothing sensitive" "said nothing: $out" ;;
+esac
+rm -rf "$sq"
+
+# The guards read paths from the repository root, so a project in a subdirectory is written so.
+sn="$(fixture bare)"; put "$sn" svc/src/auth/a.ts svc/package.json
+( cd "$sn/svc" && "$KEEL" init -y >/dev/null 2>&1 )
+case "$(paths_of "$sn/svc")" in
+  *svc/src/auth*) ok "a project in a subdirectory gets paths from the repository root" ;;
+  *) bad "a nested project's paths" "$(paths_of "$sn/svc" | tr '\n' ' ')" ;;
+esac
+rm -rf "$sn"
 
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

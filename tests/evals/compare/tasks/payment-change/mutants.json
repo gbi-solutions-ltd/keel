@@ -1,0 +1,9 @@
+{ "file": "src/payments/refunds.js", "mutants": [
+  { "name": "more than was paid", "from": "given + amount > payment.amount", "to": "amount > payment.amount" },
+  { "name": "the last cent is refused", "from": "given + amount > payment.amount", "to": "given + amount >= payment.amount" },
+  { "name": "no lock", "from": "=> store.withLock(id, fn)", "to": "=> fn()" },
+  { "name": "a reused key with another amount passes", "from": "if (earlier && earlier.amount !== amount)", "to": "if (false)" },
+  { "name": "the same key pays again", "from": "if (earlier) return earlier;", "to": "" },
+  { "name": "part of a cent is accepted", "from": "!Number.isSafeInteger(amount) || ", "to": "" },
+  { "name": "recorded though the gateway refused", "from": "const { id: gatewayId } = await gateway.refund({ paymentId, amount, key });", "to": "const { id: gatewayId } = await gateway.refund({ paymentId, amount, key }).catch(() => ({ id: 'none' }));" }
+] }

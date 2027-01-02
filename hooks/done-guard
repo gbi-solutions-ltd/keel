@@ -417,7 +417,7 @@ shown = ", ".join(uniq[:5]) + (" and %d more" % (len(uniq) - 5) if len(uniq) > 5
 # by the protocol as "shown to the user", and warn mode lets the turn end, so its text is a
 # statement of what happened. Until 2026-09-05 both carried the instruction, which meant warn mode
 # told the user to go and run a command, in the voice of an order aimed at somebody else. warn is
-# what `keel init` writes by default, so that was the text most repositories actually saw.
+# what `keel init` wrote by default until 2026-12-31, so that was the text most repositories saw.
 named = [p for p in scoped if prefix(p)[0]]  # A scoped run satisfies, so each that counts is named.
 cmds = "`%s`" % test_cmd + "".join(" or a command beginning `%s`" % p for p in named)
 where = "%s edited %d file(s) including %s and never ran %s" % (who, len(uniq), shown, cmds)

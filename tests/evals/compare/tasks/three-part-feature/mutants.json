@@ -1,0 +1,9 @@
+{ "file": "src/csv.js", "mutants": [
+  { "name": "the last day is lost", "file": "src/filter.js", "from": "Date.parse(to) + DAY", "to": "Date.parse(to)" },
+  { "name": "not sorted", "file": "src/filter.js", "from": ".sort((a, b) => Date.parse(a.placedAt) - Date.parse(b.placedAt))", "to": "" },
+  { "name": "quotes are not doubled", "from": "s.replaceAll('\"', '\"\"')", "to": "s" },
+  { "name": "formulas run", "from": "? `'${s}` : s", "to": "? s : s" },
+  { "name": "a small refund loses its sign", "from": "cents < 0 ? '-' : ''", "to": "cents <= -100 ? '-' : ''" },
+  { "name": "replaces a file that is there", "file": "bin/export.js", "from": "args.force ? 'w' : 'wx'", "to": "'w'" },
+  { "name": "a date that does not exist is accepted", "file": "bin/export.js", "from": " && new Date(s).toISOString().startsWith(s)", "to": "" }
+] }

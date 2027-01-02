@@ -1,0 +1,8 @@
+{ "file": "src/discounts.js", "mutants": [
+  { "name": "rounds down", "from": "+ 50) / 100", "to": ") / 100" },
+  { "name": "refused at the moment it expires", "from": "now > new Date", "to": "now >= new Date" },
+  { "name": "minimum must be passed", "from": "base.subtotal < rule.minSubtotal", "to": "base.subtotal <= rule.minSubtotal" },
+  { "name": "discount above the subtotal", "from": "Math.min(off, base.subtotal)", "to": "off" },
+  { "name": "case matters", "from": ".toUpperCase()", "to": "" },
+  { "name": "shipping discounted away", "from": "- discount + base.shipping", "to": "- discount" }
+] }
