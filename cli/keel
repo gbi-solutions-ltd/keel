@@ -771,18 +771,29 @@ else:
 # typo in a gate was written, accepted by doctor, and read as a weaker gate by every hook. A
 # missing or unreadable schema skips the check rather than refusing every write: an install with
 # no templates/ fails louder elsewhere. null is let through because `profile set <key> null` is the
-# documented way to clear a value. Keys under gates.additionalProperties are not walked: a path
-# the profile does not already hold is refused above, so such a key only arrives by hand edit.
+# documented way to clear a value. A key its parent does not name is read against the parent's
+# additionalProperties, and a value of the wrong type is refused: "yes" in a boolean reads as false.
 try:
     s = json.load(open(sys.argv[3]))
 except Exception:
     s = None
 for k in keys:
-    s = (s.get("properties") or {}).get(k) if isinstance(s, dict) else None
+    s = (s.get("properties") or {}).get(k, s.get("additionalProperties")) if isinstance(s, dict) else None
 if isinstance(s, dict) and "enum" in s and val is not None and val not in s["enum"]:
     sys.stderr.write("keel: '%s' is not a value %s accepts. Use one of: %s.\n"
                      % (raw, path, ", ".join(str(e) for e in s["enum"])))
     sys.exit(1)
+want = s.get("type") if isinstance(s, dict) else None
+want = want if isinstance(want, list) else [want] if want else []
+if val is not None and want:
+    # A number typed for a text field is text: 24 is a fine version name.
+    if "string" in want and "integer" not in want and "number" not in want and type(val) is int:
+        val = raw
+    kinds = {"string": str, "boolean": bool, "integer": int, "number": (int, float), "array": list, "object": dict}
+    if not any(isinstance(val, kinds.get(t, object)) and (t == "boolean" or not isinstance(val, bool)) for t in want):
+        sys.stderr.write("keel: '%s' is not a value %s accepts: it takes a value of type %s.\n"
+                         % (raw, path, " or ".join(want)))
+        sys.exit(1)
 
 node[keys[-1]] = val
 json.dump(d, open(p, "w"), indent=2); open(p, "a").write("\n")
@@ -1376,16 +1387,19 @@ cmd_doctor_text() {
 
     [ -f .keel/profile.json ] || { fail "no .keel/profile.json. Run 'keel init'."; return 1; }
     if have_python; then
-        local profile_out profile_err enum_line
+        local profile_out enum_line
         # One interpreter start parses the profile and checks its enum values against the schema,
         # because doctor's python3 starts are budgeted ("keel doctor starts python3 at most 10
         # times" in tests/test-keel.sh). Enum findings come back on stdout prefixed enum|, a schema
         # it could not read as one line prefixed noschema| (a WARN, since the profile parsed and
-        # only the check could not run), and anything else is the parse error. An out-of-enum
-        # value is a FAIL and not a WARN: whatever reads a gate treats a value it does not
-        # recognise as a weaker one (hooks/done-guard treats it as warn), so the file reads as
-        # configured while enforcing less.
-        profile_out="$(python3 - "$HERE/templates/profile.schema.json" 2>&1 <<'PY'
+        # only the check could not run). The exit status says whether the profile parsed, so a
+        # warning python prints on stderr cannot discard the findings. A bad value in a gate is a
+        # FAIL: whatever reads a gate treats a value it does not recognise as a weaker one
+        # (hooks/done-guard treats it as warn), so the file reads as configured while enforcing
+        # less. Anywhere else it is a WARN. So is every one of them in a profile a newer keel
+        # wrote, which may use values this keel's schema does not have yet: telling its owner to
+        # overwrite one would undo a teammate's upgrade.
+        if profile_out="$(python3 - "$HERE/templates/profile.schema.json" "$SCHEMA_VERSION" 2>&1 <<'PY'
 import json, sys
 prof = json.load(open(".keel/profile.json"))
 try:
@@ -1394,23 +1408,50 @@ except Exception:
     print("noschema|the profile schema at %s could not be read, so profile values were not "
           "checked against it" % sys.argv[1])
     sys.exit(0)
+import difflib
+TYPES = {"string": str, "boolean": bool, "integer": int, "number": (int, float), "array": list, "object": dict}
+def wrong_type(v, want):
+    want = want if isinstance(want, list) else [want] if want else []
+    return bool(want) and not any(isinstance(v, TYPES.get(t, object))
+                                  and (t == "boolean" or not isinstance(v, bool)) for t in want)
+newer = (isinstance(prof, dict) and isinstance(prof.get("schema_version"), int)
+         and prof["schema_version"] > int(sys.argv[2]))
+def finding(path, text, gate=False):
+    name = ".".join(path)
+    if newer:
+        print("noschema|%s %s, in this keel's schema. A newer keel wrote this profile, so upgrade "
+              "the plugin rather than changing the value" % (name, text))
+    else:
+        print("%s|%s %s. keel does not recognise it%s. Fix it with: keel profile set %s <value>"
+              % ("enum" if gate else "noschema", name, text,
+                 ", and for a gate that means a weaker one" if gate else "", name))
 def walk(s, p, path):
-    for k, sub in (s.get("properties") or {}).items():
-        if not isinstance(p, dict) or k not in p or not isinstance(sub, dict):
+    known, extra = s.get("properties") or {}, s.get("additionalProperties")
+    for k, v in p.items() if isinstance(p, dict) else ():
+        sub, here = known.get(k, extra), path + [k]
+        if path == ["gates"] and k not in known:
+            near = difflib.get_close_matches(k, known, 1, 0.8)
+            if near:
+                print("noschema|gates.%s is not a gate keel reads. If it means gates.%s, rename it: "
+                      "the gate it names is not on" % (k, near[0]))
+        if not isinstance(sub, dict):
             continue
-        v, here = p[k], path + [k]
-        if "enum" in sub and v is not None and v not in sub["enum"]:
-            gate = ", and for a gate that means a weaker one" if here[0] == "gates" else ""
-            print("enum|%s is %r, which is not one of %s. keel does not recognise it%s. Fix it "
-                  "with: keel profile set %s <value>" % (".".join(here), v,
-                  ", ".join(str(e) for e in sub["enum"]), gate, ".".join(here)))
+        if v is None:
+            if path == ["gates"] and "enum" in sub:
+                print("noschema|gates.%s is null, which reads as off. Say so, or turn it on, with: "
+                      "keel profile set gates.%s <%s>" % (k, k, "|".join(map(str, sub["enum"]))))
+        elif "enum" in sub and v not in sub["enum"]:
+            finding(here, "is %r, which is not one of %s" % (v, ", ".join(map(str, sub["enum"]))), path == ["gates"])
+        # keel reads a number written as text, "90", as the number.
+        elif isinstance(v, str) and v.isdigit() and sub.get("type") == "integer":
+            pass
+        elif wrong_type(v, sub.get("type")):
+            finding(here, "is %r, which is not of type %s" % (v, sub["type"]))
         if isinstance(v, dict):
             walk(sub, v, here)
 walk(schema, prof, [])
 PY
-)"
-        profile_err="$(printf '%s\n' "$profile_out" | grep -v -e '^enum|' -e '^noschema|' || true)"
-        if [ -z "$profile_err" ]; then
+)"; then
             good "profile parses"
             while IFS= read -r enum_line; do
                 case "$enum_line" in
@@ -1423,9 +1464,9 @@ PY
             # (json.load raises json.decoder.JSONDecodeError) or something else python3 hit trying
             # to read it. Folding both into "not valid JSON" sent people to edit a file that was
             # fine.
-            case "$profile_err" in
-              *JSONDecodeError*) fail "profile is not valid JSON: $profile_err" ;;
-              *) fail "python3 could not check the profile: $profile_err" ;;
+            case "$profile_out" in
+              *JSONDecodeError*) fail "profile is not valid JSON: $profile_out" ;;
+              *) fail "python3 could not check the profile: $profile_out" ;;
             esac
             return 1
         fi

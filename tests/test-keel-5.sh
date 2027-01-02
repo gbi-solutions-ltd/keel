@@ -74,11 +74,62 @@ out="$( cd "$de" && "$KEEL" doctor --fast 2>&1 )"
 line="$(printf '%s\n' "$out" | grep 'conventions.response_style is' || true)"
 case "$line" in
   *"for a gate"*) bad "doctor enum" "a non-gate key's FAIL claims a weaker gate: $line" ;;
-  *"FAIL  conventions.response_style is 'tersee', which is not one of terse, verbose"*"keel profile set conventions.response_style"*)
-    ok "doctor's enum FAIL on a non-gate key names no gate" ;;
-  *) bad "doctor enum" "no FAIL for conventions.response_style: $line" ;;
+  *"WARN  conventions.response_style is 'tersee', which is not one of terse, verbose"*"keel profile set conventions.response_style"*)
+    ok "doctor warns of a bad value in a key that is not a gate, and names no gate" ;;
+  *) bad "doctor enum" "no WARN for conventions.response_style: $line" ;;
 esac
 
+# The values an enum cannot catch. Each case edits the profile init wrote, and the finding it expects.
+doctor_says() {   # doctor_says <name> <python editing p> <text doctor must print>
+    EDIT="$2" python3 - "$de/.keel/profile.json" <<'PY'
+import json, os, sys
+p = json.load(open(sys.argv[1]))
+p["conventions"]["response_style"] = "terse"
+exec(os.environ["EDIT"])
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
+    local out; out="$( cd "$de" && "$KEEL" doctor --fast 2>&1 )"
+    case "$out" in *"$3"*) ok "doctor: $1" ;; *) bad "doctor: $1" "$(printf '%s\n' "$out" | sed -n 1,4p)" ;; esac
+}
+cp "$de/.keel/profile.json" "$de/saved.json"
+restore() { cp "$de/saved.json" "$de/.keel/profile.json"; }
+doctor_says "a null gate is said to read as off" 'p["gates"]["security_audit"] = None' \
+    "WARN  gates.security_audit is null, which reads as off"; restore
+doctor_says "a misspelled gate names the one it means" 'p["gates"]["securty_audit"] = "required"' \
+    "WARN  gates.securty_audit is not a gate keel reads. If it means gates.security_audit"; restore
+doctor_says "a gate the schema does not name is held to its values" 'p["gates"]["my_gate"] = "on"' \
+    "FAIL  gates.my_gate is 'on', which is not one of required, warn, off"; restore
+doctor_says "text in a true or false key" 'p["conventions"]["protect_default_branch"] = "yes"' \
+    "WARN  conventions.protect_default_branch is 'yes', which is not of type boolean"; restore
+doctor_says "a newer keel's value is not to be overwritten" \
+    'p["schema_version"] = 99; p["gates"]["security_audit"] = "strict"' \
+    "WARN  gates.security_audit is 'strict', which is not one of required, warn, off, in this keel's schema. A newer keel wrote"
+restore
+# A warning python prints on stderr is no parse error, and must not discard the findings.
+python3 - "$de/.keel/profile.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1])); p["gates"]["security_audit"] = "reqired"
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
+mkdir "$de/noisy"; printf 'import sys\nsys.stderr.write("noise: a warning\\n")\n' > "$de/noisy/sitecustomize.py"
+out="$( cd "$de" && PYTHONPATH="$de/noisy" "$KEEL" doctor --fast 2>&1 )"
+case "$out" in *"FAIL  gates.security_audit is 'reqired'"*) ok "doctor: a python warning does not hide a bad gate" ;;
+  *) bad "doctor: a python warning" "$(printf '%s\n' "$out" | sed -n 1,4p)" ;; esac
+restore; rm -rf "$de/noisy"
+python3 - "$de/.keel/profile.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1])); p["conventions"]["no_attribution_footers"] = False; p["gates"]["my_gate"] = "warn"
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
+out="$( cd "$de" && "$KEEL" profile set conventions.no_attribution_footers yes 2>&1 )" \
+  && bad "profile set type" "took yes for a boolean" || case "$out" in
+    *"takes a value of type boolean"*) ok "profile set refuses text for a true or false key" ;;
+    *) bad "profile set type" "$out" ;; esac
+( cd "$de" && "$KEEL" profile set conventions.no_attribution_footers true ) >/dev/null 2>&1 \
+  && ok "profile set takes true for it" || bad "profile set type" "refused true"
+( cd "$de" && "$KEEL" profile set gates.my_gate on ) >/dev/null 2>&1 \
+  && bad "profile set extra gate" "took on" || ok "profile set holds an unnamed gate to the gate values"
+restore
 # A schema doctor cannot read means the enum check did not run, and saying only "profile parses"
 # reads as a profile that passed it. A copy of keel with its schema removed stands in for a broken
 # install, since doctor resolves the schema from its own directory and the repo's must stay intact.
