@@ -244,10 +244,10 @@ expect "an edit from an earlier turn is not counted" quiet "$(send "$tmp/tc" "$t
 { row_user "first"; row_edit "src/old.py" ""; row_user "second"; row_edit "src/new.py" ""; } > "$tmp/tc/b.jsonl"
 expect "an edit in this turn is counted" block "$(send "$tmp/tc" "$tmp/tc/b.jsonl" Stop)"
 
-# A harness-injected row must not reset the boundary. Here the test ran BEFORE the injected row;
-# treating that row as a new turn hides the run and blocks a turn that did everything right.
-{ row_user "go"; row_edit "src/a.py" ""; row_bash "tests/run-tests.sh" ""; row_meta "skill body"; row_edit "src/b.py" ""; } > "$tmp/tc/c.jsonl"
-expect "an injected meta row does not reset the turn" quiet "$(send "$tmp/tc" "$tmp/tc/c.jsonl" Stop)"
+# A harness-injected row must not reset the boundary. Here the edit came BEFORE the injected
+# row; treating that row as a new turn hides the edit and lets an untested turn end.
+{ row_user "go"; row_edit "src/a.py" ""; row_meta "skill body"; } > "$tmp/tc/c.jsonl"
+expect "an injected meta row does not reset the turn" block "$(send "$tmp/tc" "$tmp/tc/c.jsonl" Stop)"
 
 # Sidechain rows on the MAIN transcript are another agent's work.
 { row_user "go"; row_edit "src/sub.py" ',"isSidechain":true'; } > "$tmp/tc/d.jsonl"
@@ -761,6 +761,24 @@ expect "a test run under Monitor counts" quiet "$(send "$root_sh" "$root_sh/t.js
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"%s"}}]}}\n' "$root_sh/lib/n.js"
   printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"no"}]}}\n'; } > "$root_sh/t.jsonl"
 expect "an edit that failed is no edit" quiet "$(send "$root_sh" "$root_sh/t.jsonl" Stop)"
+# Only a run after the last edit counts.
+after() {   # after <name> <want> <rows>: the turn's rows, in order
+    { row_user "go"; eval "$3"; } > "$root_sh/t.jsonl"
+    expect "$1" "$2" "$(send "$root_sh" "$root_sh/t.jsonl" Stop)"
+}
+edit_js() { row_edit "$root_sh/lib/n.js" ""; }
+edit_doc() { row_edit "$root_sh/docs/a.md" ""; }
+after "a run, then an edit" block 'row_cmd tests/run-tests.sh; edit_js'
+has_after="$(send "$root_sh" "$root_sh/t.jsonl" Stop)"
+case "$has_after" in *"after its last run of"*) pass=$((pass+1)); printf '  PASS  and it says the run came first\n' ;;
+    *) fail=$((fail+1)); printf '  FAIL  and it says the run came first (got: %s)\n' "$has_after" ;; esac
+after "an edit, a run, an edit" block 'edit_js; row_cmd tests/run-tests.sh; edit_js'
+after "an edit, a run, an edit, a run" quiet 'edit_js; row_cmd tests/run-tests.sh; edit_js; row_cmd tests/run-tests.sh'
+after "a run, then a document" quiet 'edit_js; row_cmd tests/run-tests.sh; edit_doc'
+after "a run, then sed -i" block 'edit_js; row_cmd tests/run-tests.sh; row_cmd "sed -i s/a/b/ lib/n.js"'
+after "a run and then a write in one command" block 'row_cmd "tests/run-tests.sh && sed -i s/a/b/ lib/n.js"'
+after "a write, a run and a write in one command" block 'row_cmd "echo a > lib/n.js; tests/run-tests.sh; echo b > lib/n.js"'
+
 # A session started in the folder above, and a gate switched off in a file nobody committed.
 { row_user "go"; row_edit "$root_sh/lib/n.js" ""; } > "$root_sh/t.jsonl"
 expect "from the folder above" block "$(send "$tmp" "$root_sh/t.jsonl" Stop)"

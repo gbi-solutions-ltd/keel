@@ -277,6 +277,9 @@ R
 # file copy over ssh, a git push to a remote nobody looked at, a python or node one-liner opening a
 # socket, and any of those reached through sh -c or xargs. A machine that must not talk to the
 # internet needs a sandbox or a firewall, not a rule list.
+# --no-verify skips every git hook, keel's push and commit guards included; -n is its short form on a
+# commit, and a dry run on a push, so only a commit asks for it. A message that holds ` -n ` asks too,
+# which costs one answer.
 keel_ask_rules() {
     cat <<'R'
 Bash(git push --force*)
@@ -288,6 +291,15 @@ Bash(git push *--force*)
 Bash(git push * -f)
 Bash(git push * -f *)
 Bash(git push * +*)
+Bash(git push *--no-verify*)
+Bash(git commit *--no-verify*)
+Bash(git commit -n*)
+Bash(git commit -an*)
+Bash(git commit * -n)
+Bash(git commit * -n *)
+Bash(git -C * push *--no-verify*)
+Bash(git -C * commit *--no-verify*)
+Bash(git -C * commit -n*)
 Bash(git -C * push *--force*)
 Bash(git -C * push -f*)
 Bash(git -C * reset --hard*)

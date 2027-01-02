@@ -40,6 +40,12 @@
 # unchecked. The file must still be there, be tracked or not ignored, and be no log or text file. One
 # written by a script, a build, a formatter, `cp` or `git` is not seen.
 #
+# ONLY A RUN AFTER THE LAST EDIT COUNTS, since 2027-01-02: a run before it tested other code. Order is
+# the order the calls were made in, and within one Bash command the order of its simple commands.
+# A document changed after the run does not ask for another. Where verify.test is several commands or
+# has a redirect, a Bash command that holds it and also writes a file counts as writing first. A
+# subagent's edits and runs are its own: each is judged at its own stop.
+#
 # A SESSION IN THE FOLDER ABOVE, as a cloud session with two repositories is, has no profile above it,
 # so each project directly below is judged in turn.
 #
@@ -109,7 +115,7 @@ case "$profile_text" in
            *) exit 0 ;;
        esac ;;
 esac
-
+# From here on, whether this turn owes a test run is decided on the event.
 # Read the event before anything can fail, so the harness never sees a hook that ignored its stdin.
 event="$(cat 2>/dev/null)" || IFS= read -r -d '' event || :   # /dev/stdin is a socket, which Linux can't reopen; read is slow
 
@@ -256,14 +262,16 @@ fallback_marks = [r"(?:^|[;|(\n]|&&)\s*" + re.escape(p) for p in scoped if prefi
 fallback_marks.append(r"(?:^|[;|(\n]|&&)\s*" + re.escape(test_cmd) + r"(?:[\s;|&)]|$)")
 
 def written(cmd):
-    """The files a Bash command writes by name, as it names them, from where its own cd leads."""
+    """The files a Bash command writes by name, as it names them, from where its own cd leads, each
+    with the simple commands from the one that writes it onward."""
     body = r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n)(?:.*?\n)??[ \t]*\3(?=\s|$|\))"
     try:
         cmds = simple_commands(re.sub(body, r"\1", cmd.replace("\\\n", ""), flags=re.S))
     except (ValueError, AttributeError):
         return []
     found, at = [], ""
-    for words in map(leading, cmds):
+    for i, words in enumerate(map(leading, cmds)):
+        before = len(found)
         found += [os.path.join(at, b) for a, b in zip(words, words[1:]) if a == "\0>"]
         if not words:
             continue
@@ -276,6 +284,7 @@ def written(cmd):
         if re.match(r"python[\d.]*$", name):
             found += [os.path.join(at, m[0] or m[1]) for m in re.findall(
                 r"""open\(\s*['"]([^'"]+)['"]\s*,\s*['"][wax]|Path\(\s*['"]([^'"]+)['"]\s*\)\.write_""", cmd)]
+        found[before:] = [(p, cmds[i:]) for p in found[before:]]
     return found
 
 def begins(words, pw, open_end):
@@ -284,6 +293,9 @@ def begins(words, pw, open_end):
         return False
     return words[n - 1].startswith(pw[-1]) if open_end else words[n - 1] == pw[-1]
 
+def any_run(cmds):
+    return any(begins(leading(w), pw, e) for w in cmds for pw, e in run_words if pw)
+
 def is_run(cmd):
     if not test_words and test_cmd in cmd:
         return True
@@ -291,7 +303,7 @@ def is_run(cmd):
         cmds = simple_commands(cmd)
     except (ValueError, AttributeError):  # an unbalanced quote, or a shlex without _pushback_chars
         return any(re.search(m, cmd) for m in fallback_marks)
-    return any(begins(leading(w), pw, e) for w in cmds for pw, e in run_words if pw)
+    return any_run(cmds)
 
 docs_root = (prof.get("docs_root") or "docs").rstrip("/")
 
@@ -461,17 +473,21 @@ for c in calls:
             edited.append(rel)
     elif name in ("Bash", "Monitor"):
         cmd = ti.get("command") or ""
-        ran = ran or is_run(cmd)
-        for p in written(cmd):
+        runs = is_run(cmd)
+        if runs:          # what was edited before it is tested
+            edited, shelled, ran = [], [], True
+        for p, onward in written(cmd):
+            if runs and (any_run(onward) or not test_words):
+                continue
             rel = in_repo(p) if os.path.isfile(os.path.join(named_from, p)) else None
             if rel is not None and is_code(rel) and not re.search(r"\.(log|txt|out|tmp)$", rel):
                 shelled.append((rel, os.path.realpath(os.path.join(named_from, p))))
 
 # Asked last and only where it decides something, because each answer is a git call.
-if shelled and not ran:
+if shelled:
     edited += [rel for rel, full in shelled if not git("check-ignore", full)]
 
-if not edited or ran:
+if not edited:
     sys.exit(0)
 
 if mode != "required":
@@ -496,7 +512,8 @@ shown = ", ".join(uniq[:5]) + (" and %d more" % (len(uniq) - 5) if len(uniq) > 5
 # what `keel init` wrote by default until 2026-12-31, so that was the text most repositories saw.
 named = [p for p in scoped if prefix(p)[0]]  # A scoped run satisfies, so each that counts is named.
 cmds = "`%s`" % test_cmd + "".join(" or a command beginning `%s`" % p for p in named)
-where = "%s edited %d file(s) including %s and never ran %s" % (who, len(uniq), shown, cmds)
+where = "%s edited %d file(s) including %s %s %s" % (who, len(uniq), shown,
+    "after its last run of" if ran else "and never ran", cmds)
 
 if mode == "required":
     block("%s. Run %s and report what it printed before ending the turn. If the work is "

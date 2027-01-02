@@ -600,7 +600,7 @@ decision, that init disables keel's own guardrails, does not hold.
 
 ### What the rules do not reach, which is the actual residual
 
-The guardrails are 13 deny and 21 ask rules (`lib/harness/claude.sh#keel_ask_rules() {`), wider than a summary of ".env,
+The guardrails are 13 deny and 30 ask rules (`lib/harness/claude.sh#keel_ask_rules() {`), wider than a summary of ".env,
 secrets, pem, id_rsa" suggests, because they also close the common Bash shapes. The residual is
 still large, and it is a **machine-level** residual rather than a repository-level one:
 
@@ -611,7 +611,7 @@ still large, and it is a **machine-level** residual rather than a repository-lev
 | **Network egress** | `curl`, `wget` and `nc` ask. Nothing covers `ssh`, `scp`, a push to another remote, or a script that opens a socket |
 | **Destructive filesystem work** | `rm` and `rmdir` are circuit-broken on critical paths in every mode, which is why no rule duplicates that. `rm -rf src/` is not a critical path and nothing here prompts for it |
 | **Arbitrary code from dependencies** | `npm install`, `pip install` and equivalents run vendor code unprompted |
-| **Destructive git beyond the ask list** | Force push, `reset --hard`, `clean` and `branch -D` prompt. A plain push to the default branch is covered by the separate pre-push guard from `keel guard install`, not by these rules |
+| **Destructive git beyond the ask list** | Force push, `reset --hard`, `clean`, `branch -D`, and a push or commit with `--no-verify` prompt. Hooks switched off another way, as `-c core.hooksPath=` does, are not seen. A plain push to the default branch is covered by the separate pre-push guard from `keel guard install`, not by these rules |
 
 ### Options
 

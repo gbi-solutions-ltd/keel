@@ -26,6 +26,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
   pushed to whether it is protected.
 - **`done-guard` counts code written through Bash**, works from the folder above the repository, counts
   a test run under Monitor, and ignores an edit that failed.
+- **Only a test run after the last code edit counts as tested.** A run before it used to be enough.
+- **A push or commit with `--no-verify` asks a person first**, since it skips keel's git hooks. Run
+  `keel init` again to add the rules.
 - **A reviewer cannot write the files it judges** with Claude's file tools. Its git was already held.
 - **The push guard** also refuses a profile that does not parse, a verify command replaced by one that
   checks nothing, and a default branch unprotected or renamed. Outside Claude Code it finds the
