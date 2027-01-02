@@ -68,20 +68,29 @@ pin it, including the loud failure.
 
 ### Installing from a local clone
 
-`/plugin marketplace add` accepts an absolute local path as well as a GitHub repo:
+Load the clone for one session, with no install:
 
 ```bash
-/plugin marketplace add /absolute/path/to/keel
+claude --plugin-dir /absolute/path/to/keel
 ```
 
-This needs no credentials, so it works with no network and on a machine whose git credentials are
-not set up.
+It reads the working tree in place, so an edit takes effect at the next start. keel's three required
+plugins must already be installed, or Claude Code disables it.
 
-**It is not a live view of your working tree.** An installed plugin is copied into
-`~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/` whatever source it came from, and the
-cache is keyed by the version in `plugin.json`. Editing your clone changes nothing in an installed
-session, and neither does pushing to `main`. Every change that should reach an installed copy
-carries a version bump. See Upgrading in the README.
+`/plugin marketplace add /absolute/path/to/keel` is accepted too, but it does not install the clone.
+It reads the marketplace file from there, and that file sends Claude Code to GitHub for the latest
+release, so it needs the network.
+
+### What an install gets
+
+`.claude-plugin/marketplace.json` names this repository's `stable` branch as the plugin's source, and
+`stable` is the commit of the latest published release
+([ADR-0032](decisions/ADR-0032-installs-come-from-the-stable-branch.md)). Merging to `main` therefore
+reaches nobody. The marketplace file itself is read from `main`.
+
+An installed plugin is a copy in `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`, keyed by
+the version in `plugin.json`, so a release reaches an existing install only with a new version and
+after `claude plugin update keel@gbi`. See Upgrading in the README.
 
 ### Permissions: bypass the prompts, keep the guardrails
 
