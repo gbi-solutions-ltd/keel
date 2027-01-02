@@ -281,12 +281,16 @@ esac
   || ok "pre-push refuses a first push that is weaker than the remote default branch"
 
 # a verify command replaced by a non-string is a loosening too, not only null. The bare fixture
-# starts with verify.test null, so a string goes in first. `keel profile set` writes the literal
-# `true` as a JSON boolean, not the string (`cli/keel#raw == "true":  val = True`), which is the shape the idea document names.
+# starts with verify.test null, so a string goes in first. `keel profile set` keeps a
+# command a string, so the JSON true is written by hand, the shape the idea document names.
 ( cd "$rt" && "$KEEL" profile set verify.test "npm test" >/dev/null 2>&1 )
 ( cd "$rt" && git add -A && git commit -q -m "verify.test is a command" )
 str_sha="$( cd "$rt" && git rev-parse HEAD )"
-( cd "$rt" && "$KEEL" profile set verify.test true >/dev/null 2>&1 )
+python3 - "$rt/.keel/profile.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1])); p["verify"]["test"] = True
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
 ( cd "$rt" && git add -A && git commit -q -m "verify.test is now JSON true" )
 bool_sha="$( cd "$rt" && git rev-parse HEAD )"
 out="$(cd "$rt" && printf 'refs/heads/main %s refs/heads/main %s\n' "$bool_sha" "$str_sha" \
@@ -1264,8 +1268,8 @@ w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exi
   && mkdir -p .codex && echo 'model = "x"' > .codex/config.toml \
   && git add -A && git commit -qm x && "$ROOT/cli/keel" init -y >/dev/null 2>&1 )
 got="$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("schema_version"), "harnesses" in d)' "$w/.keel/profile.json" 2>&1)"
-[ "$got" = "7 False" ] && ok "init writes schema 7 and no harnesses key" \
-  || bad "init writes schema 7 and no harnesses key" "got $got"
+[ "$got" = "8 False" ] && ok "init writes the current schema and no harnesses key" \
+  || bad "init writes the current schema and no harnesses key" "got $got"
 codex_files="$(cd "$w" && find .codex -type f | sort | tr '\n' ' ')"
 [ -f "$w/.keel/profile.json" ] && [ "$codex_files" = ".codex/config.toml " ] && ok "init creates no file under .codex/" \
   || bad "init creates no file under .codex/" "found: $codex_files"
@@ -1396,10 +1400,11 @@ PY
 
 sv="$(python3 -c "import json;print(json.load(open('$wr/.keel/profile.json'))['schema_version'])")"
 # 7 since 2026-10-30: docs/plans/2026-10-29-claude-code-only.md task 4 retired profile.harnesses.
+# 8 since 2027-01-02: gates.review_before_pr, ADR-0033.
 # A literal stays here on purpose: this is the tripwire that makes a schema bump a deliberate act
 # with a reason in the commit.
-[ "$sv" = "7" ] && ok "init writes schema version 7" \
-  || bad "init writes schema version 7" "got $sv"
+[ "$sv" = "8" ] && ok "init writes schema version 8" \
+  || bad "init writes schema version 8" "got $sv"
 
 # The floor for the first case. What it covers is a profile that parses but carries a gates object
 # missing keys: that would satisfy "none of the six are present" while breaking every gate that

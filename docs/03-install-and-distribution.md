@@ -243,13 +243,17 @@ default so `keel init -y` works in CI.
 
 <!-- keel:claim gate=sensitive-guard harness=claude -->
 <!-- keel:claim gate=done-guard harness=claude -->
+<!-- keel:claim gate=pr-guard harness=claude -->
 A project with no profile yet, or one given `--force`, gets the enforcing answers
 ([ADR-0030](decisions/ADR-0030-a-new-project-enforces-from-the-start.md)): `hard_block_paths` lists
 the paths whose names say auth, money movement, credentials or migrations, and the CI workflows;
-`gates.done_verified` is `required` where a test command was found, and `warn` where none was.
+`gates.done_verified` is `required` where a test command was found, and `warn` where none was; and
+`gates.review_before_pr` is `required`, so a pull request opened with no review in the session asks a
+person first ([ADR-0033](decisions/ADR-0033-a-pull-request-without-a-review-asks.md)).
 `init` prints the list for a person to correct, because it is made from names alone and misses
 sensitive code under an ordinary one. It also names `keel guard install` where the push guard is
-absent. An existing profile keeps its values and is given neither setting.
+absent. An existing profile keeps its values: it is given no path list, and `warn` for whichever of
+those two gates it does not name.
 
 ```bash
 keel doctor

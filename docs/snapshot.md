@@ -94,14 +94,15 @@ dispatch table at `` cli/keel#init)        shift; cmd_init ``.
 | Project setup | `` cli/keel#cmd_init() { `` | Detects the stack, writes profile, CLAUDE.md block, settings, and CI if none exists | tests/test-keel.sh |
 | Profile editing | `` cli/keel#profile_set() { `` | Sets one dotted key; refuses unknown paths and init-owned keys | `` tests/test-keel.sh#profile set refuses a path the profile does not have `` |
 | Health check | `` cli/keel#cmd_doctor_text() { `` | Checks profile, gates, guardrails, verify commands; runs them unless `--fast` | tests/test-keel.sh to tests/test-keel-5.sh |
-| Generated CI | `` cli/keel#write_ci() { `` | Test step, one step per non-null verify command, dependency audit, key-material check | `` tests/test-keel-2.sh#write_ci reaches every verify.* command `` |
+| Generated CI | `` cli/keel#write_ci() { `` | Dependency install, test step, one step per non-null verify command, dependency audit, key-material check, coding-standards document check | `` tests/test-keel-2.sh#write_ci reaches every verify.* command `` |
 | Git guard | `` cli/keel#cmd_guard() { `` | Opt-in pre-push scan and default-branch block, pre-commit gated on `gates.commit_guard` | tests/test-keel-4.sh, tests/test-keel-5.sh |
 | Session context | hooks/session-start | Injects the skill map and profile pointer | tests/test-session-start.sh <!-- keel:claim gate=session-start harness=claude --> |
 | Sensitive paths | hooks/sensitive-guard | Asks before Bash touches a hard-blocked path; fails closed | tests/test-sensitive-guard.sh <!-- keel:claim gate=sensitive-guard harness=claude --> |
 | Done check | hooks/done-guard | Blocks or warns when code was edited and the test command never appeared | tests/test-done-guard.sh <!-- keel:claim gate=done-guard harness=claude --> |
+| Review before a pull request | hooks/pr-guard | Asks when a pull request is opened and no review ran in the session, under `gates.review_before_pr` | tests/test-pr-guard.sh <!-- keel:claim gate=pr-guard harness=claude --> |
 | Context watchdog | hooks/context-watch | Advises on context use; silent when python3 is absent | tests/test-context-watch.sh <!-- keel:claim gate=context-watch harness=claude --> |
 
-**Which gates are mechanical.** `done_verified` is enforced by a hook. `commit_guard` is enforced
+**Which gates are mechanical.** `done_verified` and `review_before_pr` are each enforced by a hook. `commit_guard` is enforced
 by a git hook only after `keel guard install`. `coding_standards` and `security_audit` are read
 by skills and by `doctor`, and no hook asserts either (`docs/profile-keys.md#gates.coding_standards`
 and `docs/profile-keys.md#gates.security_audit`).
@@ -115,7 +116,7 @@ tests/run-tests.sh                 # full suite, longest file first by .keel/tes
 tests/test-keel.sh                 # one test file, per verify.test_one
 shellcheck -x cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh tests/*.sh \
   tests/evals/run.sh tests/evals/stage.sh hooks/session-start hooks/cli-path hooks/context-watch \
-  hooks/sensitive-guard hooks/done-guard
+  hooks/sensitive-guard hooks/done-guard hooks/pr-guard
 cli/keel doctor --fast             # the repository's own health check
 ```
 
@@ -150,7 +151,7 @@ Correction: as of 2026-09-26, the gate values the profile key reference document
 Correction: as of 2026-09-27, the in-session lint ADR is no longer missing, because no such hook
 is being built (`docs/ideas/lint-after-each-edit.md`, declined). The target-project CI row is now
 two ADRs, one for `keel scan` and one for the profile-loosening diff, and the standards-gate check
-goes into `write_ci` with no ADR (`docs/ideas/keel-checks-in-target-ci.md`).
+is in `write_ci` since 2027-01-02, with no ADR (`docs/ideas/keel-checks-in-target-ci.md`).
 
 ## 8. Technical debt
 
@@ -211,7 +212,7 @@ Correction: as of 2026-09-26, `.claude/settings.json` has the three ask rules, a
 - **`verify.security` is never detected.** detect_verify has no security branch for any stack
   (lib/detect-stack.sh:811), while init writes `gates.security_audit: required`
   (`` cli/keel#"security_audit": "required" ``). `write_ci` computes a dependency audit per
-  package manager (`` cli/keel#npm)  audit='npm audit --audit-level=high' ``) but does not record
+  package manager (`` cli/keel#audit='npm audit --audit-level=high' ``) but does not record
   it as `verify.security`, so `doctor` and `ship` never see it.
 
 Correction: as of 2026-09-26, detect_verify sets `verify.security` for JavaScript and TypeScript

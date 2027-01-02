@@ -36,7 +36,7 @@ HERE="$(cd "$(dirname "$SELF")/.." && pwd)"
 # expects", which is the only version of that question worth warning about. Bump it only when a
 # field is added, removed, renamed or moved. 0.7.0 and 0.7.1 changed none, and a warning that fires
 # on releases like those is one nobody reads by the time it matters.
-SCHEMA_VERSION=7
+SCHEMA_VERSION=8
 
 # Fail loudly on a broken install. Without this the sources below print to stderr and execution
 # continues into undefined functions, which reads as a bug in the project being configured.
@@ -311,12 +311,13 @@ write_profile() {
     # a turn that edits code has to run a test, where there is a test command to run. A project that
     # already has a profile keeps its own answers, and one that never gave any gets doctor's warning
     # rather than a gate switched on under it. ADR-0030.
-    local sensitive="" done=warn
+    local sensitive="" done=warn review=warn
     if [ ! -f .keel/profile.json ] || [ "${FORCE:-0}" -eq 1 ]; then
         sensitive="$(detect_sensitive_paths)"
         # The workflow write_ci is about to write, on the condition init runs it.
         ci_marker_present || sensitive="$(printf '%s\n%s' "$sensitive" "$(git rev-parse --show-prefix 2>/dev/null).github/workflows")"
         [ -n "$(detect_verify test "$lang")" ] && done=required
+        review=required
     fi
     mkdir -p .keel
     local name; name="$(basename "$PWD")"
@@ -358,7 +359,7 @@ write_profile() {
       # value is safe because a floor is raised by observation in flight. It was a ceiling until
       # 2026-08-18, and writing this key before that change would have hard-stopped every 1M
       # session at 170,000 tokens permanently.
-      printf '  "gates": { "coding_standards": "required", "security_audit": "required", "commit_guard": "off", "done_verified": "%s", "context_window": 200000, "suite_warn_seconds": 60 },\n' "$done"
+      printf '  "gates": { "coding_standards": "required", "security_audit": "required", "commit_guard": "off", "done_verified": "%s", "review_before_pr": "%s", "context_window": 200000, "suite_warn_seconds": 60 },\n' "$done" "$review"
       [ -z "$sensitive" ] || printf '  "hard_block_paths": [%s],\n' "$(json_str_array "$sensitive")"
       printf '  "observability": { "backend": "signoz", "otlp_endpoint_var": "OTEL_EXPORTER_OTLP_ENDPOINT" },\n'
       # response_style and explain_level are written explicitly rather than left absent and
@@ -615,6 +616,8 @@ say_new_gates() {
     fi
     [ "$(json_get .keel/profile.json gates.done_verified || true)" = required ] \
         && say "  tests     a turn that edits code must run a test before it ends (gates.done_verified is required)"
+    [ "$(json_get .keel/profile.json gates.review_before_pr || true)" = required ] \
+        && say "  review    a pull request no review ran before asks a person first (gates.review_before_pr is required)"
     return 0
 }
 
@@ -1043,30 +1046,46 @@ write_ci() {
     # not main, because without python3 json_get comes back empty while write_profile recorded the
     # branch from default_branch with printf.
     local branch; branch="$(json_get .keel/profile.json conventions.default_branch || true)"
+    # One literal name to YAML, which the single quotes do, and to GitHub's branch filter, where
+    # `!` and `+` are operators until a backslash precedes them. Git refuses the filter's others.
+    branch="$(printf '%s' "${branch:-$(default_branch)}" | sed "s/[!+]/\\\\&/g; s/'/''/g")"
     local sec; sec="$(json_get .keel/profile.json verify.security || true)"
     # house-defaults.md, "Dependencies": an advisory scan runs in CI and fails the build on a high
     # severity finding. Keyed on the package manager, because `npm audit` in a pnpm project fails for
     # the wrong reason. Computed here rather than inside the block below, because a `say` in there
     # would land in the workflow file. FR-06, docs/prd/coding-standards-enforcement.md.
-    local pm audit; pm="$(json_get .keel/profile.json stack.package_manager || true)"
+    #
+    # Install, because a runner starts with no dependencies and the test step needs them. corepack
+    # comes with Node and brings the version of pnpm or yarn the project declares.
+    local pm audit="" install=""; pm="$(json_get .keel/profile.json stack.package_manager || true)"
     case "$pm" in
-      npm)  audit='npm audit --audit-level=high' ;;
-      pnpm) audit='pnpm audit --audit-level high' ;;
-      yarn) audit='yarn npm audit --severity high' ;;
-      pip)  if [ -f requirements.txt ]; then audit='pip install pip-audit && pip-audit -r requirements.txt'
-            else audit='pip install pip-audit && pip-audit'; fi ;;
-      *)    audit="" ;;
+      npm)  install='npm install'; [ ! -f package-lock.json ] || install='npm ci'
+            audit='npm audit --audit-level=high' ;;
+      pnpm) install='corepack enable && pnpm install --frozen-lockfile'
+            audit='pnpm audit --audit-level high' ;;
+      # yarn 1 has no `yarn npm`, so its audit would fail on every run. Same test as detect_verify's.
+      yarn) if grep -qs '^__metadata:' yarn.lock; then
+                install='corepack enable && yarn install --immutable'
+                audit='yarn npm audit --severity high'
+            else install='yarn install --frozen-lockfile'; pm="yarn 1"; fi ;;
+      pip)  audit='pip install pip-audit && pip-audit'
+            if [ -f requirements.txt ]; then
+                install='pip install -r requirements.txt'; audit="$audit -r requirements.txt"
+            fi ;;
     esac
     CI_AUDIT_SKIPPED=""
     [ -n "$audit" ] || CI_AUDIT_SKIPPED="${pm:-none declared}"
     {
-      printf 'name: CI\n\non:\n  push:\n    branches: [%s]\n  pull_request:\n\njobs:\n' "${branch:-$(default_branch)}"
-      printf '  verify:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n'
+      printf 'name: CI\n\non:\n  push:\n    branches: ['"'%s'"']\n  pull_request:\n\njobs:\n' "$branch"
+      printf '  verify:\n    runs-on: ubuntu-latest\n    steps:\n'
+      # A commit, because a tag can be moved. The same one .github/workflows/ci.yml uses here.
+      printf '      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n'
       case "$lang" in
-        javascript|typescript) printf '      - uses: actions/setup-node@v4\n        with:\n          node-version: "20"\n' ;;
+        javascript|typescript) printf '      - uses: actions/setup-node@v4\n        with:\n          node-version: "24"\n' ;;
         python)                printf '      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.11"\n' ;;
-        go)                    printf '      - uses: actions/setup-go@v5\n        with:\n          go-version: "1.22"\n' ;;
+        go)                    printf '      - uses: actions/setup-go@v5\n        with:\n          go-version: "stable"\n' ;;
       esac
+      [ -z "$install" ] || printf '\n      - name: Install dependencies\n        run: %s\n' "$install"
       # No continue-on-error. A test step that cannot fail the build is documentation.
       printf '\n      - name: Test\n        run: %s\n' "${test_cmd:-echo 'no test command in .keel/profile.json'}"
       # Every other verify command that is a real, runnable string: every key in VERIFY_KEYS except
@@ -1084,10 +1103,25 @@ write_ci() {
       # a step and which would otherwise run twice and fail twice. A different security command,
       # such as a code scanner, does not replace the dependency audit.
       [ -n "$audit" ] && [ "$sec" != "$audit" ] && printf '\n      - name: Audit dependencies\n        run: %s\n' "$audit"
-      printf '\n      - name: Refuse committed key material\n        run: |\n'
-      printf '          if git ls-files | grep -qE "\\.(pem|key|pfx|p12|jks)$|^\\.env$"; then\n'
-      printf '            echo "::error::key material is tracked in git"; git ls-files | grep -E "\\.(pem|key|pfx|p12|jks)$|^\\.env$"; exit 1\n'
-      printf '          fi\n'
+      # -z, because git quotes a name with an accent in it, and the closing quote hides its ending.
+      cat <<'STEPS'
+
+      - name: Refuse committed key material
+        run: |
+          keys="$(git ls-files -z | tr '\0' '\n' | grep -E '\.(pem|key|pfx|p12|jks)$|(^|/)\.env$' || true)"
+          if [ -n "$keys" ]; then
+            echo "::error::key material is tracked in git"; echo "$keys"; exit 1
+          fi
+
+      - name: Coding standards document
+        run: |
+          gate="$(jq -r '.gates.coding_standards // "off"' .keel/profile.json)"
+          doc="$(jq -r '.docs_root // "docs/keel"' .keel/profile.json)/standards.md"
+          said="gates.coding_standards is $gate and $doc does not exist"
+          if [ -f "$doc" ]; then :
+          elif [ "$gate" = required ]; then echo "::error::$said"; exit 1
+          elif [ "$gate" = warn ]; then echo "::warning::$said"; fi
+STEPS
     } > .github/workflows/ci.yml
 }
 
@@ -1145,7 +1179,7 @@ that fails on a broken build. It has no product yet, and that is deliberate.
 
 1. `use coding-standards` in seed mode to write a starting `docs/standards.md` from the house
    defaults. There is no code yet to derive one from, and `gates.coding_standards` is required by
-   default, so `keel doctor` will not pass without it.
+   default, so neither `keel doctor` nor CI passes without it.
 2. `use write-prd` and answer its questions. It will not let you skip to implementation, which is
    the point: the decisions that are expensive to reverse are made now, cheaply.
 3. `use write-user-stories` once the PRD is approved.
@@ -1601,6 +1635,16 @@ for k,v in d.items():
     if [ "$cs" = required ]; then
         [ -f "$root/standards.md" ] && good "gates.coding_standards is required and $root/standards.md exists" \
           || fail "gates.coding_standards is required and $root/standards.md does not exist. Write it with coding-standards, or set the gate to warn or off"
+    fi
+
+    # Before 0.22.0 the generated workflow named main whatever the default branch was, and init never
+    # rewrites a workflow. Only the trigger exactly as keel writes it, in a file with keel's own key
+    # step, is judged: an edited one is somebody's choice.
+    local wf=.github/workflows/ci.yml db
+    db="$(json_get .keel/profile.json conventions.default_branch 2>/dev/null || true)"
+    if [ -n "$db" ] && [ "$db" != main ] && grep -qs 'name: Refuse committed key material' "$wf" \
+       && [ "$(sed -n '3,6p' "$wf" | tr -d "'")" = "$(printf 'on:\n  push:\n    branches: [main]\n  pull_request:')" ]; then
+        warn "$wf runs on a push to main, and the default branch is $db, so a push to $db is not checked. Change its branches line to ['$db']"
     fi
 
     # The push guard is the only thing that enforces protect_default_branch outside a session, and
@@ -2924,7 +2968,7 @@ except Exception:
     sys.exit(0)
 
 order = {"required": 2, "warn": 1, "off": 0, True: 2, False: 0}
-for gate in ("commit_guard", "done_verified", "security_audit", "coding_standards"):
+for gate in ("commit_guard", "done_verified", "security_audit", "coding_standards", "review_before_pr"):
     o, n = get(old, "gates." + gate), get(new, "gates." + gate)
     # A key present in old but not a recognized value in new, absent, null, or an unrecognized
     # string such as a typo, is a loosening, not just "off" left unread: treat it as the same

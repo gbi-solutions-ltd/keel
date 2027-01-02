@@ -132,3 +132,5 @@ requires|sensitive-guard|pretooluse_ask
 requires|review-guard|pretooluse_deny
 requires|review-guard|pretooluse_agent_type
 requires|review-guard|pretooluse_agent_id
+requires|pr-guard|pretooluse_ask
+requires|pr-guard|transcript_turn_tool_calls

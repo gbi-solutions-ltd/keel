@@ -3506,7 +3506,8 @@ for event, groups in doc["hooks"].items():
 want="SessionStart/startup|clear|compact/session-start/30 SessionStart/compact/context-watch/10 "
 want="${want}SessionStart//cli-path/10 "
 want="${want}UserPromptSubmit//context-watch/10 PreToolUse//context-watch/10 "
-want="${want}PreToolUse/Bash/sensitive-guard/10 PreToolUse/Bash/review-guard/10 Stop//done-guard/10 "
+want="${want}PreToolUse/Bash/sensitive-guard/10 PreToolUse/Bash/review-guard/10 "
+want="${want}PreToolUse/Bash|mcp__.*__create_(pull|merge)_request.*/pr-guard/10 Stop//done-guard/10 "
 want="${want}SubagentStop//done-guard/10 PreCompact//context-watch/10 "
 [ "$got" = "$want" ] \
   && ok "hooks.json adds context-watch on SessionStart compact and keeps every registration" \

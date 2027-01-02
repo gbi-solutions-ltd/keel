@@ -185,11 +185,12 @@ if [ -n "${KEEL_GUARD_DIR:-}" ]; then dir="$KEEL_GUARD_DIR"
 elif [[ $text =~ $moves_re ]]; then
     dirs=""; unknown=1
     if dirs="$(landing)"; then case "$dirs" in "?"*) dirs="${dirs#?}" ;; *) unknown="" ;; esac; else dirs="$dir"; fi
-    while IFS= read -r d; do
-        [ -n "$d" ] || continue
+    set -f; IFS=$'\n'
+    for d in $dirs; do
         said="$(printf '%s' "$event" | KEEL_GUARD_DIR="$d" KEEL_GUARD_SPENT="$SECONDS" "$BASH" "$0")" || exit
         [ -z "$said" ] || { printf '%s\n' "$said"; exit 0; }
-    done < <(printf '%s\n' "$dirs")
+    done
+    set +f; unset IFS
     [ -n "$unknown" ] || exit 0
     for d in "$dir"/.keel/profile.json "$dir"/*/.keel/profile.json; do
         if [ -f "$d" ] && { ! said="$(<"$d")" || [[ $said == *'"hard_block_paths"'* ]]; } 2>/dev/null; then

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Raised by | `docs/plans/2026-09-25-close-the-enforcement-gaps-from-the-snapshot.md`, "Not in this plan", row 2, 2026-09-25 |
-| Status | agreed, not built. Open questions 1 and 2 answered 2026-09-27 |
+| Status | the standards-gate check is built, 2027-01-02. The two ADRs are not written. Open questions 1 and 2 answered 2026-09-27 |
 | Recommendation | Build something smaller: ship the `gates.coding_standards` existence check into `write_ci` now, failing on `required` and reporting on `warn` the way `doctor` does, no ADR needed. Leave `keel scan` and the profile-loosening diff to two separate ADRs |
 | Next | `tdd`, for the standards-gate check. `design-architecture`, two ADRs, one for `keel scan` and one for the profile-loosening diff |
 

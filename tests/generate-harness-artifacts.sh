@@ -212,7 +212,8 @@ add_event SessionStart     "$(join_groups "$(group session-start   session-start
 add_event UserPromptSubmit "$(join_groups "$(group context-watch   context-watch   10)")"
 add_event PreToolUse       "$(join_groups "$(group context-watch   context-watch   10)" \
                                           "$(group sensitive-guard sensitive-guard 10 'Bash' "$on_failure")" \
-                                          "$(group review-guard    review-guard    10 'Bash' "$on_failure")")"
+                                          "$(group review-guard    review-guard    10 'Bash' "$on_failure")" \
+                                          "$(group pr-guard        pr-guard        10 'Bash|mcp__.*__create_(pull|merge)_request.*')")"
 add_event Stop             "$(join_groups "$(group done-guard      done-guard      10)")"
 add_event SubagentStop     "$(join_groups "$(group done-guard      done-guard      10)")"
 add_event PreCompact       "$(join_groups "$(group context-watch   context-watch   10)")"

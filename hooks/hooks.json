@@ -87,6 +87,18 @@
             "onFailure": "block"
           }
         ]
+      },
+      {
+        "matcher": "Bash|mcp__.*__create_(pull|merge)_request.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/pr-guard\"",
+            "shell": "bash",
+            "async": false,
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [

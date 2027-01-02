@@ -224,7 +224,7 @@ maps docs/ideas/example.md tests/test-doc-claims.sh tests/test-validate-citation
 maps docs/prd/example.md tests/test-plan.sh
 maps tests/evals/scenarios/example.md tests/test-plan.sh
 maps hooks/cli-path tests/test-claude-ai-install.sh
-for h in context-watch done-guard review-guard sensitive-guard session-start; do
+for h in context-watch done-guard pr-guard review-guard sensitive-guard session-start; do
   maps "hooks/$h" "tests/test-$h.sh"
 done
 for f in *.md LICENSE NOTICE; do

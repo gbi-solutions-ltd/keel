@@ -150,6 +150,7 @@ print("|---|---|---|---|---|")
 # citation is what changes, not the tag.
 CLAIMS = {
     "gates.done_verified": ["gate=done-guard harness=claude"],
+    "gates.review_before_pr": ["gate=pr-guard harness=claude"],
     "hard_block_paths": ["gate=sensitive-guard harness=claude"],
     "conventions.response_style": ["gate=session-start harness=claude"],
     "conventions.explain_level": ["gate=session-start harness=claude"],

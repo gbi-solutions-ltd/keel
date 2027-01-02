@@ -159,6 +159,7 @@ keel/
 │   ├── context-watch
 │   ├── done-guard
 │   ├── hooks.json
+│   ├── pr-guard
 │   ├── review-guard
 │   ├── sensitive-guard
 │   └── session-start
@@ -215,6 +216,7 @@ keel/
 │   ├── test-keel-5.sh
 │   ├── test-leak-guard.sh
 │   ├── test-no-leaks.sh
+│   ├── test-pr-guard.sh
 │   ├── test-profile-keys.sh
 │   ├── test-review-guard.sh
 │   ├── test-sensitive-guard.sh

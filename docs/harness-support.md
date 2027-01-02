@@ -14,6 +14,7 @@ Minimum Claude Code version: 2.1.302, the highest version a gate's primitive was
 | context-watch | yes <!-- keel:claim gate=context-watch harness=claude --> |
 | sensitive-guard | yes <!-- keel:claim gate=sensitive-guard harness=claude --> |
 | review-guard | yes <!-- keel:claim gate=review-guard harness=claude --> |
+| pr-guard | yes <!-- keel:claim gate=pr-guard harness=claude --> |
 
 ## Provenance
 

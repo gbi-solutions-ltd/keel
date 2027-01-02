@@ -333,6 +333,15 @@
           "description": "Drives hooks/done-guard on Stop and SubagentStop. required refuses to end a turn that edited code inside the repository and never ran a test; warn says it and allows the stop. A test run is a Bash command whose simple command begins with the whole words of verify.test (matched as written instead where it is only wrappers, several commands such as `cd app && npm test`, or redirected), or one whose simple command, read as a shell reads it (shlex words, quotes removed, split at `;`, `&&`, `||`, `|`, `&`, parentheses, newlines, and a brace, `then`, `do` or `else` that begins a command, with a leading `VAR=value`, `env`, `time`, `command`, `bash` or `sh`, and `./` dropped), begins with the text of verify.test_one or verify.test_affected before its first `{`, its quotes removed too, where that text is not empty and is more than a wrapper such as `sh`; where that text ends at a space or a quote its last word must match exactly (`pytest` does not count `pytest-watch`), and where it ends inside a word, as `tests/{name}` does, that word may be the start of a longer one. So a scoped test run counts and quoted text does not: the gate proves a test ran, not that the suite did. A command shlex cannot split falls back to a regular expression anchored at a command's start. Off, or absent, and the hook does nothing. keel init writes required on a new project where it found a test command and warn where it found none, and never changes the value of an existing profile.",
           "x-keel-read-by": "code:hooks/done-guard#get(\"done_verified\") or \"off\""
         },
+        "review_before_pr": {
+          "enum": [
+            "required",
+            "warn",
+            "off"
+          ],
+          "description": "Drives hooks/pr-guard before a pull request is opened with gh, glab or a connector's tool. required asks a person when no review ran in the session; warn says so and lets it through. A review is a skill, an agent or a typed command whose name or description says review. It proves a review was started in this session, not what it found, so one run elsewhere is asked about too. Off, or absent, and the hook does nothing. keel init writes required on a new project, and warn into an existing profile that has no value.",
+          "x-keel-read-by": "code:hooks/pr-guard#json.loads(text)[\"gates\"][\"review_before_pr\"]"
+        },
         "context_watch": {
           "type": "boolean",
           "description": "false turns the session context watchdog off for this project. Declared here rather than left to additionalProperties because it is not a required/warn/off gate.",

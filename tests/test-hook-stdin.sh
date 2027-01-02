@@ -15,7 +15,7 @@ fail=0
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 trap 'rm -rf "$r"' EXIT
 mkdir -p "$r/.keel" "$r/src/payments"
-printf '{"verify": {"test": "npm test"}, "gates": {"done_verified": "required"}, "hard_block_paths": ["src/payments"]}\n' \
+printf '{"verify": {"test": "npm test"}, "gates": {"done_verified": "required", "review_before_pr": "required"}, "hard_block_paths": ["src/payments"]}\n' \
     > "$r/.keel/profile.json"
 git -C "$r" init -q
 : > "$r/src/payments/a.js"; git -C "$r" add -A
@@ -55,6 +55,9 @@ check "review-guard refuses a subagent's stash" review-guard \
 check "done-guard holds a turn that edited code and ran no test" done-guard \
     "{\"hook_event_name\":\"Stop\",\"cwd\":\"$r\",\"transcript_path\":\"$r/t.jsonl\",\"stop_hook_active\":false}" \
     '"decision": *"block"'
+check "pr-guard asks before a pull request nobody reviewed" pr-guard \
+    "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"gh pr create\"},\"cwd\":\"$r\",\"transcript_path\":\"$r/t.jsonl\"}" \
+    '"permissionDecision": *"ask"'
 
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

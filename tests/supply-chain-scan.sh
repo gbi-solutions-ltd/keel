@@ -422,7 +422,7 @@ if [ -f hooks/hooks.json ]; then
         [ -n "$h" ] || continue
         base="$(basename "$h")"
         [ "$base" = hooks.json ] && continue
-        grep -qF "$base" hooks/hooks.json \
+        grep -qF -e "$base" hooks/hooks.json \
           || report "hooks/$base [structural-orphan-hook] is not referenced by hooks/hooks.json. Register it there, or delete it"
     done <<< "$(find hooks -maxdepth 1 -type f 2>/dev/null)"
 fi

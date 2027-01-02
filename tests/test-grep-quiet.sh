@@ -210,12 +210,7 @@ fi
 # 12. The lint for quiet grep pipelines (task 2). Every line a case writes into a fixture file is
 #     assembled from pieces, so none of this file's own text is a finding.
 
-# The one quiet pipeline that is allowed. `keel` writes this line into a generated CI workflow, and
-# GitHub Actions runs a `run:` step that names no `shell:` as `bash -e`, without pipefail, so the
-# race cannot arise there. The allowance is this path and this fixed string and nothing wider.
 LINT_G="gr""ep"
-LINT_ALLOW_PATH="cli/keel"
-LINT_ALLOW_TEXT="if git ls-files | ${LINT_G} -qE"
 
 # What the rules look for, assembled from pieces. A quiet pipeline is a `|` that is not half of
 # `||`, blanks, an optional `command `, a word ending in grep, option words, and a quiet option (a
@@ -266,17 +261,10 @@ lint_rule2() {
   lint_scan "$LINT_FOREIGN" "$1" | lint_tag "$2"
   return 0
 }
-# Rule 3, a script outside the tests: no quiet pipeline, bar the allowed line of cli/keel.
+# Rule 3, a script outside the tests: no quiet pipeline at all.
 # lint_rule3 <file> <display>
 lint_rule3() {
-  local n text
-  lint_hits "$1" | while IFS= read -r n; do
-    if [ "$2" = "$LINT_ALLOW_PATH" ]; then
-      text="$(sed -n "${n}p" "$1")"
-      case "$text" in *"$LINT_ALLOW_TEXT"*) continue ;; esac
-    fi
-    printf '%s:%s\n' "$2" "$n"
-  done
+  lint_hits "$1" | lint_tag "$2"
   return 0
 }
 # lint_class <display>: 1 for a file directly under tests/, 3 for every other file.
@@ -297,7 +285,7 @@ lint_paths() {
     cd "$1" || exit 0
     for f in tests/*.sh cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh \
       hooks/session-start hooks/cli-path hooks/context-watch hooks/sensitive-guard hooks/done-guard \
-      hooks/review-guard tests/evals/*.sh tests/evals/fixtures/*/setup.sh; do
+      hooks/review-guard hooks/pr-guard tests/evals/*.sh tests/evals/fixtures/*/setup.sh; do
       if [ -f "$f" ]; then printf '%s\n' "$f"; fi
     done
   )
@@ -383,14 +371,11 @@ r2_case "a backslash grep" "x | \\$LG -q y" "tests/a.sh:2 rc=0"
 r2_case "plain grep is the function's" "x | $LG -q y" "rc=0"
 r2_case "command grep with no quiet option" "x | command $LG -c y" "rc=0"
 
-# 12.4 Rule 3: the scripts outside the tests hold no quiet pipeline, bar one allowed line.
-ALLOWED="  if git ls-files | $LG -qE 'x'; then"
+# 12.4 Rule 3: the scripts outside the tests hold no quiet pipeline.
 r3_case() {
   expect "rule 3, $1" "$(res lint_rule3 "$(fx r3.sh "$2")" "$3")" "$4"
 }
 r3_case "a production file" "x | $LG -q y" lib/a.sh "lib/a.sh:1 rc=0"
-r3_case "the allowed line under cli/keel" "$ALLOWED" cli/keel "rc=0"
-r3_case "the allowed line under another path" "$ALLOWED" cli/keel-fleet "cli/keel-fleet:1 rc=0"
 r3_case "another pipeline under cli/keel" "x | $LG -q y" cli/keel "cli/keel:1 rc=0"
 r3_case "a clean file" "echo hi" hooks/session-start "rc=0"
 
@@ -413,7 +398,7 @@ expect "rule 1: every test file carries the one-line form" \
   "$(res lint_tree_rule 1 "$ROOT")" "rc=0"
 expect "rule 2: no quiet pipeline into a grep the function cannot stand in for" \
   "$(res lint_tree_rule2 "$ROOT")" "rc=0"
-expect "rule 3: no quiet pipeline in the scripts outside the tests, bar the allowed line" \
+expect "rule 3: no quiet pipeline in the scripts outside the tests" \
   "$(res lint_tree_rule 3 "$ROOT")" "rc=0"
 
 # 13. No test file uses a `mktemp -d` result unchecked (task 3b of

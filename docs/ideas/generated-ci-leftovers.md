@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Raised by | The 2026-09-25 plan's "Not in this plan" row 6 (existing `master` repos), its task 6 execution note under "Not taken" (the yarn 1 audit command), and the 2026-09-26 security audit and code review (the unquoted branch name, and the `actions/checkout` tag versus keel's own pinned commit). Consolidated here at the maintainer's request to track the decisions the 2026-09-25 plan deliberately deferred. |
-| Status | agreed, not built. Open question 1 answered 2026-09-27 |
+| Status | built 2027-01-02, all four: the three fixes, the pin and the `doctor` check, which judges only a trigger written exactly as keel writes it. Open question 1 answered 2026-09-27 |
 | Recommendation | Build something smaller: the three fixes now, and a `doctor` check for a stale `branches: [main]` once it is designed. See below. |
 | Next | `tdd`, for the three fixes. `write-prd`, for the `doctor` check |
 

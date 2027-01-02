@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Asks before a pull request is opened in a session where no review ran. PreToolUse, matcher Bash
+# and the tools of a GitHub or GitLab connector. ADR-0033.
+#
+# WHY. keel's skills end a change with a review, and nothing held that: a session that went from the
+# edit to `gh pr create` opened one nobody had read, and said nothing of it.
+#
+# WHAT IT READS. gates.review_before_pr: required asks, warn says so and lets it through, off and
+# absent are silent. Then the session's transcript, for a skill, an agent or a typed command whose
+# name or description says review.
+#
+# IT ASKS WHEN IT CANNOT TELL, as sensitive-guard does, because a person is there to answer: no
+# python3, a transcript or a profile it cannot read.
+#
+# ITS LIMITS. It sees that a review was started, not what it found, not which files it read, and not
+# whether code changed since. A review in another session is not in this transcript, so it asks, and
+# the answer is yes. A pull request opened by a script or on the website is not seen.
+
+set -uo pipefail
+
+event="$(cat 2>/dev/null)" || IFS= read -r -d '' event || :   # /dev/stdin is a socket, which Linux can't reopen; read is slow
+case "$event" in
+    *"pr create"*|*"pr new"*|*"mr create"*|*/pulls*|*create_pull_request*|*create_merge_request*) ;;
+    *) exit 0 ;;
+esac
+
+if ! command -v python3 >/dev/null 2>&1; then
+    # Builtins only: which profile is this session's, and does it hold the gate at all?
+    d="$PWD"
+    while [ ! -f "$d/.keel/profile.json" ]; do [ -n "$d" ] || exit 0; d="${d%/*}"; done
+    [[ "$(<"$d/.keel/profile.json")" =~ \"review_before_pr\"[[:space:]]*:[[:space:]]*\"required\" ]] || exit 0
+    printf '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "keel: python3 is absent, so keel cannot tell whether a review ran before this pull request."}}\n'
+    exit 0
+fi
+
+IFS= read -r -d '' code <<'PY'
+import glob, json, os, re, sys
+
+ev = json.load(sys.stdin)
+cwd = ev.get("cwd") or os.getcwd()
+command = (ev.get("tool_input") or {}).get("command") or ""
+
+def opens_one():
+    if ev.get("tool_name") != "Bash":
+        return True                     # the matcher in hooks.json lets only those tools here
+    for part in re.split(r"[;&|()\n]+", command):
+        words = part.split()
+        while words and re.match(r"[A-Za-z_]\w*=", words[0]):
+            words = words[1:]
+        if not words or words[0] not in ("gh", "glab") or "--help" in words:
+            continue
+        rest = " ".join(words[1:])
+        if re.search(r"(^| )(pr (create|new)|mr (create|new))( |$)", rest):
+            return True
+        if "api" in words and re.search(r"(^| )['\"]?/?repos/[^/ ]+/[^/ ]+/pulls['\"]?( |$)", rest):
+            method = re.search(r"(?:-X|--method)[ =]?['\"]?(\w+)", rest)
+            fields = re.search(r"(^| )(-f|-F|--field|--raw-field|--input)", rest)
+            if method.group(1).upper() == "POST" if method else fields:
+                return True
+    return False
+
+def above(d):
+    """The profile that governs directory d, looked for upwards as git looks for .git."""
+    d = os.path.abspath(d)
+    while True:
+        p = os.path.join(d, ".keel", "profile.json")
+        if os.path.isfile(p):
+            return p
+        if os.path.dirname(d) == d:
+            return None
+        d = os.path.dirname(d)
+
+def strictest():
+    """The gate of the session's project, or of every project in the folder it was started in."""
+    here = above(cwd)
+    modes = []
+    for p in [here] if here else glob.glob(os.path.join(glob.escape(cwd), "*", ".keel", "profile.json")):
+        try:
+            with open(p, encoding="utf-8") as fh:
+                text = fh.read()
+            if "review_before_pr" in text:
+                modes.append(json.loads(text)["gates"]["review_before_pr"])
+        except (OSError, ValueError, KeyError, TypeError):
+            modes.append("required")
+    return next((m for m in ("required", "warn") if m in modes), None)
+
+def review_ran():
+    """True when a row shows a review starting. Raises OSError when there is nothing to read."""
+    with open(ev.get("transcript_path") or "", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if "review" not in line.lower():
+                continue
+            try:
+                content = json.loads(line)["message"]["content"]
+            except (ValueError, KeyError, TypeError):
+                continue
+            if isinstance(content, str):
+                content = [{"type": "text", "text": content}]
+            for b in content:
+                if not isinstance(b, dict):
+                    continue
+                named = ""
+                if b.get("type") == "tool_use" and b.get("name") in ("Skill", "Agent", "Task", "Workflow"):
+                    named = " ".join(str((b.get("input") or {}).get(k) or "")
+                                     for k in ("skill", "subagent_type", "description", "name"))
+                elif b.get("type") == "text":
+                    named = " ".join(re.findall(r"<command-name>(.*?)</command-name>", b.get("text") or ""))
+                if "review" in named.lower():
+                    return True
+    return False
+
+mode = opens_one() and strictest()
+if not mode:
+    sys.exit(0)
+try:
+    if review_ran():
+        sys.exit(0)
+    why = "no review ran in this session before this pull request"
+except OSError:
+    why = "keel cannot read this session's record, so it cannot tell whether a review ran before this pull request"
+if mode == "warn":
+    print(json.dumps({"systemMessage": "keel pr-guard: %s. gates.review_before_pr is `warn`, so it goes ahead." % why}))
+else:
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "ask",
+        "permissionDecisionReason": "keel: %s. Run review-code on the change first, or approve this if it "
+        "was reviewed elsewhere or needs none. gates.review_before_pr decides whether keel asks." % why}}))
+PY
+printf '%s' "$event" | python3 -c "$code"
+exit 0
