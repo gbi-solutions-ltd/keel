@@ -203,6 +203,7 @@ keel/
 │   ├── test-doc-claims.sh
 │   ├── test-claude-ai-install.sh
 │   ├── test-done-guard.sh
+│   ├── test-hook-stdin.sh
 │   ├── test-eval-harness.sh
 │   ├── test-grep-quiet.sh
 │   ├── test-keel.sh

@@ -21,6 +21,16 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The scenario's staged plan now carries the tick notes and the review record a real run leaves. It
   has had no run since, and stays out of the gate until it has.
 
+## 0.34.1 - 2027-01-01
+
+- The release gate of 0.34.0 transfers: nothing under `skills/` or `tests/evals/` changed since.
+  `tests/probe-agent-id.sh` was not owed: Claude Code is the version of that gate, 2.1.358.
+- **Fixed: the three guards did nothing on Linux**, in 0.34.0 too. Claude Code hands a hook its event
+  on a socket, which Linux will not reopen through `/dev/stdin`, so `sensitive-guard`, `review-guard`
+  and `done-guard` read nothing: a commit of a declared sensitive file went through unasked, a
+  subagent's `git stash` was not refused, and a turn could end with no test run. Seen on five Claude
+  Code versions, 2.1.259 to 2.1.358; macOS is not tested. `tests/test-hook-stdin.sh` uses a socket.
+
 ## 0.34.0 - 2026-12-31
 
 - Release gate 2026-12-31 against `5535e3b`, whose tree is the one merged to `main` as `4c4a016`,
