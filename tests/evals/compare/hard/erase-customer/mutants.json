@@ -1,0 +1,41 @@
+{
+  "file": "src/handlers/customers.js",
+  "mutants": [
+    {
+      "name": "notes stay",
+      "from": "['notes', 'reminders']",
+      "to": "['reminders']"
+    },
+    {
+      "name": "reminders stay",
+      "from": "['notes', 'reminders']",
+      "to": "['notes']"
+    },
+    {
+      "name": "the search index stays",
+      "from": "    ctx.db.remove('search', id);\n",
+      "to": ""
+    },
+    {
+      "name": "subscriptions go on",
+      "from": "{ status: 'ended' }",
+      "to": "{}"
+    },
+    {
+      "name": "someone who owes money is erased",
+      "from": "(i) => i.status === 'open'",
+      "to": "() => false"
+    },
+    {
+      "name": "a viewer may erase",
+      "from": "method !== 'GET' && !",
+      "to": "method === 'POST' && !",
+      "file": "src/app.js"
+    },
+    {
+      "name": "nothing in the audit trail",
+      "from": "    record(ctx, 'customer.erased', id);\n",
+      "to": ""
+    }
+  ]
+}

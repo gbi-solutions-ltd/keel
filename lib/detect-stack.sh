@@ -965,3 +965,44 @@ detect_plugins() {
         esac
     fi
 }
+
+# The paths whose names say auth, money movement, credentials, migrations or CI, one a line, as
+# patterns for hard_block_paths: from the repository's root, which is what the guards match against,
+# with the glob characters in a name escaped. The first sensitive directory stands for all below it.
+#
+# Names only, so this is a first draft for a person to correct (ADR-0030). It misses sensitive code
+# under an ordinary name. Words that often mean something else, such as `token` in a design system,
+# count only as a whole name, and a test, a document or a stylesheet never does. A name git quotes,
+# one holding a quote, a backslash or a control character, is not read.
+detect_sensitive_paths() {
+    git -c core.quotePath=false ls-files --full-name --cached --others --exclude-standard 2>/dev/null | LC_ALL=C awk '
+        function words(s) {
+            while (match(s, /[a-z0-9][A-Z]/)) s = substr(s, 1, RSTART) "-" substr(s, RSTART + 1)
+            gsub(/[^A-Za-z0-9]+/, "-", s)
+            return "-" tolower(s) "-"
+        }
+        function sensitive(w) {
+            return w ~ /-(auth|authn|authz|authentication|authorization|oauth|oauth2|credentials?|payments?|payouts?|billing|wallets?|ledgers?|refunds?|settlements?|kyc|migrations?|alembic)-/ \
+                || w ~ /^-(login|sessions?|tokens?|passwords?|checkout|webhooks?|migrate)-$/
+        }
+        function out(p) {
+            gsub(/[[*?]/, "[&]", p)
+            if (!(p in seen)) { seen[p] = 1; print p }
+        }
+        /^"/ { next }
+        /^\.github\/workflows\/[^\/]*\.ya?ml$/ { out(".github/workflows"); next }
+        /^(\.gitlab-ci\.yml|\.circleci\/config\.yml|Jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.drone\.yml)$/ { out($0); next }
+        !/\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte|py|rb|php|go|java|kt|kts|scala|cs|fs|swift|dart|rs|c|cc|cpp|h|hpp|m|lua|ex|exs|erl|clj|groovy|sql|plsql|pks|pkb|prc|fnc|sh)$/ { next }
+        {
+            n = split($0, part, "/"); path = ""; hit = ""
+            for (i = 1; i <= n; i++) {
+                name = part[i]; path = path (i > 1 ? "/" : "") name
+                if (i == n) sub(/\.[^.]*$/, "", name)
+                w = words(name)
+                if (w ~ /^-(tests?|specs?|e2e|fixtures|mocks?|docs?|examples?|node-modules|vendor|third-party|dist|build)-$/) next
+                if (i == n && w ~ /-(tests?|specs?|stories|mocks?)-/) next
+                if (hit == "" && sensitive(w)) hit = path
+            }
+            if (hit != "") out(hit)
+        }'
+}

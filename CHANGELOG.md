@@ -9,6 +9,16 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- **A new project enforces from the start** (ADR-0030). `keel init` and `keel new` draft
+  `hard_block_paths` from path names (auth, money movement, credentials, migrations, CI workflows)
+  and set `gates.done_verified` to `required` where they find a test command. `init` prints the
+  list to correct and names `keel guard install`. An existing profile keeps its values.
+- `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
+- `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests
+  and planted defects. First run, 2027-01-01: neither left a defect in 12 runs, and keel cost $0.32 a
+  run against $0.18. On these tasks keel is not worth its price (`tests/evals/compare/results.md`).
+  On a harder set of six, `hard/`, plain Claude Code alone left no defect in 12 runs either, so keel
+  was not run on it.
 - **`execute-plan` never names `ship` while a follow-up is open, even as a later step** or as what a
   choice would allow. The first run of `finish-with-a-should-fix-open` named it after a closing task
   that did not exist yet. That scenario's criterion 3 now says the same, where before it left a later

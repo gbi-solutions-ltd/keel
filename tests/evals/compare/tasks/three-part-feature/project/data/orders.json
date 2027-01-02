@@ -1,0 +1,7 @@
+[
+  { "id": "o-1004", "placedAt": "2026-01-31T21:47:10Z", "customer": "Osei, Ama", "status": "paid", "total": 12950 },
+  { "id": "o-1001", "placedAt": "2026-01-01T00:00:00Z", "customer": "Lindqvist AB", "status": "paid", "total": 4500 },
+  { "id": "o-1002", "placedAt": "2026-01-14T09:30:00Z", "customer": "The \"Corner\" Shop", "status": "cancelled", "total": 799 },
+  { "id": "o-1005", "placedAt": "2026-02-01T00:00:00Z", "customer": "Moreno", "status": "paid", "total": 2005 },
+  { "id": "o-1003", "placedAt": "2026-01-20T15:12:00Z", "customer": "Moreno", "status": "refunded", "total": -350 }
+]
