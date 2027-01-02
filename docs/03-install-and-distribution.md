@@ -1029,8 +1029,10 @@ so a branch cannot weaken the scanner's rules on the push that publishes the cha
 is another matter: it is the pushed commit's own, so an entry a branch adds counts on that push and
 is reviewed with the rest of the branch. Where `keel` on PATH is a symlink into a clone of keel,
 that clone's working tree is the installed keel, so in keel's own repository a branch checked out
-there is scanned by its own copy. For this scan, with no `keel` on PATH the hook says nothing was
-scanned and lets the push through (the 2026-09-27 choice), and with a `keel` too old for `--push`
+there is scanned by its own copy. With no `keel` on PATH, as in a terminal
+outside Claude Code, the hook runs the newest copy the plugin installed on this machine. For this
+scan, with neither it says nothing was scanned and lets the push through (the 2026-09-27 choice),
+and with a `keel` too old for `--push`
 it says so and scans the working tree instead; the leak guard below reverses the first of these for
 itself. Run by hand, with no arguments, it scans the working tree;
 with nothing to push, it scans nothing. The hook reads git's lines from the right, so a push source
@@ -1038,14 +1040,16 @@ holding a space, such as `:/fix HEAD`, is still read as the commit it names and 
 `keel guard status` calls a hook written before `--push` stale, since it scans the working tree.
 
 The other two refusals. A push to `conventions.default_branch`, because work lands through a pull
-request, so that branch is written by a merge rather than by a push. The branch name is read from
-the profile and never assumed: with neither a profile nor a remote HEAD to read, the hook checks
+request, so that branch is written by a merge rather than by a push. The branch name and the
+protection are read from the profile of the branch being pushed to, so an edit on this machine
+cannot lift them, and never assumed: with neither a profile nor a remote HEAD to read, the hook checks
 nothing rather than guessing `main`, on the reasoning that a refusal naming the wrong branch teaches
 people to reach for `--no-verify` by reflex. And a push whose
 `.keel/profile.json` is weaker, on the branch being pushed, than the one already on the remote (or,
 on a branch's first push, than the remote default branch): a gate moved toward `off`, a `verify.*`
-command that became null or a non-string, or a path dropped from the profile's list of blocked
-paths. `git push --no-verify` is the deliberate way past this one too, the same as the other two. A
+command that became null, a non-string or one that checks nothing (`true`, `exit 0`, an `echo`), a
+path dropped from the profile's list of blocked paths, the default branch renamed or no longer
+protected, or a profile that no longer parses. `git push --no-verify` is the deliberate way past this one too, the same as the other two. A
 project that genuinely pushes to its default branch sets `conventions.protect_default_branch` to
 `false`. The hooks are written at install time, so running `keel guard install` again picks up a
 newer keel's hooks.

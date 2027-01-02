@@ -8,6 +8,7 @@
 #   harness_write_config <root>        write Claude Code's committed configuration
 #   harness_write_local_config <root>  write its uncommitted, per-developer configuration
 #   harness_permission_rules           print `deny|<rule>` and `ask|<rule>` lines, one per rule
+#   harness_plugin_copies              print where the installed copies of this plugin are
 #   harness_recommend_plugins          print the plugin ids Claude Code should have, one per line
 #   harness_config_paths               print `committed|<path>` and `local|<path>` lines, one per
 #                                      path Claude Code configuration owns
@@ -283,6 +284,14 @@ Bash(git push -f *)
 Bash(git reset --hard*)
 Bash(git clean *)
 Bash(git branch -D *)
+Bash(git push *--force*)
+Bash(git push * -f)
+Bash(git push * -f *)
+Bash(git push * +*)
+Bash(git -C * push *--force*)
+Bash(git -C * push -f*)
+Bash(git -C * reset --hard*)
+Bash(git -C * clean *)
 Bash(terraform apply*)
 Bash(terraform destroy*)
 Bash(kubectl delete *)
@@ -444,6 +453,13 @@ harness_write_local_config() {
 harness_permission_rules() {
     keel_deny_rules | sed 's/^/deny|/'
     keel_ask_rules  | sed 's/^/ask|/'
+}
+
+# Where the installed copies of this plugin are, one directory per version, as text a git hook expands
+# when it runs: the hook has no access back into keel.
+harness_plugin_copies() {
+    # shellcheck disable=SC2016  # the hook expands it
+    printf '%s' '${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins/cache/gbi/keel'
 }
 
 harness_recommend_plugins() {

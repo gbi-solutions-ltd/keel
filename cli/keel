@@ -704,7 +704,7 @@ cmd_init() {
     # Offered and not installed: it writes into the developer's own git directory, once per clone.
     git rev-parse --git-dir >/dev/null 2>&1 && [ "$(guard_state)" = absent ] \
         && [ "$(json_get .keel/profile.json conventions.protect_default_branch || true)" != false ] \
-        && say "  action    run 'keel guard install' to refuse a push straight to the default branch outside a session too"
+        && say "  action    run 'keel guard install' to refuse a push straight to the default branch: nothing else on this machine does"
     local pmn; pmn="$(json_get .keel/profile.json stack.package_manager || true)"
     # Deliberately not "then re-run with --force": --force re-detects, so it would discard the very
     # value this note asks for. The profile is the place to correct it, and init leaves it alone.
@@ -1108,7 +1108,7 @@ write_ci() {
 
       - name: Refuse committed key material
         run: |
-          keys="$(git ls-files -z | tr '\0' '\n' | grep -E '\.(pem|key|pfx|p12|jks)$|(^|/)\.env$' || true)"
+          keys="$(git ls-files -z | tr '\0' '\n' | grep -E '\.(pem|key|pfx|p12|jks|keystore|ppk)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)\.env$' || true)"
           if [ -n "$keys" ]; then
             echo "::error::key material is tracked in git"; echo "$keys"; exit 1
           fi
@@ -1662,7 +1662,7 @@ for k,v in d.items():
         local lo
         case "$(guard_state)" in
           installed)
-            good "push guard installed: a push to the default branch is refused outside a session too" ;;
+            good "push guard installed: a push to the default branch is refused, in a session and outside one" ;;
           legacy)
             lo="$(guard_legacy_others)"
             if [ -n "$lo" ]; then
@@ -2528,7 +2528,7 @@ leak_push() {
 
 # leak_scan --leaks <remote> [<object>:<ref>]...   or   leak_scan --leaks-message <file>
 leak_scan() {
-    local mode="$1" shown work line hit name rest which l ci k u pi where
+    local mode="$1" shown work line hit name rest which l ci k u pi where gflags
     local nrefs=0 ncommits=0 ntags=0 nentries=0 nblobs=0 found=0
     local csha=() c7=() tag7=() eci=() epath=() fed=() ign=() pm=()
     shift
@@ -2590,7 +2590,9 @@ leak_scan() {
     if [ -s "$work/text" ]; then cat "$work/text" >> "$work/cands"; fi
     pi=0
     while [ "$pi" -lt "${#DENY[@]}" ]; do
-        ( cd "$work" && tr '\n' '\0' < cands | LC_ALL=C xargs -0 grep -anHE -- "${DENY[$pi]}" 2>/dev/null ) \
+        # A name is a name in any case. The two generic patterns are paths, whose case is part of them.
+        gflags=-anHE; case "${DENY_WHERE[$pi]}" in deny*) gflags=-ianHE ;; esac
+        ( cd "$work" && tr '\n' '\0' < cands | LC_ALL=C xargs -0 grep "$gflags" -- "${DENY[$pi]}" 2>/dev/null ) \
           | while IFS= read -r hit; do
                 name="${hit%%:*}"; rest="${hit#*:}"; line="${rest%%:*}"
                 case "$line" in ''|*[!0-9]*) continue ;; esac
@@ -2855,7 +2857,7 @@ guard_state() {
 # variable and not an argument, so that the call in cmd_guard keeps the text documents cite.
 GUARD_LEAK_CHOICE=0
 guard_hook_body() {
-    printf '#!/usr/bin/env bash\nVERIFY_KEYS="%s"\nLEAK_GUARD=%s\n' "$VERIFY_KEYS" "$GUARD_LEAK_CHOICE"  # baked in: this file runs later as its own process, with no access back into this shell
+    printf '#!/usr/bin/env bash\nVERIFY_KEYS="%s"\nLEAK_GUARD=%s\nCOPIES="%s"\n' "$VERIFY_KEYS" "$GUARD_LEAK_CHOICE" "$(harness_plugin_copies)"  # baked in: this file runs later as its own process, with no access back into this shell
     cat <<'HOOK'
 # pre-push hook, installed by `keel guard install`.
 #
@@ -2919,15 +2921,22 @@ if [ ! -t 0 ]; then
         if [ -n "$protected" ] && [ "$protect" != "false" ] && [ "$rref" = "refs/heads/$protected" ]; then
             blocked="$protected"
         fi
+        # The branch being written says for itself whether it is the protected one. The working
+        # tree's answer alone let an edit to this file, committed or not, switch the refusal off.
+        held="$(git show "$rsha:.keel/profile.json" 2>/dev/null)" || held=""
+        if [ "refs/heads/$(printf '%s\n' "$held" | sed -n 's/.*"default_branch": *"\([^"]*\)".*/\1/p' | head -1)" = "$rref" ] \
+            && [ "$(printf '%s\n' "$held" | sed -n 's/.*"protect_default_branch": *\([a-z]*\).*/\1/p' | head -1)" != false ]; then
+            blocked="${rref#refs/heads/}"
+        fi
         # Loosening check: read from the two commits the push is about to move the remote between,
         # never from the working tree, so an uncommitted edit is not what gets checked. Skipped on a
         # branch delete (the all-zero local sha) and where python3 is absent, the same posture the
         # pre-commit hook already takes toward JSON it cannot safely parse with sed.
-        if [ "$have_py" -eq 1 ] && [ "$lsha" != "0000000000000000000000000000000000000000" ]; then
+        if [ "$have_py" -eq 1 ] && [ -n "${lsha//0/}" ]; then
             # A first push has no remote tip (the all-zero remote sha). Compare against the
             # remote-tracking default branch instead, so a branch born weaker than main is caught on
             # its first push and not only on its second. Skipped where that ref is absent too.
-            if [ "$rsha" = "0000000000000000000000000000000000000000" ]; then
+            if [ -z "${rsha//0/}" ]; then
                 rsha=""
                 cmp_branch="$protected"
                 # $protected can be unnamed here specifically because this push deletes the
@@ -2940,7 +2949,8 @@ if [ ! -t 0 ]; then
                     only_ref="$(git for-each-ref --format='%(refname)' "refs/remotes/${1:-origin}" 2>/dev/null | grep -v '/HEAD$')"
                     [ "$(printf '%s\n' "$only_ref" | grep -c .)" -eq 1 ] && cmp_branch="${only_ref##*/}"
                 fi
-                [ -n "$cmp_branch" ] && rsha="$(git rev-parse --verify --quiet "refs/remotes/${1:-origin}/$cmp_branch" 2>/dev/null || true)"
+                [ -n "$cmp_branch" ] && rsha="$(git rev-parse --verify --quiet "refs/remotes/${1:-origin}/$cmp_branch" 2>/dev/null \
+                    || git rev-parse --verify --quiet "refs/remotes/origin/$cmp_branch" 2>/dev/null || true)"   # pushed by URL
             fi
             old_p=""
             [ -n "$rsha" ] && old_p="$(git show "$rsha:.keel/profile.json" 2>/dev/null || true)"
@@ -2953,7 +2963,7 @@ if [ ! -t 0 ]; then
 "
             elif [ -n "$old_p" ] && [ -n "$new_p" ]; then
                 report="$(python3 - "$old_p" "$new_p" "$VERIFY_KEYS" <<'PY'
-import json, sys
+import json, re, sys
 
 def get(d, path):
     for k in path.split("."):
@@ -2963,8 +2973,14 @@ def get(d, path):
     return d
 
 try:
-    old, new, verify_keys = json.loads(sys.argv[1]), json.loads(sys.argv[2]), sys.argv[3].split()
+    old, verify_keys = json.loads(sys.argv[1]), sys.argv[3].split()
 except Exception:
+    sys.exit(0)
+try:
+    new = json.loads(sys.argv[2])
+except Exception:
+    # Nothing can read a gate out of it, so every gate the remote has is gone.
+    print(".keel/profile.json: does not parse as JSON in this push")
     sys.exit(0)
 
 order = {"required": 2, "warn": 1, "off": 0, True: 2, False: 0}
@@ -2992,6 +3008,17 @@ for key in (k for k in verify_keys if k not in ("test_one", "test_affected", "fo
     if o and (not n or not isinstance(n, str)):
         print("verify.%s: a command -> %r" % (key, n))
 
+for key in verify_keys:
+    o, n = get(old, "verify." + key), get(new, "verify." + key)
+    if o != n and isinstance(n, str) and re.fullmatch(r"\s*(true|:|exit 0|echo\b[^;&|]*)\s*", n):
+        print("verify.%s: %r -> %r, which checks nothing" % (key, o, n))
+
+if get(old, "conventions.protect_default_branch") is True and get(new, "conventions.protect_default_branch") is not True:
+    print("conventions.protect_default_branch: True -> %r" % get(new, "conventions.protect_default_branch"))
+o, n = get(old, "conventions.default_branch"), get(new, "conventions.default_branch")
+if o and o != n:
+    print("conventions.default_branch: %r -> %r, so %r is no longer protected" % (o, n, o))
+
 o_paths = get(old, "hard_block_paths") or []
 n_paths = get(new, "hard_block_paths") or []
 removed = [p for p in o_paths if p not in n_paths]
@@ -3004,6 +3031,8 @@ PY
             fi
         fi
     done
+
+    [ "$have_py" -eq 1 ] || printf 'keel guard: python3 is absent, so this push was not checked for a weaker profile.\n' >&2
 
     if [ -n "$blocked" ]; then
         cat >&2 <<MSG
@@ -3039,6 +3068,16 @@ relying on. If this is deliberate, say so in the commit and push past it once, o
 MSG
         exit 1
     fi
+fi
+
+# A terminal outside an agent session has no keel on PATH, and a push from one went unscanned. The plugin's
+# newest installed copy stands in.
+if ! command -v keel >/dev/null 2>&1; then
+    newest=""
+    for k in "$COPIES"/*/cli/keel; do
+        if [ -x "$k" ] && { [ -z "$newest" ] || [ "$k" -nt "$newest" ]; }; then newest="$k"; fi
+    done
+    if [ -n "$newest" ]; then keel() { "$newest" "$@"; }; fi
 fi
 
 # The leak guard, after the checks above and before the supply chain scan. It is opted into, and
@@ -3248,6 +3287,12 @@ if ! python3 -c 'pass' >/dev/null 2>&1; then
 fi
 
 gate="$(field gates.commit_guard || true)"
+# A profile that does not parse answers no question, and the gate it asks for would go quiet.
+if [ -z "$gate" ] && grep -q '"commit_guard": *"required"' .keel/profile.json \
+    && ! python3 -c 'import json; json.load(open(".keel/profile.json"))' 2>/dev/null; then
+    printf 'keel guard: .keel/profile.json asks for the commit gate and does not parse as JSON. Commit refused.\n' >&2
+    exit 1
+fi
 case "$gate" in
   required|warn) ;;
   *) exit 0 ;;

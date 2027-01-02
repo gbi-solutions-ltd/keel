@@ -246,6 +246,51 @@ tight_sha="$( cd "$rt" && git rev-parse HEAD )"
   && ok "pre-push allows a push that tightens a gate" \
   || bad "guard" "pre-push refused a push that only tightened gates.commit_guard"
 
+# What the comparison missed until 2027-01-02. Each case is one edit to the profile, as python, and
+# what the refusal names.
+weaker() {   # weaker <name> <python edit> <text the refusal holds>
+    local base sha out
+    python3 - "$rt/.keel/profile.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["verify"]["test"] = "npm test"; d["conventions"]["protect_default_branch"] = True
+json.dump(d, open(sys.argv[1], "w"), indent=2)
+PY
+    ( cd "$rt" && git add -A && git commit -q --no-verify -m strong ); base="$( cd "$rt" && git rev-parse HEAD )"
+    python3 - "$rt/.keel/profile.json" "$2" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); out = None
+exec(sys.argv[2])
+open(sys.argv[1], "w").write(out if out is not None else json.dumps(d, indent=2))
+PY
+    ( cd "$rt" && git add -A && git commit -q --no-verify -m weak ); sha="$( cd "$rt" && git rev-parse HEAD )"
+    out="$(cd "$rt" && printf 'refs/heads/f %s refs/heads/f %s\n' "$sha" "$base" \
+           | PATH="$(dirname "$KEEL"):$PATH" .git/hooks/pre-push origin git@example.invalid:gbi/f.git 2>&1)"
+    case "$?:$out" in
+        0:*) bad "guard" "pre-push allowed $1" ;;
+        *"$3"*) ok "pre-push refuses $1" ;;
+        *) bad "guard" "refusing $1 does not name it. Got: $out" ;;
+    esac
+    ( cd "$rt" && git reset -q --hard "$tight_sha" )
+}
+weaker "a profile that does not parse" 'out = "{"' "does not parse"
+weaker "a test command that checks nothing" 'd["verify"]["test"] = "true"' "checks nothing"
+weaker "protection of the default branch switched off" 'd["conventions"]["protect_default_branch"] = False' "protect_default_branch"
+weaker "another default branch named" 'd["conventions"]["default_branch"] = "other"' "no longer protected"
+
+# The branch being pushed to says for itself that it is protected, so an edit nobody committed
+# cannot switch the refusal off.
+( cd "$rt" && "$KEEL" profile set conventions.protect_default_branch true >/dev/null 2>&1 && git add -A \
+    && git commit -q --no-verify -m protect && git commit -q --no-verify --allow-empty -m next )
+( cd "$rt" && "$KEEL" profile set conventions.protect_default_branch false >/dev/null 2>&1 )
+out="$(cd "$rt" && printf 'refs/heads/main %s refs/heads/main %s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD~1)" \
+       | PATH="$(dirname "$KEEL"):$PATH" .git/hooks/pre-push origin git@example.invalid:gbi/f.git 2>&1)"
+case "$?:$out" in
+    0:*) bad "guard" "an uncommitted edit switched the default branch refusal off" ;;
+    *"is the default branch"*) ok "an uncommitted edit does not switch the default branch refusal off" ;;
+    *) bad "guard" "refused, but not for the default branch. Got: $out" ;;
+esac
+( cd "$rt" && git reset -q --hard "$tight_sha" )
+
 # an unrecognized value, not "required", "warn" or "off", such as a typo, must be treated as a
 # loosening too. The pre-commit hook's own case statement (`cli/keel#case "$gate" in`) already
 # treats anything but required/warn as fully off, so this is a real value a profile can hold, not
