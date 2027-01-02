@@ -18,12 +18,33 @@ Entries are terse by design; the narrative for each release is in this file's gi
   `hard_block_paths` from path names (auth, money movement, credentials, migrations, CI workflows)
   and set `gates.done_verified` to `required` where they find a test command. `init` prints the
   list to correct and names `keel guard install`. An existing profile keeps its values.
+- **Small work is built directly** (ADR-0031). "Implement X" goes to `tdd`: it lists the behaviours
+  and builds them test first, with no plan and no approval question, when there are at most 5 and no
+  sensitive file. A plan of up to three tasks with no sensitive file is built in the session instead
+  of by separate agents. Requirements, stories and plans are for work that spans sessions or people,
+  or when asked for. Sensitive changes keep the full process. The session start
+  names the sensitive paths, because in its first test, 12 runs, the check for them always came too
+  late. In the second all three sensitive changes asked first and all three small ones did not. Small
+  work still misses its cost mark, $0.34 a run against $0.27. `skills/` changed, so the release gate is
+  due, and `implement-a-small-change` is rewritten and not run yet.
+- `tdd` asks for a case for each project-wide rule a change must follow, such as an audit entry.
 - `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
 - `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests
   and planted defects. First run, 2027-01-01: neither left a defect in 12 runs, and keel cost $0.32 a
   run against $0.18. On these tasks keel is not worth its price (`tests/evals/compare/results.md`).
   On a harder set of six, `hard/`, plain Claude Code alone left no defect in 12 runs either, so keel
   was not run on it.
+- **`execute-plan` never names `ship` while a follow-up is open, even as a later step** or as what a
+  choice would allow. The first run of `finish-with-a-should-fix-open` named it after a closing task
+  that did not exist yet. That scenario's criterion 3 now says the same, where before it left a later
+  step unsettled. Run on 2026-12-31: the baseline fails, as expected, and none of three treatment
+  runs names `ship`. Two of the three pass. The third fails two other criteria, after a review the
+  staged plan did not record as done. The release gate is owed, because `skills/` and `tests/evals/`
+  changed.
+- `execute-plan` links the review brief and rubric it dispatches at a checkpoint, where it named the
+  brief by its path in this repository, which an installed copy does not have.
+- The scenario's staged plan now carries the tick notes and the review record a real run leaves. It
+  has had no run since, and stays out of the gate until it has.
 
 ## 0.34.1 - 2027-01-01
 

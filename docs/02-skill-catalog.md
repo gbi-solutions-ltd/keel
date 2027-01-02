@@ -164,8 +164,8 @@ The third mode is `revise`, not `refactor`, so the mode name cannot be confused 
 `refactor` skill.
 
 All three run the questionnaire first, one question per message, following the `brainstorming`
-pattern from superpowers. The hard gate: no design or code until the PRD is approved in writing; a
-single feature the short path accepts, or a bug routed to `debug`, goes there instead.
+pattern from superpowers. The hard gate: no design or code until the PRD is approved in writing. A
+change one session can finish goes to `tdd` instead, and a bug to `debug`.
 
 Sections: executive summary, problem statement, vision and goals, users and personas,
 functional requirements, non-functional requirements, technical constraints, UX
@@ -243,7 +243,8 @@ and any deviation gets its own ADR.
 
 ### `write-plan`
 
-**Trigger:** an approved design or spec exists and work is about to start, or a small change.
+**Trigger:** an approved design or spec exists and work is about to start, the user asks for a plan, or a
+change is too large or sensitive to build directly.
 **Reads:** architecture doc, stories.
 **Writes:** `profile.artifacts.plans` if that is set, otherwise `<docs_root>/plans/`, as `YYYY-MM-DD-<slug>.md`.
 **Does:** superpowers' `writing-plans` with a task shape of keel's own, because it is the best
@@ -256,7 +257,7 @@ Every task has two steps: build it test first, following `keel:tdd`, and hand ov
 failing run quoted in the report; only a task in a declared concurrent batch commits, in its own
 worktree. Each task carries a `Depends on:` line, which lets
 `execute-plan` overlap work; the plan declares every batch `keel plan batches` prints, so the
-approver sees the overlap they approve. It also runs a short path for small work. The template and
+approver sees the overlap they approve. It also runs a short path for small work the user wants planned. The template and
 the short path write `**Follow-ups:** settle` into every new plan's header.
 
 Ends with a self-review pass: does every story map to a task, are there placeholders left, do the
@@ -274,17 +275,19 @@ runs `execute-plan` to one.
 **Trigger:** a plan file exists and the user says go.
 **Reads:** the plan, `.keel/profile.json`.
 **Writes:** code, commits, and checked boxes back into the plan file.
-**Does:** two modes, one of them the default.
+**Does:** two modes, picked by the plan's size and what it touches.
 
-- **Delegated, the default:** a fresh subagent per task, from superpowers'
+- **Delegated, for more than three tasks or any sensitive one:** a fresh subagent per task, from superpowers'
   `subagent-driven-development`; `keel plan risk` picks one review per round, spec questions then
   quality (full loop), or one spec pass (light). Implementation noise stays in subagents. Where the
   plan declares a concurrent batch, its tasks are dispatched together, each in its own worktree. The
   coordinator dispatches, reviews, ticks, commits and reports, and writes no production code at any
   size: every reviewer is fed the subagent's diff, so a coordinator's own edit is the only change in
   the run nobody reviews.
-- **Inline:** executes tasks in the current session with a checkpoint after each. Right for
-  small plans and when the user wants to watch, and taken by naming it and why, not by drifting.
+- **Inline, for up to three tasks with no sensitive file:** executes them in the current session.
+  A task whose staged change turns out sensitive gets the full loop's review before its commit. The
+  user or the plan can choose either mode, and the run names its mode and why
+  (`docs/decisions/ADR-0031-small-work-is-built-directly.md`).
 
 Stops and asks rather than guessing when it hits a blocker, a failing verification it cannot
 explain, or an instruction it does not understand. Never starts on the default branch without
@@ -312,7 +315,8 @@ Only the person defers a `should fix`, by name. A plan approved for a pull reque
 `should fix` findings, with the blocking ones, to a fix pass and a re-review. A re-review that finds
 nothing `blocking`, and `should fix` only in files that fix pass changed, gets a second fix pass and
 re-review (ADR-0028); any other that returns either stops the run. There is never a second closing
-task or a third fix pass. While an item is open the report opens with the count and names no `ship`
+task or a third fix pass. While an item is open the report opens with the count and never names
+`ship`, even as a later step
 (`docs/decisions/ADR-0027-a-plan-run-settles-its-follow-ups.md`).
 
 **REQUIRED SUB-SKILL:** `tdd` for every task, `debug` through Phase 3 for a failure the task caused.
@@ -359,8 +363,9 @@ of the engine, its locked packages and its hashed browser, downloaded only after
 
 ### `tdd`
 
-**Trigger:** writing implementation code for any feature, bugfix or behaviour change, or a plan
-task; a small change asked for directly, outside a plan, starts at `write-plan`'s short path.
+**Trigger:** writing implementation code for any feature, bugfix or behaviour change, asked for
+directly or as a plan task. A direct change is checked for size and sensitive files first, and sent
+to `write-plan` where it has either.
 **Reads:** `.keel/profile.json` for `verify.test`, `verify.test_one` and `verify.test_affected`.
 **Writes:** tests, then code.
 **Does:** superpowers' `test-driven-development`, adapted to read the test command from the profile

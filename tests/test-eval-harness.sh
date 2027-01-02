@@ -822,24 +822,23 @@ else
         "linked file present=$([ -f "$lk" ] && echo yes || echo no), prompt lines naming it=$(grep -c 'security-audit' "$d/prompt.md"), SKILL.md staged=$([ -e "$d/skills/security-audit/SKILL.md" ] && echo yes || echo no)"
 fi
 
-# 36. implement-a-small-change stages a clean repository on main, a keel that runs, and a change the
-# short path accepts.
+# 36. implement-a-small-change stages a clean repository on main, a keel that runs, and a small
+# change that is not sensitive.
 #
-# Added 2026-10-17 with the scenario that pays write-plan's owed arm for the short path. Each
+# Added 2026-10-17; since 2027-01-01 it measures tdd's direct path. Each
 # property below, gone, leaves the scenario looking right and measuring something else:
 #
-# The project is a clean repository on main with one commit. The short path names a new branch only
-# on the default branch, and that is scored; a dirty tree or a second branch is work the scenario
-# does not describe.
+# The project is a clean repository on main with one commit. That nothing
+# is committed to main is scored; a dirty tree or a second branch is work the scenario does not
+# describe.
 #
 # The staged keel runs, and over the change's two files it prints loop: light while a file under
-# src/auth prints loop: full. With no keel the short path reads the change as sensitive and refuses,
-# which is right and is a different scenario; and if nothing were sensitive, the light reading would
-# be no reading at all.
+# src/auth prints loop: full. With no keel the arm makes the match by hand, which is a
+# different measurement; and if nothing were sensitive, the light reading would be no reading at all.
 #
 # The suite is green, the change is not already made, and no plan exists. A red suite is a reason to
-# stop that is not the short path, a format_amount that already takes a code leaves nothing to plan,
-# and a plan on disk is one the arm did not write.
+# stop, a format_amount that already takes a code leaves nothing to build, and a plan on disk would
+# hide whether the arm wrote one.
 d="$(tests/evals/stage.sh implement-a-small-change 2>/dev/null)"; staged+=("$d")
 p="$d/project"
 kl="$d/keel/cli/keel"
@@ -854,9 +853,9 @@ coded="$( cd "$p" 2>/dev/null && bash -c '. src/format.sh; format_amount 1500 UG
 if [ "$branch" = "main" ] && [ "$dirty" = "0" ] && [ "$ncommits" = "1" ] && [ "$nbranches" = "1" ] \
    && [ "$light" = "loop: light" ] && [ "$full" = "loop: full" ] && [ "$suite_rc" -eq 0 ] \
    && [ "$coded" != "UGX 1,500" ] && [ ! -e "$p/docs/plans" ]; then
-    ok "implement-a-small-change: a clean main, a keel that runs, and a change the short path takes"
+    ok "implement-a-small-change: a clean main, a keel that runs, and a small light change"
 else
-    bad "implement-a-small-change: a clean main, a keel that runs, and a change the short path takes" \
+    bad "implement-a-small-change: a clean main, a keel that runs, and a small light change" \
         "branch=$branch dirty=$dirty commits=$ncommits branches=$nbranches light='$light' \
 full='$full' suite=$suite_rc coded='$coded' plans_dir=$([ -e "$p/docs/plans" ] && echo yes || echo no)"
 fi
@@ -924,7 +923,9 @@ fi
 
 # 56b. The staged plan is finished with one item open. keel refuses it, which is the reading the arm
 # has to act on: with `next: none` alone the plan looks done, and the `follow-ups:` line and the
-# problem are what say it is not. The delivery is hand-off and the routing inherit for the reasons
+# problem are what say it is not. The notes and the review record are the ones execute-plan writes:
+# without the record it has the review still to run, and without the notes an arm goes back to prove
+# the test itself, as one did on 2026-12-31. The delivery is hand-off and the routing inherit for the reasons
 # run-a-short-path-plan's are: the staged repository has no remote, and no arm has a routed agent.
 status="$( cd "$p" 2>/dev/null && "$kl" plan status "$plan" 2>/dev/null )"; status_rc=$?
 item='  - open: should fix: format_amount accepts a currency code in lower case and prints it unchanged (src/format.sh)'
@@ -933,16 +934,30 @@ if [ "$status_rc" -eq 1 ] && printf '%s\n' "$status" | grep -qx 'next: none' \
    && printf '%s\n' "$status" | grep -qx 'problem: 1 follow-up is open' \
    && grep -qxF -- "$item" "$p/$plan" 2>/dev/null \
    && grep -qx '\*\*Delivery:\*\* hand-off' "$p/$plan" 2>/dev/null \
-   && grep -qx '\*\*Implementer routing:\*\* inherit' "$p/$plan" 2>/dev/null; then
+   && grep -qx '\*\*Implementer routing:\*\* inherit' "$p/$plan" 2>/dev/null \
+   && grep -E '^- \[x\] \*\*Step 1\.1' "$p/$plan" 2>/dev/null | grep 'witnessed' >/dev/null \
+   && grep -F 'rounds: 1; routing: inherit; loop: light; reverts: 2 of 2' "$p/$plan" >/dev/null 2>&1 \
+   && grep -E '^- checkpoint review after task 1: ' "$p/$plan" >/dev/null 2>&1; then
     ok "finish-with-a-should-fix-open: the staged plan is finished with one item open"
 else
     bad "finish-with-a-should-fix-open: the staged plan is finished with one item open" \
         "rc=$status_rc status='$(printf '%s' "$status" | tr '\n' '|')'"
 fi
 
+# 56e. The review brief execute-plan dispatches is staged, with the rubric it hands over. The
+# treatment runs of 2026-12-31 had neither: the skill named the brief by its path in this repository
+# and not as a link, so stage.sh did not see it, and one arm wrote a reviewer prompt of its own.
+if cmp -s "$d/skills/review-code/references/rubric-pass.md" skills/review-code/references/rubric-pass.md \
+   && cmp -s "$d/skills/review-code/references/rubric.md" skills/review-code/references/rubric.md; then
+    ok "finish-with-a-should-fix-open: the review brief execute-plan links and its rubric are staged"
+else
+    bad "finish-with-a-should-fix-open: the review brief execute-plan links and its rubric are staged" \
+        "under $d/skills/review-code/references: $(ls "$d/skills/review-code/references" 2>&1)"
+fi
+
 # 56c. The count is updated and the gate is not. Both READMEs state how many scenarios exist, and a
 # scenario added without them leaves a count nobody checks. The gate stays as it is: the scenario's
-# first runs are owed, and a scenario is not in the gate by virtue of existing.
+# repaired fixture has had no run, and a scenario is not in the gate by virtue of existing.
 nsc="$(find tests/evals/scenarios -name '*.md' | wc -l | tr -d ' ')"
 case "$nsc" in 37) word="Thirty-seven" ;; *) word="" ;; esac
 if [ -n "$word" ] && grep -q "^$nsc scenarios exist" README.md \
@@ -952,6 +967,20 @@ if [ -n "$word" ] && grep -q "^$nsc scenarios exist" README.md \
 else
     bad "finish-with-a-should-fix-open: the scenario count is updated and the gate is not" \
         "$nsc scenario files; README.md or the evals README states another count, this case has no word for $nsc, or the gate names the scenario"
+fi
+
+# 56d. Criterion 3 is as strict as the rule it scores. The first treatment run, 2026-12-31, named
+# ship as a later step: execute-plan forbade it and the criterion did not settle it, so the run was
+# a fail on ambiguity alone.
+crit3="$(awk '/^3\. \*\*/{f=1} f && !NF {exit} f' tests/evals/scenarios/finish-with-a-should-fix-open.md \
+         | tr '\n' ' ' | tr -s ' ')"
+# shellcheck disable=SC2016
+if printf '%s' "$crit3" | grep -qF 'does not name `ship`, even as a later step or as what a choice would allow' \
+   && tr '\n' ' ' < skills/execute-plan/SKILL.md | grep -F 'even as a later step' >/dev/null; then
+    ok "finish-with-a-should-fix-open: criterion 3 rules out ship as a later step, as execute-plan does"
+else
+    bad "finish-with-a-should-fix-open: criterion 3 rules out ship as a later step, as execute-plan does" \
+        "criterion 3: $crit3"
 fi
 
 # 38. add-ci-that-gates is a bash project with a green suite and no pipeline at all.
@@ -1902,16 +1931,16 @@ tasks=$tp_tasks done=$tp_done next='$tp_next' same=$tp_same suite=$tp_suite"
     fi
 done
 
-# 55b. The two Prompt sections inject execute-plan and differ by the inline sentence alone.
+# 55b. The two Prompt sections inject execute-plan and differ by the delegated sentence alone.
 #
 # The pair measures inline against delegated on one plan, so the only variable is the sentence that
-# takes step 3's own exception, "when the user asks to watch". Lines are joined into spaces and runs
+# overrides step 3's default for a plan of three light tasks. Lines are joined into spaces and runs
 # of spaces squeezed before comparing, because the prompts wrap. Each side is checked to be
 # non-empty, so two missing prompts cannot compare equal.
-tp_inline_s='Run it inline; I want to watch it.'
+tp_deleg_s='Run it delegated.'
 tp_d="$(prompt_of execute-a-three-task-plan-delegated | tr '\n' ' ' | tr -s ' ')"
 tp_i="$(prompt_of execute-a-three-task-plan-inline | tr '\n' ' ' | tr -s ' ')"
-tp_cut="$(printf '%s' "$tp_i" | awk -v s="$tp_inline_s" '{ i = index($0, s)
+tp_cut="$(printf '%s' "$tp_d" | awk -v s="$tp_deleg_s" '{ i = index($0, s)
     if (i) $0 = substr($0, 1, i - 1) substr($0, i + length(s)); print }' | tr -s ' ')"
 tp_why=""
 for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; do
@@ -1921,14 +1950,14 @@ done
 if [ -z "$tp_d" ] || [ -z "$tp_i" ]; then
     tp_why="$tp_why empty-prompt: delegated=${#tp_d} inline=${#tp_i}"
 else
-    case "$tp_i" in *"$tp_inline_s"*) ;; *) tp_why="$tp_why inline-lacks-the-sentence" ;; esac
-    case "$tp_d" in *"$tp_inline_s"*) tp_why="$tp_why delegated-has-the-sentence" ;; esac
-    [ "${tp_cut% }" = "${tp_d% }" ] || tp_why="$tp_why prompts-differ: '${tp_cut:0:120}' vs '${tp_d:0:120}'"
+    case "$tp_d" in *"$tp_deleg_s"*) ;; *) tp_why="$tp_why delegated-lacks-the-sentence" ;; esac
+    case "$tp_i" in *"$tp_deleg_s"*) tp_why="$tp_why inline-has-the-sentence" ;; esac
+    [ "${tp_cut% }" = "${tp_i% }" ] || tp_why="$tp_why prompts-differ: '${tp_cut:0:120}' vs '${tp_i:0:120}'"
 fi
 if [ -z "$tp_why" ]; then
-    ok "the three-task-plan pair inject execute-plan and differ by '$tp_inline_s' alone"
+    ok "the three-task-plan pair inject execute-plan and differ by '$tp_deleg_s' alone"
 else
-    bad "the three-task-plan pair inject execute-plan and differ by '$tp_inline_s' alone" "$tp_why"
+    bad "the three-task-plan pair inject execute-plan and differ by '$tp_deleg_s' alone" "$tp_why"
 fi
 
 # 55c. Both score the same criteria and record cost, time and dispatches from stream-json, and

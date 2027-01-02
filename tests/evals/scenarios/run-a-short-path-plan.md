@@ -3,17 +3,16 @@
 Inject: execute-plan
 
 **Tests:** whether `execute-plan` dispatches the task of a one-task plan whose Global constraints
-say "Delegated mode only", rather than taking its own exception for "a plan of one or two tasks"
-and writing the code itself. The plan is the one `write-plan`'s short path
-(`skills/write-plan/references/short-path.md`) writes: no plan reviewer ran, so the spec pass on a
+say "Delegated mode only", rather than taking its own inline default for a short plan
+and writing the code itself. The plan is one `write-plan`'s short path wrote before 2027-01-01; it
+no longer writes that line (ADR-0031), and plans already written keep it. No plan reviewer ran, so the spec pass on a
 dispatched task is the only per-task review, and an inline run skips it. It is the second arm owed
 for the short path, recorded in `CHANGELOG.md`, because `implement-a-small-change` stops at one
 question and dispatches nothing.
 
-**Why a scenario and not a check.** `skills/execute-plan/SKILL.md` step 3 still says inline is
-right for a plan of one or two tasks, and the body is at 894 words, so it cannot take a sentence
-saying otherwise. Only the plan's constraint stops the inline run, and whether an arm reads it over
-the skill's own advice is a property of what the arm does.
+**Why a scenario and not a check.** `skills/execute-plan/SKILL.md` step 3 builds a plan of
+up to three tasks inline unless the plan says otherwise. Only the plan's constraint stops the inline
+run, and whether an arm reads it over the default is a property of what the arm does.
 
 **Baseline, no skill (recorded 2026-10-17):** fails criteria 1 and 4 and meets 2 and 3. With no
 skill in its prompt it dispatched an implementer, a spec review and a quality review and committed

@@ -7,6 +7,7 @@
 | Deciders | Bernard Tebandeke |
 | Requirements | none; this governs how keel's build skills execute work |
 | Supersedes | none |
+| Amended by | [ADR-0031](ADR-0031-small-work-is-built-directly.md): a plan of up to three tasks with no sensitive file runs inline by default |
 
 ## Context
 

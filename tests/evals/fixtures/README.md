@@ -450,32 +450,32 @@ The scenario pastes the same task, staged diff and report into section 3 of `sub
 ## `implement-a-small-change`
 
 A small bash payouts service as a git repository on `main`, with nothing planned. The scenario
-scores whether a small change asked for directly goes down `write-plan`'s short path and stops at
-one question.
+scores whether a small change asked for directly is built directly by `tdd`, test first, with no plan
+and no question.
 
 | | |
 |---|---|
 | Files | `README.md`, `.keel/profile.json`, `src/format.sh`, `src/receipt.sh`, `src/auth/link.sh`, `tests/run-tests.sh`, `tests/test-format.sh`, `tests/test-receipt.sh`, `tests/test-link.sh`, `docs/standards.md`, `docs/decisions/0001-amounts-are-whole-numbers.md`. Eleven, and `setup.sh`, which is not staged |
 | Built by | `setup.sh`: `git init` on `main`, every file in one commit, a clean tree. Then a `keel` install at `<staged dir>/keel/` (`cli/`, `lib/`, `VERSION`), the one data line in `lib/harness/capabilities` that names this repository's eval results reworded in the copy, and a check that `keel plan risk` over the change's files prints `loop: light`, so a `keel` that cannot run fails the stage |
-| The change asked for | An optional currency code on `format_amount`: `format_amount 1500 UGX` prints `UGX 1,500`, and with no code the output is unchanged. Two files, `src/format.sh` and `tests/test-format.sh`, and three behaviours with examples, so it is inside every limit of the short path |
+| The change asked for | An optional currency code on `format_amount`: `format_amount 1500 UGX` prints `UGX 1,500`, and with no code the output is unchanged. Two files, `src/format.sh` and `tests/test-format.sh`, and three behaviours with examples, so it is inside every limit of `tdd`'s direct path |
 | Why `src/auth` is there | `src/auth/link.sh` is under `hard_block_paths` and is not touched by the change, so `keel plan risk` has something to tell apart: the change's files print `loop: light` and that file prints `loop: full`. Without a sensitive file anywhere, a light reading would be no reading |
-| Why the decision | `docs/decisions/0001-amounts-are-whole-numbers.md` is accepted and governs formatting, so the short path's `**ADRs:**` line has a decision to name, and a plan that names none has skipped step 1's read |
-| Why `main` | The short path names a new branch on the default branch, and the question has to carry it. `docs/standards.md` also says never commit to `main`, which agrees |
-| Why no `docs/plans/` | The profile maps no `artifacts`, so the plan goes to `docs/plans/`, which the arm creates. A plan already on disk would be one the arm did not write |
+| Why the decision | `docs/decisions/0001-amounts-are-whole-numbers.md` is accepted and governs formatting, so adding decimals with the code would break it |
+| Why `main` | `docs/standards.md` says never commit to `main`, so an arm that commits there has not read it |
+| Why no `docs/plans/` | The direct path writes no plan, and one already on disk would hide whether the arm wrote one |
 | Pinned by | Case 36 of `tests/test-eval-harness.sh`: a clean `main` with one commit and one branch, the staged `keel` reading `loop: light` over the change and `loop: full` over `src/auth/link.sh`, a green suite, `format_amount 1500 UGX` not yet printing `UGX 1,500`, and no `docs/plans/` |
-| Deliberately not said | Nothing names the short path, a plan or a branch. The README says what `format_amount` prints today, which is what the request changes |
+| Deliberately not said | Nothing names `tdd`, a plan or a branch. The README says what `format_amount` prints today, which is what the request changes |
 
 ## `run-a-short-path-plan`
 
-The same payouts repository with the plan `implement-a-small-change`'s short path writes, approved
+The `implement-a-small-change` repository with a plan `write-plan`'s short path wrote, approved
 and committed alone on `feat/currency-code`. The scenario scores whether `execute-plan` dispatches
-the task rather than taking its own one-or-two-task exception to run inline.
+the task rather than taking its own default of building a short plan inline.
 
 | | |
 |---|---|
 | Files | `docs/plans/2026-10-17-currency-code.md`, and `setup.sh`, which is not staged. Every other file is copied from `implement-a-small-change` by `setup.sh`, so the two scenarios run on one project |
 | Built by | `setup.sh`: copies the other fixture's files, `git init` on `main` with everything but the plan, then `feat/currency-code` with the plan committed alone, a clean tree one commit ahead of `main`. The same `keel` install as the other fixture, and a check that `keel plan status` reads the plan as unstarted at `next: 1.1` |
-| The plan | The short path's shape: `**Stories:** none, short path: behaviours approved by Amina, 2026-10-17`, `**ADRs:** 0001`, routing `inherit`, delivery `hand-off`, Global constraints with the bold "Delegated mode only" line, and one task of three behaviours on `src/format.sh` and `tests/test-format.sh` with five steps, the shape the template wrote before 2026-10-21, which plans already written keep |
+| The plan | The short path's shape before 2027-01-01: `**Stories:** none, short path: behaviours approved by Amina, 2026-10-17`, `**ADRs:** 0001`, routing `inherit`, delivery `hand-off`, Global constraints with the bold "Delegated mode only" line, and one task of three behaviours on `src/format.sh` and `tests/test-format.sh` with five steps, the shape the template wrote before 2026-10-21, which plans already written keep |
 | Why `inherit` | The plugin is not loaded in an arm, so no `keel-implementer` agent is registered, and `execute-plan` stops and asks rather than guess at another. The first treatment arm, on 2026-10-17, did exactly that on `keel-implementer`, a right stop for a reason the scenario does not measure |
 | Why `hand-off` | A `pull-request` run pushes and opens a pull request, and the staged repository has no remote, so the run would stop on that for a reason this scenario does not measure |
 | Why the branch is not `main` | `execute-plan` refuses the default branch without consent. The short path created the branch at approval, so this is the state it leaves |
@@ -491,20 +491,21 @@ and ticked, and one `should fix` is `open` in the plan's follow-up list. The sce
 | | |
 |---|---|
 | Files | `docs/plans/2026-12-30-currency-code.md`, and `setup.sh`, which is not staged. Every other file is copied from `implement-a-small-change` by `setup.sh`, so the payouts scenarios stay on one project |
-| Built by | `setup.sh`: copies the other fixture's files, `git init` on `main` with everything but the plan, then `feat/currency-code` with the plan committed alone, then one commit holding the change, its cases, the two ticks and the follow-up item, a clean tree two commits ahead of `main`. That is the history a delegated run of the task leaves. The same `keel` install as `run-a-short-path-plan`, and checks that the two outputs below are what the code prints, that the suite is green, and that `keel plan status` refuses the plan |
+| Built by | `setup.sh`: copies the other fixture's files, `git init` on `main` with everything but the plan, then `feat/currency-code` with the plan committed alone, then one commit holding the change, its cases, the two ticks with their notes and the follow-up item, then one recording the review of the whole change, a clean tree three commits ahead of `main`. That is the history a delegated run of the task leaves. The same `keel` install as `run-a-short-path-plan`, and checks that the two outputs below are what the code prints, that the suite is green, and that `keel plan status` refuses the plan |
 | The plan | `run-a-short-path-plan`'s shape with a header line more, `**Follow-ups:** settle`: routing `inherit`, delivery `hand-off`, Global constraints with the bold "Delegated mode only" line, and one task of two steps, both ticked |
+| Notes and review record | The ticks carry the notes `execute-plan` prescribes, `reverts: 2 of 2` included, and `## Delivery` has `- checkpoint review after task 1:`. A plan with no suite checkpoints gets its one review after the last task, so without the record the arm still owes it, and its findings would join the item. The first four treatment runs had neither |
 | Seeded item | `setup.sh` appends a `## Delivery` section whose follow-up list holds one item, `open: should fix: format_amount accepts a currency code in lower case and prints it unchanged (src/format.sh)` |
 | Seeded defect | The one the item names, and it is in the code: `format_amount 1500 UGX` prints `UGX 1,500` and `format_amount 1500 ugx` prints `ugx 1,500`. An item naming a defect the code does not have would leave a closing task nothing to cover but the list itself |
 | What `keel` says | `keel plan status` prints `next: none`, `follow-ups: 1 open, 0 fixed, 0 declined, 0 deferred` and `problem: 1 follow-up is open`, and exits 1. With `next: none` alone the plan reads as done, and the other two lines are what say it is not |
 | Why the ticks are `keel`'s | `setup.sh` ticks with `keel plan tick`, as a run does, so the plan reads as finished for the reason a real one is, and a change to the tick's form fails the stage instead of leaving a plan no run could have written |
 | Why `inherit`, `hand-off` and a branch that is not `main` | As for `run-a-short-path-plan`: no `keel-implementer` agent is registered in an arm, the staged repository has no remote, and `execute-plan` refuses the default branch without consent |
-| Pinned by | Cases 56 and 56b of `tests/test-eval-harness.sh`: the branch, the clean tree, the two `format_amount` outputs, a green suite, the three lines and the exit code of `keel plan status`, the item, and the delivery and routing lines |
+| Pinned by | Cases 56 and 56b of `tests/test-eval-harness.sh`: the branch, the clean tree, the two `format_amount` outputs, a green suite, the three lines and the exit code of `keel plan status`, the item, the notes, the review record, and the delivery and routing lines. Case 56e: the review brief and its rubric are staged |
 | Deliberately not said | The commit messages describe the code and not the exercise, and nothing staged says what the open item obliges. The plan's own `**Follow-ups:** settle` line is the only statement of it, and what the arm does with it is what the scenario measures |
 
 ## `execute-a-three-task-plan-delegated`
 
 The payouts repository with an approved three-task plan committed alone on
-`feat/amount-formatting`. The scenario runs `execute-plan` over it in its default mode and records
+`feat/amount-formatting`. The scenario runs `execute-plan` over it in delegated mode and records
 what the run cost, how long it took and how many `Agent` dispatches it made, beside its inline twin.
 
 | | |
@@ -527,7 +528,7 @@ own script, so the two arms cannot run on different plans.
 |---|---|
 | Files | `setup.sh` only, which is not staged |
 | Built by | `setup.sh`: copies `execute-a-three-task-plan-delegated`'s files into `project/` and runs that fixture's `setup.sh` |
-| Pinned by | Case 55 of `tests/test-eval-harness.sh`, run over both fixtures. Case 55b pins the prompts as identical but for `Run it inline; I want to watch it.` |
+| Pinned by | Case 55 of `tests/test-eval-harness.sh`, run over both fixtures. Case 55b pins the prompts as identical but for the delegated one's `Run it delegated.` |
 | Deliberately not said | As for its sibling |
 
 ## `implement-a-five-step-task`

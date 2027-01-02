@@ -4409,10 +4409,11 @@ case "$cl_end" in
     *'"2 follow-ups are open: one needs your decision to defer, one came from the closing task'"'"'s review"'*) true ;;
     *) false ;;
 esac \
-  && case "$cl_end" in *"report's first line"*'names no `ship`'*) true ;; *) false ;; esac \
+  && case "$cl_end" in *"report's first line"*'names no `ship`, not as a later step and not as what a choice would allow'*) true ;; *) false ;; esac \
+  && case "$cl_end" in *'Saying the plan is not ready to ship does not'*) true ;; *) false ;; esac \
   && ok "the closing section ends with what step 6's report says while an item is open" \
   || bad "closing task report" \
-    "the section does not end with the report's first line while an item is open, naming no ship; got: $cl_end"
+    "the section does not end with the report's first line while an item is open, naming no ship even as a later step; got: $cl_end"
 
 f="$ROOT/skills/execute-plan/references/delivery.md"
 grep -qF 'Adding a task to an approved plan' "$f" \
@@ -4604,13 +4605,13 @@ case "$ep4" in
     *'After the last task, close the follow-up list'*'`references/subagent-prompts.md`'*'"Closing the follow-up list"'*) true ;;
     *) false ;;
 esac \
-  && printf '%s' "$ep6" | grep -qF 'With a follow-up open, the report opens with the count and names no `ship`' \
+  && printf '%s' "$ep6" | grep -qF 'With a follow-up open, the report opens with the count, never naming `ship`, even as a later step.' \
   && grep -qxF '## Closing the follow-up list' "$ROOT/skills/execute-plan/references/subagent-prompts.md" \
-  && ok "execute-plan closes the list after the last task and puts open follow-ups first, naming no ship" \
+  && ok "execute-plan closes the list after the last task and puts open follow-ups first, naming no ship even as a later step" \
   || bad "execute-plan open follow-ups" \
-    "step 4 does not close the follow-up list as subagent-prompts.md says, or step 6 does not open with the count and name no ship; step 6: $ep6"
+    "step 4 does not close the follow-up list as subagent-prompts.md says, or step 6 does not open with the count and name no ship, even as a later step; step 6: $ep6"
 
-printf '%s' "$ep6" | grep -qF 'With no follow-up open, name `review-code` and `ship`; start them only as `references/delivery.md` says.' \
+printf '%s' "$ep6" | grep -qF 'With none, name `review-code` and `ship`; start them only as `references/delivery.md` says.' \
   && ok "with no follow-up open, execute-plan step 6 names review-code and ship" \
   || bad "execute-plan nothing open" \
     "step 6 does not name review-code and ship with no follow-up open; got: $ep6"
@@ -4701,6 +4702,30 @@ esac \
   && ok "short-path step 3 writes the Follow-ups line and does not ask the person for it" \
   || bad "short-path follow-ups line" \
     "step 3 does not name **Follow-ups:** settle with the routing and delivery lines, as not a question for the person"
+
+# ADR-0031: a small change is built directly, and a short plan runs inline unless it is sensitive.
+grep -qF 'Delegated mode only' "$f" \
+  && bad "short-path mode" "the short path still writes a Delegated mode only constraint" \
+  || ok "short-path leaves the mode to execute-plan"
+
+f="$ROOT/skills/execute-plan/SKILL.md"
+st3="$(awk '/^## Step 3/ { on = 1; next } /^## / { on = 0 } on' "$f" | tr '\n' ' ' | tr -s ' ')"
+case "$st3" in
+    *'up to three tasks runs inline'*'`loop: light`'*'`loop: full`'*'review'*) true ;;
+    *) false ;;
+esac \
+  && ok "execute-plan runs up to three light tasks inline, and reviews one that turns out sensitive" \
+  || bad "execute-plan mode rule" "step 3 does not give the three-task limit, the light test and the full-loop review"
+
+grep -qE '^\| implement X, .*\| `tdd` \|$' "$ROOT/skills/keel/SKILL.md" \
+  && ok "the router sends a small change to tdd" \
+  || bad "router small change" "'implement X' does not route to tdd"
+
+f="$ROOT/skills/tdd/references/direct-change.md"
+grep -qF 'references/direct-change.md' "$ROOT/skills/tdd/SKILL.md" && grep -qF 'loop: full' "$f" \
+  && grep -qF '`keel:write-plan`' "$f" \
+  && ok "tdd checks a direct change for size and sensitive files, and names write-plan" \
+  || bad "tdd direct change" "no direct-change reference, or it does not send a sensitive change to write-plan"
 
 f="$ROOT/docs/03-install-and-distribution.md"
 grep -qF 'warn: no **Suite start:** line' "$f" \
@@ -4856,7 +4881,8 @@ cr_has() { case "$cr" in *"$1"*) return 0 ;; esac; return 1; }
 [ "$(grep '^## ' "$f" | grep -A1 '^## Suite checkpoints$' | sed -n 2p)" = '## The checkpoint review' ] \
   && cr_has 'After the suite run at each checkpoint but the plan-start one' \
   && cr_has 'after the checkpoint task'"'"'s commit and tick' \
-  && cr_has 'skills/review-code/references/rubric-pass.md' \
+  && cr_has '](../../review-code/references/rubric-pass.md)' \
+  && cr_has '](../../review-code/references/rubric.md)' \
   && cr_has 'dispatch its prompt over `git diff <base>..HEAD`' \
   && cr_has 'a reviewer that is not any of those tasks'"'"' implementers' \
   && cr_has 'the commit of the previous checkpoint'"'"'s task or, where that checkpoint'"'"'s review had a fix, its fix commit' \
@@ -5089,8 +5115,8 @@ while IFS='|' read -r file stale want; do
       || bad "$file cites '${want##*#}' by its text" "it still says $stale, or does not say $want"
 done <<'RECORDS'
 docs/ideas/standards-assessment-remedies.md|standards.md:306|docs/standards.md#A bug fix ships with a test that reproduced it
-docs/ideas/unhobbling-keel.md|is the default`, `:99`|skills/execute-plan/SKILL.md#Making the small fix yourself instead of re-dispatching
-docs/prd/unhobbling-keel.md|SKILL.md:41|skills/execute-plan/SKILL.md#Delegated is the default
+docs/ideas/unhobbling-keel.md|is the default`, `:99`|docs/decisions/ADR-0002-delegated-execution-default.md#The coordinator writes no production
+docs/prd/unhobbling-keel.md|SKILL.md:41|docs/decisions/ADR-0002-delegated-execution-default.md#Delegated becomes the default mode
 RECORDS
 
 # ---- a check fails on what it cannot read: the standard and the rubric item ------------------
