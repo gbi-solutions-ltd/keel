@@ -293,6 +293,9 @@ Facts worth recording, each verified against the plugin documentation:
 - **`marketplace.json` requires exactly `name`, `owner`, and `plugins`.** Each plugin entry
   needs at minimum `name` and `source`. There is no `id` field; an earlier draft of this
   document invented one.
+- **The `keel` entry's `source` is this repository's `stable` branch, not `./`.** With `./` an install
+  takes whatever is on `main`. See
+  [ADR-0032](decisions/ADR-0032-installs-come-from-the-stable-branch.md).
 - **`keel` is not a reserved marketplace name.** The reserved list covers names that could
   impersonate Anthropic. Each user may register only one marketplace per name, so a second
   marketplace called `keel` would replace ours.

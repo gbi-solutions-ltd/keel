@@ -9,6 +9,12 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- **Installs come from the latest release, not from `main`** (ADR-0032). The marketplace entry names
+  the `stable` branch, which the release runbook moves once a release is published. Before, a new
+  install got whatever was on `main`, labelled with the last release's version. Adding a local clone
+  as a marketplace now installs the release too; `claude --plugin-dir` runs the clone.
+- The upgrade commands in the README and in `keel doctor` now upgrade. They named `/plugin install
+  keel@gbi`, which, run from a shell on Claude Code 2.1.358, leaves an installed keel as it is.
 - **No shipped code names another harness** (ADR-0029, superseding ADR-0015). `sensitive-guard` asks
   and no longer refuses a commit under Codex, where its ask is discarded, so `hard_block_paths` is
   not enforced there. `keel doctor` no longer reports files an earlier keel left under `.codex/`.

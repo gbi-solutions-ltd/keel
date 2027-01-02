@@ -653,10 +653,10 @@ if isinstance(ts, str):
             printf 'ok|%s\n' "the gbi marketplace is registered ($found)"
             case "$age" in
                 ''|*[!0-9]*)
-                    printf 'warn|%s\n' "cannot tell how fresh the gbi marketplace list is: known_marketplaces.json in $found records no usable lastUpdated. That is unknown, not current. Run '/plugin marketplace update gbi' then '/plugin install keel@gbi' to set it." ;;
+                    printf 'warn|%s\n' "cannot tell how fresh the gbi marketplace list is: known_marketplaces.json in $found records no usable lastUpdated. That is unknown, not current. Run 'claude plugin marketplace update gbi' then 'claude plugin update keel@gbi' to set it." ;;
                 *)
                     if [ "$age" -ge "$stale_days" ]; then
-                        printf 'warn|%s\n' "the gbi marketplace list was last fetched $age days ago, so a newer keel may have been released since and nothing on this machine would know. Run '/plugin marketplace update gbi' then '/plugin install keel@gbi'."
+                        printf 'warn|%s\n' "the gbi marketplace list was last fetched $age days ago, so a newer keel may have been released since and nothing on this machine would know. Run 'claude plugin marketplace update gbi' then 'claude plugin update keel@gbi'."
                     else
                         printf 'ok|%s\n' "the gbi marketplace list was fetched $age day(s) ago, recent enough not to warn. That is fetch age and not currency: a release landing since then is not visible here either."
                     fi ;;

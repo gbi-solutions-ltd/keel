@@ -23,8 +23,9 @@ later, the highest version a gate's primitive was verified on. `keel doctor` che
 
 The marketplace is cloned over HTTPS, so nothing needs configuring and `gh` is not required.
 
-A local path is also accepted, `/plugin marketplace add /absolute/path/to/keel`, which is
-useful with no network. It is **not** a live view of your working tree: see Upgrading.
+You get the latest release: the marketplace points at the `stable` branch, which moves only when a
+release is published. To run a clone's working tree instead, install those three plugins and start
+`claude --plugin-dir /absolute/path/to/keel`.
 
 Then, in each project:
 
@@ -95,20 +96,21 @@ reporting things the project never got.
 
 | Layer | Lives in | Picks up a change by |
 | --- | --- | --- |
-| The plugin: skills, hook, and the `keel` CLI | A **copy** at `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/` | `/plugin marketplace update gbi` then `/plugin install keel@gbi`, then restart the session |
+| The plugin: skills, hook, and the `keel` CLI | A **copy** at `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/` | `claude plugin marketplace update gbi` then `claude plugin update keel@gbi`, then restart the session |
 | Per-project files | Each repo's `.claude/` and `.keel/` | `keel init` in that repo |
 | An optional terminal symlink, if you made one | Wherever you pointed it | Re-point it at the new version directory, or point it at a clone and `git pull` |
 
 ```bash
-/plugin marketplace update gbi        # fetches the new version
-/plugin install keel@gbi              # installs it, then restart the session
+claude plugin marketplace update gbi  # refreshes the marketplace list
+claude plugin update keel@gbi         # installs the latest release, then restart the session
 cd /path/to/your/project && keel init # updates that project's files
 keel doctor
 ```
 
 **An installed plugin is a copy, not a link**, keyed by the version in `.claude-plugin/plugin.json`:
-editing your clone or pushing to `main` changes nothing in an installed session until the version
-bumps.
+editing your clone or merging to `main` changes nothing in an installed session. A published release
+does, once you run the two commands above. `/plugin install` does not upgrade: it reports that keel is
+already installed.
 
 **`keel init` is safe to re-run** and is the only way per-project files pick up a change. It
 merges: your corrected verify commands, your profile edits, and your accumulated allow rules all

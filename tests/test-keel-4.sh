@@ -639,6 +639,16 @@ sys.exit(0 if m.get('allowCrossMarketplaceDependenciesOn') == ['claude-plugins-o
   && ok "marketplace.json allows dependencies on claude-plugins-official" \
   || bad "required plugins" "marketplace.json has no allowCrossMarketplaceDependenciesOn naming claude-plugins-official"
 
+# With "./" an install takes whatever is on main, labelled with the last release's version (ADR-0032).
+# The url type, not github: a /plugin install of a github source fails for a user with no SSH key.
+python3 -c "
+import json, sys
+m = json.load(open('$ROOT/.claude-plugin/marketplace.json'))
+want = {'source': 'url', 'url': 'https://github.com/gbi-solutions-ltd/keel.git', 'ref': 'stable'}
+sys.exit(0 if [p['source'] for p in m['plugins'] if p['name'] == 'keel'] == [want] else 1)" \
+  && ok "marketplace.json installs keel from the stable branch" \
+  || bad "marketplace" "keel's source is not the stable branch over https, so an install does not get the latest release"
+
 # The dependencies are an install-time fact; enabledPlugins is the project's own record, and it still
 # names keel, the five static plugins and the node-ts fixture's language server.
 c="$(fixture node-ts)"
