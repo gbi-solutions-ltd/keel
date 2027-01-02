@@ -12,9 +12,18 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - **No shipped code names another harness** (ADR-0029, superseding ADR-0015). `sensitive-guard` asks
   and no longer refuses a commit under Codex, where its ask is discarded, so `hard_block_paths` is
   not enforced there. `keel doctor` no longer reports files an earlier keel left under `.codex/`.
-  `keel init --harness` and a profile's `harnesses` key get the same treatment as before, in words
-  that name Claude Code only.
+  `keel init --harness` and a profile's `harnesses` key are treated as before, naming Claude Code.
 - The README and the current docs no longer mention other harnesses or how to install v0.26.0.
+
+## 0.34.1 - 2027-01-01
+
+- The release gate of 0.34.0 transfers: nothing under `skills/` or `tests/evals/` changed since.
+  `tests/probe-agent-id.sh` was not owed: Claude Code is the version of that gate, 2.1.358.
+- **Fixed: the three guards did nothing on Linux**, in 0.34.0 too. Claude Code hands a hook its event
+  on a socket, which Linux will not reopen through `/dev/stdin`, so `sensitive-guard`, `review-guard`
+  and `done-guard` read nothing: a commit of a declared sensitive file went through unasked, a
+  subagent's `git stash` was not refused, and a turn could end with no test run. Seen on five Claude
+  Code versions, 2.1.259 to 2.1.358; macOS is not tested. `tests/test-hook-stdin.sh` uses a socket.
 
 ## 0.34.0 - 2026-12-31
 
