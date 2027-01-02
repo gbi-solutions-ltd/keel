@@ -113,6 +113,19 @@ noop() { :; }
 
 run "a clean tree passes" 0 noop
 
+# A name git quotes, or one grep would read as stdin or an option, is a file like any other.
+m_quoted() {
+    printf 'AcmePay\n' > "$1/docs/$2"; ( cd "$1" && git init -q . && git add -A ) >/dev/null 2>&1
+}
+for odd in "caf$(printf '\303\251').md" 'a"b.md' "tab$(printf '\t')x.md"; do
+    m_odd() { m_quoted "$1" "$odd"; }
+    run "a client name in a tracked file named $odd is rejected" 1 m_odd
+done
+m_dash() { printf 'AcmePay\n' > "$1/-"; ( cd "$1" && git init -q . && git add -A ) >/dev/null 2>&1; }
+run "a client name in a file named - is rejected" 1 m_dash
+m_newline() { m_quoted "$1" $'a\nb.md'; : > "$1/docs/"$'a\nb.md'; }
+run "a name holding a newline is refused, not skipped" 1 m_newline
+
 # Client and partner names, in any file, from the loaded list.
 m_client()   { printf '\nWe integrate with AcmePay rails.\n' >> "$1/skills/example/SKILL.md"; }
 run "a client name in a skill is rejected" 1 m_client
@@ -547,7 +560,7 @@ chmod +x "$shim/mktemp"
 root="$(fixture)"
 # git lists in order, so the last file is one no rule but the deny list reads
 echo text > "$root/zz.md"; ( cd "$root" && git init -q . && git add -A ) >/dev/null 2>&1
-for lost in 1 2; do
+for lost in 1 2 3; do
     echo 0 > "$shim/calls"
     got="$( cd "$root" && LOST="$lost" PATH="$shim:$PATH" KEEL_DENY_FILE="$DENY_DIR/deny.txt" "$SCANNER" 2>/dev/null )"; rc=$?
     if [ "$rc" -ne 0 ] && case "$got" in *"could not write"*) true ;; *) false ;; esac; then

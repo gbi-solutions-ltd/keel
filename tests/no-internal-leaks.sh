@@ -105,11 +105,14 @@ skip_file() {
 }
 
 # Everything tracked, or everything present when not in a repo (so it works on a fixture).
+# NUL-separated, never one name per line: without -z git quotes a name holding a byte outside
+# printable ASCII, a tab, a double quote or a backslash, the quoted form matches no file on disk,
+# and every such file went unscanned.
 list_files() {
     if git rev-parse --git-dir >/dev/null 2>&1; then
-        git ls-files
+        git ls-files -z
     else
-        find . -type f -not -path './.git/*' | sed 's|^\./||'
+        find . -type f -not -path './.git/*' -print0
     fi
 }
 
@@ -117,25 +120,32 @@ list_files() {
 # original did the latter: files times 27 DENY patterns, about 6,400 grep processes and 37 seconds
 # on this repository. The candidate list (skip_file and the binary filter below, both unchanged) is
 # built once here instead of being recomputed for every pattern.
-CANDIDATES="$(mktemp)"; GBI_CANDIDATES="$(mktemp)"
-trap 'rm -f "$CANDIDATES" "$GBI_CANDIDATES"' EXIT
+CANDIDATES="$(mktemp)"; GBI_CANDIDATES="$(mktemp)"; WALK_LIST="$(mktemp)"
+trap 'rm -f "$CANDIDATES" "$GBI_CANDIDATES" "$WALK_LIST"' EXIT
 
 # A list cut short by a full disk reads as a tree with less in it, so a write that fails stops the
 # scan. bash keeps a here-string in a temporary file too, and fails the loop that reads it, without
 # running it, when it cannot write that file. Every loop below ends with status 0 otherwise.
 unwritten() { report "the scan could not write its temporary files (is the disk full?), so it cannot say this tree is clean"; exit 1; }
 
-while IFS= read -r f; do
+# The closing NUL is written last: a write that fails on a full disk shows in its status.
+{ list_files; printf '\0'; } > "$WALK_LIST" || unwritten
+while IFS= read -r -d '' f; do
     [ -n "$f" ] || continue
+    f="${f#./}"
+    # The lists below hold one path per line. A name that cannot go in them is refused, not skipped.
+    case "$f" in
+        *$'\n'*) report "$(printf '%q' "$f") has a newline in its name, which this scan cannot read. Rename it"; continue ;;
+    esac
     skip_file "$f" && continue
     [ -f "$f" ] || continue
-    # Skip binaries.
-    LC_ALL=C grep -qI . "$f" 2>/dev/null || continue
+    # Skip binaries. ./ so that a file named - is a file and not grep's stdin.
+    LC_ALL=C grep -qI . "./$f" 2>/dev/null || continue
     printf '%s\n' "$f" >> "$CANDIDATES" || unwritten
     case "$f" in
         skills/*|templates/*|output-styles/*) printf '%s\n' "$f" >> "$GBI_CANDIDATES" || unwritten ;;
     esac
-done <<< "$(list_files)" || unwritten
+done < "$WALK_LIST"
 
 # Not `grep ... | head -1`. head exits after one line, grep dies on SIGPIPE with 141, and
 # `set -o pipefail` makes that the pipeline's status, so a branch guarded that way would be skipped
@@ -148,12 +158,12 @@ if [ -s "$CANDIDATES" ]; then
         prev_f=""
         while IFS= read -r hit; do
             [ -n "$hit" ] || continue
-            f="${hit%%:*}"; rest="${hit#*:}"
+            hit="${hit#./}"; f="${hit%%:*}"; rest="${hit#*:}"
             [ "$f" = "$prev_f" ] && continue
             prev_f="$f"
             line="${rest%%:*}"; text="${rest#*:}"
             report "$f: project-specific identifier matching '$pat' -> $line: $(printf '%s' "$text" | cut -c1-70)"
-        done <<< "$(tr '\n' '\0' < "$CANDIDATES" | xargs -0 grep -nHE -- "$pat" 2>/dev/null)" || unwritten
+        done <<< "$(sed 's|^|./|' "$CANDIDATES" | tr '\n' '\0' | xargs -0 grep -nHE -- "$pat" 2>/dev/null)" || unwritten
     done
 fi
 
@@ -165,12 +175,12 @@ if [ -s "$GBI_CANDIDATES" ]; then
     prev_f=""
     while IFS= read -r hit; do
         [ -n "$hit" ] || continue
-        f="${hit%%:*}"; rest="${hit#*:}"
+        hit="${hit#./}"; f="${hit%%:*}"; rest="${hit#*:}"
         [ "$f" = "$prev_f" ] && continue
         prev_f="$f"
         line="${rest%%:*}"; text="${rest#*:}"
         report "$f: names GBi. Shipped content carries no organisation name: decision 2 required it extractable, and 2026-08-17 removed the last of it -> $line: $(printf '%s' "$text" | cut -c1-70)"
-    done <<< "$(tr '\n' '\0' < "$GBI_CANDIDATES" | xargs -0 grep -nHE -- '\bGBi' 2>/dev/null)" || unwritten
+    done <<< "$(sed 's|^|./|' "$GBI_CANDIDATES" | tr '\n' '\0' | xargs -0 grep -nHE -- '\bGBi' 2>/dev/null)" || unwritten
 fi
 
 # Example values in the shipped templates, which the two rules above cannot reach.
