@@ -8,7 +8,7 @@ import { mockFlags } from './flags';
  * The server's HTTP client (Orval's `mutator` for the server's fetch functions). It calls the
  * backend for frontend as the user: their cookie header goes with every call, and a state-changing
  * call carries the `csrf_token` cookie's value as `X-CSRF-Token` (the backend's double-submit check;
- * on this server it passes by construction, so the protection is Next.js's Origin check on Server
+ * on this server it passes by construction, with the browser's `Sec-Fetch-Site` beside it, so the protection is Next.js's Origin check on Server
  * Actions, stacks/nextjs.md, Serving and the backend). A timeout on every call; errors mapped to the contract's envelope
  * as ApiError, as the browser's client does. In a mocked build the mock API answers instead, with
  * no network at all.
@@ -32,11 +32,15 @@ export async function serverFetch<T>(path: string, init: RequestInit = {}): Prom
   const method = (init.method ?? 'GET').toUpperCase();
   const h = new Headers(init.headers);
   h.set('Accept', 'application/json');
-  const cookie = (await headers()).get('cookie');
+  const incoming = await headers();
+  const cookie = incoming.get('cookie');
   if (cookie) h.set('Cookie', cookie);
   if (!SAFE_METHODS.has(method)) {
     const csrf = (await cookies()).get('csrf_token')?.value;
     if (csrf) h.set('X-CSRF-Token', decodeURIComponent(csrf));
+    // With no session there is no token, and the backend asks the browser's word instead.
+    const site = incoming.get('sec-fetch-site');
+    if (site) h.set('Sec-Fetch-Site', site);
   }
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;

@@ -20,6 +20,10 @@ Entries are terse by design; the narrative for each release is in this file's gi
   dependency called often enough to trip it; CSRF may be checked by `Sec-Fetch-Site` with `Origin`;
   the formula guard covers text cells only, so a negative amount stays a number.
 - `review-code` checks `frontend.md`, which its rubric never named, and the new rules.
+- **The sample backend follows those standards.** It stores a refusal against its idempotency key,
+  except a 401, 403 or 429, checks the caller's permissions again before a replay, and refuses a
+  write with no session that does not say where it came from. An app built from the template copies
+  `lib/` again, with its new migration.
 - `convert-mockup` into an existing repository with no standards file derives one from its code. It
   asked for seed mode, which refuses a repository that has code.
 - **No shipped code names another harness** (ADR-0029, superseding ADR-0015). `sensitive-guard` asks
