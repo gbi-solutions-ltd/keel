@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | proposed |
+| Status | accepted |
 | Date | 2027-01-02 |
-| Deciders | Bernard Tebandeke, who asked for installs to come from the latest release instead of `main` |
+| Deciders | Bernard Tebandeke, choosing the `stable` branch over naming each tag in a second pull request |
 | Requirements | none |
 | Supersedes | none |
 | Amended by | none |
