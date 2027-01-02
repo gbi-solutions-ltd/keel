@@ -48,8 +48,9 @@ Prefer, in order: roll back the recent deploy, disable the feature flag, fail ov
 affected corridor, scale out. Each is reversible, and only failing over or pausing a corridor needs
 even a partial diagnosis: which corridor.
 
-**Give the command before the explanation.** An on-call reader should not read past your analysis to
-find what to run. The argument goes after it.
+**Give the commands before the explanation, in one block, evidence first.** Its first line saves the
+logs and the running version to a file; the restore comes under it. An on-call reader runs the block
+and nothing else, and a rollback or a restart wipes what was not saved. The argument goes after it.
 
 **Resist fixing forward.** The comparison is not fifteen minutes against zero: a hotfix costs write,
 review, build, deploy, then finding out whether it worked. And a rollback does not lose the release's

@@ -1,6 +1,6 @@
 ---
 name: keel-reviewer
-description: Judges another agent's work for a keel skill, on the driver's model, and changes nothing it judges. A hook refuses it the git commands that would change the author's tree. Use when a keel skill dispatches a spec, quality, rubric, plan or direction review.
+description: Judges another agent's work for a keel skill, on the driver's model, and changes nothing it judges. A hook refuses it the git commands, and the file tools, that would change the author's tree. Use when a keel skill dispatches a spec, quality, rubric, plan or direction review.
 model: inherit
 ---
 

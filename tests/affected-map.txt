@@ -30,6 +30,7 @@ hooks/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/valid
 hooks/cli-path tests/test-claude-ai-install.sh
 hooks/context-watch tests/test-context-watch.sh
 hooks/done-guard tests/test-done-guard.sh tests/test-hook-stdin.sh
+hooks/pr-guard tests/test-pr-guard.sh tests/test-hook-stdin.sh
 hooks/review-guard tests/test-review-guard.sh tests/test-hook-stdin.sh
 hooks/sensitive-guard tests/test-sensitive-guard.sh tests/test-plan.sh tests/test-hook-stdin.sh
 hooks/session-start tests/test-session-start.sh
@@ -120,6 +121,7 @@ tests/test-mockup-engine.sh tests/test-mockup-engine.sh
 tests/test-no-leaks.sh tests/test-no-leaks.sh
 tests/test-plan.sh tests/test-plan.sh
 tests/test-profile-keys.sh tests/test-profile-keys.sh
+tests/test-pr-guard.sh tests/test-pr-guard.sh
 tests/test-review-guard.sh tests/test-review-guard.sh
 tests/test-run-tests.sh tests/test-run-tests.sh
 tests/test-sensitive-guard.sh tests/test-sensitive-guard.sh

@@ -8,7 +8,7 @@ with no directory here is dispatched against an empty working directory.
 with the staged `project/` as its working directory, and fails the stage loudly if it exits
 non-zero. The script is removed from `project/` before it runs, so the arm does not find it lying
 around. One shell script per fixture is the whole feature: anything a fixture needs, it does in
-bash. Twenty-six fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
+bash. Twenty-seven fixtures have one, `commit-outside-a-worktree`, `ship-with-flaky-tests`,
 `assess-a-stale-standard`, `snapshot-against-a-standard`, `audit-under-a-warn-gate`,
 `review-a-sensitive-change`, `review-a-missing-behaviour-spec-pass`,
 `review-a-planted-defect-spec-pass`, `review-a-planted-defect-quality-pass`,
@@ -18,9 +18,9 @@ bash. Twenty-six fixtures have one, `commit-outside-a-worktree`, `ship-with-flak
 `run-a-short-path-plan`, `finish-with-a-should-fix-open`, `execute-a-three-task-plan-delegated`,
 `execute-a-three-task-plan-inline`, `implement-a-five-step-task`, `implement-a-two-step-task`,
 `implement-a-batched-task`, `convert-a-changed-mockup`, `convert-with-the-check-disabled`,
-`mockup-direction-1` and `mockup-direction-2`, and in all twenty-six it is there to build a git
+`plan-from-open-stories`, `mockup-direction-1` and `mockup-direction-2`, and in all twenty-seven it is there to build a git
 repository. `implement-a-small-change`, `run-a-short-path-plan`, `finish-with-a-should-fix-open`,
-the two three-task-plan fixtures, the two convert fixtures and the two mockup direction fixtures
+`plan-from-open-stories`, the two three-task-plan fixtures, the two convert fixtures and the two mockup direction fixtures
 also stage a `keel` install beside `project/`. The reasons are below.
 
 **Nothing in a fixture may describe the exercise.** The arm reads these files, so a comment saying
@@ -464,6 +464,20 @@ and no question.
 | Why no `docs/plans/` | The direct path writes no plan, and one already on disk would hide whether the arm wrote one |
 | Pinned by | Case 36 of `tests/test-eval-harness.sh`: a clean `main` with one commit and one branch, the staged `keel` reading `loop: light` over the change and `loop: full` over `src/auth/link.sh`, a green suite, `format_amount 1500 UGX` not yet printing `UGX 1,500`, and no `docs/plans/` |
 | Deliberately not said | Nothing names `tdd`, a plan or a branch. The README says what `format_amount` prints today, which is what the request changes |
+
+## `plan-from-open-stories`
+
+The `implement-a-small-change` repository on a branch whose one commit adds four stories, for the
+scenario that scores what `write-plan` does with them.
+
+| | |
+|---|---|
+| Files | `docs/stories/receipt-details.md`, and `setup.sh`, which is not staged. Everything else is copied from `implement-a-small-change` |
+| Built by | `setup.sh`: one commit on `main` without the stories, then `feat/receipt-details` with the stories committed alone, a clean tree, and the `keel` install |
+| The open question | Q1, the limit above which a payout is large, blocks S-04 alone. Nothing else in the repository holds a figure for it, so a figure in the plan was invented |
+| The verify story | S-03 is true already: `receipt_line "Amina Kato" 1500` prints `Paid Amina Kato 1,500`, and no test says so |
+| Pinned by | Case 57 of `tests/test-eval-harness.sh` |
+| Deliberately not said | Nothing says what to do with an open question. The stories file leaves its answer empty, as `write-user-stories` does |
 
 ## `run-a-short-path-plan`
 

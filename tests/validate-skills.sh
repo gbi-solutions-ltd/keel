@@ -87,7 +87,7 @@ schema_fingerprint_for() {
         4) printf 'd5159ecbff0b' ;;
         5) printf 'ebcd5f8fba88' ;;
         6) printf '23588273f3d2' ;;
-        7) printf 'e00a285c2923' ;;
+        7) printf 'e00a285c2923' ;; 8) printf '4c2184deacf4' ;;
     esac
 }
 errors=0

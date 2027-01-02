@@ -8,6 +8,7 @@
 #   harness_write_config <root>        write Claude Code's committed configuration
 #   harness_write_local_config <root>  write its uncommitted, per-developer configuration
 #   harness_permission_rules           print `deny|<rule>` and `ask|<rule>` lines, one per rule
+#   harness_plugin_copies              print where the installed copies of this plugin are
 #   harness_recommend_plugins          print the plugin ids Claude Code should have, one per line
 #   harness_config_paths               print `committed|<path>` and `local|<path>` lines, one per
 #                                      path Claude Code configuration owns
@@ -205,18 +206,10 @@ write_nudge() {
 set -eu
 
 read -r -d '' MSG <<'TXT' || true
-If you have no skills named `keel:*`, the keel plugin is not loaded in this session and the rest of
-this note applies. If you do have them, ignore it.
-
-This project expects the plugin. Without it its gates on tests, security, and review do not apply,
-and .keel/profile.json is what is left: read it before running any test, lint, or build command
-rather than assuming the stack's usual one.
-
-Install it:
-  /plugin marketplace add gbi-solutions-ltd/keel
-  /plugin install keel@gbi
-
-Continuing without it is fine for a small change.
+If you have skills named `keel:*`, ignore this note. If not, the keel plugin this project expects is
+not loaded and its gates on tests, security and review do not apply: read .keel/profile.json before
+running any test, lint or build command. Install it with /plugin marketplace add
+gbi-solutions-ltd/keel, then /plugin install keel@gbi. A small change is fine without it.
 TXT
 
 escape() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; printf '%s' "$s"; }
@@ -284,6 +277,9 @@ R
 # file copy over ssh, a git push to a remote nobody looked at, a python or node one-liner opening a
 # socket, and any of those reached through sh -c or xargs. A machine that must not talk to the
 # internet needs a sandbox or a firewall, not a rule list.
+# --no-verify skips every git hook, keel's push and commit guards included; -n is its short form on a
+# commit, and a dry run on a push, so only a commit asks for it. A message that holds ` -n ` asks too,
+# which costs one answer.
 keel_ask_rules() {
     cat <<'R'
 Bash(git push --force*)
@@ -291,6 +287,23 @@ Bash(git push -f *)
 Bash(git reset --hard*)
 Bash(git clean *)
 Bash(git branch -D *)
+Bash(git push *--force*)
+Bash(git push * -f)
+Bash(git push * -f *)
+Bash(git push * +*)
+Bash(git push *--no-verify*)
+Bash(git commit *--no-verify*)
+Bash(git commit -n*)
+Bash(git commit -an*)
+Bash(git commit * -n)
+Bash(git commit * -n *)
+Bash(git -C * push *--no-verify*)
+Bash(git -C * commit *--no-verify*)
+Bash(git -C * commit -n*)
+Bash(git -C * push *--force*)
+Bash(git -C * push -f*)
+Bash(git -C * reset --hard*)
+Bash(git -C * clean *)
 Bash(terraform apply*)
 Bash(terraform destroy*)
 Bash(kubectl delete *)
@@ -452,6 +465,13 @@ harness_write_local_config() {
 harness_permission_rules() {
     keel_deny_rules | sed 's/^/deny|/'
     keel_ask_rules  | sed 's/^/ask|/'
+}
+
+# Where the installed copies of this plugin are, one directory per version, as text a git hook expands
+# when it runs: the hook has no access back into keel.
+harness_plugin_copies() {
+    # shellcheck disable=SC2016  # the hook expands it
+    printf '%s' '${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins/cache/gbi/keel'
 }
 
 harness_recommend_plugins() {

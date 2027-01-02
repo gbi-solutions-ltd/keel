@@ -122,6 +122,34 @@ jobs:
           KEEL_ENGINE_JOBS: '2'
         run: tests/test-mockup-engine.sh
 
+  # The backend keel copies into a project (lib/mockup-engine/templates/sample-backend), tested
+  # against the Postgres its own compose file pins. Until 2027-01-02 nothing here ran these tests, so
+  # a change to the template was checked only by whoever thought to.
+  sample-backend:
+    name: Sample backend
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    defaults:
+      run:
+        working-directory: lib/mockup-engine/templates/sample-backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.18.0'
+      - name: Install the template's packages
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Template tests
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/postgres
+        run: npm test
+
   # ruff over the Python in lib/, in CI only, by decision on 2026-09-25: the local lint string stays
   # shellcheck, so a contributor needs nothing new. Installed by hash from ruff-requirements.txt, so
   # a ruff release cannot turn CI red on its own and a replaced file on PyPI cannot run here, and

@@ -63,7 +63,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Monitor|mcp__.*(push_files|create_or_update_file|delete_file|create_commit|create_file|update_file).*",
         "hooks": [
           {
             "type": "command",
@@ -76,7 +76,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Monitor|Edit|Write|NotebookEdit",
         "hooks": [
           {
             "type": "command",
@@ -85,6 +85,18 @@
             "async": false,
             "timeout": 10,
             "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Monitor|mcp__.*[cC]reate_?([pP]ull|[mM]erge)_?[rR]equest.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/pr-guard\"",
+            "shell": "bash",
+            "async": false,
+            "timeout": 10
           }
         ]
       }

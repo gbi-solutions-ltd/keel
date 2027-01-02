@@ -41,7 +41,7 @@ them, and duplicating them would guarantee drift:
 | Logging, telemetry, traces | `references/observability.md` | `setup-deployment` when wiring the exporter, `debug` when reading an error log |
 | Frontend components, theming, browser security | `references/frontend.md` | `review-code`, `security-audit`, `design-architecture` |
 | House defaults: writing, secrets, errors, money, data, tests | `references/house-defaults.md` | every skill that writes code |
-| Database-backed testing | `tdd/references/writing-good-tests.md` | `write-plan` when planning a `verify` story |
+| Database-backed testing | `tdd/references/database-tests.md` | `write-plan` when planning a `verify` story |
 
 Two of these carry house-specific requirements worth naming here, because they are easy to miss:
 

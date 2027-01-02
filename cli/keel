@@ -36,7 +36,7 @@ HERE="$(cd "$(dirname "$SELF")/.." && pwd)"
 # expects", which is the only version of that question worth warning about. Bump it only when a
 # field is added, removed, renamed or moved. 0.7.0 and 0.7.1 changed none, and a warning that fires
 # on releases like those is one nobody reads by the time it matters.
-SCHEMA_VERSION=7
+SCHEMA_VERSION=8
 
 # Fail loudly on a broken install. Without this the sources below print to stderr and execution
 # continues into undefined functions, which reads as a bug in the project being configured.
@@ -311,12 +311,13 @@ write_profile() {
     # a turn that edits code has to run a test, where there is a test command to run. A project that
     # already has a profile keeps its own answers, and one that never gave any gets doctor's warning
     # rather than a gate switched on under it. ADR-0030.
-    local sensitive="" done=warn
+    local sensitive="" done=warn review=warn
     if [ ! -f .keel/profile.json ] || [ "${FORCE:-0}" -eq 1 ]; then
         sensitive="$(detect_sensitive_paths)"
         # The workflow write_ci is about to write, on the condition init runs it.
         ci_marker_present || sensitive="$(printf '%s\n%s' "$sensitive" "$(git rev-parse --show-prefix 2>/dev/null).github/workflows")"
         [ -n "$(detect_verify test "$lang")" ] && done=required
+        review=required
     fi
     mkdir -p .keel
     local name; name="$(basename "$PWD")"
@@ -358,7 +359,7 @@ write_profile() {
       # value is safe because a floor is raised by observation in flight. It was a ceiling until
       # 2026-08-18, and writing this key before that change would have hard-stopped every 1M
       # session at 170,000 tokens permanently.
-      printf '  "gates": { "coding_standards": "required", "security_audit": "required", "commit_guard": "off", "done_verified": "%s", "context_window": 200000, "suite_warn_seconds": 60 },\n' "$done"
+      printf '  "gates": { "coding_standards": "required", "security_audit": "required", "commit_guard": "off", "done_verified": "%s", "review_before_pr": "%s", "context_window": 200000, "suite_warn_seconds": 60 },\n' "$done" "$review"
       [ -z "$sensitive" ] || printf '  "hard_block_paths": [%s],\n' "$(json_str_array "$sensitive")"
       printf '  "observability": { "backend": "signoz", "otlp_endpoint_var": "OTEL_EXPORTER_OTLP_ENDPOINT" },\n'
       # response_style and explain_level are written explicitly rather than left absent and
@@ -615,6 +616,8 @@ say_new_gates() {
     fi
     [ "$(json_get .keel/profile.json gates.done_verified || true)" = required ] \
         && say "  tests     a turn that edits code must run a test before it ends (gates.done_verified is required)"
+    [ "$(json_get .keel/profile.json gates.review_before_pr || true)" = required ] \
+        && say "  review    a pull request no review ran before asks a person first (gates.review_before_pr is required)"
     return 0
 }
 
@@ -701,7 +704,7 @@ cmd_init() {
     # Offered and not installed: it writes into the developer's own git directory, once per clone.
     git rev-parse --git-dir >/dev/null 2>&1 && [ "$(guard_state)" = absent ] \
         && [ "$(json_get .keel/profile.json conventions.protect_default_branch || true)" != false ] \
-        && say "  action    run 'keel guard install' to refuse a push straight to the default branch outside a session too"
+        && say "  action    run 'keel guard install' to refuse a push straight to the default branch: nothing else on this machine does"
     local pmn; pmn="$(json_get .keel/profile.json stack.package_manager || true)"
     # Deliberately not "then re-run with --force": --force re-detects, so it would discard the very
     # value this note asks for. The profile is the place to correct it, and init leaves it alone.
@@ -771,18 +774,29 @@ else:
 # typo in a gate was written, accepted by doctor, and read as a weaker gate by every hook. A
 # missing or unreadable schema skips the check rather than refusing every write: an install with
 # no templates/ fails louder elsewhere. null is let through because `profile set <key> null` is the
-# documented way to clear a value. Keys under gates.additionalProperties are not walked: a path
-# the profile does not already hold is refused above, so such a key only arrives by hand edit.
+# documented way to clear a value. A key its parent does not name is read against the parent's
+# additionalProperties, and a value of the wrong type is refused: "yes" in a boolean reads as false.
 try:
     s = json.load(open(sys.argv[3]))
 except Exception:
     s = None
 for k in keys:
-    s = (s.get("properties") or {}).get(k) if isinstance(s, dict) else None
+    s = (s.get("properties") or {}).get(k, s.get("additionalProperties")) if isinstance(s, dict) else None
 if isinstance(s, dict) and "enum" in s and val is not None and val not in s["enum"]:
     sys.stderr.write("keel: '%s' is not a value %s accepts. Use one of: %s.\n"
                      % (raw, path, ", ".join(str(e) for e in s["enum"])))
     sys.exit(1)
+want = s.get("type") if isinstance(s, dict) else None
+want = want if isinstance(want, list) else [want] if want else []
+if val is not None and want:
+    # A number typed for a text field is text: 24 is a fine version name.
+    if "string" in want and "integer" not in want and "number" not in want and type(val) is int:
+        val = raw
+    kinds = {"string": str, "boolean": bool, "integer": int, "number": (int, float), "array": list, "object": dict}
+    if not any(isinstance(val, kinds.get(t, object)) and (t == "boolean" or not isinstance(val, bool)) for t in want):
+        sys.stderr.write("keel: '%s' is not a value %s accepts: it takes a value of type %s.\n"
+                         % (raw, path, " or ".join(want)))
+        sys.exit(1)
 
 node[keys[-1]] = val
 json.dump(d, open(p, "w"), indent=2); open(p, "a").write("\n")
@@ -1032,30 +1046,46 @@ write_ci() {
     # not main, because without python3 json_get comes back empty while write_profile recorded the
     # branch from default_branch with printf.
     local branch; branch="$(json_get .keel/profile.json conventions.default_branch || true)"
+    # One literal name to YAML, which the single quotes do, and to GitHub's branch filter, where
+    # `!` and `+` are operators until a backslash precedes them. Git refuses the filter's others.
+    branch="$(printf '%s' "${branch:-$(default_branch)}" | sed "s/[!+]/\\\\&/g; s/'/''/g")"
     local sec; sec="$(json_get .keel/profile.json verify.security || true)"
     # house-defaults.md, "Dependencies": an advisory scan runs in CI and fails the build on a high
     # severity finding. Keyed on the package manager, because `npm audit` in a pnpm project fails for
     # the wrong reason. Computed here rather than inside the block below, because a `say` in there
     # would land in the workflow file. FR-06, docs/prd/coding-standards-enforcement.md.
-    local pm audit; pm="$(json_get .keel/profile.json stack.package_manager || true)"
+    #
+    # Install, because a runner starts with no dependencies and the test step needs them. corepack
+    # comes with Node and brings the version of pnpm or yarn the project declares.
+    local pm audit="" install=""; pm="$(json_get .keel/profile.json stack.package_manager || true)"
     case "$pm" in
-      npm)  audit='npm audit --audit-level=high' ;;
-      pnpm) audit='pnpm audit --audit-level high' ;;
-      yarn) audit='yarn npm audit --severity high' ;;
-      pip)  if [ -f requirements.txt ]; then audit='pip install pip-audit && pip-audit -r requirements.txt'
-            else audit='pip install pip-audit && pip-audit'; fi ;;
-      *)    audit="" ;;
+      npm)  install='npm install'; [ ! -f package-lock.json ] || install='npm ci'
+            audit='npm audit --audit-level=high' ;;
+      pnpm) install='corepack enable && pnpm install --frozen-lockfile'
+            audit='pnpm audit --audit-level high' ;;
+      # yarn 1 has no `yarn npm`, so its audit would fail on every run. Same test as detect_verify's.
+      yarn) if grep -qs '^__metadata:' yarn.lock; then
+                install='corepack enable && yarn install --immutable'
+                audit='yarn npm audit --severity high'
+            else install='yarn install --frozen-lockfile'; pm="yarn 1"; fi ;;
+      pip)  audit='pip install pip-audit && pip-audit'
+            if [ -f requirements.txt ]; then
+                install='pip install -r requirements.txt'; audit="$audit -r requirements.txt"
+            fi ;;
     esac
     CI_AUDIT_SKIPPED=""
     [ -n "$audit" ] || CI_AUDIT_SKIPPED="${pm:-none declared}"
     {
-      printf 'name: CI\n\non:\n  push:\n    branches: [%s]\n  pull_request:\n\njobs:\n' "${branch:-$(default_branch)}"
-      printf '  verify:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n'
+      printf 'name: CI\n\non:\n  push:\n    branches: ['"'%s'"']\n  pull_request:\n\njobs:\n' "$branch"
+      printf '  verify:\n    runs-on: ubuntu-latest\n    steps:\n'
+      # A commit, because a tag can be moved. The same one .github/workflows/ci.yml uses here.
+      printf '      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n'
       case "$lang" in
-        javascript|typescript) printf '      - uses: actions/setup-node@v4\n        with:\n          node-version: "20"\n' ;;
+        javascript|typescript) printf '      - uses: actions/setup-node@v4\n        with:\n          node-version: "24"\n' ;;
         python)                printf '      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.11"\n' ;;
-        go)                    printf '      - uses: actions/setup-go@v5\n        with:\n          go-version: "1.22"\n' ;;
+        go)                    printf '      - uses: actions/setup-go@v5\n        with:\n          go-version: "stable"\n' ;;
       esac
+      [ -z "$install" ] || printf '\n      - name: Install dependencies\n        run: %s\n' "$install"
       # No continue-on-error. A test step that cannot fail the build is documentation.
       printf '\n      - name: Test\n        run: %s\n' "${test_cmd:-echo 'no test command in .keel/profile.json'}"
       # Every other verify command that is a real, runnable string: every key in VERIFY_KEYS except
@@ -1073,10 +1103,25 @@ write_ci() {
       # a step and which would otherwise run twice and fail twice. A different security command,
       # such as a code scanner, does not replace the dependency audit.
       [ -n "$audit" ] && [ "$sec" != "$audit" ] && printf '\n      - name: Audit dependencies\n        run: %s\n' "$audit"
-      printf '\n      - name: Refuse committed key material\n        run: |\n'
-      printf '          if git ls-files | grep -qE "\\.(pem|key|pfx|p12|jks)$|^\\.env$"; then\n'
-      printf '            echo "::error::key material is tracked in git"; git ls-files | grep -E "\\.(pem|key|pfx|p12|jks)$|^\\.env$"; exit 1\n'
-      printf '          fi\n'
+      # -z, because git quotes a name with an accent in it, and the closing quote hides its ending.
+      cat <<'STEPS'
+
+      - name: Refuse committed key material
+        run: |
+          keys="$(git ls-files -z | tr '\0' '\n' | grep -E '\.(pem|key|pfx|p12|jks|keystore|ppk)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)\.env$' || true)"
+          if [ -n "$keys" ]; then
+            echo "::error::key material is tracked in git"; echo "$keys"; exit 1
+          fi
+
+      - name: Coding standards document
+        run: |
+          gate="$(jq -r '.gates.coding_standards // "off"' .keel/profile.json)"
+          doc="$(jq -r '.docs_root // "docs/keel"' .keel/profile.json)/standards.md"
+          said="gates.coding_standards is $gate and $doc does not exist"
+          if [ -f "$doc" ]; then :
+          elif [ "$gate" = required ]; then echo "::error::$said"; exit 1
+          elif [ "$gate" = warn ]; then echo "::warning::$said"; fi
+STEPS
     } > .github/workflows/ci.yml
 }
 
@@ -1134,7 +1179,7 @@ that fails on a broken build. It has no product yet, and that is deliberate.
 
 1. `use coding-standards` in seed mode to write a starting `docs/standards.md` from the house
    defaults. There is no code yet to derive one from, and `gates.coding_standards` is required by
-   default, so `keel doctor` will not pass without it.
+   default, so neither `keel doctor` nor CI passes without it.
 2. `use write-prd` and answer its questions. It will not let you skip to implementation, which is
    the point: the decisions that are expensive to reverse are made now, cheaply.
 3. `use write-user-stories` once the PRD is approved.
@@ -1376,16 +1421,19 @@ cmd_doctor_text() {
 
     [ -f .keel/profile.json ] || { fail "no .keel/profile.json. Run 'keel init'."; return 1; }
     if have_python; then
-        local profile_out profile_err enum_line
+        local profile_out enum_line
         # One interpreter start parses the profile and checks its enum values against the schema,
         # because doctor's python3 starts are budgeted ("keel doctor starts python3 at most 10
         # times" in tests/test-keel.sh). Enum findings come back on stdout prefixed enum|, a schema
         # it could not read as one line prefixed noschema| (a WARN, since the profile parsed and
-        # only the check could not run), and anything else is the parse error. An out-of-enum
-        # value is a FAIL and not a WARN: whatever reads a gate treats a value it does not
-        # recognise as a weaker one (hooks/done-guard treats it as warn), so the file reads as
-        # configured while enforcing less.
-        profile_out="$(python3 - "$HERE/templates/profile.schema.json" 2>&1 <<'PY'
+        # only the check could not run). The exit status says whether the profile parsed, so a
+        # warning python prints on stderr cannot discard the findings. A bad value in a gate is a
+        # FAIL: whatever reads a gate treats a value it does not recognise as a weaker one
+        # (hooks/done-guard treats it as warn), so the file reads as configured while enforcing
+        # less. Anywhere else it is a WARN. So is every one of them in a profile a newer keel
+        # wrote, which may use values this keel's schema does not have yet: telling its owner to
+        # overwrite one would undo a teammate's upgrade.
+        if profile_out="$(python3 - "$HERE/templates/profile.schema.json" "$SCHEMA_VERSION" 2>&1 <<'PY'
 import json, sys
 prof = json.load(open(".keel/profile.json"))
 try:
@@ -1394,23 +1442,50 @@ except Exception:
     print("noschema|the profile schema at %s could not be read, so profile values were not "
           "checked against it" % sys.argv[1])
     sys.exit(0)
+import difflib
+TYPES = {"string": str, "boolean": bool, "integer": int, "number": (int, float), "array": list, "object": dict}
+def wrong_type(v, want):
+    want = want if isinstance(want, list) else [want] if want else []
+    return bool(want) and not any(isinstance(v, TYPES.get(t, object))
+                                  and (t == "boolean" or not isinstance(v, bool)) for t in want)
+newer = (isinstance(prof, dict) and isinstance(prof.get("schema_version"), int)
+         and prof["schema_version"] > int(sys.argv[2]))
+def finding(path, text, gate=False):
+    name = ".".join(path)
+    if newer:
+        print("noschema|%s %s, in this keel's schema. A newer keel wrote this profile, so upgrade "
+              "the plugin rather than changing the value" % (name, text))
+    else:
+        print("%s|%s %s. keel does not recognise it%s. Fix it with: keel profile set %s <value>"
+              % ("enum" if gate else "noschema", name, text,
+                 ", and for a gate that means a weaker one" if gate else "", name))
 def walk(s, p, path):
-    for k, sub in (s.get("properties") or {}).items():
-        if not isinstance(p, dict) or k not in p or not isinstance(sub, dict):
+    known, extra = s.get("properties") or {}, s.get("additionalProperties")
+    for k, v in p.items() if isinstance(p, dict) else ():
+        sub, here = known.get(k, extra), path + [k]
+        if path == ["gates"] and k not in known:
+            near = difflib.get_close_matches(k, known, 1, 0.8)
+            if near:
+                print("noschema|gates.%s is not a gate keel reads. If it means gates.%s, rename it: "
+                      "the gate it names is not on" % (k, near[0]))
+        if not isinstance(sub, dict):
             continue
-        v, here = p[k], path + [k]
-        if "enum" in sub and v is not None and v not in sub["enum"]:
-            gate = ", and for a gate that means a weaker one" if here[0] == "gates" else ""
-            print("enum|%s is %r, which is not one of %s. keel does not recognise it%s. Fix it "
-                  "with: keel profile set %s <value>" % (".".join(here), v,
-                  ", ".join(str(e) for e in sub["enum"]), gate, ".".join(here)))
+        if v is None:
+            if path == ["gates"] and "enum" in sub:
+                print("noschema|gates.%s is null, which reads as off. Say so, or turn it on, with: "
+                      "keel profile set gates.%s <%s>" % (k, k, "|".join(map(str, sub["enum"]))))
+        elif "enum" in sub and v not in sub["enum"]:
+            finding(here, "is %r, which is not one of %s" % (v, ", ".join(map(str, sub["enum"]))), path == ["gates"])
+        # keel reads a number written as text, "90", as the number.
+        elif isinstance(v, str) and v.isdigit() and sub.get("type") == "integer":
+            pass
+        elif wrong_type(v, sub.get("type")):
+            finding(here, "is %r, which is not of type %s" % (v, sub["type"]))
         if isinstance(v, dict):
             walk(sub, v, here)
 walk(schema, prof, [])
 PY
-)"
-        profile_err="$(printf '%s\n' "$profile_out" | grep -v -e '^enum|' -e '^noschema|' || true)"
-        if [ -z "$profile_err" ]; then
+)"; then
             good "profile parses"
             while IFS= read -r enum_line; do
                 case "$enum_line" in
@@ -1423,9 +1498,9 @@ PY
             # (json.load raises json.decoder.JSONDecodeError) or something else python3 hit trying
             # to read it. Folding both into "not valid JSON" sent people to edit a file that was
             # fine.
-            case "$profile_err" in
-              *JSONDecodeError*) fail "profile is not valid JSON: $profile_err" ;;
-              *) fail "python3 could not check the profile: $profile_err" ;;
+            case "$profile_out" in
+              *JSONDecodeError*) fail "profile is not valid JSON: $profile_out" ;;
+              *) fail "python3 could not check the profile: $profile_out" ;;
             esac
             return 1
         fi
@@ -1562,6 +1637,16 @@ for k,v in d.items():
           || fail "gates.coding_standards is required and $root/standards.md does not exist. Write it with coding-standards, or set the gate to warn or off"
     fi
 
+    # Before 0.22.0 the generated workflow named main whatever the default branch was, and init never
+    # rewrites a workflow. Only the trigger exactly as keel writes it, in a file with keel's own key
+    # step, is judged: an edited one is somebody's choice.
+    local wf=.github/workflows/ci.yml db
+    db="$(json_get .keel/profile.json conventions.default_branch 2>/dev/null || true)"
+    if [ -n "$db" ] && [ "$db" != main ] && grep -qs 'name: Refuse committed key material' "$wf" \
+       && [ "$(sed -n '3,6p' "$wf" | tr -d "'")" = "$(printf 'on:\n  push:\n    branches: [main]\n  pull_request:')" ]; then
+        warn "$wf runs on a push to main, and the default branch is $db, so a push to $db is not checked. Change its branches line to ['$db']"
+    fi
+
     # The push guard is the only thing that enforces protect_default_branch outside a session, and
     # init does not install it, so without this line nothing tells anyone it is off. A WARN, not a
     # FAIL: installing it writes into the developer's git directory, which stays their choice. It
@@ -1577,7 +1662,7 @@ for k,v in d.items():
         local lo
         case "$(guard_state)" in
           installed)
-            good "push guard installed: a push to the default branch is refused outside a session too" ;;
+            good "push guard installed: a push to the default branch is refused, in a session and outside one" ;;
           legacy)
             lo="$(guard_legacy_others)"
             if [ -n "$lo" ]; then
@@ -2443,7 +2528,7 @@ leak_push() {
 
 # leak_scan --leaks <remote> [<object>:<ref>]...   or   leak_scan --leaks-message <file>
 leak_scan() {
-    local mode="$1" shown work line hit name rest which l ci k u pi where
+    local mode="$1" shown work line hit name rest which l ci k u pi where gflags
     local nrefs=0 ncommits=0 ntags=0 nentries=0 nblobs=0 found=0
     local csha=() c7=() tag7=() eci=() epath=() fed=() ign=() pm=()
     shift
@@ -2505,7 +2590,9 @@ leak_scan() {
     if [ -s "$work/text" ]; then cat "$work/text" >> "$work/cands"; fi
     pi=0
     while [ "$pi" -lt "${#DENY[@]}" ]; do
-        ( cd "$work" && tr '\n' '\0' < cands | LC_ALL=C xargs -0 grep -anHE -- "${DENY[$pi]}" 2>/dev/null ) \
+        # A name is a name in any case. The two generic patterns are paths, whose case is part of them.
+        gflags=-anHE; case "${DENY_WHERE[$pi]}" in deny*) gflags=-ianHE ;; esac
+        ( cd "$work" && tr '\n' '\0' < cands | LC_ALL=C xargs -0 grep "$gflags" -- "${DENY[$pi]}" 2>/dev/null ) \
           | while IFS= read -r hit; do
                 name="${hit%%:*}"; rest="${hit#*:}"; line="${rest%%:*}"
                 case "$line" in ''|*[!0-9]*) continue ;; esac
@@ -2770,7 +2857,7 @@ guard_state() {
 # variable and not an argument, so that the call in cmd_guard keeps the text documents cite.
 GUARD_LEAK_CHOICE=0
 guard_hook_body() {
-    printf '#!/usr/bin/env bash\nVERIFY_KEYS="%s"\nLEAK_GUARD=%s\n' "$VERIFY_KEYS" "$GUARD_LEAK_CHOICE"  # baked in: this file runs later as its own process, with no access back into this shell
+    printf '#!/usr/bin/env bash\nVERIFY_KEYS="%s"\nLEAK_GUARD=%s\nCOPIES="%s"\n' "$VERIFY_KEYS" "$GUARD_LEAK_CHOICE" "$(harness_plugin_copies)"  # baked in: this file runs later as its own process, with no access back into this shell
     cat <<'HOOK'
 # pre-push hook, installed by `keel guard install`.
 #
@@ -2834,15 +2921,22 @@ if [ ! -t 0 ]; then
         if [ -n "$protected" ] && [ "$protect" != "false" ] && [ "$rref" = "refs/heads/$protected" ]; then
             blocked="$protected"
         fi
+        # The branch being written says for itself whether it is the protected one. The working
+        # tree's answer alone let an edit to this file, committed or not, switch the refusal off.
+        held="$(git show "$rsha:.keel/profile.json" 2>/dev/null)" || held=""
+        if [ "refs/heads/$(printf '%s\n' "$held" | sed -n 's/.*"default_branch": *"\([^"]*\)".*/\1/p' | head -1)" = "$rref" ] \
+            && [ "$(printf '%s\n' "$held" | sed -n 's/.*"protect_default_branch": *\([a-z]*\).*/\1/p' | head -1)" != false ]; then
+            blocked="${rref#refs/heads/}"
+        fi
         # Loosening check: read from the two commits the push is about to move the remote between,
         # never from the working tree, so an uncommitted edit is not what gets checked. Skipped on a
         # branch delete (the all-zero local sha) and where python3 is absent, the same posture the
         # pre-commit hook already takes toward JSON it cannot safely parse with sed.
-        if [ "$have_py" -eq 1 ] && [ "$lsha" != "0000000000000000000000000000000000000000" ]; then
+        if [ "$have_py" -eq 1 ] && [ -n "${lsha//0/}" ]; then
             # A first push has no remote tip (the all-zero remote sha). Compare against the
             # remote-tracking default branch instead, so a branch born weaker than main is caught on
             # its first push and not only on its second. Skipped where that ref is absent too.
-            if [ "$rsha" = "0000000000000000000000000000000000000000" ]; then
+            if [ -z "${rsha//0/}" ]; then
                 rsha=""
                 cmp_branch="$protected"
                 # $protected can be unnamed here specifically because this push deletes the
@@ -2855,7 +2949,8 @@ if [ ! -t 0 ]; then
                     only_ref="$(git for-each-ref --format='%(refname)' "refs/remotes/${1:-origin}" 2>/dev/null | grep -v '/HEAD$')"
                     [ "$(printf '%s\n' "$only_ref" | grep -c .)" -eq 1 ] && cmp_branch="${only_ref##*/}"
                 fi
-                [ -n "$cmp_branch" ] && rsha="$(git rev-parse --verify --quiet "refs/remotes/${1:-origin}/$cmp_branch" 2>/dev/null || true)"
+                [ -n "$cmp_branch" ] && rsha="$(git rev-parse --verify --quiet "refs/remotes/${1:-origin}/$cmp_branch" 2>/dev/null \
+                    || git rev-parse --verify --quiet "refs/remotes/origin/$cmp_branch" 2>/dev/null || true)"   # pushed by URL
             fi
             old_p=""
             [ -n "$rsha" ] && old_p="$(git show "$rsha:.keel/profile.json" 2>/dev/null || true)"
@@ -2868,7 +2963,7 @@ if [ ! -t 0 ]; then
 "
             elif [ -n "$old_p" ] && [ -n "$new_p" ]; then
                 report="$(python3 - "$old_p" "$new_p" "$VERIFY_KEYS" <<'PY'
-import json, sys
+import json, re, sys
 
 def get(d, path):
     for k in path.split("."):
@@ -2878,12 +2973,18 @@ def get(d, path):
     return d
 
 try:
-    old, new, verify_keys = json.loads(sys.argv[1]), json.loads(sys.argv[2]), sys.argv[3].split()
+    old, verify_keys = json.loads(sys.argv[1]), sys.argv[3].split()
 except Exception:
+    sys.exit(0)
+try:
+    new = json.loads(sys.argv[2])
+except Exception:
+    # Nothing can read a gate out of it, so every gate the remote has is gone.
+    print(".keel/profile.json: does not parse as JSON in this push")
     sys.exit(0)
 
 order = {"required": 2, "warn": 1, "off": 0, True: 2, False: 0}
-for gate in ("commit_guard", "done_verified", "security_audit", "coding_standards"):
+for gate in ("commit_guard", "done_verified", "security_audit", "coding_standards", "review_before_pr"):
     o, n = get(old, "gates." + gate), get(new, "gates." + gate)
     # A key present in old but not a recognized value in new, absent, null, or an unrecognized
     # string such as a typo, is a loosening, not just "off" left unread: treat it as the same
@@ -2907,6 +3008,17 @@ for key in (k for k in verify_keys if k not in ("test_one", "test_affected", "fo
     if o and (not n or not isinstance(n, str)):
         print("verify.%s: a command -> %r" % (key, n))
 
+for key in verify_keys:
+    o, n = get(old, "verify." + key), get(new, "verify." + key)
+    if o != n and isinstance(n, str) and re.fullmatch(r"\s*(true|:|exit 0|echo\b[^;&|]*)\s*", n):
+        print("verify.%s: %r -> %r, which checks nothing" % (key, o, n))
+
+if get(old, "conventions.protect_default_branch") is True and get(new, "conventions.protect_default_branch") is not True:
+    print("conventions.protect_default_branch: True -> %r" % get(new, "conventions.protect_default_branch"))
+o, n = get(old, "conventions.default_branch"), get(new, "conventions.default_branch")
+if o and o != n:
+    print("conventions.default_branch: %r -> %r, so %r is no longer protected" % (o, n, o))
+
 o_paths = get(old, "hard_block_paths") or []
 n_paths = get(new, "hard_block_paths") or []
 removed = [p for p in o_paths if p not in n_paths]
@@ -2919,6 +3031,8 @@ PY
             fi
         fi
     done
+
+    [ "$have_py" -eq 1 ] || printf 'keel guard: python3 is absent, so this push was not checked for a weaker profile.\n' >&2
 
     if [ -n "$blocked" ]; then
         cat >&2 <<MSG
@@ -2954,6 +3068,16 @@ relying on. If this is deliberate, say so in the commit and push past it once, o
 MSG
         exit 1
     fi
+fi
+
+# A terminal outside an agent session has no keel on PATH, and a push from one went unscanned. The plugin's
+# newest installed copy stands in.
+if ! command -v keel >/dev/null 2>&1; then
+    newest=""
+    for k in "$COPIES"/*/cli/keel; do
+        if [ -x "$k" ] && { [ -z "$newest" ] || [ "$k" -nt "$newest" ]; }; then newest="$k"; fi
+    done
+    if [ -n "$newest" ]; then keel() { "$newest" "$@"; }; fi
 fi
 
 # The leak guard, after the checks above and before the supply chain scan. It is opted into, and
@@ -3163,6 +3287,12 @@ if ! python3 -c 'pass' >/dev/null 2>&1; then
 fi
 
 gate="$(field gates.commit_guard || true)"
+# A profile that does not parse answers no question, and the gate it asks for would go quiet.
+if [ -z "$gate" ] && grep -q '"commit_guard": *"required"' .keel/profile.json \
+    && ! python3 -c 'import json; json.load(open(".keel/profile.json"))' 2>/dev/null; then
+    printf 'keel guard: .keel/profile.json asks for the commit gate and does not parse as JSON. Commit refused.\n' >&2
+    exit 1
+fi
 case "$gate" in
   required|warn) ;;
   *) exit 0 ;;

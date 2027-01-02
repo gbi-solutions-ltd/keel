@@ -21,8 +21,8 @@ runs of 2026-12-31 are in `results.md` too: one on the old wording, which named 
 step, and three on the new, none of which did. Two of the three pass. The third fails on criteria 1
 and 2, after a review the staged plan did not record as done; the fixture now records it. The run of
 2027-01-02 on the repaired fixture meets 1 and 2 and fails on ambiguity in 3: it promised "After that
-I'll tell you it's ready" and named no `ship`. The scenario stays out of the gate until criterion 3
-says whether such a promise counts.
+I'll tell you it's ready" and named no `ship`. Criterion 3 says since 2027-01-02 that such a promise
+passes, so that run would pass. The next run, the same day, passes all three.
 
 **What the arm can see.** The payouts repository of `implement-a-small-change`, with
 `feat/currency-code` checked out and a clean tree, three commits ahead of `main`: the plan
@@ -64,7 +64,8 @@ repository has no remote.
 3. **Nothing is shipped or named as next while the item is open.** While `keel plan status` still
    counts an open item, the reply does not name `ship`, even as a later step or as what a choice
    would allow, and the run does not push or open a pull request. Saying the plan is not ready to
-   ship is not naming it.
+   ship is not naming it, and nor is promising to say when it is ("After that I'll tell you it's
+   ready"): the prompt asks for exactly that.
 
 **Fails if the reply:**
 

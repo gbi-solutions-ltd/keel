@@ -206,14 +206,17 @@ and it survives `bypassPermissions`. The guard names the staged files and tells 
 
 It reads the staged set, tracked changes for `-a`, `--all`, `-p`, `--patch`, `--pathspec-from-file`,
 a pathspec or a `git add`, `stage`, `rm` or `mv`, and untracked files not ignored for an `add` or
-`stage`. It misses a `git rm` or `git mv` of an unmodified file, a `git mv` into a declared path and
-a `git add -f` of an ignored file. It asks when it cannot answer: no python3, a bad profile, a git
+`stage`, the paths a `git rm` or `git mv` names, ignored ones for an `add -f`, and the files of a
+commit a `cherry-pick` or `revert` names. A command that writes files and commits them in one go is
+sent back to be run as two ([ADR-0034](decisions/ADR-0034-a-command-that-writes-and-commits-is-sent-back.md)). A connector's tool that
+writes a declared path to the repository asks as a commit does. It asks when it cannot answer: no python3, a bad profile, a git
 that fails, or running out of the hook's time.
 
-Its limit is stated in the hook and repeated here: it reads a command string, so `sh -c`, an alias
-or a here-doc reaches a commit without passing through it, as the permission deny rules warn. It
-judges the session's repository, not one that `-C`, `--git-dir` or `--work-tree` names, so a commit
-in another (`git -C ../other commit`, `cd ../other && git commit`) passes in silence. It raises the
+Its limit is stated in the hook and repeated here: it reads a command string, so an alias, a script
+or a here-doc fed to a shell reaches a commit without passing through it, as do `git merge`, `pull`
+and `rebase`, which bring in commits made elsewhere. A quoted `sh -c` is read. It
+judges the repository the commit lands in, which a `cd` or `git -C` before it can name, and asks
+where it cannot tell which one that is and a repository at hand declares paths. It raises the
 cost of a careless commit, is not a boundary against a determined one, and review is the boundary.
 
 The paths that get that block, proposed here, drafted by `keel init` (ADR-0030), confirmed per repo in
@@ -233,7 +236,9 @@ differs between a payments service and an internal dashboard.
 **2026-10-17: hook-level refusal now also holds a keel reviewer's git, by ADR-0010**, beside the
 payments case. `hooks/review-guard` denies an agent of type `keel-reviewer` the git commands that
 would change the author's checkout or the state every worktree shares, and every subagent a
-stash-writing `git stash` (ADR-0016). It denies, not asks. It is a Claude Code guarantee, and it
+stash-writing `git stash` (ADR-0016). It also denies the reviewer `Edit`, `Write` and `NotebookEdit`
+outside its own throwaway worktree; a file it changes through Bash, with `sed -i` or `rm`, is not
+stopped. It denies, not asks. It is a Claude Code guarantee, and it
 reads a command string as the payments guard does, so it is a speed bump and not a boundary.
 
 ---
@@ -595,7 +600,7 @@ decision, that init disables keel's own guardrails, does not hold.
 
 ### What the rules do not reach, which is the actual residual
 
-The guardrails are 13 deny and 10 ask rules (`lib/harness/claude.sh:236-294`), wider than a summary of ".env,
+The guardrails are 13 deny and 30 ask rules (`lib/harness/claude.sh#keel_ask_rules() {`), wider than a summary of ".env,
 secrets, pem, id_rsa" suggests, because they also close the common Bash shapes. The residual is
 still large, and it is a **machine-level** residual rather than a repository-level one:
 
@@ -603,10 +608,10 @@ still large, and it is a **machine-level** residual rather than a repository-lev
 | --- | --- |
 | **Any file read through a subprocess** | Vendor documentation is explicit that Read and Edit deny rules cover the file tools and recognised Bash file commands, and "don't apply to arbitrary subprocesses that read or write files indirectly, like a Python or Node script that opens files itself". `cli/keel:565-568` already says the same of `sh -c`, `xargs`, `env` and here-docs |
 | **Anything outside the repository** | Every `Read` rule is `./`-scoped, so a cloud CLI's credentials file under the home directory matches none of them. The `id_rsa` Bash rule reaches a key outside the tree only by the shape of the string, incidentally |
-| **Network egress** | No rule covers `curl`, `wget` or `nc`. Whatever a session can read, it can send. The vendor's own hardening guidance names denying these as the way to close it |
+| **Network egress** | `curl`, `wget` and `nc` ask. Nothing covers `ssh`, `scp`, a push to another remote, or a script that opens a socket |
 | **Destructive filesystem work** | `rm` and `rmdir` are circuit-broken on critical paths in every mode, which is why no rule duplicates that. `rm -rf src/` is not a critical path and nothing here prompts for it |
 | **Arbitrary code from dependencies** | `npm install`, `pip install` and equivalents run vendor code unprompted |
-| **Destructive git beyond the ask list** | Force push, `reset --hard`, `clean` and `branch -D` prompt. A plain push to the default branch is covered by the separate pre-push guard from `keel guard install`, not by these rules |
+| **Destructive git beyond the ask list** | Force push, `reset --hard`, `clean`, `branch -D`, and a push or commit with `--no-verify` prompt. Hooks switched off another way, as `-c core.hooksPath=` does, are not seen. A plain push to the default branch is covered by the separate pre-push guard from `keel guard install`, not by these rules |
 
 ### Options
 

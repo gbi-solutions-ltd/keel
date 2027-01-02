@@ -192,7 +192,7 @@ rm -f "$fx2"
 
 if command -v harness_active_gates >/dev/null 2>&1; then
     got="$(harness_active_gates claude | sort | tr '\n' ' ')"
-    [ "$got" = "cli-path context-watch done-guard review-guard sensitive-guard session-start " ] \
+    [ "$got" = "cli-path context-watch done-guard pr-guard review-guard sensitive-guard session-start " ] \
       && ok "claude resolves five gates" || bad "claude resolves five gates" "got: $got"
 
     harness_active_gates cursor >/dev/null 2>&1 \
@@ -397,7 +397,7 @@ if command -v harness_active_gates >/dev/null 2>&1; then
       || ok "the stub PATH has no python3"
     # Claude's list is the R-01 no-regression set: it does not move unless a row does.
     out="$(PATH="$stub" /bin/bash -c ". '$ROOT/lib/harness/resolve.sh'; harness_active_gates claude" 2>&1 | sort | tr '\n' ' ')"
-    [ "$out" = "cli-path context-watch done-guard review-guard sensitive-guard session-start " ] \
+    [ "$out" = "cli-path context-watch done-guard pr-guard review-guard sensitive-guard session-start " ] \
       && ok "resolves with no python3 on PATH" \
       || bad "resolves with no python3 on PATH" "got: $out"
     # The minimum too, and with no external command at all: the stub PATH holds only dirname,
@@ -412,14 +412,14 @@ if command -v harness_active_gates >/dev/null 2>&1; then
     # BASH_SOURCE on every call, so after the cd it named a directory that was not there, wrote a
     # cd: error and resolved every gate dark. It is now resolved once, when the file is sourced.
     out="$(cd "$ROOT" && /bin/bash -c '. lib/harness/resolve.sh; cd /; harness_active_gates claude' 2>&1 | sort | tr '\n' ' ')"
-    [ "$out" = "cli-path context-watch done-guard review-guard sensitive-guard session-start " ] \
+    [ "$out" = "cli-path context-watch done-guard pr-guard review-guard sensitive-guard session-start " ] \
       && ok "resolves after a relative source and a cd" \
       || bad "resolves after a relative source and a cd" "got: $out"
 
     # With CDPATH set, a cd that finds its directory through it prints that directory, and a cd
     # inside $(...) then captures two lines instead of one path.
     out="$(cd "$ROOT" && CDPATH="$ROOT" /bin/bash -c '. lib/harness/resolve.sh; harness_active_gates claude' 2>&1 | sort | tr '\n' ' ')"
-    [ "$out" = "cli-path context-watch done-guard review-guard sensitive-guard session-start " ] \
+    [ "$out" = "cli-path context-watch done-guard pr-guard review-guard sensitive-guard session-start " ] \
       && ok "resolves with CDPATH set" \
       || bad "resolves with CDPATH set" "got: $out"
 
@@ -428,14 +428,14 @@ if command -v harness_active_gates >/dev/null 2>&1; then
     lnk="$(mktemp -d)"; [ -d "$lnk" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
     ln -s "$ROOT/lib/harness/resolve.sh" "$lnk/resolve.sh"
     out="$(/bin/bash -c ". '$lnk/resolve.sh'; harness_active_gates claude" 2>&1 | sort | tr '\n' ' ')"
-    [ "$out" = "cli-path context-watch done-guard review-guard sensitive-guard session-start " ] \
+    [ "$out" = "cli-path context-watch done-guard pr-guard review-guard sensitive-guard session-start " ] \
       && ok "resolves when sourced through a symlink" \
       || bad "resolves when sourced through a symlink" "got: $out"
     # And through a relative link to that one, which is read against the link's own directory.
     mkdir -p "$lnk/rel"
     ln -s ../resolve.sh "$lnk/rel/resolve.sh"
     out="$(/bin/bash -c ". '$lnk/rel/resolve.sh'; harness_active_gates claude" 2>&1 | sort | tr '\n' ' ')"
-    [ "$out" = "cli-path context-watch done-guard review-guard sensitive-guard session-start " ] \
+    [ "$out" = "cli-path context-watch done-guard pr-guard review-guard sensitive-guard session-start " ] \
       && ok "resolves when sourced through a relative symlink" \
       || bad "resolves when sourced through a relative symlink" "got: $out"
     rm -rf "$lnk"
@@ -453,7 +453,7 @@ schemaish="$(awk -F'|' '($1=="provides"||$1=="requires") && $3 ~ /jsonl|_json|me
 
 # A repeat assertion, made earlier in this file on purpose: it is the regression guard, and a
 # rename that changes it is a rename that dropped a requires row.
-[ "$(harness_active_gates claude | sort | tr '\n' ' ')" = "cli-path context-watch done-guard review-guard sensitive-guard session-start " ] \
+[ "$(harness_active_gates claude | sort | tr '\n' ' ')" = "cli-path context-watch done-guard pr-guard review-guard sensitive-guard session-start " ] \
   && ok "the rename left claude at five gates" \
   || bad "the rename left claude at five gates" "$(harness_active_gates claude | sort | tr '\n' ' ')"
 

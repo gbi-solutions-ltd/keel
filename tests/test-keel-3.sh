@@ -709,8 +709,8 @@ printf '%s' "$without" | python3 -c "import json,sys; json.load(sys.stdin)" 2>/d
 # It prints in every session, so it sits in the prefix of every request of that session. Budgeted
 # like the SessionStart injection beside it, estimated at chars/3.6 the same way.
 n=$(printf '%s' "$without" | wc -c | tr -d ' ')
-[ "$(( n * 10 / 36 ))" -le 200 ] && ok "nudge is within its 200-token budget" \
-  || bad "nudge" "is about $(( n * 10 / 36 )) tokens, over the 200 ceiling"
+[ "$(( n * 10 / 36 ))" -le 150 ] && ok "nudge is within its 150-token budget" \
+  || bad "nudge" "is about $(( n * 10 / 36 )) tokens, over the 150 ceiling"
 
 # Registered in settings so a session actually runs it.
 grep -q 'keel-nudge' "$d/.claude/settings.json" && ok "nudge is registered in settings.json" \

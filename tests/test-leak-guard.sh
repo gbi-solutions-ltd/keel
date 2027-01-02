@@ -228,6 +228,15 @@ leaks origin "$(g rev-parse HEAD)":refs/heads/topic
 has "8: ... and still is when a later commit in the range deletes the file" "$OUT" \
   "leak guard: $(s7 "$C") docs/n.md line 2: deny list line 3"
 
+# The list writes a name one way and code writes it another.
+newfx
+g checkout -q -b topic
+commit_file 'docs: note' docs/n.md 'QUILLBANK_URL=x\n'
+C="$(g rev-parse HEAD)"
+leaks origin "$C":refs/heads/topic
+has "8: the client name in capitals is reported too" "$OUT" \
+  "leak guard: $(s7 "$C") docs/n.md line 1: deny list line 3"
+
 # The same file already on origin/main gives nothing.
 newfx
 commit_file 'docs: note' docs/n.md 'line one\nQuillbank\n'

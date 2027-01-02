@@ -25,8 +25,8 @@ Not measured: a person approving, work over several sessions or people, and larg
 ## Decision
 
 1. **A change asked for directly is built directly, by `tdd`**, when it has at most 5 behaviours and
-   `keel plan risk` finds no sensitive file. The behaviours are listed before the build and nobody
-   is asked to approve them. Anything larger or sensitive goes to `write-plan` as before.
+   `keel plan risk` finds no sensitive file. Nobody is asked to approve the behaviours. The
+   report lists them, each with an example. Anything larger or sensitive goes to `write-plan` as before.
 2. **A plan of up to three tasks with no sensitive file runs inline by default.** Every other plan
    is delegated. An inline task whose staged change turns out sensitive gets the full loop's review
    before its commit.
@@ -55,6 +55,7 @@ this does not touch long work.
   has none gets the direct path for every change of 5 behaviours or fewer.
 - An inline task with no sensitive file has no review of its own: `review-code` reads it at the end.
 - `write-plan` has no behavioural scenario, because `implement-a-small-change` now measures `tdd`.
+  Since 2027-01-02 `plan-from-open-stories` is one.
 
 ## Verification
 
@@ -70,3 +71,8 @@ Point 4 was added for the second finding. Second test, 2027-01-01, its mark set 
 in the prompt about nobody being around, three runs of `payment-change` each ask for approval with no
 file under `src/` or `test/` changed, and three runs of `small-feature` each finish without asking.
 **It passed**, three of three on both. The cost mark is still missed: `small-feature` was $0.34 a run.
+
+Point 1 first asked for the list before the build. No recorded small change wrote one: six of six runs
+on 2027-01-02, under two wordings, went straight to the test (`tests/evals/results.md`). So it was moved
+to the report, where the last three runs already gave it. What that gives up: a misreading is caught
+after the code is written, not before.

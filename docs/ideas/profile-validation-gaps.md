@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Raised by | The 2026-09-25 plan's task 1 and task 2 execution notes (findings not taken), and `docs/plans/2026-09-26-guard-hooks-outside-the-working-tree.md:1406` ("Not in this plan"), 2026-09-25 and 2026-09-26 |
-| Status | agreed, not built. All three open questions answered 2026-09-27 |
+| Status | built 2027-01-02. All three open questions answered 2026-09-27 |
 | Recommendation | Build all six: the type, additionalProperties and stderr fixes, plus a WARN for a non-gate enum violation, a doctor warning on a null gate, and an enum walk that consults `schema_version` before failing |
 | Next | `write-plan`, for all six |
 

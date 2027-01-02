@@ -7,6 +7,70 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## 0.36.0 - 2027-01-02
+
+- **In an existing project, run `keel init` and then `keel guard install` again after updating.** The
+  plugin's own hooks update with it. The push guard, the questions asked before a forced or unchecked
+  push and the new pull request gate are written into the project, so they stay as they were until then.
+- **On a small change, `tdd` asks for the list of behaviours in the report**, each with an example, and
+  what stays as it was. It asked for the list before the first edit, and no recorded run wrote one.
+  `implement-a-small-change` scores the report too, and ADR-0031 says what this gives up. Three
+  paid runs of three write the list there and pass.
+- **`sensitive-guard` judges the repository a commit lands in.** Started in the folder above two
+  repositories, or in another one, a session could `cd repo && git commit` or `git -C repo commit` a
+  declared file and nobody was asked. It asks too where it cannot tell which repository that is.
+- **`sensitive-guard` no longer misses a sensitive commit written as Claude often writes one.** A
+  command that changes a file and commits it in one go went through unasked; it is sent back to be run
+  as two (ADR-0034). It now also sees a file moved out of a declared folder, a `git rm` or `git mv`, a
+  forced add, a `cherry-pick` or `revert`, a command split by a backslash or inside `bash -c`, and a
+  connector's tool that writes to the repository.
+- **Gates cannot be switched off by an edit nobody committed.** `done-guard` and `pr-guard` use the
+  stricter of the profile on disk and the committed one, and the push guard asks the branch being
+  pushed to whether it is protected.
+- **`done-guard` counts code written through Bash**, works from the folder above the repository, counts
+  a test run under Monitor, and ignores an edit that failed.
+- **Only a test run after the last code edit counts as tested.** A run before it used to be enough.
+- **A push or commit with `--no-verify` asks a person first**, since it skips keel's git hooks. Run
+  `keel init` again to add the rules.
+- **A reviewer cannot write the files it judges** with Claude's file tools. Its git was already held.
+- **The push guard** also refuses a profile that does not parse, a verify command replaced by one that
+  checks nothing, and a default branch unprotected or renamed. Outside Claude Code it finds the
+  installed plugin and scans, where it used to let the push go unscanned. Run `keel guard install`
+  again to get this.
+- **The force-push question** is asked wherever `--force`, `-f` or `+branch` stands, and for `git -C`.
+  `keel doctor` fails until `keel init` is run again to add the rules.
+- **`keel scan`** finds a private key under any name, a key file named in capitals, a download run by
+  `bash <(...)` or `sh -c "$(...)"`, and reads a line that is not valid UTF-8. Client names match in
+  any case.
+- **A pull request opened with no review in the session asks a person first** (ADR-0033): new hook
+  `pr-guard`, new key `gates.review_before_pr`, schema version 8. A new project gets `required`.
+  `keel init` on an existing one writes `warn`; until it is run again the hook is silent there.
+- **The CI file `keel init` writes is repaired.** It installs dependencies first, without which a
+  Node or Python project with any failed. It sees a committed key whose name has an accent or whose
+  `.env` is in a subfolder, quotes the branch name, pins `actions/checkout`, uses Node 24 and current
+  Go in place of two that are out of support, and writes no audit step yarn 1 cannot run. It now
+  fails where `gates.coding_standards` is `required` and there is no standards document, and reports
+  it on `warn`. An existing workflow is not rewritten: `keel doctor` warns of one that still runs on
+  `main` where that is not the default branch. Make the rest of these changes by hand there.
+- **`keel doctor` and `keel profile set` check more of the profile.** Doctor reports a gate that is
+  null or misspelled, a value of the wrong type, and a gate the schema does not name that holds no
+  gate value; it tells a newer keel's value from a mistake, and a Python warning no longer hides what
+  it found. `profile set` refuses a value of the wrong type.
+- keel's own leak scan reads a file whose name git quotes, and no longer stops early at one named `-`.
+- **Less to read on a small change.** `tdd` splits its test guide: what every test needs stays, and
+  proving old tests and testing a database are read when they come up. The note `keel init` commits
+  for sessions without the plugin is half as long. **No saving was measured:** three paid runs of
+  `implement-a-small-change` averaged $0.36, against $0.32 and $0.17 in the two rounds before.
+- `incident-response` puts the command that saves the evidence first in the block it hands over.
+  `ship` says what CI does only from its file or a run.
+- keel's CI runs the sample backend's own tests. A new scenario, `plan-from-open-stories`, measures
+  `write-plan`, which nothing had since 2027-01-01. First run: pass, and its baseline fails.
+- Release gate 2027-01-02 against `c13a164`, owed because `skills/` and `tests/evals/` changed since
+  v0.35.0: **seven treatment arms, all seven pass**, $1.1539 on `claude-opus-5-5`, Claude Code 2.1.358,
+  scored by one reader. No accepted failures and no rationalisation against a skill rule. With the six
+  runs outside the gate, $3.6744. Nothing under `skills/` changed after it. `tests/probe-agent-id.sh`
+  was not owed: Claude Code is the version of the 0.35.0 gate.
+
 ## 0.35.0 - 2027-01-02
 
 - **The coding standards are corrected and filled in.** New reference `safe-writes.md`: how an

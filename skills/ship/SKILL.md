@@ -88,7 +88,8 @@ URL is the last thing you report, and a pushed branch with no PR is not shipped.
 
 ## After
 
-Report the PR URL, what the gate checked, and anything accepted rather than fixed. Name
+Report the PR URL, what the gate checked, and anything accepted rather than fixed. Say what CI does
+only from its file or a run you read, never from what CI usually does. Name
 `setup-deployment` if there is no pipeline to run this, or `write-docs` if docs were deferred.
 
 ## Common mistakes

@@ -504,10 +504,19 @@ grep -q 'npm audit --audit-level=high' "$a2/.github/workflows/ci.yml" \
   && bad "write_ci" "npm audit written into a pnpm project" || ok "a pnpm project's CI never runs npm audit"
 rm -rf "$a2"
 
-a3="$(fixture node-ts)"; : > "$a3/yarn.lock"
+a3="$(fixture node-ts)"; printf '__metadata:\n  version: 8\n' > "$a3/yarn.lock"
 ( cd "$a3" && "$KEEL" init -y >/dev/null 2>&1 )
 grep -q 'run: yarn npm audit --severity high' "$a3/.github/workflows/ci.yml" \
   && ok "a yarn project's CI audits with yarn npm audit" || bad "write_ci" "no yarn audit step"
+rm -rf "$a3"
+
+a3="$(fixture node-ts)"; printf '# yarn lockfile v1\n' > "$a3/yarn.lock"   # yarn 1 has no `yarn npm`
+out="$( cd "$a3" && "$KEEL" init -y 2>&1 )"
+grep -q 'yarn npm audit' "$a3/.github/workflows/ci.yml" \
+  && bad "write_ci" "a yarn 1 project was given yarn npm audit, which yarn 1 does not have" \
+  || ok "a yarn 1 project's CI has no audit step that cannot run"
+case "$out" in *"no dependency audit step"*"yarn 1"*) ok "init says yarn 1 is why" ;;
+  *) bad "write_ci" "init did not name yarn 1. Got: $out" ;; esac
 rm -rf "$a3"
 
 a4="$(fixture python)"; printf 'requests==2.32.3\n' > "$a4/requirements.txt"
@@ -536,6 +545,24 @@ out="$( cd "$a8" && "$KEEL" init -y 2>&1 )"
 case "$out" in *"no dependency audit step"*) bad "write_ci" "a go project was told about an audit mapping that was never for it" ;;
   *) ok "the missing-audit note is silent outside the ecosystems the mapping covers" ;; esac
 rm -rf "$a8"
+
+# A runner starts with nothing installed, so the test step needs the dependencies put there first,
+# by the manager the lockfile names, and the lockfile held to where there is one.
+# installs LABEL WANT FIXTURE FILE [CONTENT]
+installs() {
+    local d; d="$(fixture "$3")"; [ -z "$4" ] || printf '%b' "${5:-}" > "$d/$4"
+    ( cd "$d" && "$KEEL" init -y >/dev/null 2>&1 )
+    local got; got="$(grep -A1 'name: Install dependencies' "$d/.github/workflows/ci.yml" | sed -n 's/^ *run: //p')"
+    [ "$got" = "$2" ] && ok "generated CI installs for $1" || bad "write_ci install" "$1: wanted '$2', got '$got'"
+    rm -rf "$d"
+}
+installs "npm with a lockfile" "npm ci" node-ts package-lock.json '{}'
+installs "npm with none" "npm install" node-ts ""
+installs "pnpm" "corepack enable && pnpm install --frozen-lockfile" node-ts pnpm-lock.yaml
+installs "yarn 2+" "corepack enable && yarn install --immutable" node-ts yarn.lock '__metadata:\n'
+installs "yarn 1" "yarn install --frozen-lockfile" node-ts yarn.lock '# yarn lockfile v1\n'
+installs "pip with requirements.txt" "pip install -r requirements.txt" python requirements.txt 'requests==2.32.3\n'
+installs "pip with none, which has nothing to install" "" python ""
 
 # re-running init does not touch a workflow it already wrote, so the step cannot duplicate
 a7="$(fixture node-ts)"

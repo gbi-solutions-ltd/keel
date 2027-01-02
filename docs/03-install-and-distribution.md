@@ -169,17 +169,10 @@ and the SOP silently does not apply. `keel init` handles this by writing a `Sess
 hook that injects the text below. `--team` stages that hook, which is what gets it into
 the teammate's clone:
 
-> If you have no skills named `keel:*`, the keel plugin is not loaded in this session and
-> the rest of this note applies. If you do have them, ignore it.
->
-> This project expects the plugin. Without it its gates on tests, security, and review do
-> not apply, and `.keel/profile.json` is what is left: read it before running any test,
-> lint, or build command rather than assuming the stack's usual one.
->
-> Install it:
-> `/plugin marketplace add gbi-solutions-ltd/keel` then `/plugin install keel@gbi`
->
-> Continuing without it is fine for a small change.
+> If you have skills named `keel:*`, ignore this note. If not, the keel plugin this project expects is
+> not loaded and its gates on tests, security and review do not apply: read `.keel/profile.json` before
+> running any test, lint or build command. Install it with `/plugin marketplace add
+> gbi-solutions-ltd/keel`, then `/plugin install keel@gbi`. A small change is fine without it.
 
 **The hook states the condition rather than testing it**, because it cannot test it.
 `CLAUDE_PLUGIN_ROOT` is set only for hooks a plugin itself defines, and a hook registered
@@ -243,13 +236,17 @@ default so `keel init -y` works in CI.
 
 <!-- keel:claim gate=sensitive-guard harness=claude -->
 <!-- keel:claim gate=done-guard harness=claude -->
+<!-- keel:claim gate=pr-guard harness=claude -->
 A project with no profile yet, or one given `--force`, gets the enforcing answers
 ([ADR-0030](decisions/ADR-0030-a-new-project-enforces-from-the-start.md)): `hard_block_paths` lists
 the paths whose names say auth, money movement, credentials or migrations, and the CI workflows;
-`gates.done_verified` is `required` where a test command was found, and `warn` where none was.
+`gates.done_verified` is `required` where a test command was found, and `warn` where none was; and
+`gates.review_before_pr` is `required`, so a pull request opened with no review in the session asks a
+person first ([ADR-0033](decisions/ADR-0033-a-pull-request-without-a-review-asks.md)).
 `init` prints the list for a person to correct, because it is made from names alone and misses
 sensitive code under an ordinary one. It also names `keel guard install` where the push guard is
-absent. An existing profile keeps its values and is given neither setting.
+absent. An existing profile keeps its values: it is given no path list, and `warn` for whichever of
+those two gates it does not name.
 
 ```bash
 keel doctor
@@ -360,7 +357,7 @@ keel scan
 ```
 
 Runs the supply chain scan over this tree: tracked files plus anything untracked that git is not
-ignoring. Non-zero on any finding. 19 pattern rules and 5 structural, covering what would execute on,
+ignoring. Non-zero on any finding. 21 pattern rules and 5 structural, covering what would execute on,
 or leak to, whoever clones or installs the repository. Details and the suppression mechanism are in
 `tests/supply-chain-scan.sh` and the README.
 
@@ -1032,8 +1029,10 @@ so a branch cannot weaken the scanner's rules on the push that publishes the cha
 is another matter: it is the pushed commit's own, so an entry a branch adds counts on that push and
 is reviewed with the rest of the branch. Where `keel` on PATH is a symlink into a clone of keel,
 that clone's working tree is the installed keel, so in keel's own repository a branch checked out
-there is scanned by its own copy. For this scan, with no `keel` on PATH the hook says nothing was
-scanned and lets the push through (the 2026-09-27 choice), and with a `keel` too old for `--push`
+there is scanned by its own copy. With no `keel` on PATH, as in a terminal
+outside Claude Code, the hook runs the newest copy the plugin installed on this machine. For this
+scan, with neither it says nothing was scanned and lets the push through (the 2026-09-27 choice),
+and with a `keel` too old for `--push`
 it says so and scans the working tree instead; the leak guard below reverses the first of these for
 itself. Run by hand, with no arguments, it scans the working tree;
 with nothing to push, it scans nothing. The hook reads git's lines from the right, so a push source
@@ -1041,14 +1040,16 @@ holding a space, such as `:/fix HEAD`, is still read as the commit it names and 
 `keel guard status` calls a hook written before `--push` stale, since it scans the working tree.
 
 The other two refusals. A push to `conventions.default_branch`, because work lands through a pull
-request, so that branch is written by a merge rather than by a push. The branch name is read from
-the profile and never assumed: with neither a profile nor a remote HEAD to read, the hook checks
+request, so that branch is written by a merge rather than by a push. The branch name and the
+protection are read from the profile of the branch being pushed to, so an edit on this machine
+cannot lift them, and never assumed: with neither a profile nor a remote HEAD to read, the hook checks
 nothing rather than guessing `main`, on the reasoning that a refusal naming the wrong branch teaches
 people to reach for `--no-verify` by reflex. And a push whose
 `.keel/profile.json` is weaker, on the branch being pushed, than the one already on the remote (or,
 on a branch's first push, than the remote default branch): a gate moved toward `off`, a `verify.*`
-command that became null or a non-string, or a path dropped from the profile's list of blocked
-paths. `git push --no-verify` is the deliberate way past this one too, the same as the other two. A
+command that became null, a non-string or one that checks nothing (`true`, `exit 0`, an `echo`), a
+path dropped from the profile's list of blocked paths, the default branch renamed or no longer
+protected, or a profile that no longer parses. `git push --no-verify` is the deliberate way past this one too, the same as the other two. A
 project that genuinely pushes to its default branch sets `conventions.protect_default_branch` to
 `false`. The hooks are written at install time, so running `keel guard install` again picks up a
 newer keel's hooks.

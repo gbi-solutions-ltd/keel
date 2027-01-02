@@ -282,16 +282,16 @@ sv="$(grep -oE '^SCHEMA_VERSION=[0-9]+' cli/keel | head -1 | cut -d= -f2)"
 # 6 since 2026-10-16, when docs/plans/2026-10-16-manage-test-speed.md task 1 declared
 # verify.test_affected and gates.suite_warn_seconds.
 # 7 since 2026-10-30, when docs/plans/2026-10-29-claude-code-only.md task 4 retired
-# profile.harnesses.
-if [ "$sv" = "7" ]; then
-    ok "SCHEMA_VERSION is where the Claude Code only task left it ($sv)"
+# profile.harnesses. 8 since 2027-01-02, when ADR-0033 declared gates.review_before_pr.
+if [ "$sv" = "8" ]; then
+    ok "SCHEMA_VERSION is where ADR-0033 left it ($sv)"
 else
-    sv_msg="cli/keel is at $sv, expected 7. docs/plans/2026-10-29-claude-code-only.md was the last"
-    sv_msg="$sv_msg plan to move it, by retiring profile.harnesses."
+    sv_msg="cli/keel is at $sv, expected 8. docs/decisions/ADR-0033-a-pull-request-without-a-review-asks.md"
+    sv_msg="$sv_msg was the last to move it, by declaring gates.review_before_pr."
     sv_msg="$sv_msg A further bump is either a change riding along or one"
     sv_msg="$sv_msg that needs its own story,"
     sv_msg="$sv_msg its own schema row and its own fingerprint line in tests/validate-skills.sh"
-    bad "SCHEMA_VERSION is where the Claude Code only task left it" "$sv_msg"
+    bad "SCHEMA_VERSION is where ADR-0033 left it" "$sv_msg"
 fi
 
 # Plan 0 left these two changes of its own untested. Both are literal strings in a file that exists

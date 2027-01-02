@@ -23,10 +23,10 @@ Layer 1  HARNESS GATES   hooks registered with the harness
          (in the repo)    Cost: near zero in context, enforced by the runtime not the model
 ```
 
-<!-- keel:claim gate=review-guard harness=claude -->
-Layer 1 is five gates in `.claude/settings.json`, the fifth `review-guard`, which holds a keel
-reviewer's git (ADR-0010) and every subagent's `git stash` (ADR-0016). keel serves Claude Code only
-(ADR-0013), and `docs/harness-support.md` lists the gates and the Claude Code version each needs.
+<!-- keel:claim gate=review-guard harness=claude --> <!-- keel:claim gate=pr-guard harness=claude -->
+Layer 1 is hooks the plugin registers. `review-guard` holds a keel reviewer's git (ADR-0010) and
+every subagent's `git stash` (ADR-0016), and `pr-guard` asks before a pull request no review ran
+before (ADR-0033). keel serves Claude Code only (ADR-0013), and `docs/harness-support.md` lists the gates and the Claude Code version each needs.
 
 The split matters. Anything the model can rationalise its way out of belongs in Layer 1.
 Anything every session needs belongs in Layer 2 and must stay small and byte-stable so
@@ -150,7 +150,7 @@ skill burns tokens rediscovering how to run tests, and each one guesses differen
     "build": "npm run build",
     "e2e": "npm run test:e2e"
   },
-  "gates": { "coding_standards": "required", "security_audit": "required", "done_verified": "required" },
+  "gates": { "coding_standards": "required", "security_audit": "required", "done_verified": "required", "review_before_pr": "required" },
   "deploy": { "target": "gcp-cloud-run", "envs": ["dev", "staging", "prod"] }
 }
 ```

@@ -133,7 +133,9 @@ keel/
 │   │   └── references/standards-gate.md
 │   ├── tdd/
 │   │   ├── SKILL.md
+│   │   ├── references/database-tests.md
 │   │   ├── references/no-test-tooling.md
+│   │   ├── references/proving-tests.md
 │   │   ├── references/rationalisations.md
 │   │   └── references/writing-good-tests.md
 │   ├── write-docs/
@@ -159,6 +161,7 @@ keel/
 │   ├── context-watch
 │   ├── done-guard
 │   ├── hooks.json
+│   ├── pr-guard
 │   ├── review-guard
 │   ├── sensitive-guard
 │   └── session-start
@@ -215,6 +218,7 @@ keel/
 │   ├── test-keel-5.sh
 │   ├── test-leak-guard.sh
 │   ├── test-no-leaks.sh
+│   ├── test-pr-guard.sh
 │   ├── test-profile-keys.sh
 │   ├── test-review-guard.sh
 │   ├── test-sensitive-guard.sh
@@ -228,7 +232,7 @@ keel/
 │   ├── validate-skills.sh
 │   ├── withheld.sh
 │   ├── fixtures/                       # per-stack detection fixtures, and an APEX capture
-│   ├── evals/                          # 37 scenarios, 37 fixtures, results.md
+│   ├── evals/                          # 38 scenarios, 38 fixtures, results.md
 │   └── plugin-evals/                   # 2 pilot cases for `claude plugin eval`, run by hand
 │
 ├── .github/

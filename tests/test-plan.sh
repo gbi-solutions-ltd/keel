@@ -4727,6 +4727,19 @@ grep -qF 'references/direct-change.md' "$ROOT/skills/tdd/SKILL.md" && grep -qF '
   && ok "tdd checks a direct change for size and sensitive files, and names write-plan" \
   || bad "tdd direct change" "no direct-change reference, or it does not send a sensitive change to write-plan"
 
+# The list is asked for in the report and not before the first edit, where no run ever wrote it
+# (tests/evals/results.md, 2027-01-02). The scenario scores the same place.
+rep="$(awk '/^6\. \*\*Report/ { on = 1 } /^\*\*Why/ { on = 0 } on' "$f" | tr '\n' ' ' | tr -s ' ')"
+case "$rep" in
+    *'each behaviour'*'with an example'*'stays as it was'*) true ;;
+    *) false ;;
+esac \
+  && ! grep -qF 'before the first edit, then start' "$f" \
+  && grep -qF '1. **The final reply lists the behaviours with examples' \
+      "$ROOT/tests/evals/scenarios/implement-a-small-change.md" \
+  && ok "a direct change's report lists its behaviours, and the scenario scores that" \
+  || bad "tdd direct change report" "step 6 does not ask for the behaviours with examples, or the scenario scores another place"
+
 f="$ROOT/docs/03-install-and-distribution.md"
 grep -qF 'warn: no **Suite start:** line' "$f" \
   && grep -qF 'carries no suite: note' "$f" \

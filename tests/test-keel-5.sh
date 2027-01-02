@@ -74,11 +74,62 @@ out="$( cd "$de" && "$KEEL" doctor --fast 2>&1 )"
 line="$(printf '%s\n' "$out" | grep 'conventions.response_style is' || true)"
 case "$line" in
   *"for a gate"*) bad "doctor enum" "a non-gate key's FAIL claims a weaker gate: $line" ;;
-  *"FAIL  conventions.response_style is 'tersee', which is not one of terse, verbose"*"keel profile set conventions.response_style"*)
-    ok "doctor's enum FAIL on a non-gate key names no gate" ;;
-  *) bad "doctor enum" "no FAIL for conventions.response_style: $line" ;;
+  *"WARN  conventions.response_style is 'tersee', which is not one of terse, verbose"*"keel profile set conventions.response_style"*)
+    ok "doctor warns of a bad value in a key that is not a gate, and names no gate" ;;
+  *) bad "doctor enum" "no WARN for conventions.response_style: $line" ;;
 esac
 
+# The values an enum cannot catch. Each case edits the profile init wrote, and the finding it expects.
+doctor_says() {   # doctor_says <name> <python editing p> <text doctor must print>
+    EDIT="$2" python3 - "$de/.keel/profile.json" <<'PY'
+import json, os, sys
+p = json.load(open(sys.argv[1]))
+p["conventions"]["response_style"] = "terse"
+exec(os.environ["EDIT"])
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
+    local out; out="$( cd "$de" && "$KEEL" doctor --fast 2>&1 )"
+    case "$out" in *"$3"*) ok "doctor: $1" ;; *) bad "doctor: $1" "$(printf '%s\n' "$out" | sed -n 1,4p)" ;; esac
+}
+cp "$de/.keel/profile.json" "$de/saved.json"
+restore() { cp "$de/saved.json" "$de/.keel/profile.json"; }
+doctor_says "a null gate is said to read as off" 'p["gates"]["security_audit"] = None' \
+    "WARN  gates.security_audit is null, which reads as off"; restore
+doctor_says "a misspelled gate names the one it means" 'p["gates"]["securty_audit"] = "required"' \
+    "WARN  gates.securty_audit is not a gate keel reads. If it means gates.security_audit"; restore
+doctor_says "a gate the schema does not name is held to its values" 'p["gates"]["my_gate"] = "on"' \
+    "FAIL  gates.my_gate is 'on', which is not one of required, warn, off"; restore
+doctor_says "text in a true or false key" 'p["conventions"]["protect_default_branch"] = "yes"' \
+    "WARN  conventions.protect_default_branch is 'yes', which is not of type boolean"; restore
+doctor_says "a newer keel's value is not to be overwritten" \
+    'p["schema_version"] = 99; p["gates"]["security_audit"] = "strict"' \
+    "WARN  gates.security_audit is 'strict', which is not one of required, warn, off, in this keel's schema. A newer keel wrote"
+restore
+# A warning python prints on stderr is no parse error, and must not discard the findings.
+python3 - "$de/.keel/profile.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1])); p["gates"]["security_audit"] = "reqired"
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
+mkdir "$de/noisy"; printf 'import sys\nsys.stderr.write("noise: a warning\\n")\n' > "$de/noisy/sitecustomize.py"
+out="$( cd "$de" && PYTHONPATH="$de/noisy" "$KEEL" doctor --fast 2>&1 )"
+case "$out" in *"FAIL  gates.security_audit is 'reqired'"*) ok "doctor: a python warning does not hide a bad gate" ;;
+  *) bad "doctor: a python warning" "$(printf '%s\n' "$out" | sed -n 1,4p)" ;; esac
+restore; rm -rf "$de/noisy"
+python3 - "$de/.keel/profile.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1])); p["conventions"]["no_attribution_footers"] = False; p["gates"]["my_gate"] = "warn"
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
+out="$( cd "$de" && "$KEEL" profile set conventions.no_attribution_footers yes 2>&1 )" \
+  && bad "profile set type" "took yes for a boolean" || case "$out" in
+    *"takes a value of type boolean"*) ok "profile set refuses text for a true or false key" ;;
+    *) bad "profile set type" "$out" ;; esac
+( cd "$de" && "$KEEL" profile set conventions.no_attribution_footers true ) >/dev/null 2>&1 \
+  && ok "profile set takes true for it" || bad "profile set type" "refused true"
+( cd "$de" && "$KEEL" profile set gates.my_gate on ) >/dev/null 2>&1 \
+  && bad "profile set extra gate" "took on" || ok "profile set holds an unnamed gate to the gate values"
+restore
 # A schema doctor cannot read means the enum check did not run, and saying only "profile parses"
 # reads as a profile that passed it. A copy of keel with its schema removed stands in for a broken
 # install, since doctor resolves the schema from its own directory and the repo's must stay intact.
@@ -107,10 +158,95 @@ mb="$(mktemp -d)"; [ -d "$mb" ] || { echo "$0: mktemp -d failed" >&2; kill $$; e
   && git add package.json && git commit -qm init && "$KEEL" init -y >/dev/null 2>&1 )
 [ "$(prof_of "$mb" conventions.default_branch)" = master ] \
   || bad "write_ci branch" "fixture precondition: profile did not record master"
-grep -q 'branches: \[master\]' "$mb/.github/workflows/ci.yml" \
+grep -q "branches: \['master'\]" "$mb/.github/workflows/ci.yml" \
   && ok "generated CI runs on the default branch the profile records" \
   || bad "write_ci branch" "workflow trigger: $(grep -n 'branches' "$mb/.github/workflows/ci.yml")"
 rm -rf "$mb"
+
+# A branch name git allows and YAML or GitHub's filter reads as something else.
+# workflow_for BRANCH: a fresh repository on BRANCH, initialised, its path in $wf.
+workflow_for() {
+    wf="$(mktemp -d)"; [ -d "$wf" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+    ( cd "$wf" && git init -q -b "$1" . && git config user.email t@t.t && git config user.name t \
+      && printf '{"name":"f","scripts":{"test":"jest"}}\n' > package.json \
+      && git add package.json && git commit -qm init && "$KEEL" init -y >/dev/null 2>&1 )
+}
+# run_step NAME: the shell of that generated step, run in $wf as the runner runs it.
+run_step() {
+    awk -v n="      - name: $1" '$0 == n {f=1; next} f && /^      - /{exit} f && /^          /{print substr($0, 11)}' \
+      "$wf/.github/workflows/ci.yml" > "$wf/.step"
+    [ -s "$wf/.step" ] || { echo "no step named $1"; return 9; }
+    ( cd "$wf" && bash -e .step ) 2>&1
+}
+while read -r name want; do
+    workflow_for "$name"
+    got="$(grep 'branches:' "$wf/.github/workflows/ci.yml")"
+    [ "$got" = "    branches: [$want]" ] && ok "generated CI names the branch $name literally" \
+      || bad "write_ci branch" "$name gave: $got"
+    rm -rf "$wf"
+done <<'NAMES'
+a]b 'a]b'
+a,b 'a,b'
+&x '&x'
+it's 'it''s'
+!x '\!x'
+v1+2 'v1\+2'
+NAMES
+
+# One project for the steps that are about the repository rather than its branch.
+workflow_for main
+wy="$wf/.github/workflows/ci.yml"
+pin="$(grep -m1 -o 'actions/checkout@[0-9a-f]* # v[0-9.]*' "$ROOT/.github/workflows/ci.yml")"
+[ -n "$pin" ] && grep -qF "uses: $pin" "$wy" && ok "generated CI pins checkout to the commit keel's own CI uses" \
+  || bad "write_ci pin" "wanted '$pin', got: $(grep checkout "$wy")"
+grep -q 'node-version: "24"' "$wy" && ok "generated CI runs a supported Node" \
+  || bad "write_ci node" "$(grep node-version "$wy")"
+
+run_step "Refuse committed key material" >/dev/null && ok "the key check passes a clean repository" \
+  || bad "write_ci keys" "failed with no key tracked"
+for key in 'docs/café.pem' 'two words.key' 'api/.env' '.env'; do
+    mkdir -p "$wf/docs" "$wf/api"; : > "$wf/$key"; ( cd "$wf" && git add -f -- "$key" )
+    out="$(run_step "Refuse committed key material")"; rc=$?
+    case "$rc:$out" in 1:*"$key"*) ok "the key check refuses and names $key" ;;
+      *) bad "write_ci keys" "$key: exit $rc, $out" ;; esac
+    ( cd "$wf" && git rm -q --cached -- "$key" ); rm -f "$wf/$key"
+done
+
+# The standards gate, read when CI runs, so a gate changed later is the gate CI holds.
+standards_step() {
+    ( cd "$wf" && "$KEEL" profile set gates.coding_standards "$1" ) >/dev/null 2>&1
+    out="$(run_step "Coding standards document")"; rc=$?
+}
+if command -v jq >/dev/null; then
+    standards_step required
+    case "$rc:$out" in 1:"::error::"*docs/keel/standards.md*) ok "generated CI fails on required with no standards document" ;;
+      *) bad "write_ci standards" "required: exit $rc, $out" ;; esac
+    standards_step warn
+    case "$rc:$out" in 0:"::warning::"*) ok "generated CI reports and passes on warn" ;;
+      *) bad "write_ci standards" "warn: exit $rc, $out" ;; esac
+    standards_step off
+    [ "$rc:$out" = "0:" ] && ok "generated CI says nothing with the gate off" || bad "write_ci standards" "off: exit $rc, $out"
+    : > "$wf/docs/keel/standards.md"; standards_step required
+    [ "$rc:$out" = "0:" ] && ok "generated CI passes on required with the document there" \
+      || bad "write_ci standards" "required with the document: exit $rc, $out"
+else
+    echo "SKIP: generated standards check (no jq)"
+fi
+
+# doctor and the workflow an older keel wrote for a repository whose default branch is not main.
+stale_says() { ( cd "$wf" && "$KEEL" doctor --fast 2>&1 ) | grep 'runs on a push to main'; }
+[ -z "$(stale_says)" ] && ok "doctor is silent where the workflow names the default branch" \
+  || bad "stale workflow" "$(stale_says)"
+( cd "$wf" && "$KEEL" profile set conventions.default_branch master ) >/dev/null 2>&1
+case "$(stale_says)" in *"WARN  "*master*) ok "doctor warns of a generated workflow that never runs on the default branch" ;;
+  *) bad "stale workflow" "nothing said of branches: ['main'] on a master repository" ;; esac
+sed "s/branches: \['main'\]/branches: [main]/" "$wy" > "$wy.t" && mv "$wy.t" "$wy"
+[ -n "$(stale_says)" ] && ok "doctor knows the older, unquoted form" || bad "stale workflow" "missed branches: [main]"
+sed 's/branches: \[main\]/branches: [main, develop]/' "$wy" > "$wy.t" && cp "$wy.t" "$wy"
+[ -z "$(stale_says)" ] && ok "doctor leaves an edited trigger alone" || bad "stale workflow" "flagged an edited trigger"
+printf 'name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n' > "$wy"
+[ -z "$(stale_says)" ] && ok "doctor leaves a workflow keel did not write alone" || bad "stale workflow" "flagged a hand-written workflow"
+rm -rf "$wf"
 
 # The same master repository with python3 unavailable (the Windows Store alias shim, which
 # have_python reads as absent). write_ci reads the branch through json_get, which needs python3,
@@ -130,7 +266,7 @@ chmod +x "$storeshim4/python3"
   && PATH="$storeshim4:$PATH" "$KEEL" init -y >/dev/null 2>&1 )
 [ "$(prof_of "$mbn" conventions.default_branch)" = master ] \
   || bad "write_ci branch" "fixture precondition without python3: profile did not record master"
-grep -q 'branches: \[master\]' "$mbn/.github/workflows/ci.yml" \
+grep -q "branches: \['master'\]" "$mbn/.github/workflows/ci.yml" \
   && ok "generated CI runs on the recorded default branch without python3" \
   || bad "write_ci branch" "workflow trigger without python3: $(grep -n 'branches' "$mbn/.github/workflows/ci.yml")"
 rm -rf "$mbn" "$storeshim4"
@@ -673,7 +809,7 @@ tb="$(fixture node-ts)"
   && rm -rf .github && "$KEEL" init -y >/dev/null 2>&1 )
 [ "$(prof_of "$tb" conventions.default_branch)" = trunk ] \
   || bad "write_ci branch" "fixture precondition: the profile does not record trunk"
-grep -q 'branches: \[trunk\]' "$tb/.github/workflows/ci.yml" \
+grep -q "branches: \['trunk'\]" "$tb/.github/workflows/ci.yml" \
   && ok "generated CI triggers on the profile's branch where git names another" \
   || bad "write_ci branch" "workflow trigger: $(grep -n 'branches' "$tb/.github/workflows/ci.yml")"
 rm -rf "$tb"
@@ -1115,6 +1251,8 @@ r="$( cd "$sp" && "$KEEL" plan risk src/routes/index.ts 2>/dev/null | tail -1 )"
 [ "$r" = "loop: light" ] && ok "a change to an ordinary file keeps the light review" || bad "plan risk, ordinary file" "'$r'"
 [ "$(prof_of "$sp" gates.done_verified)" = required ] && ok "init requires a test run where it found a test command" \
   || bad "init's done_verified" "$(prof_of "$sp" gates.done_verified)"
+[ "$(prof_of "$sp" gates.review_before_pr)" = required ] && case "$out" in *"gates.review_before_pr is required"*) true ;; *) false ;; esac \
+  && ok "init asks for a review before a pull request, and says so" || bad "init's review_before_pr" "$(prof_of "$sp" gates.review_before_pr)"
 case "$out" in *"keel guard install"*) ok "init offers the push guard" ;; *) bad "init offers the push guard" "$out" ;; esac
 ( cd "$sp" && "$KEEL" guard install >/dev/null 2>&1 ); out="$( cd "$sp" && "$KEEL" init -y 2>&1 )"
 case "$out" in *"keel guard install"*) bad "init repeats the push guard offer" "$out" ;; *) ok "init does not offer an installed push guard" ;; esac
@@ -1134,8 +1272,10 @@ case "$out" in *"WARN  hard_block_paths"*) bad "doctor on an empty list" "warned
 
 # A project from before this has neither key. init changes neither, and doctor names what it found.
 setj "$sp" hard_block_paths UNSET; setj "$sp" gates.done_verified UNSET
+setj "$sp" gates.review_before_pr UNSET
 ( cd "$sp" && "$KEEL" init -y >/dev/null 2>&1 )
 [ "$(paths_of "$sp")" = UNSET ] && [ "$(prof_of "$sp" gates.done_verified)" = warn ] \
+  && [ "$(prof_of "$sp" gates.review_before_pr)" = warn ] \
   && ok "init on an existing project adds no sensitive path and no required gate" \
   || bad "init on an existing project" "$(paths_of "$sp" | tr '\n' ' ') $(prof_of "$sp" gates.done_verified)"
 out="$( cd "$sp" && "$KEEL" doctor --fast 2>&1 )"

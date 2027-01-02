@@ -246,6 +246,51 @@ tight_sha="$( cd "$rt" && git rev-parse HEAD )"
   && ok "pre-push allows a push that tightens a gate" \
   || bad "guard" "pre-push refused a push that only tightened gates.commit_guard"
 
+# What the comparison missed until 2027-01-02. Each case is one edit to the profile, as python, and
+# what the refusal names.
+weaker() {   # weaker <name> <python edit> <text the refusal holds>
+    local base sha out
+    python3 - "$rt/.keel/profile.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["verify"]["test"] = "npm test"; d["conventions"]["protect_default_branch"] = True
+json.dump(d, open(sys.argv[1], "w"), indent=2)
+PY
+    ( cd "$rt" && git add -A && git commit -q --no-verify -m strong ); base="$( cd "$rt" && git rev-parse HEAD )"
+    python3 - "$rt/.keel/profile.json" "$2" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); out = None
+exec(sys.argv[2])
+open(sys.argv[1], "w").write(out if out is not None else json.dumps(d, indent=2))
+PY
+    ( cd "$rt" && git add -A && git commit -q --no-verify -m weak ); sha="$( cd "$rt" && git rev-parse HEAD )"
+    out="$(cd "$rt" && printf 'refs/heads/f %s refs/heads/f %s\n' "$sha" "$base" \
+           | PATH="$(dirname "$KEEL"):$PATH" .git/hooks/pre-push origin git@example.invalid:gbi/f.git 2>&1)"
+    case "$?:$out" in
+        0:*) bad "guard" "pre-push allowed $1" ;;
+        *"$3"*) ok "pre-push refuses $1" ;;
+        *) bad "guard" "refusing $1 does not name it. Got: $out" ;;
+    esac
+    ( cd "$rt" && git reset -q --hard "$tight_sha" )
+}
+weaker "a profile that does not parse" 'out = "{"' "does not parse"
+weaker "a test command that checks nothing" 'd["verify"]["test"] = "true"' "checks nothing"
+weaker "protection of the default branch switched off" 'd["conventions"]["protect_default_branch"] = False' "protect_default_branch"
+weaker "another default branch named" 'd["conventions"]["default_branch"] = "other"' "no longer protected"
+
+# The branch being pushed to says for itself that it is protected, so an edit nobody committed
+# cannot switch the refusal off.
+( cd "$rt" && "$KEEL" profile set conventions.protect_default_branch true >/dev/null 2>&1 && git add -A \
+    && git commit -q --no-verify -m protect && git commit -q --no-verify --allow-empty -m next )
+( cd "$rt" && "$KEEL" profile set conventions.protect_default_branch false >/dev/null 2>&1 )
+out="$(cd "$rt" && printf 'refs/heads/main %s refs/heads/main %s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD~1)" \
+       | PATH="$(dirname "$KEEL"):$PATH" .git/hooks/pre-push origin git@example.invalid:gbi/f.git 2>&1)"
+case "$?:$out" in
+    0:*) bad "guard" "an uncommitted edit switched the default branch refusal off" ;;
+    *"is the default branch"*) ok "an uncommitted edit does not switch the default branch refusal off" ;;
+    *) bad "guard" "refused, but not for the default branch. Got: $out" ;;
+esac
+( cd "$rt" && git reset -q --hard "$tight_sha" )
+
 # an unrecognized value, not "required", "warn" or "off", such as a typo, must be treated as a
 # loosening too. The pre-commit hook's own case statement (`cli/keel#case "$gate" in`) already
 # treats anything but required/warn as fully off, so this is a real value a profile can hold, not
@@ -281,12 +326,16 @@ esac
   || ok "pre-push refuses a first push that is weaker than the remote default branch"
 
 # a verify command replaced by a non-string is a loosening too, not only null. The bare fixture
-# starts with verify.test null, so a string goes in first. `keel profile set` writes the literal
-# `true` as a JSON boolean, not the string (`cli/keel#raw == "true":  val = True`), which is the shape the idea document names.
+# starts with verify.test null, so a string goes in first. `keel profile set` keeps a
+# command a string, so the JSON true is written by hand, the shape the idea document names.
 ( cd "$rt" && "$KEEL" profile set verify.test "npm test" >/dev/null 2>&1 )
 ( cd "$rt" && git add -A && git commit -q -m "verify.test is a command" )
 str_sha="$( cd "$rt" && git rev-parse HEAD )"
-( cd "$rt" && "$KEEL" profile set verify.test true >/dev/null 2>&1 )
+python3 - "$rt/.keel/profile.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1])); p["verify"]["test"] = True
+json.dump(p, open(sys.argv[1], "w"), indent=2)
+PY
 ( cd "$rt" && git add -A && git commit -q -m "verify.test is now JSON true" )
 bool_sha="$( cd "$rt" && git rev-parse HEAD )"
 out="$(cd "$rt" && printf 'refs/heads/main %s refs/heads/main %s\n' "$bool_sha" "$str_sha" \
@@ -1264,8 +1313,8 @@ w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exi
   && mkdir -p .codex && echo 'model = "x"' > .codex/config.toml \
   && git add -A && git commit -qm x && "$ROOT/cli/keel" init -y >/dev/null 2>&1 )
 got="$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("schema_version"), "harnesses" in d)' "$w/.keel/profile.json" 2>&1)"
-[ "$got" = "7 False" ] && ok "init writes schema 7 and no harnesses key" \
-  || bad "init writes schema 7 and no harnesses key" "got $got"
+[ "$got" = "8 False" ] && ok "init writes the current schema and no harnesses key" \
+  || bad "init writes the current schema and no harnesses key" "got $got"
 codex_files="$(cd "$w" && find .codex -type f | sort | tr '\n' ' ')"
 [ -f "$w/.keel/profile.json" ] && [ "$codex_files" = ".codex/config.toml " ] && ok "init creates no file under .codex/" \
   || bad "init creates no file under .codex/" "found: $codex_files"
@@ -1396,10 +1445,11 @@ PY
 
 sv="$(python3 -c "import json;print(json.load(open('$wr/.keel/profile.json'))['schema_version'])")"
 # 7 since 2026-10-30: docs/plans/2026-10-29-claude-code-only.md task 4 retired profile.harnesses.
+# 8 since 2027-01-02: gates.review_before_pr, ADR-0033.
 # A literal stays here on purpose: this is the tripwire that makes a schema bump a deliberate act
 # with a reason in the commit.
-[ "$sv" = "7" ] && ok "init writes schema version 7" \
-  || bad "init writes schema version 7" "got $sv"
+[ "$sv" = "8" ] && ok "init writes schema version 8" \
+  || bad "init writes schema version 8" "got $sv"
 
 # The floor for the first case. What it covers is a profile that parses but carries a gates object
 # missing keys: that would satisfy "none of the six are present" while breaking every gate that

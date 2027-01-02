@@ -119,7 +119,7 @@ through:
   the brief describes, never in the working tree, which is the author's to keep, and run the file
   there. A green run is the finding, and the fix is the case that would kill it. The recipe and the
   worked example are in
-  [../../tdd/references/writing-good-tests.md](../../tdd/references/writing-good-tests.md).
+  [../../tdd/references/proving-tests.md](../../tdd/references/proving-tests.md).
 - Does the test assert on observable behaviour, or on a mock having been called?
 - Is the failure path tested, or only the happy path?
 

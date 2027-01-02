@@ -1,6 +1,6 @@
 {
   "keel_version": "0.21.0",
-  "schema_version": 7,
+  "schema_version": 8,
   "project": {
     "name": "keel",
     "kind": "plugin",
@@ -20,7 +20,7 @@
     "test_one": "tests/{name}",
     "test_affected": "tests/affected.sh {base}",
     "test_integration": null,
-    "lint": "shellcheck -x cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh tests/*.sh tests/evals/run.sh tests/evals/stage.sh tests/evals/gate.sh tests/evals/isolation-check.sh hooks/session-start hooks/cli-path hooks/context-watch hooks/sensitive-guard hooks/done-guard hooks/review-guard",
+    "lint": "shellcheck -x cli/keel cli/keel-fleet lib/*.sh lib/harness/*.sh tests/*.sh tests/evals/run.sh tests/evals/stage.sh tests/evals/gate.sh tests/evals/isolation-check.sh hooks/session-start hooks/cli-path hooks/context-watch hooks/sensitive-guard hooks/done-guard hooks/review-guard hooks/pr-guard",
     "format": null,
     "format_fix": null,
     "typecheck": null,
@@ -33,6 +33,7 @@
     "security_audit": "warn",
     "commit_guard": "off",
     "done_verified": "required",
+    "review_before_pr": "required",
     "context_window": 1000000,
     "suite_warn_seconds": 60
   },
