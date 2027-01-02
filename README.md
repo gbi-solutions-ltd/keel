@@ -171,7 +171,7 @@ tests/supply-chain-scan.sh   # refuse to ship anything that runs on an installin
 
 The static suite validates skill shape (frontmatter, word budgets, links), keeps the plugin
 generic (`tests/no-internal-leaks.sh`), and scans for what would execute on or leak from an
-installing machine (`tests/supply-chain-scan.sh`, 19 pattern rules and 5 structural). Full rule
+installing machine (`tests/supply-chain-scan.sh`, 21 pattern rules and 5 structural). Full rule
 list is in [`CONTRIBUTING.md`](CONTRIBUTING.md#the-rules-the-validator-enforces).
 
 38 scenarios exist, testing whether a discipline skill changes behaviour under pressure, which

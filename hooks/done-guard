@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The done guard. Registered on Stop and SubagentStop. Idea record
+# The done guard.
+# Registered on Stop and SubagentStop. Idea record
 # docs/ideas/verification-backed-done.md, stage 2.
 #
 # WHAT IT CHECKS, AND WHAT IT DELIBERATELY DOES NOT. It fires on a structural condition: this turn
@@ -59,7 +60,7 @@
 # `tests/evals/stage.sh`; one cut at a space or quote ends in a whole word; a bare wrapper counts
 # nothing. A changed directory or an alias goes unseen. This raises the cost of claiming done
 # without checking and is no proof the suite passed: it cannot see an exit code; `ship` reads one.
-
+# No -e: a step that fails is answered below, never by exiting.
 set -uo pipefail
 
 warn_and_exit() {
@@ -169,7 +170,7 @@ scoped = list(dict.fromkeys(p for p in (str(verify.get(k) or "").split("{", 1)[0
 
 SEPARATORS = set(";&|()\n")
 KEYWORDS = ("{", "}", "then", "do", "else")
-
+# Words, not text: every rule below reads what the shell would run.
 def simple_commands(cmd):
     """The command's simple commands as word lists, read as a shell does. Raises ValueError.
 

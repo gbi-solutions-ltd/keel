@@ -357,7 +357,7 @@ keel scan
 ```
 
 Runs the supply chain scan over this tree: tracked files plus anything untracked that git is not
-ignoring. Non-zero on any finding. 19 pattern rules and 5 structural, covering what would execute on,
+ignoring. Non-zero on any finding. 21 pattern rules and 5 structural, covering what would execute on,
 or leak to, whoever clones or installs the repository. Details and the suppression mechanism are in
 `tests/supply-chain-scan.sh` and the README.
 

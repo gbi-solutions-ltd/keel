@@ -465,10 +465,10 @@ for event, groups in doc["hooks"].items():
 }
 
 entries="$(on_failure_entries hooks/hooks.json)"
-grep -qx 'PreToolUse/Bash/sensitive-guard=block' <<< "$entries" \
+grep -qx 'PreToolUse/Bash[^/]*/sensitive-guard=block' <<< "$entries" \
   && ok "the sensitive-guard entry carries onFailure block" \
   || bad "the sensitive-guard entry carries onFailure block" "$(printf '%s\n' "$entries" | grep sensitive-guard)"
-grep -qx 'PreToolUse/Bash/review-guard=block' <<< "$entries" \
+grep -qx 'PreToolUse/Bash[^/]*/review-guard=block' <<< "$entries" \
   && ok "the review-guard entry carries onFailure block" \
   || bad "the review-guard entry carries onFailure block" "$(printf '%s\n' "$entries" | grep review-guard)"
 others="$(printf '%s\n' "$entries" | grep -v '/sensitive-guard=' | grep -v '/review-guard=' | grep -v '=$' | tr '\n' ' ')"
@@ -492,19 +492,19 @@ grep -v '^provides|claude|pretooluse_on_failure_block|' lib/harness/capabilities
 { cat "$of/without"; printf '%s\n' "$row"; } > "$of/with"
 KEEL_CAPABILITIES="$of/with" "$GEN" claude > "$of/with.json" 2>/dev/null
 KEEL_CAPABILITIES="$of/without" "$GEN" claude > "$of/without.json" 2>/dev/null
-grep -qx 'PreToolUse/Bash/sensitive-guard=block' <<< "$(on_failure_entries "$of/with.json" 2>/dev/null)" \
+grep -qx 'PreToolUse/Bash[^/]*/sensitive-guard=block' <<< "$(on_failure_entries "$of/with.json" 2>/dev/null)" \
   && ok "a ledger providing pretooluse_on_failure_block generates onFailure block on sensitive-guard" \
   || bad "a ledger providing pretooluse_on_failure_block generates onFailure block on sensitive-guard" \
     "$(on_failure_entries "$of/with.json" 2>&1 | grep sensitive-guard)"
-grep -qx 'PreToolUse/Bash/sensitive-guard=' <<< "$(on_failure_entries "$of/without.json" 2>/dev/null)" \
+grep -qx 'PreToolUse/Bash[^/]*/sensitive-guard=' <<< "$(on_failure_entries "$of/without.json" 2>/dev/null)" \
   && ok "a ledger without the row still generates sensitive-guard, with no onFailure" \
   || bad "a ledger without the row still generates sensitive-guard, with no onFailure" \
     "$(on_failure_entries "$of/without.json" 2>&1 | grep sensitive-guard)"
-grep -qx 'PreToolUse/Bash/review-guard=block' <<< "$(on_failure_entries "$of/with.json" 2>/dev/null)" \
+grep -qx 'PreToolUse/Bash[^/]*/review-guard=block' <<< "$(on_failure_entries "$of/with.json" 2>/dev/null)" \
   && ok "a ledger providing pretooluse_on_failure_block generates onFailure block on review-guard" \
   || bad "a ledger providing pretooluse_on_failure_block generates onFailure block on review-guard" \
     "$(on_failure_entries "$of/with.json" 2>&1 | grep review-guard)"
-grep -qx 'PreToolUse/Bash/review-guard=' <<< "$(on_failure_entries "$of/without.json" 2>/dev/null)" \
+grep -qx 'PreToolUse/Bash[^/]*/review-guard=' <<< "$(on_failure_entries "$of/without.json" 2>/dev/null)" \
   && ok "a ledger without the row still generates review-guard, with no onFailure" \
   || bad "a ledger without the row still generates review-guard, with no onFailure" \
     "$(on_failure_entries "$of/without.json" 2>&1 | grep review-guard)"
