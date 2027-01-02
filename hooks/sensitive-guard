@@ -33,10 +33,11 @@
 # ITS LIMIT, STATED RATHER THAN DISCOVERED. It reads a command string, so `sh -c`, an alias or a
 # here-doc reaches a commit without passing through here, exactly as the
 # permission deny rules in `lib/harness/claude.sh#harness_permission_rules() {` already warn. This raises the cost of a careless commit; it
-# is not a boundary against a determined one. The boundary is review. And it judges the repository
-# the session is in, by its profile and its staged set, not the one that `-C`, `--git-dir` or
-# `--work-tree` names, so a commit in another repository (`git -C ../other commit`, or
-# `cd ../other && git commit`) passes in silence, unless this repository's own staged set asks.
+# is not a boundary against a determined one. The boundary is review.
+#
+# It judges the repository the commit lands in, which a `cd`, a `pushd` or `git -C` before the commit
+# can move away from the session's own. Where it cannot tell which one that is, it asks, if the
+# session's repository or one directly under its directory declares hard_block_paths.
 
 set -uo pipefail
 
@@ -94,6 +95,110 @@ if [[ $event =~ $cwd_re ]] && [ -d "${BASH_REMATCH[1]}" ]; then dir="${BASH_REMA
 elif [ -d "${CLAUDE_PROJECT_DIR:-}" ]; then dir="$CLAUDE_PROJECT_DIR"
 fi
 
+# A command that changes directory commits somewhere else than where the session is. A session
+# started in the parent of two repositories had no profile above it, so `cd repo && git commit` of a
+# declared file went through in silence. The directories are worked out once, here, and this hook
+# runs again for each with KEEL_GUARD_DIR set, which is what the rest of the file then judges.
+moves_re='(^|[^[:alnum:]_./-])(cd|pushd)([[:space:]]|\\[nt])|[[:space:]](-C|--git-dir|--work-tree)([[:space:]=]|\\[nt])'
+# A function, because bash 3.2 misreads a here-document inside $( ).
+landing() {
+    KEEL_EVENT="$event" KEEL_DIR="$dir" python3 - 2>/dev/null <<'PY'
+import json, os, re, shlex
+cmd = json.loads(os.environ["KEEL_EVENT"])["tool_input"]["command"]
+# A newline ends a command, so it is an operator here and not white space.
+lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>\n`")
+lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+tokens = list(lex)
+OPS = set(";&|()\n`")
+# Words that can stand before a command's own name.
+LEAD = {"do", "then", "else", "elif", "if", "while", "until", "{", "!", "time", "builtin", "command"}
+names, found, unknown = dict(os.environ), [], False
+
+def place(base, word):
+    """Where `cd word` goes from base, or None when that cannot be told."""
+    for _ in range(5):
+        word = re.sub(r"\$(?:\{(\w+)\}|(\w+))", lambda m: names.get(m[1] or m[2], m[0]), word)
+    if base is None and not word.startswith(("/", "~")):
+        return None
+    if "$" in word or "`" in word or word == "-" or re.search(r"[*?\[]", word):
+        return None
+    return os.path.normpath(os.path.join(base or "/", os.path.expanduser(word)))
+
+home = os.environ["KEEL_DIR"]
+here, outer, first = home, [], True
+i = 0
+while i < len(tokens):
+    t = tokens[i]
+    i += 1
+    if t and set(t) <= OPS:
+        for c in t:
+            if c == "(":
+                outer.append(here)
+            elif c == ")" and outer:
+                here = outer.pop()
+        first = True
+        continue
+    assigned = re.match(r"(\w+)=(.*)", t, re.S) if first else None
+    if assigned:
+        names[assigned[1]] = assigned[2]
+        continue
+    if first and t in LEAD:
+        continue
+    if first and t in ("cd", "pushd"):
+        while i < len(tokens) and re.fullmatch(r"-[LPe@]+|--", tokens[i]):
+            i += 1
+        word = tokens[i] if i < len(tokens) and not set(tokens[i]) <= OPS else "~"
+        to = place(here, word)
+        # A directory that is not there yet stops the command or leaves it where it was.
+        if to is None or os.path.isdir(to):
+            here = to
+        first = False
+        continue
+    first = False
+    if t != "git" and not t.endswith("/git"):
+        continue
+    base = at = here
+    while i < len(tokens) and tokens[i].startswith("-"):
+        opt, _, value = tokens[i].partition("=")
+        i += 1
+        if opt in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"):
+            if not value and i < len(tokens):
+                value = tokens[i]
+                i += 1
+            if opt == "-C":
+                base = at = place(base, value)
+            elif opt == "--work-tree":
+                at = place(base, value)
+            elif opt == "--git-dir" and os.path.basename(value.rstrip("/")) == ".git":
+                at = place(base, os.path.dirname(value.rstrip("/")) or ".")
+    if i < len(tokens) and tokens[i] == "commit":
+        if at is None:
+            unknown = True
+        elif at not in found:
+            found.append(at)
+if not found and not unknown:
+    found = [home]
+print("\n".join((["?"] if unknown else []) + found))
+PY
+}
+if [ -n "${KEEL_GUARD_DIR:-}" ]; then dir="$KEEL_GUARD_DIR"
+elif [[ $text =~ $moves_re ]]; then
+    dirs=""; unknown=1
+    if dirs="$(landing)"; then case "$dirs" in "?"*) dirs="${dirs#?}" ;; *) unknown="" ;; esac; else dirs="$dir"; fi
+    while IFS= read -r d; do
+        [ -n "$d" ] || continue
+        said="$(printf '%s' "$event" | KEEL_GUARD_DIR="$d" KEEL_GUARD_SPENT="$SECONDS" "$BASH" "$0")" || exit
+        [ -z "$said" ] || { printf '%s\n' "$said"; exit 0; }
+    done < <(printf '%s\n' "$dirs")
+    [ -n "$unknown" ] || exit 0
+    for d in "$dir"/.keel/profile.json "$dir"/*/.keel/profile.json; do
+        if [ -f "$d" ] && { ! said="$(<"$d")" || [[ $said == *'"hard_block_paths"'* ]]; } 2>/dev/null; then
+            ask "the guard cannot tell which repository this command commits to, and one here declares hard_block_paths. Run the commit from that repository's own directory, or approve it: that is a human decision."
+        fi
+    done
+    exit 0
+fi
+
 # It steps up by parameter expansion, not `dirname`: a PATH without dirname emptied the directory at
 # the first step up, so the walk found no profile and the commit went through in silence.
 PROFILE=""
@@ -144,7 +249,7 @@ from fnmatch import fnmatch
 # call, which costs the user a retry. Every git call and the matching share a deadline inside that,
 # so running out asks instead, in time. It leaves 3 seconds for the bash before this, which took
 # over a second on a loaded machine, and the answer after.
-DEADLINE = time.monotonic() + 7
+DEADLINE = time.monotonic() + max(7 - int(os.environ.get("KEEL_GUARD_SPENT") or 0), 0.5)
 
 def out_of_time():
     emit("this repository declares hard_block_paths and the guard ran out of the hook's time, so "

@@ -212,8 +212,8 @@ that fails, or running out of the hook's time.
 
 Its limit is stated in the hook and repeated here: it reads a command string, so `sh -c`, an alias
 or a here-doc reaches a commit without passing through it, as the permission deny rules warn. It
-judges the session's repository, not one that `-C`, `--git-dir` or `--work-tree` names, so a commit
-in another (`git -C ../other commit`, `cd ../other && git commit`) passes in silence. It raises the
+judges the repository the commit lands in, which a `cd` or `git -C` before it can name, and asks
+where it cannot tell which one that is and a repository at hand declares paths. It raises the
 cost of a careless commit, is not a boundary against a determined one, and review is the boundary.
 
 The paths that get that block, proposed here, drafted by `keel init` (ADR-0030), confirmed per repo in

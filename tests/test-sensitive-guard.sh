@@ -708,5 +708,33 @@ out="$( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" <<<"$tev" 2>/dev/null )"; 
 verdict "an event with a turn_id and no CLAUDE_PROJECT_DIR gets the ask and exit 0" $? "rc $rc: $out"
 rm -rf "$r"
 
+# A commit is judged in the repository it lands in, not the one the session started in. A session
+# started in the parent of two repositories, as a cloud session with two is, went through unasked.
+top="$(mktemp -d)"; [ -d "$top" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
+mkdir -p "$top/pay" "$top/site"; fixture "$top/pay" '"src/auth"'; plain_repo "$top/site"
+: > "$top/pay/src/auth/t.go"; git -C "$top/pay" add src/auth/t.go
+for c in "cd pay && git commit -m x" "cd $top/pay; git commit -m x" "git -C pay commit -m x" \
+         "git -C $top -C pay commit -m x" "(cd pay && git commit -m x)" "cd site && cd ../pay && git commit -m x" \
+         "pushd pay && git commit -m 'it is done'" "D=$top/pay; cd \"\$D\" && git commit -m x" \
+         "if true; then cd pay; git commit -m x; fi" "git --git-dir=pay/.git --work-tree=pay commit -m x" \
+         "cd pay"$'\n'"git commit -m x" "cd gone; cd pay && git commit -m x" \
+         "cd site && git commit -m x; cd ../pay && git commit -m y"; do
+    out="$(event "$c" "$top" | ( cd "$top" && "$GUARD" ) 2>/dev/null)"
+    names_t "$out"
+    verdict "from the parent folder: ${c//$'\n'/ / }" $? "$out"
+done
+check "from another repository, a cd to the declared one asks" ask "$top/site" "cd ../pay && git commit -m x"
+# shellcheck disable=SC2016  # the guard is given the text, not its expansion
+check "a directory the guard cannot work out asks where one below declares paths" ask "$top" \
+    'for d in pay site; do cd $d && git commit -m x; cd ..; done'
+check "a cd into a repository that declares nothing is not asked about" "" "$top" "cd site && git commit -m x"
+check "from the declared repository, a commit in another is not asked about" "" "$top/pay" "cd ../site && git commit -m x"
+check "a cd inside a subshell does not outlive it" "" "$top/site" "(cd ../pay && ls) && git commit -m x"
+check "a cd in a message is not a move" "" "$top/site" 'git commit -m "cd ../pay && go"'
+# shellcheck disable=SC2016  # the guard is given the text, not its expansion
+check "a directory the guard cannot work out is left alone where nothing declares paths" "" "$top/site" \
+    'cd "$NOWHERE_SET" && git commit -m x'
+rm -rf "$top"
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
