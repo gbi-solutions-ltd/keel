@@ -733,5 +733,40 @@ fi
 # Naming verify.test alone, the reason says `Run it`; naming more, it says `Run one`.
 reason_has "a reason naming only verify.test says Run it" "$out" "Run it and report" yes
 
+# A Bash command that writes code by name is an edit. Claude makes small changes that way, and until
+# 2027-01-02 a turn that did ended unchecked.
+root_sh="$tmp/shell-edits"
+fixture "$root_sh" '"done_verified": "required"' '"tests/run-tests.sh"'
+git -C "$root_sh" init -q 2>/dev/null; mkdir -p "$root_sh/lib"; : > "$root_sh/lib/n.js"; : > "$root_sh/build.log"; : > "$root_sh/lib/gen.js"
+echo "lib/gen.js" > "$root_sh/.gitignore"
+wrote() {   # wrote <want: quiet|block> <command>
+    { row_user "go"; row_cmd "$2"; } > "$root_sh/t.jsonl"
+    expect "a Bash write, ${2//$'\n'/ / }: $1" "$1" "$(send "$root_sh" "$root_sh/t.jsonl" Stop)"
+}
+wrote block "cat > lib/n.js <<'EOF'"$'\n'"const f = x => it's"$'\n'"EOF"
+wrote block "sed -i 's/a/b/' lib/n.js"
+wrote block "cd lib && echo x >> n.js"
+wrote block "echo x | tee lib/n.js"
+wrote block "python3 - <<'EOF'"$'\n'"open('lib/n.js', 'w').write('x')"$'\n'"EOF"
+wrote quiet "sed -i 's/a/b/' lib/n.js && tests/run-tests.sh"
+wrote quiet "grep '>' lib/n.js"
+wrote quiet "sed -n 1,5p lib/n.js 2>&1 > /dev/null"
+wrote quiet "npm run build > build.log"
+wrote quiet "echo x > lib/gen.js"
+wrote quiet "echo x > lib/gone.js"
+{ row_user "go"; row_edit "$root_sh/lib/n.js" ""
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Monitor","input":{"command":"tests/run-tests.sh"}}]}}\n'; } > "$root_sh/t.jsonl"
+expect "a test run under Monitor counts" quiet "$(send "$root_sh" "$root_sh/t.jsonl" Stop)"
+{ row_user "go"
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"%s"}}]}}\n' "$root_sh/lib/n.js"
+  printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"no"}]}}\n'; } > "$root_sh/t.jsonl"
+expect "an edit that failed is no edit" quiet "$(send "$root_sh" "$root_sh/t.jsonl" Stop)"
+# A session started in the folder above, and a gate switched off in a file nobody committed.
+{ row_user "go"; row_edit "$root_sh/lib/n.js" ""; } > "$root_sh/t.jsonl"
+expect "from the folder above" block "$(send "$tmp" "$root_sh/t.jsonl" Stop)"
+git -C "$root_sh" add .keel; git -C "$root_sh" -c user.name=t -c user.email=t@example.com commit -qm x
+sed -i.bak 's/"required"/"off"/' "$root_sh/.keel/profile.json"
+expect "switched off without a commit" block "$(send "$root_sh" "$root_sh/t.jsonl" Stop)"
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

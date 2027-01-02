@@ -849,5 +849,18 @@ else ok "the header no longer says any rule keeps redirections"; fi
 if grep -q 'onFailure' "$GUARD"; then ok "the header names the onFailure that blocks a timed-out call"
 else bad "the header names the onFailure that blocks a timed-out call" "no 'onFailure' in the hook"; fi
 
+# The file tools, which the reviewer holds for its own throwaway worktree. Until 2027-01-02 nothing
+# stopped it writing the files it judges.
+file_event() { AT="$1" TOOL="$2" F="$3" CWD="$repo" python3 -c '
+import json, os
+print(json.dumps({"tool_name": os.environ["TOOL"], "tool_input": {"file_path": os.environ["F"], "content": "git stash"},
+                  "cwd": os.environ["CWD"], "agent_id": "a1", "agent_type": os.environ["AT"]}))'; }
+for t in Edit Write NotebookEdit; do
+    run "$(file_event "$REVIEWER" "$t" "$repo/a.txt")" "$repo"; expect_deny "a reviewer's $t of the author's file is refused"
+done
+run "$(file_event "$REVIEWER" Write a.txt)" "$repo"; expect_deny "... named from the checkout too"
+run "$(file_event "$REVIEWER" Write "/tmp/keel-review-$$/a.txt")" "$repo"; expect_allow "a reviewer's Write in its own worktree is allowed"
+run "$(file_event general-purpose Write "$repo/a.txt")" "$repo"; expect_allow "another subagent's Write is allowed"
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

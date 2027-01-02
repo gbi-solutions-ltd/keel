@@ -63,7 +63,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Monitor|mcp__.*(push_files|create_or_update_file|delete_file|create_commit|create_file|update_file).*",
         "hooks": [
           {
             "type": "command",
@@ -76,7 +76,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Monitor|Edit|Write|NotebookEdit",
         "hooks": [
           {
             "type": "command",
@@ -89,7 +89,7 @@
         ]
       },
       {
-        "matcher": "Bash|mcp__.*__create_(pull|merge)_request.*",
+        "matcher": "Bash|Monitor|mcp__.*[cC]reate_?([pP]ull|[mM]erge)_?[rR]equest.*",
         "hooks": [
           {
             "type": "command",

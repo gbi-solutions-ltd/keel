@@ -20,39 +20,54 @@ set -uo pipefail
 
 event="$(cat 2>/dev/null)" || IFS= read -r -d '' event || :   # /dev/stdin is a socket, which Linux can't reopen; read is slow
 case "$event" in
-    *"pr create"*|*"pr new"*|*"mr create"*|*/pulls*|*create_pull_request*|*create_merge_request*) ;;
+    *[pm]r[\ \\]*create*|*[pm]r[\ \\]*new*|*pull-request*|*merge_request.create*|*/pulls*|*create_pull_request*|*create_merge_request*|*createPullRequest*|*createMergeRequest*) ;;
     *) exit 0 ;;
 esac
 
-if ! command -v python3 >/dev/null 2>&1; then
+# When nothing below can answer. Without it a crash left no output, which lets the call through.
+cannot_tell() {
     # Builtins only: which profile is this session's, and does it hold the gate at all?
     d="$PWD"
     while [ ! -f "$d/.keel/profile.json" ]; do [ -n "$d" ] || exit 0; d="${d%/*}"; done
     [[ "$(<"$d/.keel/profile.json")" =~ \"review_before_pr\"[[:space:]]*:[[:space:]]*\"required\" ]] || exit 0
-    printf '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "keel: python3 is absent, so keel cannot tell whether a review ran before this pull request."}}\n'
+    printf '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "keel: %s, so keel cannot tell whether a review ran before this pull request."}}\n' "$1"
     exit 0
-fi
+}
+command -v python3 >/dev/null 2>&1 || cannot_tell "python3 is absent"
 
 IFS= read -r -d '' code <<'PY'
-import glob, json, os, re, sys
+import glob, json, os, re, subprocess, sys
 
 ev = json.load(sys.stdin)
 cwd = ev.get("cwd") or os.getcwd()
 command = (ev.get("tool_input") or {}).get("command") or ""
 
 def opens_one():
-    if ev.get("tool_name") != "Bash":
-        return True                     # the matcher in hooks.json lets only those tools here
-    for part in re.split(r"[;&|()\n]+", command):
+    if ev.get("tool_name") not in ("Bash", "Monitor"):
+        # The matcher in hooks.json lets only those tools here, and a review or a comment opens none.
+        return not re.search(r"(?i)review|comment", ev.get("tool_name") or "")
+    # A backslash joins two lines, and `bash -c '...'` runs what it quotes.
+    text = re.sub(r"\b(ba|z)?sh\s+-\w*c\s+['\"]", ";", command.replace("\\\n", " "))
+    for part in re.split(r"[;&|()\n]+", text):
         words = part.split()
-        while words and re.match(r"[A-Za-z_]\w*=", words[0]):
+        while words and re.match(r"[A-Za-z_]\w*=|(if|then|else|do|!|\{|env|sudo|command|time|exec|nohup)$"
+                                 r"|timeout$|-|\d+[smh]?$", words[0]):
             words = words[1:]
-        if not words or words[0] not in ("gh", "glab") or "--help" in words:
+        name = os.path.basename(words[0].strip("'\"")) if words else ""
+        posts = name == "curl"  # supply-chain-scan: allow a command name the hook looks for, nothing here runs it
+        if posts and re.search(r"/repos/[^ ]+/pulls['\"]?( |$)", part) \
+                and re.search(r" (-d|--data\S*|--json|(-X|--request)[ =]?['\"]?POST)", part):
+            return True
+        if name == "hub" and "pull-request" in words or name == "git" and "merge_request.create" in part:
+            return True
+        if name not in ("gh", "glab") or "--help" in words:
             continue
+        if "graphql" in words and "createPullRequest" in command:
+            return True
         rest = " ".join(words[1:])
         if re.search(r"(^| )(pr (create|new)|mr (create|new))( |$)", rest):
             return True
-        if "api" in words and re.search(r"(^| )['\"]?/?repos/[^/ ]+/[^/ ]+/pulls['\"]?( |$)", rest):
+        if "api" in words and re.search(r"(^| )['\"]?(https://[^/ ]+/(api/v3/)?|/)?repos/[^ ]+/pulls['\"]?( |$)", rest):
             method = re.search(r"(?:-X|--method)[ =]?['\"]?(\w+)", rest)
             fields = re.search(r"(^| )(-f|-F|--field|--raw-field|--input)", rest)
             if method.group(1).upper() == "POST" if method else fields:
@@ -77,14 +92,25 @@ def strictest():
     to = os.path.join(cwd, os.path.expanduser(moved[-1])) if moved else ""
     known = os.path.isdir(to)
     here = above(to if known else cwd)
-    modes = []
+    modes, texts = [], []
     for p in [here] if here else [] if known else glob.glob(os.path.join(glob.escape(cwd), "*", ".keel", "profile.json")):
         try:
             with open(p, encoding="utf-8") as fh:
-                text = fh.read()
+                texts.append(fh.read())
+        except OSError:
+            modes.append("required")
+        # The committed profile counts too, so a session cannot switch the gate off by editing the file.
+        try:
+            texts.append(subprocess.run(["git", "-C", os.path.dirname(os.path.dirname(p)), "show",
+                                         "HEAD:./.keel/profile.json"], capture_output=True, text=True,
+                                        timeout=3).stdout)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    for text in texts:
+        try:
             if "review_before_pr" in text:
                 modes.append(json.loads(text)["gates"]["review_before_pr"])
-        except (OSError, ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError):
             modes.append("required")
     return next((m for m in ("required", "warn") if m in modes), None)
 
@@ -109,7 +135,7 @@ def review_ran():
                                      for k in ("skill", "subagent_type", "description", "name"))
                 elif b.get("type") == "text":
                     named = " ".join(re.findall(r"<command-name>(.*?)</command-name>", b.get("text") or ""))
-                if "review" in named.lower():
+                if re.search(r"(?<![a-z])review(?!-guard)", named.lower()):
                     return True
     return False
 
@@ -130,5 +156,5 @@ else:
         "permissionDecisionReason": "keel: %s. Run review-code on the change first, or approve this if it "
         "was reviewed elsewhere or needs none. gates.review_before_pr decides whether keel asks." % why}}))
 PY
-printf '%s' "$event" | python3 -c "$code"
+printf '%s' "$event" | python3 -I -c "$code" 2>/dev/null || cannot_tell "the guard failed"
 exit 0

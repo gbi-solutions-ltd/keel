@@ -33,6 +33,15 @@
 # it. A nested repository that is neither a submodule nor a worktree is not told apart: an edit
 # inside one that sits within a checkout is read as this repository's code.
 #
+# WHAT COUNTS AS AN EDIT. The Edit, Write and NotebookEdit tools, and since 2027-01-02 a Bash command
+# that writes a file by name: a redirection, `tee`, `sed -i`, `perl -i`, or Python opening a literal
+# path to write. Claude Code tells Claude to use those for small changes, and a turn that did ended
+# unchecked. The file must still be there, be tracked or not ignored, and be no log or text file. One
+# written by a script, a build, a formatter, `cp` or `git` is not seen.
+#
+# A SESSION IN THE FOLDER ABOVE, as a cloud session with two repositories is, has no profile above it,
+# so each project directly below is judged in turn.
+#
 # ITS LIMIT, STATED RATHER THAN DISCOVERED. verify.test counts where a simple command begins with
 # its whole words, or as written if all wrappers, compound or redirected. Naming it is no run. The
 # text of verify.test_one or verify.test_affected before its first `{`, quotes removed, where it is
@@ -67,6 +76,20 @@ while [ -n "$d" ]; do
     [ "$d" = "/" ] && break
     d="$(dirname "$d")"
 done
+if [ -z "$PROFILE" ] && [ -z "${KEEL_DONE_BELOW:-}" ]; then
+    self="$0"; case "$self" in /*) ;; *) self="$PWD/$self" ;; esac
+    event="" warned=""
+    for p in "$PWD"/*/.keel/profile.json; do
+        [ -f "$p" ] && [ -r "$p" ] || continue
+        [ -n "$event" ] || event="$(cat 2>/dev/null)" || IFS= read -r -d '' event || :
+        said="$(printf '%s' "$event" | ( cd "${p%/.keel/profile.json}" && KEEL_DONE_BELOW=1 "$BASH" "$self" ))"
+        # One project's warning must not hide another's block.
+        case "$said" in *'"decision"'*) printf '%s\n' "$said"; exit 0 ;; esac
+        warned="${warned:-$said}"
+    done
+    [ -z "$warned" ] || printf '%s\n' "$warned"
+    exit 0
+fi
 # `-r` as well as `-f`. Without it an unreadable profile let bash print "Permission denied" to
 # stderr on the end of every single turn, which a Stop hook surfaces as an error notice in the
 # transcript. Exiting here keeps the failure silent, per the header.
@@ -76,9 +99,14 @@ done
 # from "grep is not on PATH", so it fails open in exactly the situation where a guard must not.
 # Builtins cannot go missing.
 profile_text="$(<"$PROFILE")"
+# The committed profile counts beside it, or a session switches the gate off by editing the file. It
+# is read here only where this one does not name the gate, and below only where it decides something.
 case "$profile_text" in
     *'"done_verified"'*) ;;
-    *) exit 0 ;;
+    *) case "$(git -C "${PROFILE%/.keel/profile.json}" show HEAD:./.keel/profile.json 2>/dev/null)" in
+           *'"done_verified"'*) ;;
+           *) exit 0 ;;
+       esac ;;
 esac
 
 # Read the event before anything can fail, so the harness never sees a hook that ignored its stdin.
@@ -88,7 +116,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     warn_and_exit "this repository declares gates.done_verified and python3 is absent, so this turn was not checked."
 fi
 
-KEEL_EVENT="$event" KEEL_PROFILE_TEXT="$profile_text" python3 - <<'PY'
+KEEL_EVENT="$event" KEEL_PROFILE_TEXT="$profile_text" KEEL_PROFILE="$PROFILE" python3 - <<'PY'
 import json, os, re, shlex, subprocess, sys
 
 def emit(obj):
@@ -128,8 +156,6 @@ except ValueError:
          "turn was not checked.")
 
 mode = (prof.get("gates") or {}).get("done_verified") or "off"
-if mode == "off":
-    sys.exit(0)
 
 verify = prof.get("verify") or {}
 test_cmd = verify.get("test")
@@ -180,7 +206,8 @@ def simple_commands(cmd):
             cmds.append(words)
             words = []
         else:
-            words.append(tok)
+            # A bare redirection is marked, so that a quoted `>` is never read as one.
+            words.append("\0>" if bare and ">" in tok and set(tok) <= set("<>&|") else tok)
     return cmds + [words]
 
 def leading(words):
@@ -227,6 +254,29 @@ run_words = prefix_words + [(test_words, False)]
 fallback_marks = [r"(?:^|[;|(\n]|&&)\s*" + re.escape(p) for p in scoped if prefix(p)[0]]
 fallback_marks.append(r"(?:^|[;|(\n]|&&)\s*" + re.escape(test_cmd) + r"(?:[\s;|&)]|$)")
 
+def written(cmd):
+    """The files a Bash command writes by name, as it names them, from where its own cd leads."""
+    body = r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n)(?:.*?\n)??[ \t]*\3(?=\s|$|\))"
+    try:
+        cmds = simple_commands(re.sub(body, r"\1", cmd.replace("\\\n", ""), flags=re.S))
+    except (ValueError, AttributeError):
+        return []
+    found, at = [], ""
+    for words in map(leading, cmds):
+        found += [os.path.join(at, b) for a, b in zip(words, words[1:]) if a == "\0>"]
+        if not words:
+            continue
+        name = os.path.basename(words[0])
+        if name == "cd" and len(words) > 1:
+            at = os.path.join(at, words[1])
+        plain = [w for w in words[1:] if not w.startswith("-") and w != "\0>"]
+        if name == "tee" or name in ("sed", "perl") and any(re.match(r"-\w*i|--in-place", w) for w in words[1:]):
+            found += [os.path.join(at, w) for w in plain]
+        if re.match(r"python[\d.]*$", name):
+            found += [os.path.join(at, m[0] or m[1]) for m in re.findall(
+                r"""open\(\s*['"]([^'"]+)['"]\s*,\s*['"][wax]|Path\(\s*['"]([^'"]+)['"]\s*\)\.write_""", cmd)]
+    return found
+
 def begins(words, pw, open_end):
     n = len(pw)
     if len(words) < n or words[:n - 1] != pw[:-1]:
@@ -252,7 +302,8 @@ def is_code(p):
 # through realpath, because macOS hands out /var paths that are really /private/var, and an inside
 # path is made relative to the checkout that holds it before is_code reads it, since docs_root is
 # relative. git runs on the first edit, not on every stop.
-cwd = ev.get("cwd") or os.getcwd()
+named_from = ev.get("cwd") or os.getcwd()
+cwd = os.getcwd() if os.environ.get("KEEL_DONE_BELOW") else named_from
 roots = []
 
 def git(*args):
@@ -274,7 +325,7 @@ def checkouts():
 
 def in_repo(p):
     """The path relative to the innermost checkout holding it, or None when none does."""
-    full = os.path.realpath(os.path.join(cwd, p))
+    full = os.path.realpath(os.path.join(named_from, p))
     rels = [os.path.relpath(full, r) for r in checkouts()]
     rels = [r for r in rels if not (r == ".." or r.startswith("../"))]
     return min(rels, key=len) if rels else None
@@ -381,7 +432,11 @@ def turn_tool_calls(path, own_transcript):
         for b in ((m.get("content") if isinstance(m, dict) else None) or []):
             if isinstance(b, dict) and b.get("type") == "tool_use":
                 calls.append(b)
-    return calls
+    # An edit that was refused or failed changed nothing. A failed command may still have run tests.
+    failed = {b.get("tool_use_id") for r in rows[start + 1:] if r.get("type") == "user"
+              for b in ((r.get("message") or {}).get("content") or [])
+              if isinstance(b, dict) and b.get("is_error")}
+    return [c for c in calls if c.get("name") == "Bash" or c.get("id") is None or c["id"] not in failed]
 
 # SubagentStop gets the subagent's own transcript; transcript_path there is the main session's.
 own = ev.get("agent_transcript_path") if ev.get("hook_event_name") == "SubagentStop" else None
@@ -394,7 +449,7 @@ if calls is NOT_CLAUDE:
     warn("this repository declares gates.done_verified but the turn's transcript is not in a shape "
          "it reads, so this turn was not checked.")
 
-edited, ran = [], False
+edited, shelled, ran = [], [], False
 for c in calls:
     name = c.get("name")
     ti = c.get("input") or {}
@@ -403,10 +458,30 @@ for c in calls:
         rel = in_repo(p) if p else None
         if rel is not None and is_code(rel):
             edited.append(rel)
-    elif name == "Bash" and is_run(ti.get("command") or ""):
-        ran = True
+    elif name in ("Bash", "Monitor"):
+        cmd = ti.get("command") or ""
+        ran = ran or is_run(cmd)
+        for p in written(cmd):
+            rel = in_repo(p) if os.path.isfile(os.path.join(named_from, p)) else None
+            if rel is not None and is_code(rel) and not re.search(r"\.(log|txt|out|tmp)$", rel):
+                shelled.append((rel, os.path.realpath(os.path.join(named_from, p))))
+
+# Asked last and only where it decides something, because each answer is a git call.
+if shelled and not ran:
+    edited += [rel for rel, full in shelled if not git("check-ignore", full)]
 
 if not edited or ran:
+    sys.exit(0)
+
+if mode != "required":
+    try:
+        r = subprocess.run(["git", "-C", os.path.dirname(os.path.dirname(os.environ["KEEL_PROFILE"])),
+                            "show", "HEAD:./.keel/profile.json"], capture_output=True, text=True, timeout=5)
+        at_head = json.loads(r.stdout or "{}")["gates"]["done_verified"]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        at_head = "off"
+    mode = next((m for m in ("required", "warn") if m in (mode, at_head)), "off")
+if mode == "off":
     sys.exit(0)
 
 who = "This subagent" if ev.get("hook_event_name") == "SubagentStop" else "This turn"

@@ -23,6 +23,10 @@
 # agent_type, agent_id and onFailure block as the primitives this gate requires, which is why it is
 # registered on Claude Code only.
 #
+# ITS FILE TOOLS. The reviewer keeps Edit, Write and NotebookEdit for its throwaway worktree, and until
+# 2027-01-02 could write the files it judges with them. Those are refused outside that worktree. What
+# it writes through Bash, a redirect, `sed -i` or `rm`, is not read here.
+#
 # WHY THE STASH AND NOTHING ELSE for every other subagent. Implementers ran `git stash` on a shared
 # tree four times between 2026-09-19 and 2026-10-29 (docs/ideas/implementers-run-git-stash.md), and
 # once the stash held a plan's whole staged diff while `git status` read clean. The stash is shared
@@ -190,7 +194,11 @@ AID = ev.get("agent_id")
 if not (isinstance(AID, str) and AID):
     sys.exit(0)                         # the main session started with --agent: no agent_id
 REVIEWING = AGENT == REVIEWER           # any other subagent is held to the stash rule alone
-cmd = (ev.get("tool_input") or {}).get("command")
+if ev.get("tool_name") in ("Edit", "Write", "NotebookEdit"):
+    # Judged once the paths below are known, and for the reviewer alone.
+    cmd = ""
+else:
+    cmd = (ev.get("tool_input") or {}).get("command")
 if not isinstance(cmd, str):
     sys.exit(3)
 cwd = os.path.normpath(ev.get("cwd") or os.getcwd())
@@ -326,6 +334,15 @@ def refuse(reason):
         "permissionDecision": "deny",
         "permissionDecisionReason": "keel review-guard: " + reason,
     }}))
+    sys.exit(0)
+
+
+if ev.get("tool_name") in ("Edit", "Write", "NotebookEdit"):
+    given = ev.get("tool_input") or {}
+    at = given.get("file_path") or given.get("notebook_path")
+    if REVIEWING and isinstance(at, str) and not own(os.path.join(cwd, at)):
+        refuse("%s of %s is refused to a keel reviewer: it is the author's file. Say what is wrong and "
+               "let the author fix it. %s" % (ev["tool_name"], at, INSTEAD))
     sys.exit(0)
 
 

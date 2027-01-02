@@ -26,12 +26,19 @@
 # gate people delete, and the commit is where the change stops being private to the session. It
 # reads the staged set and what these commit unstaged: tracked changes against HEAD for -a, --all,
 # -p, --patch, --pathspec-from-file, a pathspec or a `git add`, `stage`, `rm` or `mv` alongside,
-# and untracked files not ignored for an `add` or `stage`, read last and filtered by git. Git shows
-# no change for these before they run, so they pass: a `git rm` or `git mv` of an unmodified file,
-# a `git mv` into a declared path and a `git add -f` of an ignored file.
+# the paths a `git rm` or `git mv` names, untracked files for an `add` or `stage`, ignored ones only
+# with -f, read last and filtered by git, and the files of each commit a `cherry-pick` or `revert`
+# names.
 #
-# ITS LIMIT, STATED RATHER THAN DISCOVERED. It reads a command string, so `sh -c`, an alias or a
-# here-doc reaches a commit without passing through here, exactly as the
+# ONE COMMAND THAT WRITES AND THEN COMMITS IS SENT BACK, with `deny`, to be run as two. This hook runs
+# before the command, so `sed -i ... src/auth/x && git commit -am y` showed it a clean tree and went
+# through unasked until 2027-01-02. No person is asked: the change runs, and then the commit alone is
+# judged on what is there. What it reads as writing is in writes_first below.
+#
+# ITS LIMIT, STATED RATHER THAN DISCOVERED. It reads a command string, so an alias, a script or a
+# here-doc fed to a shell reaches a commit without passing through here, as does a script or a build
+# that writes a file in the commit's own command, and `git merge`, `pull` and `rebase`, which bring in
+# commits made elsewhere. A quoted `sh -c` or `bash -c` is read. This is the same limit the
 # permission deny rules in `lib/harness/claude.sh#harness_permission_rules() {` already warn. This raises the cost of a careless commit; it
 # is not a boundary against a determined one. The boundary is review.
 #
@@ -52,6 +59,37 @@ ask() {
 trap 'case $? in 0|2) ;; *) ask "the guard failed unexpectedly, so it cannot tell whether this commit touches a sensitive path. Approving is a human decision." ;; esac' EXIT
 
 event="$(cat 2>/dev/null)" || IFS= read -r -d '' event || :   # /dev/stdin is a socket, which Linux can't reopen; read is slow
+
+# A connector's tool can write a file to the repository on GitHub or GitLab, which is a commit that no
+# Bash command makes. hooks.json lets only those tools here; the paths they name are judged against
+# every list in reach, since the event does not say which checkout, if any, they belong to.
+case "$event" in *'"tool_name"'*'"mcp__'*)
+    lists=""
+    d="$PWD"; while [ -n "$d" ] && [ ! -f "$d/.keel/profile.json" ]; do d="${d%/*}"; done
+    for p in "$d/.keel/profile.json" "$PWD"/*/.keel/profile.json; do
+        if [ -f "$p" ] && { ! said="$(<"$p")" || [[ $said == *'"hard_block_paths"'* ]]; } 2>/dev/null; then lists="$lists$p"$'\n'; fi
+    done
+    [ -n "$lists" ] || exit 0
+    command -v python3 >/dev/null 2>&1 || ask "python3 is absent, so the guard cannot tell whether this writes to a sensitive path. Approving is a human decision."
+    KEEL_LISTS="$lists" python3 -I -c 'import json, os, sys
+from fnmatch import fnmatch
+ev = json.load(sys.stdin)
+if str(ev.get("tool_name")).startswith("mcp__"):
+    given = ev.get("tool_input") or {}
+    files = given.get("files") or given.get("actions") or given.get("changes") or []
+    paths = [str(f.get(k)) for f in [given] + [f for f in files if isinstance(f, dict)]
+             for k in ("path", "file_path", "previous_path", "filename") if f.get(k)]
+    pats = [q.rstrip("/") for p in os.environ["KEEL_LISTS"].splitlines()
+            for q in json.load(open(p, encoding="utf-8")).get("hard_block_paths") or []]
+    hit = sorted({f.lstrip("/") for f in paths for q in pats + [".keel/profile.json"]
+                  if fnmatch(f.lstrip("/"), q) or fnmatch(f.lstrip("/"), q + "/*")})
+    if hit:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+            "permissionDecisionReason": "keel: this writes %s to the repository, under hard_block_paths. "
+            "Approving is a human decision." % ", ".join(hit[:5])}}))
+' <<< "$event"
+    exit ;;
+esac
 
 # This filter runs before anything can fail closed, and before any external command. Without it, a
 # machine with no python3 would get a permission prompt on every Bash command, which is how a gate
@@ -77,7 +115,9 @@ cmd_re='"command"[[:space:]]*:[[:space:]]*"([^"\]*)"'
 twice_re='"command"[[:space:]]*:.*"command"[[:space:]]*:'
 text="$event"
 if ! [[ $event =~ $twice_re ]] && [[ $event =~ $cmd_re ]]; then text="${BASH_REMATCH[1]}"; fi
-commit_re='git([[:space:]]|\\[nt])+(-.*([[:space:]]|\\[nt])+)?commit([^[:alnum:]_.-]|$)'
+# A backslash before a newline joins two lines, which the event carries as \\\n.
+text="${text//\\\\\\n/}"
+commit_re='git([[:space:]]|\\[nt])+(-.*([[:space:]]|\\[nt])+)?(commit|cherry-pick|revert)([^[:alnum:]_.-]|$)'
 [[ $text =~ $commit_re ]] || exit 0
 
 # Walk up for the profile, the way git looks for .git. A session started in a subdirectory is
@@ -100,11 +140,23 @@ fi
 # declared file went through in silence. The directories are worked out once, here, and this hook
 # runs again for each with KEEL_GUARD_DIR set, which is what the rest of the file then judges.
 moves_re='(^|[^[:alnum:]_./-])(cd|pushd)([[:space:]]|\\[nt])|[[:space:]](-C|--git-dir|--work-tree)([[:space:]=]|\\[nt])'
+# What both readers below do to the command first: join continued lines, and put the text a quoted
+# `sh -c` runs where it runs, in a subshell. Python, in a variable because each runs on its own.
+# shellcheck disable=SC2089,SC2090  # its quotes are Python's, and only Python reads it
+KEEL_TIDY='import re
+def tidy(c):
+    c = c.replace("\\\n", "")
+    return re.sub(r"""(?<![\w.-])(?:\S*/)?(?:ba|z|da|k)?sh\s+(?:-\w+\s+)*-\w*c\s+(["\x27])((?:\\.|(?!\1).)*)\1""",
+                  lambda m: "( " + (m[2] if m[1] != chr(34) else re.sub(r"\\(.)", r"\1", m[2])) + " )", c, flags=re.S)
+'
+# shellcheck disable=SC2090
+export KEEL_TIDY
 # A function, because bash 3.2 misreads a here-document inside $( ).
 landing() {
     KEEL_EVENT="$event" KEEL_DIR="$dir" python3 - 2>/dev/null <<'PY'
 import json, os, re, shlex
-cmd = json.loads(os.environ["KEEL_EVENT"])["tool_input"]["command"]
+exec(os.environ["KEEL_TIDY"])
+cmd = tidy(json.loads(os.environ["KEEL_EVENT"])["tool_input"]["command"])
 # A newline ends a command, so it is an operator here and not white space.
 lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>\n`")
 lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
@@ -171,7 +223,7 @@ while i < len(tokens):
                 at = place(base, value)
             elif opt == "--git-dir" and os.path.basename(value.rstrip("/")) == ".git":
                 at = place(base, os.path.dirname(value.rstrip("/")) or ".")
-    if i < len(tokens) and tokens[i] == "commit":
+    if i < len(tokens) and tokens[i] in ("commit", "cherry-pick", "revert"):
         if at is None:
             unknown = True
         elif at not in found:
@@ -307,7 +359,8 @@ try:
     ev = json.loads(os.environ.get("KEEL_EVENT") or "{}")
 except ValueError:
     ev = {}
-cmd = ((ev.get("tool_input") or {}).get("command") or "")
+exec(os.environ["KEEL_TIDY"])
+cmd = tidy((ev.get("tool_input") or {}).get("command") or "")
 
 # shlex, not a regex, so a message cannot look like a flag. `git commit -m "fix the -a flag"` must
 # not widen the check, and `git commit -am"msg"` must.
@@ -327,6 +380,7 @@ GLOBAL_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--c
 # after a shell operator that shlex leaves in the same token, `a;git` or `(git`: the part after the
 # last `;`, `&`, `|`, `(` or backtick is the command's name.
 start, stages, adds = None, False, False
+named, picked, forced = [], [], False
 for i, t in enumerate(tokens):
     name = re.split(r"[;&|(`]", t)[-1]
     if name != "git" and not name.endswith("/git"):
@@ -339,6 +393,20 @@ for i, t in enumerate(tokens):
         if not tokens[j].startswith("-"):
             stages = stages or tokens[j] in ("add", "stage", "rm", "mv")
             adds = adds or tokens[j] in ("add", "stage")
+            args = []
+            for a in tokens[j + 1:]:
+                if re.match(r"[;&|)]", a):
+                    break
+                args.append(re.split(r"[;&|)\n]", a)[0])
+                if args[-1] != a:
+                    break
+            if tokens[j] in ("rm", "mv"):
+                named += [a for a in args if not a.startswith("-")]
+            elif tokens[j] in ("add", "stage"):
+                forced = forced or any(a == "--force" or re.match(r"-\w*f", a) for a in args)
+            elif tokens[j] in ("cherry-pick", "revert") and not {"--abort", "--quit", "--skip"} & set(args):
+                start = j + 1 if start is None else start
+                picked += [a for a in args if not a.startswith("-")]
             break
         j += 2 if tokens[j] in GLOBAL_VALUE_OPTS else 1
 
@@ -349,7 +417,7 @@ VALUE_OPTS = {"-m", "--message", "-F", "--file", "-C", "--reuse-message", "-c", 
 
 # No `git commit` among the tokens leaves no flags and no pathspec, and no path check below.
 # Staging widens only a commit, so a command that is not one reads the staged set alone.
-rest, pathspecs, i = (tokens[start:] if start is not None else []), [], 0
+rest, pathspecs, i = (tokens[start:] if start is not None and not picked else []), [], 0
 widen = stages and start is not None
 while i < len(rest):
     t = rest[i]
@@ -399,11 +467,26 @@ def files(*args):
              % args[0])
     return [f for f in r.stdout.split("\0") if f]
 
-changed = set(files("diff", "--name-only", "--cached"))
+changed = set(files("diff", "--name-only", "--no-renames", "--cached"))
+# --no-renames, as in `keel plan risk`: git names a moved file by its new path alone, so one moved out
+# of a declared directory and changed on the way went through unasked.
 # -a, --all, -p, --patch, --pathspec-from-file, a pathspec and a staging subcommand all commit
 # working tree content that --cached does not show.
 if widen or pathspecs:
-    changed |= set(files("diff", "--name-only", "HEAD"))
+    changed |= set(files("diff", "--name-only", "--no-renames", "HEAD"))
+
+root = os.path.realpath((subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True,
+                                        text=True, cwd=os.environ["KEEL_DIR"]).stdout or "").rstrip("\n")
+                        or os.environ["KEEL_DIR"])
+for a in named if start is not None else ():
+    changed.add(os.path.relpath(os.path.realpath(os.path.join(os.environ["KEEL_DIR"], a)), root))
+for a in picked:
+    # A word that names no commit is an option's value, as the 1 of `-m 1` is, and git names nothing.
+    r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", a.split("..")[-1] + "^{commit}"],
+                       capture_output=True, text=True, cwd=os.environ["KEEL_DIR"])
+    if r.returncode == 0:
+        changed |= set(files("log", "-m", "--first-parent", "--name-only", "--no-renames", "--format=",
+                             *([a] if ".." in a else ["-1", a]), "--"))
 
 def matches(f, p):
     # A bare directory has to match what is under it. Decision 3 proposes patterns like "anything
@@ -453,6 +536,85 @@ if adds and start is not None:
              for s in ("", "/*")]
     if any("[" in p or "\\" in p for p in patterns):
         specs = [":/"]
-    judge(files("ls-files", "--others", "--exclude-standard", "--full-name", "--",
-                ":(top).keel/profile.json", *specs))
+    judge(files("ls-files", "--others", *([] if forced else ["--exclude-standard"]), "--full-name",
+                "--", ":(top).keel/profile.json", *specs))
+
+def writes_first():
+    """What in this command changes files or the staged set before the commit, or None."""
+    text = re.sub(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n)(?:.*?\n)??[ \t]*\3(?=\s|$|\))", r"\1", cmd, flags=re.S)
+    lex = shlex.shlex(text, posix=True, punctuation_chars=";&|()<>\n`")
+    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    try:
+        words = list(lex)
+    except ValueError:
+        words = re.findall(r"[;&|()<>\n`]+|[^\s;&|()<>`]+", text)
+    moved = re.search(r"(^|[\s;&|(])(cd|pushd)\s", text)
+    def declared(path):
+        """True unless path is known to be no declared one: a message file in /tmp is not."""
+        path = os.path.expandvars(os.path.expanduser(path))
+        if re.search(r"[$*?\[{`]", path) or moved and not path.startswith("/"):
+            return True
+        rel = os.path.relpath(os.path.realpath(os.path.join(os.environ["KEEL_DIR"], path)), root)
+        return any(matches(rel, p) or p.startswith(rel + "/") or rel == "." for p in patterns)
+    segment, heredoc = [], False
+    def judge_segment():
+        w = list(segment)
+        while w and (re.match(r"\w+=", w[0]) or w[0] in ("do", "then", "else", "if", "{", "!", "time",
+                                                         "env", "sudo", "command", "nice")):
+            w.pop(0)
+        if not w:
+            return None
+        name, args = os.path.basename(w[0]), w[1:]
+        plain = [a for a in args if not a.startswith("-")]
+        if name in ("tee", "cp", "mv", "rm", "ln", "install", "touch", "truncate", "patch"):
+            return name if any(map(declared, plain or ["."])) else None
+        if name in ("sed", "perl", "ruby") and any(re.match(r"-\w*i|--in-place", a) for a in args):
+            return name + " -i" if any(map(declared, plain)) else None
+        if re.match(r"(python|node|ruby|perl|php|deno|bun)[\d.]*$", name) and (
+                heredoc or any(re.match(r"-[cep]$|-$|--eval", a) for a in args)):
+            return name
+        if name == "git":
+            while args and args[0].startswith("-"):
+                args = args[2 if args[0] in GLOBAL_VALUE_OPTS else 1:]
+            sub, args = (args or [""])[0], args[1:]
+            plain = [a for a in args if not a.startswith("-")]
+            if (sub in ("merge", "pull", "apply", "am", "read-tree", "update-index")
+                    or sub in ("cherry-pick", "revert") and {"-n", "--no-commit"} & set(args)
+                    or sub == "stash" and plain[:1] in (["pop"], ["apply"])
+                    or sub == "checkout" and ("--" in args or len(plain) > 1)
+                    and not {"-b", "-B", "--orphan"} & set(args)
+                    or sub == "restore" and any(re.match(r"-s|--source", a) for a in args)
+                    or sub == "reset" and args and not {"--"} & set(args[:2])
+                    and any(a != "HEAD" and not os.path.exists(os.path.join(root, a)) for a in plain)):
+                return "git " + sub
+            if sub == "commit":
+                return ""
+        return None
+    for k, w in enumerate(words + ["\n"]):
+        if w and set(w) <= set(";&|()<>\n`"):
+            if "<<" in w:
+                heredoc = True
+            elif ">" in w:
+                to = words[k + 1] if k + 1 < len(words) else ""
+                if not re.fullmatch(r"\d+|-|/dev/\w+", to) and not set(to) <= set("(") and declared(to) \
+                        and not judge_segment() == "":
+                    return "> " + to
+            else:
+                said = judge_segment()
+                if said is not None:
+                    return said or None
+                segment, heredoc = [], False
+        else:
+            segment.append(w)
+
+said = writes_first() if start is not None else None
+if said:
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason":
+            "keel: this command changes files (`%s`) and commits in one go, and this repository declares "
+            "hard_block_paths, so keel must see what a commit holds before it runs. Nothing ran. Run the "
+            "change first, then the git commit as a command of its own." % said,
+    }}))
 PY

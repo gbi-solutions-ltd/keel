@@ -736,5 +736,72 @@ check "a directory the guard cannot work out is left alone where nothing declare
     'cd "$NOWHERE_SET" && git commit -m x'
 rm -rf "$top"
 
+# The hook runs before the command, so a command that writes a file and commits it showed a clean
+# tree and went through in silence. It is sent back to be run as two, and no person is asked.
+r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth"'
+echo base > "$r/src/auth/t.go"; echo base > "$r/src/ui/button.tsx"
+git -C "$r" add -A; git -C "$r" -c user.name=t -c user.email=t@example.com commit -qm base
+git -C "$r" checkout -q -b other; echo other > "$r/src/auth/t.go"
+git -C "$r" -c user.name=t -c user.email=t@example.com commit -qam other
+echo ui > "$r/src/ui/button.tsx"; git -C "$r" -c user.name=t -c user.email=t@example.com commit -qam ui
+git -C "$r" checkout -q -
+nl=$'\n'
+for c in "echo y >> src/auth/t.go && git add -A && git commit -m x" \
+         "sed -i 's/a/b/' src/auth/t.go && git commit -am x" \
+         "cat > src/auth/new.go <<'EOF'${nl}it's new${nl}EOF${nl}git add src/auth/new.go && git commit -m x" \
+         "python3 - <<'EOF'${nl}open('src/auth/t.go','w').write('z')${nl}EOF${nl}git commit -am x" \
+         "python3 -c \"open('src/auth/t.go','w')\"; git commit -am x" \
+         "git merge --squash other && git commit -m x" "git reset --soft other && git commit -m x" \
+         "git checkout other -- src/auth && git commit -m x" "git stash pop && git commit -am x" \
+         "git apply fix.patch && git commit -am x" "git restore --source other src/auth && git commit -am x" \
+         "cp -r /tmp/a src && git add -A && git commit -m x" "cd src && echo y > auth/t.go && git commit -am x" \
+         "F=src/auth/t.go; echo y > \"\$F\" && git commit -am x" "cp /tmp/a src/auth/t.go && git commit -am x"; do
+    check "sent back to be two commands: ${c//$nl/ / }" deny "$r" "$c"
+done
+for c in "echo y > src/ui/b.tsx && git add -A && git commit -m x" "sed -i 's/a/b/' src/ui/button.tsx && git commit -am x" \
+         "cat > src/ui/n.tsx <<'EOF'${nl}a${nl}EOF${nl}git add src/ui/n.tsx && git commit -m x" "git checkout -b f && git add -A && git commit -m x" "npm test > /dev/null 2>&1 && git commit -am x" \
+         "cat > /tmp/msg <<'EOF'${nl}it's > that${nl}EOF${nl}git commit -F /tmp/msg" \
+         "git commit -m 'a > b; rm x' && rm -f src/ui/old" "git reset -q && git add src/ui && git commit -m x" \
+         "git commit -F - <<'EOF'${nl}rm src/auth > x${nl}EOF" "git reset HEAD -- src/ui && git commit -m x" \
+         "git commit -m \"\$(cat <<'EOF'${nl}fix: a > b${nl}EOF${nl})\""; do
+    check "one that writes nothing first is left alone: ${c//$nl/ / }" "" "$r" "$c"
+done
+check "a cherry-pick of a commit that touched a declared path asks" ask "$r" "git cherry-pick other~1"
+check "a cherry-pick of a range holding one asks" ask "$r" "git cherry-pick HEAD..other"
+check "a cherry-pick of an ordinary commit does not" "" "$r" "git cherry-pick other"
+check "a revert of a commit that touched a declared path asks" ask "$r" "git revert --no-edit other~1"
+check "a cherry-pick abandoned does not" "" "$r" "git cherry-pick --abort"
+check "git rm of an unmodified declared file asks" ask "$r" "git rm src/auth/t.go && git commit -m x"
+check "git mv into a declared path asks" ask "$r" "git mv src/ui/button.tsx src/auth/b.tsx && git commit -m x"
+echo 'src/auth/*.local' > "$r/.git/info/exclude"; : > "$r/src/auth/k.local"
+check "git add -f of an ignored declared file asks" ask "$r" "git add -f src/auth/k.local && git commit -m x"
+check "git add without -f leaves an ignored one out" "" "$r" "git add . && git commit -m x"
+echo y >> "$r/src/auth/t.go"
+check "a commit inside bash -c asks" ask "$r" "bash -c 'git commit -am x'"
+check "one inside sh -c with double quotes asks" ask "$r" 'sh -c "cd . && git commit -am \"x\""'
+check "a commit split over two lines by a backslash asks" ask "$r" "git \\${nl}  commit -am x"
+rm -rf "$r"
+
+# A file moved out of a declared directory and changed, which git names by its new path alone.
+r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth"'
+seq 50 > "$r/src/auth/t.go"; git -C "$r" add -A; git -C "$r" -c user.name=t -c user.email=t@example.com commit -qm base
+git -C "$r" mv src/auth/t.go src/t.go; echo more >> "$r/src/t.go"; git -C "$r" add -A
+check "a declared file moved out and changed asks" ask "$r" "git commit -m x"
+git -C "$r" reset -q --hard
+# A connector's tool commits on the remote, with no Bash command at all.
+connector() {   # connector <name> <want> <dir> <tool> <tool_input>
+    local out; out="$(printf '{"tool_name": "%s", "tool_input": %s, "cwd": "%s"}' "$4" "$5" "$3" | ( cd "$3" && "$GUARD" ) 2>&1)"
+    case "$out" in *'"permissionDecision": "ask"'*) out=ask ;; esac
+    if [ "$out" = "$2" ]; then printf '  PASS  %s\n' "$1"; pass=$((pass+1))
+    else printf '  FAIL  %s (got: %s)\n' "$1" "${out:0:90}"; fail=$((fail+1)); fi
+}
+connector "a connector writing a declared file asks" ask "$r" mcp__github__create_or_update_file '{"path": "src/auth/t.go"}'
+connector "a connector pushing several asks" ask "$r" mcp__github__push_files '{"files": [{"path": "a"}, {"path": "src/auth/t.go"}]}'
+connector "a connector writing an ordinary file does not" "" "$r" mcp__github__create_or_update_file '{"path": "src/ui/a.ts"}'
+connector "a connector changing the profile asks" ask "$r" mcp__github__create_or_update_file '{"path": ".keel/profile.json"}'
+mkdir -p "$r/above"; git clone -q "$r" "$r/above/one"
+connector "from the folder above, one below declares it" ask "$r/above" mcp__github__push_files '{"files": [{"path": "src/auth/t.go"}]}'
+rm -rf "$r"
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

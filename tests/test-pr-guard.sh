@@ -50,7 +50,29 @@ check "gh api posting to pulls" "$(run "$pay" "$none" 'gh api repos/a/b/pulls -X
 check "gh api with fields, which posts" "$(run "$pay" "$none" "gh api /repos/a/b/pulls -f title=x -f head=y")" ask
 check "glab mr create" "$(run "$pay" "$none" 'glab mr create --fill')" ask
 check "a connector's create_pull_request" "$(run "$pay" "$none" 'x' mcp__github__create_pull_request)" ask
+# The ways a command is really written, each of which went through unasked until 2027-01-02.
+check "under timeout" "$(run "$pay" "$none" 'timeout 30 gh pr create -f')" ask
+check "under env" "$(run "$pay" "$none" 'env X=1 gh pr create -f')" ask
+check "inside an if" "$(run "$pay" "$none" 'if true; then gh pr create -f; fi')" ask
+check "inside bash -c" "$(run "$pay" "$none" "bash -c 'gh pr create -f'")" ask
+check "gh by its path" "$(run "$pay" "$none" '/usr/bin/gh pr create -f')" ask
+# shellcheck disable=SC2016  # the hook is given the text, not its expansion
+check "gh api with the repository in a variable" "$(run "$pay" "$none" 'gh api "repos/$R/pulls" -f title=x')" ask
+check "gh api with a whole address" "$(run "$pay" "$none" 'gh api https://api.github.com/repos/a/b/pulls -f title=x')" ask
+check "gh api over several lines" "$(run "$pay" "$none" $'gh api \\\n  repos/a/b/pulls \\\n  --method POST -f title=x')" ask
+check "gh api graphql" "$(run "$pay" "$none" "gh api graphql -f query='mutation{createPullRequest(input:{}){id}}'")" ask
+check "the API by curl" "$(run "$pay" "$none" "curl -X POST https://api.github.com/repos/a/b/pulls -d '{}'")" ask  # supply-chain-scan: allow the text of a command the hook is given, never run
+check "an event it cannot read" "$(printf '["gh pr create"]' | ( cd "$pay" && "$HOOK" ) 2>&1 | grep -c '"permissionDecision": "ask"')" 1
+check "two spaces" "$(run "$pay" "$none" 'gh pr  create -f')" ask
+check "glab mr new" "$(run "$pay" "$none" 'glab mr new --fill')" ask
+check "hub pull-request" "$(run "$pay" "$none" 'hub pull-request -m x')" ask
+check "a push that asks GitLab for one" "$(run "$pay" "$none" 'git push -o merge_request.create origin x')" ask
+check "another connector's name for it" "$(run "$pay" "$none" x mcp__ado__repo_create_pull_request)" ask
 # What does not.
+check "a connector's review of one" "$(run "$pay" "$none" x mcp__github__create_pull_request_review)" silent
+check "a comment over several lines" "$(run "$pay" "$none" $'gh api \\\n repos/a/b/pulls/3/comments -f body=x')" silent
+check "reading pulls by curl" "$(run "$pay" "$none" 'curl -s https://api.github.com/repos/a/b/pulls')" silent  # supply-chain-scan: allow the text of a command the hook is given, never run
+check "a search for it" "$(run "$pay" "$none" 'grep -rn "gh pr create" .')" silent
 check "gh pr view" "$(run "$pay" "$none" 'gh pr view 3')" silent
 check "listing pulls" "$(run "$pay" "$none" 'gh api repos/a/b/pulls')" silent
 check "listing pulls with a filter" "$(run "$pay" "$none" 'gh api -X GET repos/a/b/pulls -f state=open')" silent
@@ -68,6 +90,10 @@ row Agent '{"subagent_type":"general-purpose","description":"Review the diff"}' 
 say_row '<command-name>/keel:review-code</command-name>' > "$t";                     reviewed "a review the person started"
 printf '{"type":"assistant","mess\n' > "$t"; row Skill '{"skill":"keel:review-code"}' >> "$t"; reviewed "one after a broken row"
 
+unreviewed() { check "$1 does not count as a review" "$(run "$pay" "$t" 'gh pr create')" ask; }
+row Agent '{"subagent_type":"general-purpose","description":"Preview the docs build"}' > "$t"; unreviewed "a preview"
+row Agent '{"subagent_type":"keel:keel-implementer","description":"Fix the review-guard test"}' > "$t"; unreviewed "work on the review guard"
+
 # Where it cannot tell, it asks.
 check "no transcript to read" "$(run "$pay" "$w/gone.jsonl" 'gh pr create')" ask
 # Where the gate is.
@@ -77,6 +103,10 @@ check "a session in the folder above, by gh api" "$(run "$w/top" "$none" 'gh api
 check "a project beside it with no gate, by cd" "$(run "$w/top" "$none" 'cd plain && gh pr create')" silent
 check "from a project with no gate into one with it" "$(run "$w/absent" "$none" "cd '../top/pay' && gh pr create")" ask
 check "warn says so and lets it through" "$(run "$w/warn" "$none" 'gh pr create')" warn
+h="$w/held"; mkdir -p "$h/.keel"; printf '{"gates": {"review_before_pr": "required"}}\n' > "$h/.keel/profile.json"
+git -C "$h" init -q; git -C "$h" add -A; git -C "$h" -c user.name=t -c user.email=t@example.com commit -qm x
+printf '{"gates": {"review_before_pr": "off"}}\n' > "$h/.keel/profile.json"
+check "switched off in a file nobody committed" "$(run "$h" "$none" 'gh pr create')" ask
 check "off" "$(run "$w/off" "$none" 'gh pr create')" silent
 check "a project that never set it" "$(run "$w/absent" "$none" 'gh pr create')" silent
 printf '{"gates": {"review_before_pr": "required"},\n' > "$w/off/.keel/profile.json"

@@ -211,9 +211,9 @@ add_event SessionStart     "$(join_groups "$(group session-start   session-start
                                           "$(group cli-path        cli-path        10)")"
 add_event UserPromptSubmit "$(join_groups "$(group context-watch   context-watch   10)")"
 add_event PreToolUse       "$(join_groups "$(group context-watch   context-watch   10)" \
-                                          "$(group sensitive-guard sensitive-guard 10 'Bash' "$on_failure")" \
-                                          "$(group review-guard    review-guard    10 'Bash' "$on_failure")" \
-                                          "$(group pr-guard        pr-guard        10 'Bash|mcp__.*__create_(pull|merge)_request.*')")"
+                                          "$(group sensitive-guard sensitive-guard 10 'Bash|Monitor|mcp__.*(push_files|create_or_update_file|delete_file|create_commit|create_file|update_file).*' "$on_failure")" \
+                                          "$(group review-guard    review-guard    10 'Bash|Monitor|Edit|Write|NotebookEdit' "$on_failure")" \
+                                          "$(group pr-guard        pr-guard        10 'Bash|Monitor|mcp__.*[cC]reate_?([pP]ull|[mM]erge)_?[rR]equest.*')")"
 add_event Stop             "$(join_groups "$(group done-guard      done-guard      10)")"
 add_event SubagentStop     "$(join_groups "$(group done-guard      done-guard      10)")"
 add_event PreCompact       "$(join_groups "$(group context-watch   context-watch   10)")"
