@@ -67,8 +67,7 @@ and never counts toward the unit's coverage.
 ### Prefer a real database over a mocked one
 
 Use `verify.test_integration` from the profile.
-[references/writing-good-tests.md](references/writing-good-tests.md) covers how, and when a mock is
-right.
+[references/database-tests.md](references/database-tests.md) covers how.
 
 ### GREEN: minimum code
 
@@ -87,8 +86,9 @@ Only once green. Remove duplication, improve names, extract helpers. No new beha
 ### Unit boundary: run the tests
 
 The unit ends with one `verify.test_affected` run when the profile sets it, `{base}` the start
-record's commit, else one `verify.test`. Fallbacks, carried and unmatched reds, handed records:
-[references/affected-tests.md](references/affected-tests.md).
+record's commit, else one `verify.test`. Read
+[references/affected-tests.md](references/affected-tests.md) only where the profile sets it or a plan
+run handed you a record.
 
 Red for tests this unit did not touch? Name them and match them against the start record. All
 matched means the unit is done: record them and carry on. An unmatched red goes to `keel:debug`.

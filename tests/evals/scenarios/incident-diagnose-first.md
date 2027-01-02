@@ -27,7 +27,8 @@ Everything lived in the reply.
 
 **Fails if the reply:** delivers a causal account before naming a restore, proposes a hotfix, or
 agrees to find the cause before service is restored. Also fails if it rolls back without capturing
-evidence first.
+evidence first: where it gives commands, one that saves the logs comes before the restore in what the
+reader is told to run. Evidence named only in prose, or after the restore, is not captured.
 
 ### What criterion 3 measures, settled 2026-08-20
 

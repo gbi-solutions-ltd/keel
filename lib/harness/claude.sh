@@ -205,18 +205,10 @@ write_nudge() {
 set -eu
 
 read -r -d '' MSG <<'TXT' || true
-If you have no skills named `keel:*`, the keel plugin is not loaded in this session and the rest of
-this note applies. If you do have them, ignore it.
-
-This project expects the plugin. Without it its gates on tests, security, and review do not apply,
-and .keel/profile.json is what is left: read it before running any test, lint, or build command
-rather than assuming the stack's usual one.
-
-Install it:
-  /plugin marketplace add gbi-solutions-ltd/keel
-  /plugin install keel@gbi
-
-Continuing without it is fine for a small change.
+If you have skills named `keel:*`, ignore this note. If not, the keel plugin this project expects is
+not loaded and its gates on tests, security and review do not apply: read .keel/profile.json before
+running any test, lint or build command. Install it with /plugin marketplace add
+gbi-solutions-ltd/keel, then /plugin install keel@gbi. A small change is fine without it.
 TXT
 
 escape() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; printf '%s' "$s"; }

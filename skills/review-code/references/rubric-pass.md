@@ -167,7 +167,7 @@ unchecked lines with their reasons.
 Verify RED shows that a test the author wrote can fail. It does not show that a test already in the
 suite can fail on a line this diff changed, and on a path the project marked sensitive that is the
 claim worth checking. Item 6 closes it the way
-[../../tdd/references/writing-good-tests.md](../../tdd/references/writing-good-tests.md), "Proving a
+[../../tdd/references/proving-tests.md](../../tdd/references/proving-tests.md), "Proving a
 case can fail, after the fact", describes: one line reverted, the covering test run, the line
 restored. The 10-mutant cap and the report-not-block rule for unchecked lines keep the cost bounded,
 so a large diff on a sensitive path costs a stated amount of review and never an unreviewable one.

@@ -169,17 +169,10 @@ and the SOP silently does not apply. `keel init` handles this by writing a `Sess
 hook that injects the text below. `--team` stages that hook, which is what gets it into
 the teammate's clone:
 
-> If you have no skills named `keel:*`, the keel plugin is not loaded in this session and
-> the rest of this note applies. If you do have them, ignore it.
->
-> This project expects the plugin. Without it its gates on tests, security, and review do
-> not apply, and `.keel/profile.json` is what is left: read it before running any test,
-> lint, or build command rather than assuming the stack's usual one.
->
-> Install it:
-> `/plugin marketplace add gbi-solutions-ltd/keel` then `/plugin install keel@gbi`
->
-> Continuing without it is fine for a small change.
+> If you have skills named `keel:*`, ignore this note. If not, the keel plugin this project expects is
+> not loaded and its gates on tests, security and review do not apply: read `.keel/profile.json` before
+> running any test, lint or build command. Install it with `/plugin marketplace add
+> gbi-solutions-ltd/keel`, then `/plugin install keel@gbi`. A small change is fine without it.
 
 **The hook states the condition rather than testing it**, because it cannot test it.
 `CLAUDE_PLUGIN_ROOT` is set only for hooks a plugin itself defines, and a hook registered

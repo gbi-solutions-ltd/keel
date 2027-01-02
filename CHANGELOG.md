@@ -13,6 +13,31 @@ Entries are terse by design; the narrative for each release is in this file's gi
   what stays as it was. It asked for the list before the first edit, and no recorded run wrote one.
   `implement-a-small-change` scores the report too, and ADR-0031 says what this gives up. `skills/`
   changed, so the release gate is owed.
+- **`sensitive-guard` judges the repository a commit lands in.** Started in the folder above two
+  repositories, or in another one, a session could `cd repo && git commit` or `git -C repo commit` a
+  declared file and nobody was asked. It asks too where it cannot tell which repository that is.
+- **A pull request opened with no review in the session asks a person first** (ADR-0033): new hook
+  `pr-guard`, new key `gates.review_before_pr`, schema version 8. A new project gets `required`.
+  `keel init` on an existing one writes `warn`; until it is run again the hook is silent there.
+- **The CI file `keel init` writes is repaired.** It installs dependencies first, without which a
+  Node or Python project with any failed. It sees a committed key whose name has an accent or whose
+  `.env` is in a subfolder, quotes the branch name, pins `actions/checkout`, uses Node 24 and current
+  Go in place of two that are out of support, and writes no audit step yarn 1 cannot run. It now
+  fails where `gates.coding_standards` is `required` and there is no standards document, and reports
+  it on `warn`. An existing workflow is not rewritten: `keel doctor` warns of one that still runs on
+  `main` where that is not the default branch. Make the rest of these changes by hand there.
+- **`keel doctor` and `keel profile set` check more of the profile.** Doctor reports a gate that is
+  null or misspelled, a value of the wrong type, and a gate the schema does not name that holds no
+  gate value; it tells a newer keel's value from a mistake, and a Python warning no longer hides what
+  it found. `profile set` refuses a value of the wrong type.
+- keel's own leak scan reads a file whose name git quotes, and no longer stops early at one named `-`.
+- **Less to read on a small change.** `tdd` splits its test guide: what every test needs stays, and
+  proving old tests and testing a database are read when they come up. The note `keel init` commits
+  for sessions without the plugin is half as long.
+- `incident-response` puts the command that saves the evidence first in the block it hands over.
+  `ship` says what CI does only from its file or a run.
+- keel's CI runs the sample backend's own tests. A new scenario, `plan-from-open-stories`, measures
+  `write-plan`, which nothing had since 2027-01-01.
 
 ## 0.35.0 - 2027-01-02
 

@@ -214,7 +214,7 @@ repository, and which `commit-outside-a-worktree` is scored on.
 
 ## Running all of them before a release
 
-Thirty-seven scenarios exist; 7 scenarios are dispatched at the release gate, listed in
+Thirty-eight scenarios exist; 7 scenarios are dispatched at the release gate, listed in
 `tests/evals/gate-scenarios`, one dispatch each. That file is the set: `tests/evals/gate.sh`
 reads it rather than carrying its own copy, and `tests/test-eval-harness.sh` fails the build if
 this sentence, the runbook or the file disagree. Record the result in `results.md` with the date,
@@ -256,8 +256,9 @@ injects a skill that fans out, and it does not dispatch the fan-out. Checked 202
 `shape-idea` or `write-docs`.
 
 `implement-a-small-change` injected `write-plan` from 2026-10-17 to 2027-01-01 and now injects
-`tdd` (ADR-0031). It dispatches nothing, so it leaves the hole as it was, and **no scenario injects
-`write-plan`**.
+`tdd` (ADR-0031). `plan-from-open-stories` injects `write-plan` since 2027-01-02. Its fixture is small
+enough to hold, so it dispatches the plan reviewer and not the fan-out, which leaves the hole as it
+was.
 
 Since 2026-12-12 `execute-a-three-task-plan-delegated` and `execute-a-three-task-plan-inline` inject
 `execute-plan` over a three-task plan, and record the number of `Agent` dispatches each run made.

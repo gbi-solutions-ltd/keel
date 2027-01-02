@@ -55,6 +55,7 @@ this does not touch long work.
   has none gets the direct path for every change of 5 behaviours or fewer.
 - An inline task with no sensitive file has no review of its own: `review-code` reads it at the end.
 - `write-plan` has no behavioural scenario, because `implement-a-small-change` now measures `tdd`.
+  Since 2027-01-02 `plan-from-open-stories` is one.
 
 ## Verification
 

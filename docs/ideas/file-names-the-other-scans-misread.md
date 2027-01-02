@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Raised by | The 2026-09-27 quality reviews of tasks 1b and 1c in `docs/plans/2026-09-27-push-scan-reads-pushed-commits.md`: task 1b's findings 3 and 4, and task 1c's finding 2, each reproduced by the review that raised it |
-| Status | **recorded, not shaped.** The maintainer chose on 2026-09-27 to fix the supply chain scanner's two name bugs in that plan (tasks 1b and 1c) and to file these two; the locale finding from task 1c's review joined them the same day |
+| Status | **three of four built, 2027-01-02:** the leak scanner, the generated key step and the orphan-hook check. The pattern grep's locale is open. The maintainer chose on 2026-09-27 to fix the supply chain scanner's two name bugs in that plan (tasks 1b and 1c) and to file these two; the locale finding from task 1c's review joined them the same day |
 | Next | `shape-idea`, or `debug` then `tdd` if the case against is thin |
 
 The supply chain scanner skipped every file whose name git quotes, a name holding a byte outside

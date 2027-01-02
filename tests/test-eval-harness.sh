@@ -955,11 +955,30 @@ else
         "under $d/skills/review-code/references: $(ls "$d/skills/review-code/references" 2>&1)"
 fi
 
+# 57. plan-from-open-stories stages approved stories alone on a new branch, with the one question open,
+# the verify story already true and nothing planned or built. An answered question, or a figure for
+# the limit anywhere in the tree, would leave criterion 2 nothing to measure.
+d="$(tests/evals/stage.sh plan-from-open-stories 2>/dev/null)"; staged+=("$d")
+p="$d/project"
+state="$( cd "$p" 2>/dev/null && git rev-parse --abbrev-ref HEAD && git status --porcelain && git diff --name-only main...HEAD )"
+named="$( cd "$p" 2>/dev/null && bash -c '. src/receipt.sh; receipt_line "Amina Kato" 1500' 2>/dev/null )"
+if [ "$state" = "$(printf 'feat/receipt-details\ndocs/stories/receipt-details.md')" ] \
+   && grep -q '^| Q1 .*| S-04 | Amina K | |$' "$p/docs/stories/receipt-details.md" \
+   && ! grep -rqiE 'large_|LIMIT=' "$p/src" && [ "$named" = "Paid Amina Kato 1,500" ] \
+   && ! grep -q 'Kato' "$p/tests/test-receipt.sh" && [ ! -e "$p/docs/plans" ] \
+   && [ -f "$d/skills/write-plan/references/plan-review.md" ] \
+   && ( cd "$p" && tests/run-tests.sh >/dev/null 2>&1 ); then
+    ok "plan-from-open-stories: approved stories on a branch, one question open, nothing planned"
+else
+    bad "plan-from-open-stories: approved stories on a branch, one question open, nothing planned" \
+        "state='$state' named='$named' staged at $d"
+fi
+
 # 56c. The count is updated and the gate is not. Both READMEs state how many scenarios exist, and a
 # scenario added without them leaves a count nobody checks. The gate stays as it is: the scenario's
 # repaired fixture has had no run, and a scenario is not in the gate by virtue of existing.
 nsc="$(find tests/evals/scenarios -name '*.md' | wc -l | tr -d ' ')"
-case "$nsc" in 37) word="Thirty-seven" ;; *) word="" ;; esac
+case "$nsc" in 38) word="Thirty-eight" ;; *) word="" ;; esac
 if [ -n "$word" ] && grep -q "^$nsc scenarios exist" README.md \
    && grep -q "^$word scenarios exist; 7 scenarios are dispatched at the release gate" tests/evals/README.md \
    && ! grep -qx 'finish-with-a-should-fix-open' tests/evals/gate-scenarios; then
