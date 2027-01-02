@@ -16,6 +16,26 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - **`sensitive-guard` judges the repository a commit lands in.** Started in the folder above two
   repositories, or in another one, a session could `cd repo && git commit` or `git -C repo commit` a
   declared file and nobody was asked. It asks too where it cannot tell which repository that is.
+- **`sensitive-guard` no longer misses a sensitive commit written as Claude often writes one.** A
+  command that changes a file and commits it in one go went through unasked; it is sent back to be run
+  as two (ADR-0034). It now also sees a file moved out of a declared folder, a `git rm` or `git mv`, a
+  forced add, a `cherry-pick` or `revert`, a command split by a backslash or inside `bash -c`, and a
+  connector's tool that writes to the repository.
+- **Gates cannot be switched off by an edit nobody committed.** `done-guard` and `pr-guard` use the
+  stricter of the profile on disk and the committed one, and the push guard asks the branch being
+  pushed to whether it is protected.
+- **`done-guard` counts code written through Bash**, works from the folder above the repository, counts
+  a test run under Monitor, and ignores an edit that failed.
+- **A reviewer cannot write the files it judges** with Claude's file tools. Its git was already held.
+- **The push guard** also refuses a profile that does not parse, a verify command replaced by one that
+  checks nothing, and a default branch unprotected or renamed. Outside Claude Code it finds the
+  installed plugin and scans, where it used to let the push go unscanned. Run `keel guard install`
+  again to get this.
+- **The force-push question** is asked wherever `--force`, `-f` or `+branch` stands, and for `git -C`.
+  `keel doctor` fails until `keel init` is run again to add the rules.
+- **`keel scan`** finds a private key under any name, a key file named in capitals, a download run by
+  `bash <(...)` or `sh -c "$(...)"`, and reads a line that is not valid UTF-8. Client names match in
+  any case.
 - **A pull request opened with no review in the session asks a person first** (ADR-0033): new hook
   `pr-guard`, new key `gates.review_before_pr`, schema version 8. A new project gets `required`.
   `keel init` on an existing one writes `warn`; until it is run again the hook is silent there.

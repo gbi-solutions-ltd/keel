@@ -97,7 +97,7 @@ dispatch table at `` cli/keel#init)        shift; cmd_init ``.
 | Generated CI | `` cli/keel#write_ci() { `` | Dependency install, test step, one step per non-null verify command, dependency audit, key-material check, coding-standards document check | `` tests/test-keel-2.sh#write_ci reaches every verify.* command `` |
 | Git guard | `` cli/keel#cmd_guard() { `` | Opt-in pre-push scan and default-branch block, pre-commit gated on `gates.commit_guard` | tests/test-keel-4.sh, tests/test-keel-5.sh |
 | Session context | hooks/session-start | Injects the skill map and profile pointer | tests/test-session-start.sh <!-- keel:claim gate=session-start harness=claude --> |
-| Sensitive paths | hooks/sensitive-guard | Asks before Bash touches a hard-blocked path; fails closed | tests/test-sensitive-guard.sh <!-- keel:claim gate=sensitive-guard harness=claude --> |
+| Sensitive paths | hooks/sensitive-guard | Asks before a commit that touches a hard-blocked path; fails closed | tests/test-sensitive-guard.sh <!-- keel:claim gate=sensitive-guard harness=claude --> |
 | Done check | hooks/done-guard | Blocks or warns when code was edited and the test command never appeared | tests/test-done-guard.sh <!-- keel:claim gate=done-guard harness=claude --> |
 | Review before a pull request | hooks/pr-guard | Asks when a pull request is opened and no review ran in the session, under `gates.review_before_pr` | tests/test-pr-guard.sh <!-- keel:claim gate=pr-guard harness=claude --> |
 | Context watchdog | hooks/context-watch | Advises on context use; silent when python3 is absent | tests/test-context-watch.sh <!-- keel:claim gate=context-watch harness=claude --> |
