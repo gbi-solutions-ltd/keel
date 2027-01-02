@@ -1035,7 +1035,7 @@ for path in sorted(keys):
         # legitimate reader, and demanding the leaf on the cited line precisely would reject it,
         # pinned at tests/test-validate-skills.sh. Leaf and not the full dotted path: a single-
         # purpose read of a nested key almost never repeats the parent segment
-        # (hooks/session-start:118 reads "response_style", never "conventions.response_style"), and
+        # (hooks/session-start#Four combinations, four outcomes reads "response_style", never "conventions.response_style"), and
         # demanding the parent too would reject nearly every real single-purpose citation in this
         # tree, which a dotted-path matcher measured doing at 28% false positives before this rule
         # existed in any form.
