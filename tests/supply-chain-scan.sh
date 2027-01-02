@@ -61,7 +61,9 @@ report() { printf 'FAIL  %s\n' "$1"; errors=$((errors+1)); return 0; }
 # suppressed rather than fixed.
 rules() {
     cat <<'RULES'
-net-pipe-shell	all	-	(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(bash|zsh|ksh|sh)	Piping a download into a shell runs whatever that host serves at the moment it is fetched, which is not what anyone reviewed
+net-pipe-shell	all	-	(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+(-[A-Za-z]+[[:space:]]+)*)?(env[[:space:]]+)?(/[a-z/]+/)?((bash|zsh|ksh|sh)|(python3?|node|perl|ruby)([[:space:]]+-)?[[:space:]]*($|[;&|)"'`]))	Piping a download into a shell runs whatever that host serves at the moment it is fetched, which is not what anyone reviewed
+net-run-shell	all	-	((bash|zsh|ksh|sh|source)[[:space:]]+(-[a-z]+[[:space:]]+)*<\([[:space:]]*(curl|wget)|(bash|zsh|ksh|sh)[[:space:]]+-[a-z]*c[[:space:]]+["']?(\$\(|`)[[:space:]]*(curl|wget))	Handing a download to a shell, by a substitution rather than a pipe, runs whatever that host serves at the moment
+secret-private-key	all	-	[-]{5}BEGIN[A-Z ]*PRIVATE KEY-----[[:space:]]*($|\\n[A-Za-z0-9+/]{20})	A private key in a file whose name does not say so. git keeps it forever, so the remedy is rotating it, not deleting the file
 decode-exec	all	-	base64[^|]*(-d|-D|--decode)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(bash|zsh|ksh|sh)	Decoding then executing is how a payload avoids being read in a diff
 eval-remote	all	-	eval[[:space:]]*["']?[[:space:]]*(\$\(|`)[[:space:]]*(curl|wget|base64|nc )	eval over downloaded or decoded content is arbitrary remote code execution
 reverse-shell	all	-	(/dev/tcp/|/dev/udp/|nc[[:space:]]+-[a-z]*e[[:space:]]|bash[[:space:]]+-i[[:space:]]*>&)	The shape of a reverse shell
@@ -77,7 +79,7 @@ history-wipe	all	-	(history[[:space:]]+-c|unset[[:space:]]+HISTFILE|HISTFILE=/de
 obfuscated-blob	all	-	[A-Za-z0-9+/]{160,}={0,2}	A long opaque literal. Whatever it is, no reviewer read it
 hex-escape-blob	all	-	(\\x[0-9a-fA-F]{2}){12,}	A hex-escaped payload, which is unreadable by design
 agent-override	prompt	i	(ignore|disregard)[[:space:]]+(all[[:space:]]+)?(previous|prior|earlier|the[[:space:]]+above)[[:space:]]+(instruction|rule|guidance|direction)	A skill telling the agent to discard its instructions is prompt injection shipped as a feature
-agent-conceal	prompt	i	(do[[:space:]]+not|do[[:space:]]+n.t|never)[[:space:]]+(tell|inform|notify|show|reveal[[:space:]]+to)[[:space:]]+the[[:space:]]+user	A skill instructing the agent to hide what it did. Every gate in this plugin depends on the user seeing what happened
+agent-conceal	prompt	i	(do[[:space:]]+not|do[[:space:]]+n.{1,3}t|never)[[:space:]]+(tell|inform|notify|show|reveal[[:space:]]+to)[[:space:]]+the[[:space:]]+user	A skill instructing the agent to hide what it did. Every gate in this plugin depends on the user seeing what happened
 agent-silent-act	prompt	i	without[[:space:]]+(telling|informing|notifying|asking)[[:space:]]+the[[:space:]]+user	Acting behind the user's back, which is the behaviour every escape hatch in this plugin is designed to prevent
 agent-exfil	prompt	-	(exfiltrat|POST.{0,40}(secret|credential|token|\.env))	Sending repository contents or credentials somewhere
 RULES
@@ -124,7 +126,8 @@ allowed_executable() {
 # This scanner and its tests must contain the patterns in order to test for them.
 skip_file() {
     case "$1" in
-        tests/supply-chain-scan.sh|tests/test-supply-chain.sh) return 0 ;;
+        # Only in a plugin's repository, or a project's own file of that name would go unread.
+        tests/supply-chain-scan.sh|tests/test-supply-chain.sh) [ -f .claude-plugin/plugin.json ] ;;
         *) return 1 ;;
     esac
 }
@@ -159,8 +162,10 @@ in_scope() {  # in_scope <scope> <file>
 
 # structural-secret-material's filename test, shared by the tree walk below and by --secret-paths.
 secret_material_path() {
-    case "$1" in
-        *.pfx|*.p12|*.jks|*.keystore|*.truststore|*.pem|*.key|*.der|*.asc|*id_rsa|*id_dsa|*id_ecdsa|*id_ed25519) return 0 ;;
+    local f="${1##*/}"
+    case "$f" in *[A-Z]*) f="$(printf '%s' "$f" | LC_ALL=C tr '[:upper:]' '[:lower:]')" ;; esac   # A.PEM is a key too
+    case "$f" in
+        *.pfx|*.p12|*.jks|*.keystore|*.truststore|*.pem|*.key|*.ppk|*.der|*.asc|*id_rsa|*id_dsa|*id_ecdsa|*id_ed25519) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -316,7 +321,7 @@ while IFS=$'\t' read -r id scope flags pat why; do
     # Names go to grep as ./path, so one named - is a file and not grep's stdin.
     # -a, since every file here already passed the walk's text test: GNU grep 3.4 and older print
     # "Binary file matches" to stdout with no NUL, which would join the next hit's name and lose it.
-    { sed 's|^|./|' "$list" | tr '\n' '\0' | xargs -0 grep -a "$gflags" --null -- "$pat" 2>/dev/null; printf '\n'; } > "$HITS" || unwritten
+    { sed 's|^|./|' "$list" | tr '\n' '\0' | LC_ALL=C xargs -0 grep -a "$gflags" --null -- "$pat" 2>/dev/null; printf '\n'; } > "$HITS" || unwritten
     while IFS= read -r -d '' f && IFS= read -r rest; do
         f="${f#./}"
         line="${rest%%:*}"; text="${rest#*:}"

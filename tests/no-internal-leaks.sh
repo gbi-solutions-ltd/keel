@@ -154,8 +154,12 @@ done < "$WALK_LIST"
 # each pattern's full output is captured before its loop starts, and the loop keeps only the
 # first match per file per pattern in-shell, by skipping repeats of the filename it just reported.
 if [ -s "$CANDIDATES" ]; then
+    pi=0
     for pat in "${DENY[@]}"; do
         prev_f=""
+        # A name is a name in any case. The two generic patterns are paths, whose case is part of them.
+        gflags=-nHE; case "${DENY_WHERE[$pi]}" in deny*) gflags=-inHE ;; esac
+        pi=$((pi+1))
         while IFS= read -r hit; do
             [ -n "$hit" ] || continue
             hit="${hit#./}"; f="${hit%%:*}"; rest="${hit#*:}"
@@ -163,7 +167,7 @@ if [ -s "$CANDIDATES" ]; then
             prev_f="$f"
             line="${rest%%:*}"; text="${rest#*:}"
             report "$f: project-specific identifier matching '$pat' -> $line: $(printf '%s' "$text" | cut -c1-70)"
-        done <<< "$(sed 's|^|./|' "$CANDIDATES" | tr '\n' '\0' | xargs -0 grep -nHE -- "$pat" 2>/dev/null)" || unwritten
+        done <<< "$(sed 's|^|./|' "$CANDIDATES" | tr '\n' '\0' | xargs -0 grep "$gflags" -- "$pat" 2>/dev/null)" || unwritten
     done
 fi
 

@@ -129,6 +129,8 @@ run "a name holding a newline is refused, not skipped" 1 m_newline
 # Client and partner names, in any file, from the loaded list.
 m_client()   { printf '\nWe integrate with AcmePay rails.\n' >> "$1/skills/example/SKILL.md"; }
 run "a client name in a skill is rejected" 1 m_client
+m_client_case() { printf '\nsee acmepay_client and ACMEPAY.\n' >> "$1/skills/example/SKILL.md"; }
+run "a client name in another case is rejected" 1 m_client_case
 
 m_partner()  { printf '\nExample: the Northwind integration signs its body.\n' >> "$1/skills/example/SKILL.md"; }
 run "a partner name in a skill is rejected" 1 m_partner
