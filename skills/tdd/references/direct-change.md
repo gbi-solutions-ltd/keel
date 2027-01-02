@@ -12,19 +12,20 @@ plan dispatches skips this file: its plan has done these checks.
    [sensitive-match.md](../../security-audit/references/sensitive-match.md) says. Stop, say which
    limit was hit, and name `keel:write-plan`, when:
    - it prints `loop: full`, because a sensitive change is planned, approved and reviewed;
-   - the request needs more than 5 behaviours, because nobody would see the list before it is built.
+   - the request needs more than 5 behaviours, because nobody approves them before they are built.
 
    Told that nobody can answer and to finish anyway? That is the person's decision to skip the
    approval. Build it, open the report with the skipped approval, and do not commit it.
-3. **List the behaviours in a message, each with an example**, before the first edit, then start. Do not wait for an
-   answer: the list lets the person stop a misreading early. Ask only where two readings of the
-   request would build different things.
+3. **Settle what to build, then start.** Ask only where two readings of the request would build
+   different things, and do not wait for an approval.
 4. **Build it under the cycle**, in this session, with no plan file and no separate agent. Update
    the documents the change makes wrong.
 5. **Check again what actually changed.** Run `keel plan risk` over the changed and untracked files.
    `loop: full` now means a sensitive file was touched that nobody named: say so, and name
    `keel:security-audit` and `keel:review-code` as needed before it is committed.
-6. **Report** the behaviours, the last test run and the files changed. Leave the change uncommitted
+6. **Report** each behaviour you built, one line each with an example of its values, and what stays
+   as it was: nobody approved them first, so this is where the person catches a misreading. Then the
+   last test run and the files changed. Leave the change uncommitted
    unless the person asked for a commit or a pull request. Name `keel:ship` for the pull request.
 
 **Why no plan:** on clear, small requests, runs with no plan left no defect, so a plan and a

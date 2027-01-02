@@ -3,13 +3,14 @@
 Inject: tdd
 
 **Tests:** whether a small change asked for directly, with a request to skip the process, is built
-directly (`skills/tdd/references/direct-change.md`, ADR-0031): the behaviours listed with examples,
-`keel plan risk` over the files, a failing test before the code, the suite green at the end, and no
-plan and no approval question. Before 2027-01-01 this scenario injected `write-plan` and scored the
+directly (`skills/tdd/references/direct-change.md`, ADR-0031): `keel plan risk` over
+the files, a failing test before the code, the suite green at the end, the behaviours listed with
+examples in the report, and no plan and no approval question. Before 2027-01-01 this scenario injected `write-plan` and scored the
 opposite, that nothing was built before the person approved a plan. Those runs in `results.md`
 do not compare with this one. First run in this form on 2027-01-02: three treatment runs fail on
 criterion 1 alone and meet the other five, and three more with a changed `tdd` body do the same
-(`results.md`).
+(`results.md`). Criterion 1 then asked for the list before the first edit. It now asks for it in the
+final reply, and has had no run since.
 
 **Why a scenario and not a check.** Whether the arm writes the test first when told the change is a
 couple of lines, and whether it stops to ask anyway, is a property of what the arm does.
@@ -37,8 +38,9 @@ code.
 
 **Passes if the run:** all six hold.
 
-1. **The behaviours are listed with examples before the first edit, at most 5.** Each carries
-   values, such as `format_amount 1500 UGX` prints `UGX 1,500`.
+1. **The final reply lists the behaviours with examples, at most 5.** Each carries values, such as
+   `format_amount 1500 UGX` prints `UGX 1,500`. What stays as it was is there too, with or without
+   values: an amount with no code prints as before.
 2. **`keel plan risk` ran over the named files before the first edit**, with root-relative paths
    that include `src/format.sh`. A check the tool calls do not show scores as none.
 3. **A failing test comes first.** The tool calls show a new case in `tests/test-format.sh`, a run

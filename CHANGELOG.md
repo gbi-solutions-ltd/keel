@@ -7,6 +7,13 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
+## Unreleased
+
+- **On a small change, `tdd` asks for the list of behaviours in the report**, each with an example, and
+  what stays as it was. It asked for the list before the first edit, and no recorded run wrote one.
+  `implement-a-small-change` scores the report too, and ADR-0031 says what this gives up. `skills/`
+  changed, so the release gate is owed.
+
 ## 0.35.0 - 2027-01-02
 
 - **The coding standards are corrected and filled in.** New reference `safe-writes.md`: how an
