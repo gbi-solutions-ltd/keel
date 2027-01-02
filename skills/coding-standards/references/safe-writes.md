@@ -36,6 +36,11 @@ refusal included, mean a new key. *Why: a key made on every request is no key, a
 life of the form answers a corrected amount with a `422`, or a topped-up account with the old
 refusal.*
 
+**A `401`, a `403`, a `429` or any other rejection before work started settles nothing about an
+earlier attempt**, so after a timeout the key stays. Find out what happened before accepting changed
+details: retry with the same key, or look the record up. *Why: the first payment may have gone
+through, and a new key pays again.*
+
 ## Two people edit the same record
 
 **The rule: a write based on something read earlier proves that it has not changed since.**

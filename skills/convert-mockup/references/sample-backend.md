@@ -96,7 +96,8 @@ repository), every finding fixed with a test.
   Sec-Fetch-Site) is refused. Request bodies are JSON only, so a cross-site form cannot send one.
   The token is derived one way from the session token, so the server can give it again: it goes
   out as the `csrf_token` cookie at sign-in, and as an `X-CSRF-Token` header on every answer with a
-  session.
+  session. A write with no session that sends neither `Origin` nor `Sec-Fetch-Site` goes through
+  here; keel's `frontend.md` refuses it, which a real backend follows.
 - **Another origin**: `ALLOWED_ORIGINS` (exact origins, comma-separated) turns on CORS with
   credentials for those origins only, and lets their pre-session writes through. When it is unset,
   no CORS header is sent at all. The shape and its proof are in
