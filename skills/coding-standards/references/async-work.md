@@ -88,15 +88,19 @@ landing on different partitions can arrive in either order, so a `balance.update
 
 Two defences, and prefer the first:
 
-- **Design for order independence.** Carry a version or a timestamp on the entity and ignore an
-  update older than the state you hold. This works regardless of the broker.
+- **Design for order independence.** Carry a version number on the entity, raised by the one service
+  that owns it, and ignore an update older than the state you hold. This works regardless of the
+  broker. Not a timestamp: two machines' clocks disagree, per `time-and-dates.md`.
 - **Partition by the entity key** so all events for one account are ordered relative to each other.
   Then say so in the design, because it constrains scaling: one slow key blocks its partition.
 
 ## Scheduled jobs
 
 - **A schedule is not a lock.** With more than one instance, a cron job runs on all of them. Take a
-  lease in the database or the cache, with an expiry, so a worker that dies does not hold it forever.
+  lease in the database or the cache, with an expiry, so a worker that dies does not hold it
+  forever. A lease can also expire under a worker that is only slow, and then two are running:
+  renew it while the job runs, and give each holder a higher number that every write checks, so the
+  old holder's write is refused.
 - **Missed runs must be recoverable.** A daily job that was down at 02:00 needs to process what it
   missed, so drive it from data ("everything unprocessed before X") rather than from the clock
   ("everything from yesterday").
@@ -114,21 +118,9 @@ Nothing returns an error to a user here, so the queue is the only place the fail
   has to be carried, and it is easy to leave out of the schema.
 - **Alert on consumer lag, dead letter depth and age, and processing time.** Lag is the leading
   indicator; everything else tells you afterwards.
-- **Log the payload on terminal failure.** It is the input you cannot otherwise reconstruct.
-
-## Transaction boundaries, since this is where they matter most
-
-- **A transaction spans the writes that must be atomic, and nothing else.** No HTTP call, no publish,
-  no queue operation, no waiting on anything you do not control. A transaction held open across a
-  network call holds its locks for the duration of somebody else's outage.
-- **Take locks in a consistent order** across the codebase, or two paths locking two rows in opposite
-  orders will deadlock under load and never in testing.
-- **Know your isolation level and write it down.** Read committed, the default nearly everywhere,
-  permits non-repeatable reads: read a balance, decide, write, and another transaction changed it in
-  between. Where a decision depends on what was read, lock the row explicitly or use an optimistic
-  version column and retry on conflict.
-- **Long transactions are an availability problem**, not a style one. They hold locks and they keep
-  the database's cleanup from advancing.
+- **Keep the payload in the dead letter queue and log its id**, with the error and the attempt count.
+  Never the payload itself, which `house-defaults.md` keeps out of logs. The queue is where the input
+  is kept for replay, under its own access control and retention.
 
 ## Testing it
 
@@ -139,6 +131,7 @@ Nothing returns an error to a user here, so the queue is the only place the fail
 - A retryable failure is retried and then succeeds.
 - The outbox relay publishes a committed row, and publishes nothing for a rolled-back one.
 - Two workers started together run a scheduled job once, not twice.
+- A worker whose lease has expired cannot write.
 
 ## What review looks for
 
@@ -148,6 +141,6 @@ Nothing returns an error to a user here, so the queue is the only place the fail
 - No dead letter path, or one with no alert.
 - An unbounded retry on a consumer.
 - Order assumed across partitions or queues.
-- A cron job with no lease, in a service that runs more than one instance.
-- An HTTP call inside a database transaction.
+- A cron job with no lease, in a service that runs more than one instance, or a lease shorter than the
+  job with nothing renewing it.
 - A new message schema with no trace context field.

@@ -3,7 +3,7 @@
 Read this when mocking or converting an app with a dashboard, reports, or more than one role, which
 is most client web apps. Each pattern is in the example mockup (`examples/paydesk-mockup/` (in the proving repository)) and the
 React example, passes the visual diff and the quality check, and has the rules below. Where a rule
-is a keel standard, the standard is named; where it was new, it is now in `coding-standards`' `frontend.md` in keel. The starter holds only the core (tables,
+is a keel standard, the standard is named. The starter holds only the core (tables,
 states, skeletons, fields, the grid). Copy these from the modules (`templates/modules/`):
 `FilterTabs`, `ColumnMenu` and `ExportMenu` (`audit-log`), `DetailList` and `Notice`
 (`users-roles`). `CommandPalette`, `StatTile`, `StatTilesSkeleton`, `BarChart` and `ChartSkeleton`
@@ -31,7 +31,7 @@ keel's `authorisation.md` governs the server. These are the display rules on top
 - **Per-record actions come from the API.** A record carries `allowed_actions`, computed by the
   server from the user's permissions and the record's state (a failed payment cannot be refunded;
   whoever initiated it cannot approve it). The UI shows a control when the action is listed and
-  never recomputes the rule. *New: proposed for keel's `frontend.md`.*
+  never recomputes the rule.
 - **`useCan` and `<Can>` only for page-level capabilities** (may this user export at all).
 - **Every role is signed off.** The mockup previews any role with `?as=<role>` (a picker in the
   corner for the client; hidden under automation), and `mockup.config.json` lists screens per role
@@ -81,9 +81,9 @@ keel's `authorisation.md` governs the server. These are the display rules on top
 - **Exports are built by the API in the background, for the whole filtered result**, never the
   current page in the browser. The UI posts the request, polls until ready, and links the file in a
   status region. Export is its own permission (`transaction:export`) and is audited server side.
-- **The server's export rules**, in the contract and pinned by the example's `csv.test.ts`:
-  spreadsheet formulas neutralised (a cell starting with `=`, `+`, `-` or `@` gets a leading quote),
-  UTF-8 with a byte order mark, amounts as plain major-unit decimals, PDF capped at `row_limit`.
+- **The server's export rules**, in the contract: text cells guarded against spreadsheet formulas and
+  files in UTF-8 with a byte order mark, both per keel's `frontend.md`, "Reports and exports"; amounts
+  as plain major-unit decimals, never prefixed; PDF capped at `row_limit`.
 - **TanStack Table** (headless, so the design tokens apply and no CSP exception is needed), in
   manual sorting mode with column visibility. Version 9 replaced `useReactTable` with `useTable` and
   explicit features; the package ships its own migration notes under `skills/`.

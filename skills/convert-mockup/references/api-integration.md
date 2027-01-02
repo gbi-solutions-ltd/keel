@@ -20,7 +20,7 @@ and the runtime validators from it. Nobody writes a fetch call or a response typ
 
 **A vendored contract wins.** The rules under "Drafting from the mockup" are defaults for a contract
 we write. A backend's own contract may differ on purpose: `403 step_up_required` instead of `401`,
-an Origin check instead of a CSRF token, RFC 9457 `problem+json` errors, `page` and `pageSize`
+a `Sec-Fetch-Site` and `Origin` check instead of a CSRF token, RFC 9457 `problem+json` errors, `page` and `pageSize`
 paging, money as a decimal string. Follow it. The mutator then parses that error shape (a request id
 from an `X-Request-ID` header, a Blob for a non-JSON success), money is formatted from the string and
 never through `parseFloat`, and each departure from these defaults is a row in the conversion plan.

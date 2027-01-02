@@ -83,8 +83,9 @@ The bare scaffold cannot typecheck or test: `generate` needs the contract, and t
 plant: a type error, an unused import (Biome), an inline style (`check-frontend`), a failing
 assertion, and a known vulnerable version in the lockfile only (the audit). Revert each.
 
-`keel:coding-standards` seed mode runs on the scaffolded app as on a project with no code: the
-scaffold is configuration, not the app's code.
+In a new repo, `keel:coding-standards` seed mode runs on the scaffolded app as on a project with no
+code: the scaffold is configuration, not the app's code. In an existing repo, author mode derives the
+standard from the repo's own code.
 
 ## Convert, Step 6: the port, in order
 

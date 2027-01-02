@@ -26,6 +26,11 @@ Set two, not one:
 - **Read or overall timeout**, from the dependency's real latency, not from a round number. Take its
   p99 and add headroom. If you do not know its p99, that is the finding, not the timeout value.
 
+**A database needs three more limits**, because a client timeout can give up while the query runs on:
+a statement timeout set on the server side, a lock wait timeout, and a limit on waiting for a
+connection from the pool. Size the pool so that all instances together stay under the database's own
+connection limit, a rolling deploy's extra ones included.
+
 **The whole request has a budget, and each call spends from it.** If your caller's timeout is 30
 seconds, work inward: a handler that makes three sequential calls at 10 seconds each has already
 exceeded it before any of them is slow. Pass the remaining budget down where the client supports it,
@@ -58,7 +63,12 @@ rate receives more traffic than when it was healthy, which is how a partial outa
 
 ## Circuit breakers, so a failing dependency fails fast
 
-**The rule: any dependency that can be down gets a breaker.**
+**The rule: a dependency called often enough to trip a breaker gets one. Below that, a timeout and a
+limit on concurrent calls do the job.**
+
+A breaker trips on a failure rate over a minimum number of calls. A service that calls a partner a few
+times a minute never reaches that number, so its breaker is code that cannot act. Work out the calls
+per window for each instance first, since most libraries count per instance.
 
 A retrying client with no breaker keeps sending requests to a service that is already failing, and
 each one costs a timeout on your side. Your latency becomes their downtime, multiplied by your retry
@@ -122,6 +132,23 @@ short timeout.
 Neither is a monitoring endpoint. A health check that exercises every dependency on every poll is a
 load generator with a green tick.
 
+## Stop without dropping work
+
+**The rule: on a stop signal, take no new work, finish what is running, then exit, inside the time the
+platform allows.**
+
+*Why:* every deploy and scale-down stops instances. One that exits at once drops the requests it was
+serving, and the callers see errors on every release.
+
+1. Fail the readiness check and keep serving for the few seconds the load balancer takes to notice.
+2. Stop accepting connections, and stop pulling messages and scheduled jobs.
+3. Finish what is in flight, under a deadline shorter than the platform's kill timeout. Return
+   unfinished messages to the queue.
+4. Flush telemetry, close the pools, exit.
+
+Check that the signal reaches the process. A container started through a shell often passes it to the
+shell only, so the application is killed with no warning.
+
 ## Testing it
 
 The failures worth testing are the ones that do not happen on a laptop:
@@ -130,6 +157,7 @@ The failures worth testing are the ones that do not happen on a laptop:
   hanging. This is the case that reaches production untested.
 - The retry count is what you think. Count the attempts, do not trust the configuration.
 - Backoff uses an injected clock, not a sleep.
+- Stopping the process during a slow request still returns that request's answer.
 - The breaker opens on the configured rate, and half open admits a bounded number.
 - A non-idempotent call is not retried, or is retried with the same idempotency key.
 - The partner timeout path leaves the transaction pending, and the reconciler resolves it.
@@ -138,7 +166,7 @@ The failures worth testing are the ones that do not happen on a laptop:
 
 - Any HTTP, database, cache, or queue client constructed with no timeout. Read the client
   construction, not the call site.
-- A retry with no jitter, no cap, or on a 4xx.
+- A retry with no jitter, no cap, or on a 4xx other than a 429.
 - Retries at two layers, where neither knows about the other.
 - A retried write with no idempotency key.
 - A `catch` around a network call that returns a default value, which is a fallback nobody decided
@@ -146,3 +174,6 @@ The failures worth testing are the ones that do not happen on a laptop:
 - A liveness probe that touches a dependency.
 - A partner timeout path that marks the transaction failed, or succeeded.
 - One connection pool shared by a database and an external partner.
+- A breaker on a dependency called too rarely to trip it.
+- A database client with no statement timeout, or no limit on waiting for a connection.
+- A service with no handling of the stop signal.

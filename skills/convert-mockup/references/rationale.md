@@ -26,11 +26,11 @@ plan, where the person returning reads them first.
 keel's `execute-plan` already brings test-first development, review and the delivery gates. A
 conversion that ran its own loop beside them would be a second, weaker process for the same code.
 
-## Seed the standards before porting
+## Write the standards before porting
 
 keel's house defaults bind a project through its `standards.md`, with departures recorded there. A
 converted app with no standards document has defaults nobody agreed to and no place to record a
-departure. Seeding first also wires the mechanical checks before there is code that fails them.
+departure. Writing it first also wires the mechanical checks before there is code that fails them.
 
 ## The port order
 

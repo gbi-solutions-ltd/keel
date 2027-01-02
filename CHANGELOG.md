@@ -9,6 +9,19 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- **The coding standards are corrected and filled in.** New reference `safe-writes.md`: how an
+  idempotency key works, two people editing one record, transactions, receiving a webhook. Added:
+  page detail and the address check in `api-contracts.md`, clean shutdown and database limits in
+  `resilience.md`, metrics and alerts in `observability.md`, four view states and a first-load budget
+  in `frontend.md`, and input validation and paged lists in the house defaults. Corrected: deleting a
+  cache entry still leaves a race; `INCR` with an expiry is a fixed window; the `RateLimit-*` names
+  are not the draft's; a dead letter's payload is not logged; updates are ordered by version, not
+  time; a job's lease is renewed and fenced; a lookup hash is keyed, not salted; a breaker is for a
+  dependency called often enough to trip it; CSRF may be checked by `Sec-Fetch-Site` with `Origin`;
+  the formula guard covers text cells only, so a negative amount stays a number.
+- `review-code` checks `frontend.md`, which its rubric never named, and the new rules.
+- `convert-mockup` into an existing repository with no standards file derives one from its code. It
+  asked for seed mode, which refuses a repository that has code.
 - **No shipped code names another harness** (ADR-0029, superseding ADR-0015). `sensitive-guard` asks
   and no longer refuses a commit under Codex, where its ask is discarded, so `hard_block_paths` is
   not enforced there. `keel doctor` no longer reports files an earlier keel left under `.codex/`.

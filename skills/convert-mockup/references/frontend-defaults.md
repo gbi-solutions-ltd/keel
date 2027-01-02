@@ -9,10 +9,7 @@ meets keel's standards, which mechanical check holds each rule, and where the wo
 this file is wrong. Where the target project's `<docs_root>/standards.md` records a departure, the
 departure wins.
 
-Two sections below were marked **Proposed for keel**; they are now keel's own rules, in
-`coding-standards`' `frontend.md` (responsive layout, permission-aware UI, reports and exports, no
-silent failure, sign-in and second factors) and `observability.md` (In the browser), and the API
-client and tour libraries are rows in the `keel` skill's `tool-choices.md`.
+The API client and tour libraries are rows in the `keel` skill's `tool-choices.md`.
 
 Example paths are relative to `examples/paydesk-react/` (in the proving repository). The modules every app starts with
 (`api/http.ts`, `lib/telemetry.ts`, `lib/query.ts`, permissions or the session), the configs
@@ -92,21 +89,15 @@ clears a kit's own inline value, so nothing is rendered).
 
 ## Responsive layout
 
-**Proposed for keel.** keel's `frontend.md` has no section on this yet.
-
-- **Mobile first.** Base rules are the narrow layout; `min-width` media queries add the wider one.
-  A `max-width` query is a desktop design squeezed down, and it is the one that breaks at a width
-  nobody tested.
-- **One breakpoint list**, documented in `tokens.css` (`--breakpoint-md: 768px`,
-  `--breakpoint-lg: 1024px`) and used literally in queries, since a custom property cannot appear in
-  a media query.
-- **No horizontal page scroll at any width down to 320px.** Wide content scrolls inside its own
-  container (`.card` has `overflow-x: auto`). Held by `quality-check` rule `overflow`.
-- **Touch targets** are at least 24 by 24 CSS pixels or spaced so a 24px circle on each touches no
-  other (WCAG 2.5.8, fails the check), and controls aim for `--target-min` (44px) on a coarse
-  pointer (a warning). A small code link in a dense table cell fails 2.5.8; a `min-height: 24px`
-  with a matching negative block margin fixes it at no pixel cost. Put it in the data table's CSS
-  in the mockup, so mockups pass from the start.
+- The breakpoints are in `tokens.css` (`--breakpoint-md: 768px`, `--breakpoint-lg: 1024px`), used
+  literally in `min-width` queries.
+- Wide content scrolls inside its own container (`.card` has `overflow-x: auto`). Held by
+  `quality-check` rule `overflow`, down to 320px.
+- **Touch targets** under 24px with a neighbour too close fail `quality-check`, covered ones
+  included. Controls under `--target-min` (44px) on a coarse pointer are a warning, which skips
+  targets that are covered or off screen. A small code link in a dense table cell fails 2.5.8; a
+  `min-height: 24px` with a matching negative block margin fixes it at no pixel cost. Put it in the
+  data table's CSS in the mockup, so mockups pass from the start.
 - **Every configured viewport is part of the sign-off.** `mockup.config.json` lists them, and the
   client approves the mobile layout as explicitly as the desktop one.
 
@@ -115,8 +106,8 @@ clears a kit's own inline value, so nothing is rendered).
 - **No token in JavaScript.** The session is an `HttpOnly`, `Secure`, `SameSite` cookie set by the
   server; `apiFetch` sends it with `credentials: 'same-origin'`. Nothing writes a token to storage:
   rule `token-storage`. No token in a URL: rule `token-in-url`.
-- **CSRF**: double submit, when we draft the contract (a backend's contract may use an Origin check
-  instead; it wins, see [api-integration.md](api-integration.md)). The server sets a readable `csrf_token` cookie; `apiFetch` copies it to
+- **CSRF**: double submit, when we draft the contract (a backend's contract may check
+  `Sec-Fetch-Site` and `Origin` instead; it wins, see [api-integration.md](api-integration.md)). The server sets a readable `csrf_token` cookie; `apiFetch` copies it to
   `X-CSRF-Token` on every state-changing method; the server compares. Tested in `http.test.ts`, which the app writes (the scaffold ships none:
   [an example](stacks/react-vite-patterns.md#the-http-and-telemetry-tests)). The
   server half is a gap until the backend confirms it.
@@ -144,15 +135,12 @@ clears a kit's own inline value, so nothing is rendered).
 
 ## Error reporting and telemetry
 
-**Proposed for keel**, as the browser half of `observability.md`, which today describes services.
-
 - OpenTelemetry, exporting OTLP to the project's backend (SigNoz by default). No vendor SDK in
   application code. `lib/telemetry.ts`.
 - **Off unless `VITE_OTEL_EXPORTER_OTLP_ENDPOINT` is set**, and loaded by dynamic import only then,
   so development sends nothing and a build without it carries none of the SDK.
-- **Errors are reported once, at the boundary that handled them**: the React error boundary, the
-  query and mutation caches, and the window `error` and `unhandledrejection` events. Never log and
-  rethrow.
+- **Errors are reported once**: by the React error boundary, the query and mutation caches, and the
+  window `error` and `unhandledrejection` events.
 - **Each record carries** `op` (the failing operation, stable), `remediation` (the keel skill to
   start with, per `observability.md`), `actor` (user id, never a name, phone or email),
   `request_id` from the error envelope, `url.path`, the exception type, and `service.name` and

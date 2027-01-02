@@ -4,7 +4,8 @@ Read this where an API has a consumer you cannot deploy: a partner, a mobile app
 another team's service. The distinguishing fact is that you cannot fix the caller, so a change that
 would be trivial internally is permanent here.
 
-An internal API between two services you deploy together needs almost none of this. Say which kind
+An internal API between two services you deploy together needs almost none of this, except
+"Pagination, filtering and limits", which is for every list. Say which kind
 you are building, because applying partner rules to an internal endpoint is how a small change
 acquires a versioning discussion.
 
@@ -104,6 +105,16 @@ never changes meaning.**
 - **Prefer cursor pagination** for anything that changes while being read. Offset pagination over a
   table receiving inserts skips and repeats rows, which in a transaction list is a support ticket
   claiming money is missing.
+- **The sort ends in a unique column**, `created_at, id`, and the cursor carries both. *Why: on
+  `created_at` alone, rows of one moment are split by a page boundary and some are never returned.*
+- **An index matches the filter and the sort, in that order.** *Why: without one each page sorts the
+  whole set, and the cursor has bought nothing.*
+- **The cursor is opaque, and good only for the query that made it.** A malformed one, or one used
+  with another sort, is a `400`. It grants nothing: the tenant and permission checks run on every page.
+- **No total by default.** Fetch one row more than the page to know whether there is a next. *Why:
+  counting a large filtered set can cost more than the page.*
+- **Offset paging is fine for a small list that rarely changes**, or where people need to jump to a
+  page, with a cap on how deep it goes. *Why: the database reads and throws away every skipped row.*
 - **Cap the page size server side** and document the cap. A caller asking for 100,000 rows gets the
   maximum, not an outage.
 - **Bound everything else a caller controls**: request body size, array lengths, string lengths,
@@ -113,7 +124,8 @@ never changes meaning.**
 
 - **Every state-changing partner-facing endpoint accepts an idempotency key**, per `house-defaults.md`,
   and documents how long keys are retained.
-- **A retried key returns the original response**, not a conflict, and not a second execution.
+- **A retried key returns the original response**, not a second execution. How a key is stored,
+  scoped and replayed is in `safe-writes.md`.
 - **Work that can exceed a few seconds returns a reference immediately** and is polled or reported by
   webhook. Holding a partner's connection open for a minute means their timeout decides your
   transaction's outcome.
@@ -124,7 +136,12 @@ never changes meaning.**
 - **Include a timestamp in the signed payload and reject old ones**, or a captured delivery can be
   replayed.
 - **You are at-least-once too.** Say so in the documentation and give every delivery an id so
-  receivers can deduplicate. Everything in `async-work.md` about consumers applies to your receivers.
+  receivers can deduplicate. Everything in `async-work.md` about consumers applies to your receivers, and
+  `safe-writes.md` is the receiving side.
+- **A customer's webhook address is input.** HTTPS only, no private or internal address, checked on the
+  address actually connected to, and redirects not followed. *Why: otherwise your server makes requests
+  inside your own network for whoever registers a URL.*
+- **Two secrets sign during a rotation**, so receivers can switch without a gap.
 - **Retry with backoff and give up visibly**, with a way for the receiver to fetch what they missed.
   A webhook with no catch-up endpoint makes their outage into your support load.
 
@@ -153,6 +170,8 @@ every breaking change visible in a diff.
 - A new enum value with no statement about how callers handle unknown values.
 - An error message changed where a caller might be parsing it, or a code reused for a new meaning.
 - A collection endpoint with no pagination, or a page size a caller controls without a cap.
+- A sort with no unique last column, or one no index matches.
+- A customer-supplied URL fetched with no check on the address.
 - 200 with an error body, or 5xx for a caller's mistake.
 - A new state-changing endpoint with no idempotency key.
 - Hand-maintained API documentation next to the code it describes.

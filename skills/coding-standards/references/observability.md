@@ -1,6 +1,6 @@
 # Observability standard
 
-Logging, telemetry, and traces. A service that cannot be diagnosed from its output is a service
+Logging, metrics, and traces. A service that cannot be diagnosed from its output is a service
 whose next incident is measured in hours rather than minutes.
 
 ## Backend
@@ -101,6 +101,19 @@ you cannot filter by tenant is a trace you will not use during an incident.
 Propagate context across a queue. A job whose trace starts at the worker has lost the reason it
 exists.
 
+## Metrics, and what wakes somebody
+
+- **Three per route and per dependency: request rate, error rate, and duration as a histogram.** Add
+  how full each limited thing is: pools, queues, disk. *Why: an average duration hides the slow tail,
+  which is the part users report.*
+- **Labels have few values.** The route template, never the URL; the status class; the dependency.
+  Never a user, a tenant or a record id: those go on the trace. *Why: each new label value is a new
+  series, and one id as a label can cost more than the rest of the metrics together.*
+- **Alert on what a user feels**, errors and slowness on the paths that matter, and on work that has
+  silently stopped. A full CPU is a clue for whoever is already looking. *Why: an alert that needs no
+  action teaches people to ignore the next one.*
+- **Every alert links to what to do.**
+
 ## In the browser
 
 A browser is the one runtime whose failures nobody sees unless it reports them. A service that
@@ -127,12 +140,6 @@ throws writes a log line; a page that throws shows a blank screen to one user, w
   telemetry setting into an outage.*
 - **The collector's origin is in `connect-src`, and nothing else is added for telemetry.** *Why: a
   CSP loosened for an analytics script is loosened for every script that gets onto the page.*
-
-Add to "What review looks for":
-
-- An error shown to the user and never reported, or reported at more than one layer.
-- A telemetry record with a name, phone number, email or raw URL query in it.
-- A vendor error or analytics SDK imported into application code.
 
 ## Error logs that trigger the right remediation
 
@@ -164,6 +171,14 @@ greppable, and a varying one is not.
 **The exception log specifically:** log the type, the message, and the stack once, at the boundary
 that handles it. Never log and rethrow, which produces the same failure three times in the store and
 makes the real cause impossible to identify.
+
+## What review looks for
+
+- An error shown to the user and never reported, or reported at more than one layer.
+- A telemetry record with a name, phone number, email or raw URL query in it.
+- A vendor error or analytics SDK imported into application code.
+- A metric labelled with an id, a URL or anything else a caller can vary without limit.
+- A new dependency or route with no rate, error and duration metric.
 
 ## What good looks like
 

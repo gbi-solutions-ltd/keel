@@ -95,7 +95,7 @@ against a real repository:
 
 | Ours | Why there is no source to credit |
 |---|---|
-| `skills/coding-standards` | Prompt content from `cursor-starter` is credited above; the ten topic references, the derive-then-split mechanic, and the counting rule are ours |
+| `skills/coding-standards` | Prompt content from `cursor-starter` is credited above; the eleven topic references, the derive-then-split mechanic, and the counting rule are ours |
 | `skills/context-budget` | Follows from the prompt-cache analysis in `docs/05`, which is ours |
 | `skills/ship` | The gate list, the PR body assembled from the plan and the diff, and the override-recording rule are ours. `superpowers` has no equivalent skill and `cursor-starter` no equivalent prompt |
 | `skills/incident-response` | Produced by `create-skill`, baseline first. Written around what its baseline lacked, which was anything durable and any handoff to a root cause |

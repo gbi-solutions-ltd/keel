@@ -188,7 +188,8 @@ Scanners cover almost none of this and it executes in the user's browser.
 - **Token storage.** An access token in `localStorage` or `sessionStorage` is readable by any XSS,
   including one inside a dependency. Look for an `HttpOnly`, `Secure`, `SameSite` cookie instead.
 - **Token in a URL.** Reaches logs, the referrer header, and history. Never acceptable.
-- **CSRF.** Cookie authentication on a state-changing endpoint needs a token the server verifies.
+- **CSRF.** Cookie authentication on a state-changing endpoint needs a token the server verifies, or a
+  check of `Sec-Fetch-Site` that falls back to `Origin` and refuses when neither is sent.
   `SameSite` alone is defence in depth, not the control. Bearer headers do not need CSRF protection;
   cookies do.
 - **XSS.** Any `dangerouslySetInnerHTML`, `v-html`, or equivalent reachable from user input. The
