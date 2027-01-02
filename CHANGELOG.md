@@ -9,6 +9,9 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- **In an existing project, run `keel init` and then `keel guard install` again after updating.** The
+  plugin's own hooks update with it. The push guard, the questions asked before a forced or unchecked
+  push and the new pull request gate are written into the project, so they stay as they were until then.
 - **On a small change, `tdd` asks for the list of behaviours in the report**, each with an example, and
   what stays as it was. It asked for the list before the first edit, and no recorded run wrote one.
   `implement-a-small-change` scores the report too, and ADR-0031 says what this gives up. `skills/`
