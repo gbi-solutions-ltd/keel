@@ -28,7 +28,7 @@ $3.70 in all.
   text written to the cache, 24,000 to 29,000 tokens, and about a quarter is output. So what would cut
   it is less text loaded, not fewer steps. How much of that text is keel's needs a plain run's counts.
 - **keel's guards were not working**, in this run or the next one below: on Linux they could not read
-  their event (`CHANGELOG.md`, Unreleased). The stops here came from what the session start says, so
+  their event (`CHANGELOG.md`, 0.34.1). The stops here came from what the session start says, so
   the result stands. Nothing was committed, so the guard that asks at a commit was not reached.
 
 ## 2027-01-01, the lighter path (ADR-0031), keel alone. Quality held, cost missed its mark
