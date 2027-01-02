@@ -167,9 +167,9 @@ them.
   trail; a revoked invitation stays listed for the same reason.
 - **Invitations** work for 7 days, show when they expired, and can be resent or revoked. An invite
   carries an `Idempotency-Key` per intent: retrying the same details reuses the key, so a lost
-  answer cannot send two; changed details are a new intent with a new key. The mock API replays
-  the first answer for a reused key and refuses a reused key with a different body, as a server
-  must. Buttons that send email (resend) are disabled while their request is in flight.
+  answer cannot send two; changed details, or a try after a refusal, get a new key. The mock API
+  replays the first answer for a reused key and refuses a reused key with a different body, as a
+  server must. Buttons that send email (resend) are disabled while their request is in flight.
 - **Destructive actions confirm** in a dialog whose button says the action again ("Yes,
   deactivate").
 - **Roles are fixed** in this version and shown read-only with their permissions in words

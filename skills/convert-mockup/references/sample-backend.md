@@ -113,8 +113,9 @@ repository), every finding fixed with a test.
   idle 15 s; mail goes out only after the commit; invalid requests keep at most 20 problems.
 - **Idempotency keys** cover the path, the query and the body, and are held under a lock while the
   first request runs. A refusal is stored like any other answer, except a `401`, `403` or `429`,
-  which settle nothing. Before a replay, each permission the first run found with `ctx.need` or
-  `ctx.can` is checked again. A check the handler makes another way is not, so use those two.
+  which settle nothing. Before a replay, each permission the first run passed with `ctx.need` is
+  checked again. `ctx.can` is a question and is not, so gate with `ctx.need`. A replay carries the
+  status and the body, not the handler's extra headers.
 - **Migrations in their own service**: compose runs `node server.mjs --migrate-only` once, as the
   owner, then starts the server with the application's role only (`MIGRATIONS=external`); only the
   dev override gives the server the owner's URL, for its reset. Outside dev the server closes any

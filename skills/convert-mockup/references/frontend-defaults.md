@@ -160,7 +160,7 @@ clears a kit's own inline value, so nothing is rendered).
   exponential backoff and full jitter, and only in the query client: never a second retry layer.
 - Writes never retry automatically. A write that must not happen twice (a payment, a booking, an
   order, an invitation) carries an `Idempotency-Key` generated once per user intent and reused on a
-  manual retry.
+  manual retry while the outcome is unknown; after a refusal, the next try gets a new one.
 - A page that fails to render shows our error page inside the layout, with the reference it was
   reported under (`ErrorBoundary`). `503 maintenance` from any request replaces the app with the
   maintenance page, which retries each minute and is not reported as an error. Offline is a banner,

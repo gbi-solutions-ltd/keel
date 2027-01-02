@@ -23,7 +23,8 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - **The sample backend follows those standards.** It stores a refusal against its idempotency key,
   except a 401, 403 or 429, checks the caller's permissions again before a replay, and refuses a
   write with no session that does not say where it came from. An app built from the template copies
-  `lib/` again, with its new migration.
+  `lib/` again, with its new migration, and its frontend makes a new key after a refusal: reused, the
+  old refusal comes back. The conversion and mockup guides now say so.
 - `convert-mockup` into an existing repository with no standards file derives one from its code. It
   asked for seed mode, which refuses a repository that has code.
 - **Installs come from the latest release, not from `main`** (ADR-0032). The marketplace entry names
