@@ -104,14 +104,14 @@ exists.
 ## Metrics, and what wakes somebody
 
 - **Three per route and per dependency: request rate, error rate, and duration as a histogram.** Add
-  how full each limited thing is: pools, queues, disk. *Why: an average duration hides the slow tail,
-  which is the part users report.*
+  how full each limited thing is: pools, queues, disk. *Why: an average duration hides the slow
+  tail, which is the part users report.*
 - **Labels have few values.** The route template, never the URL; the status class; the dependency.
   Never a user, a tenant or a record id: those go on the trace. *Why: each new label value is a new
   series, and one id as a label can cost more than the rest of the metrics together.*
 - **Alert on what a user feels**, errors and slowness on the paths that matter, and on work that has
-  silently stopped. A full CPU is a clue for whoever is already looking. *Why: an alert that needs no
-  action teaches people to ignore the next one.*
+  silently stopped. A full CPU is a clue for whoever is already looking. *Why: an alert that needs
+  no action teaches people to ignore the next one.*
 - **Every alert links to what to do.**
 
 ## In the browser

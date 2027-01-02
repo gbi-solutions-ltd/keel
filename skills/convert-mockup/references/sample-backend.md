@@ -109,7 +109,9 @@ repository), every finding fixed with a test.
   build is never served without its headers file; a statement may run 10 s and a transaction sit
   idle 15 s; mail goes out only after the commit; invalid requests keep at most 20 problems.
 - **Idempotency keys** cover the path, the query and the body, and are held under a lock while the
-  first request runs.
+  first request runs. Two differences from keel's `safe-writes.md`, which a real backend follows: a
+  refusal the handler throws is not stored, so its retry runs again, and a stored answer is replayed
+  before the handler checks the permission.
 - **Migrations in their own service**: compose runs `node server.mjs --migrate-only` once, as the
   owner, then starts the server with the application's role only (`MIGRATIONS=external`); only the
   dev override gives the server the owner's URL, for its reset. Outside dev the server closes any

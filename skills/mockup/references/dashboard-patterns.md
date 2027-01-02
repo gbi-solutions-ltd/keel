@@ -81,9 +81,9 @@ keel's `authorisation.md` governs the server. These are the display rules on top
 - **Exports are built by the API in the background, for the whole filtered result**, never the
   current page in the browser. The UI posts the request, polls until ready, and links the file in a
   status region. Export is its own permission (`transaction:export`) and is audited server side.
-- **The server's export rules**, in the contract: text cells guarded against spreadsheet formulas and
-  files in UTF-8 with a byte order mark, both per keel's `frontend.md`, "Reports and exports"; amounts
-  as plain major-unit decimals, never prefixed; PDF capped at `row_limit`.
+- **The server's export rules**, in the contract: text cells guarded against spreadsheet formulas
+  and files in UTF-8 with a byte order mark, both per keel's `frontend.md`, "Reports and exports";
+  amounts as plain major-unit decimals, never prefixed; PDF capped at `row_limit`.
 - **TanStack Table** (headless, so the design tokens apply and no CSP exception is needed), in
   manual sorting mode with column visibility. Version 9 replaced `useReactTable` with `useTable` and
   explicit features; the package ships its own migration notes under `skills/`.

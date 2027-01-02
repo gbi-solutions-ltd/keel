@@ -84,8 +84,8 @@ plant: a type error, an unused import (Biome), an inline style (`check-frontend`
 assertion, and a known vulnerable version in the lockfile only (the audit). Revert each.
 
 In a new repo, `keel:coding-standards` seed mode runs on the scaffolded app as on a project with no
-code: the scaffold is configuration, not the app's code. In an existing repo, author mode derives the
-standard from the repo's own code.
+code: the scaffold is configuration, not the app's code. In an existing repo, author mode derives
+the standard from the repo's own code.
 
 ## Convert, Step 6: the port, in order
 

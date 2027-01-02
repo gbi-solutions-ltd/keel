@@ -80,13 +80,14 @@ An invalidation added later is an invalidation that is added for the write path 
 The one they forgot is the one that serves stale money data six months on, and it is unfindable
 because the symptom appears far from the cause.
 
-- **Delete, do not update.** Two writers that update the cache can land in the opposite order to their
-  commits, and the older value stays. A delete carries no value, so it cannot store a wrong one. The
-  cost is one miss.
-- **A delete still leaves one race.** A read that missed before the write can store the old value after
-  the delete, and it stays until the TTL. Where the TTL you wrote down covers that, accept it. Where it
-  does not, store the row's version with the value, have the write leave a marker holding the new
-  version where it would have deleted, and refuse to store anything older. Or do not cache it.
+- **Delete, do not update.** Two writers that update the cache can land in the opposite order to
+  their commits, and the older value stays. A delete carries no value, so it cannot store a wrong
+  one. The cost is one miss.
+- **A delete still leaves one race.** A read that missed before the write can store the old value
+  after the delete, and it stays until the TTL. Where the TTL you wrote down covers that, accept it.
+  Where it does not, store the row's version with the value, have the write leave a marker holding
+  the new version where it would have deleted, and refuse to store anything older. Compare and store
+  in one atomic operation, and keep the marker longer than the slowest read. Or do not cache it.
 - **Invalidate after the transaction commits, not inside it.** Delete inside a transaction that then
   rolls back, and the cache has now dropped a valid entry for no reason. More dangerous in the other
   direction: a concurrent read between the in-transaction delete and the commit repopulates the cache

@@ -42,10 +42,12 @@ blocker.
 - A read, a decision and a write on shared data: what stops another request changing it in between?
   A condition on the write, a version, or a lock. See `safe-writes.md`, "Two people edit the same
   record."
-- An idempotency key: unique with the caller, stored with the effect, and refused for a different
-  body? See `safe-writes.md`, "An idempotency key is a stored row, not a header."
-- A new list with no page size cap, or a sort with no unique last column. This applies to an internal
-  screen's list too. See `api-contracts.md`, "Pagination, filtering and limits."
+- An idempotency key: unique with the caller, stored with the effect or as in progress before an
+  external call, and refused for a different body? See `safe-writes.md`, "An idempotency key is a
+  stored row, not a header."
+- A new list that grows with use and has no page size cap, or a paged sort with no unique last
+  column. This applies to an internal screen's list too. See `api-contracts.md`, "Pagination,
+  filtering and limits."
 - Time: a timestamp stored without a zone, a duration measured from wall clock readings, or `now()`
   read inside the logic rather than passed in.
 - Time, the other half: a cutoff, expiry, or business-day rule with no zone attached; holidays or
@@ -181,8 +183,9 @@ path. This section catches what section 1 does not.
   happens when it is open."
 - A slow or failing dependency: is it isolated to its own connection pool or concurrency limit, or
   does it share one with an unrelated dependency? See `resilience.md`, "Isolate."
-- A new database client with no statement timeout, or a new service that does not finish its work on a
-  stop signal. See `resilience.md`, "Every outbound call has a timeout" and "Stop without dropping work."
+- A new database client with no statement timeout on the client, the role or the database, or a new
+  service that drops its work on a stop signal where the framework or platform does not drain it.
+  See `resilience.md`, "Every outbound call has a timeout" and "Stop without dropping work."
 - A liveness probe that touches a dependency, or a readiness check with no timeout of its own. See
   `resilience.md`, "Health checks that mean something."
 - A message consumer's idempotency: is it a database constraint or natural idempotency, or a
@@ -195,8 +198,8 @@ path. This section catches what section 1 does not.
   not have."
 - An HTTP call inside a database transaction. See `safe-writes.md`, "Transaction boundaries."
 - A scheduled job on a service that can run more than one instance: does it take a lease with an
-  expiry, or can two instances run it at once, a slow holder past its expiry included? See
-  `async-work.md`, "Scheduled jobs."
+  expiry, or can two instances run it at once? Where a second run would do
+  harm, what stops a slow holder past its expiry? See `async-work.md`, "Scheduled jobs."
 - A new message schema: does it carry trace context, so a job's trace joins the request that
   caused it? See `async-work.md`, "Observability."
 
@@ -210,16 +213,17 @@ path. This section catches what section 1 does not.
 
 The rules are in `frontend.md`; the sections below are its own.
 
-- A new component that duplicates one the project has, or a primitive that imports a domain type. See
-  `frontend.md`, "Components: build the shared one first."
-- A colour, font or size outside the token file. See `frontend.md`, "Theming."
-- A click handler on a `div`, a control with no name or no visible focus, a dialog that does not take
-  and return focus, a status shown by colour alone. See `frontend.md`, "Accessibility."
+- A new component that duplicates one the project has, or a primitive that imports a domain type.
+  See `frontend.md`, "Components: build the shared one first."
+- A colour, font or size outside the token file, where the project has one. See `frontend.md`,
+  "Theming."
+- A click handler on a `div`, a control with no name or no visible focus, a dialog that does not
+  take and return focus, a status shown by colour alone. See `frontend.md`, "Accessibility."
 - A layout that scrolls the page sideways on a phone. See `frontend.md`, "Responsive layout."
 - A token in browser storage or a URL, a secret in a public build variable, unsanitised HTML, or a
   cookie-authenticated write with neither a CSRF token nor an origin check. See `frontend.md`,
   "Security."
-- A view that loads data with no empty or error state, or a failed write that shows nothing. See
+- A new view that loads data with no empty or error state, or a failed write that shows nothing. See
   `frontend.md`, "Every view that loads data has four states" and "No silent failure."
 - A first load that grew past the project's budget. See `frontend.md`, "The first load has a
   budget."

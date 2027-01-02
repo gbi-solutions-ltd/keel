@@ -26,10 +26,11 @@ Set two, not one:
 - **Read or overall timeout**, from the dependency's real latency, not from a round number. Take its
   p99 and add headroom. If you do not know its p99, that is the finding, not the timeout value.
 
-**A database needs three more limits**, because a client timeout can give up while the query runs on:
-a statement timeout set on the server side, a lock wait timeout, and a limit on waiting for a
+**A database needs three more limits**, because a client timeout can give up while the query runs
+on: a statement timeout enforced by the server, a lock wait timeout, and a limit on waiting for a
 connection from the pool. Size the pool so that all instances together stay under the database's own
-connection limit, a rolling deploy's extra ones included.
+connection limit, a rolling deploy's extra ones included. Set the timeouts on the application's role
+and give migrations their own, or an index build is killed halfway.
 
 **The whole request has a budget, and each call spends from it.** If your caller's timeout is 30
 seconds, work inward: a handler that makes three sequential calls at 10 seconds each has already
@@ -66,9 +67,9 @@ rate receives more traffic than when it was healthy, which is how a partial outa
 **The rule: a dependency called often enough to trip a breaker gets one. Below that, a timeout and a
 limit on concurrent calls do the job.**
 
-A breaker trips on a failure rate over a minimum number of calls. A service that calls a partner a few
-times a minute never reaches that number, so its breaker is code that cannot act. Work out the calls
-per window for each instance first, since most libraries count per instance.
+A breaker trips on a failure rate over a minimum number of calls. A service that calls a partner a
+few times a minute never reaches that number, so its breaker is code that cannot act. Work out the
+calls per window for each instance first, since most libraries count per instance.
 
 A retrying client with no breaker keeps sending requests to a service that is already failing, and
 each one costs a timeout on your side. Your latency becomes their downtime, multiplied by your retry
@@ -134,20 +135,21 @@ load generator with a green tick.
 
 ## Stop without dropping work
 
-**The rule: on a stop signal, take no new work, finish what is running, then exit, inside the time the
-platform allows.**
+**The rule: on a stop signal, take no new work, finish what is running, then exit, inside the time
+the platform allows.**
 
 *Why:* every deploy and scale-down stops instances. One that exits at once drops the requests it was
 serving, and the callers see errors on every release.
 
 1. Fail the readiness check and keep serving for the few seconds the load balancer takes to notice.
 2. Stop accepting connections, and stop pulling messages and scheduled jobs.
-3. Finish what is in flight, under a deadline shorter than the platform's kill timeout. Return
+3. Finish what is in flight, under a deadline. The wait in step 1 and this deadline together stay
+   under the platform's kill timeout. Return
    unfinished messages to the queue.
 4. Flush telemetry, close the pools, exit.
 
-Check that the signal reaches the process. A container started through a shell often passes it to the
-shell only, so the application is killed with no warning.
+Check that the signal reaches the process. A container started through a shell often passes it to
+the shell only, so the application is killed with no warning.
 
 ## Testing it
 

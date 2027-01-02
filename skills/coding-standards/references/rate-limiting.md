@@ -99,9 +99,9 @@ endpoint safe is the limit everything else lives under.
   success. Not 503, which means something is broken and invites a retry with no delay.
 - `Retry-After`, in seconds. Without it a well-written client guesses, and a badly written one
   retries immediately, which turns a limit into a retry storm.
-- **Optionally, the remaining budget on every response**, for a caller that wants to pace itself. The
-  IETF draft names are `RateLimit` and `RateLimit-Policy`; the older `X-RateLimit-*` set is common and
-  was never standard. Pick one, document it, and expect the draft to change.
+- **Optionally, the remaining budget on every response**, for a caller that wants to pace itself.
+  The IETF draft names are `RateLimit` and `RateLimit-Policy`; the older `X-RateLimit-*` set is
+  common and was never standard. Pick one, document it, and expect the draft to change.
 - **Never drop silently.** A limiter that closes the connection or times out is indistinguishable
   from an outage, so the caller retries, and the retry is the thing you were trying to prevent.
 

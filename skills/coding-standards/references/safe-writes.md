@@ -17,18 +17,24 @@ decides who was first.** `house-defaults.md` says which endpoints need a key. Th
   crash leaves a key with no effect; stored after, it leaves an effect with no key, and the retry
   repeats it.*
 - **Where the effect is a call to someone else, commit the key as `in progress` first**, and pass
-  the partner a key derived from it. A retry that finds `in progress` gets a `409`. One left there by
-  a crash is reconciled as an unknown outcome, per `resilience.md`, never run again blind.
+  the partner a key derived from it. A retry that finds `in progress` gets a `409` with its own
+  error code and a `Retry-After`, so the caller waits rather than reports a failure. Once the call
+  may have been sent, the row stays until the outcome is known, whatever went wrong: reconcile it
+  per `resilience.md`, never delete it or run it again blind.
 - **Store a hash of the request.** The same key with a different body gets a `422`. *Why: it is a
   bug in the caller, and replaying the first answer tells them a payment they never made succeeded.*
 - **Replay the original status and body**, after checking that the caller may still see them. Store
-  final answers, a business refusal included. Do not store a `5xx` or a request rejected before any
-  work started, or the caller can never retry it.
+  final answers, a business refusal included. Where your own database rolled back, a `5xx` stores
+  nothing, and nor does a request rejected before any work started, so the caller can try again with
+  the same key.
 - **Say how long a key is kept**, and keep it longer than the caller's longest retry. For money, a
   unique business reference on the record outlives the key and is what stops a duplicate next month.
 
-In a UI, one key is made per intent, when the form opens, and reused on every retry of it. A key made
-inside the request function is a new key each time, which is no key.
+**In a UI, the key is made at the first submit and reused only while the outcome is unknown**: a
+timeout, a lost connection, a `5xx`, an in-progress `409`. Changed details or a final answer, a
+refusal included, mean a new key. *Why: a key made on every request is no key, and one kept for the
+life of the form answers a corrected amount with a `422`, or a topped-up account with the old
+refusal.*
 
 ## Two people edit the same record
 
@@ -48,15 +54,16 @@ Without it the second save wins and the first is gone, with no error for anyone 
 
 ## Transaction boundaries
 
-- **A transaction spans the writes that must be atomic, and nothing else.** No HTTP call, no publish,
-  no queue operation, no waiting on anything you do not control. A transaction held open across a
-  network call holds its locks for the duration of somebody else's outage.
-- **Take locks in a consistent order** across the codebase, or two paths locking two rows in opposite
-  orders will deadlock under load and never in testing.
+- **A transaction spans the writes that must be atomic, and nothing else.** No HTTP call, no
+  publish, no queue operation, no waiting on anything you do not control. A transaction held open
+  across a network call holds its locks for the duration of somebody else's outage.
+- **Take locks in a consistent order** across the codebase, or two paths locking two rows in
+  opposite orders will deadlock under load and never in testing.
 - **Know your isolation level and write it down.** Read committed, the default in most databases,
   lets another transaction change a balance between your read and your write, so use one of the
-  three defences above. Under a stricter level the database refuses one of the two instead, and the
-  code must retry the whole transaction.
+  defences above. A stricter level does not replace them unless you have tested it: PostgreSQL's
+  repeatable read refuses a lost update and MySQL's does not. Where the database does refuse, the
+  code retries the whole transaction.
 - **Long transactions are an availability problem**, not a style one. They hold locks and they keep
   the database's cleanup from advancing.
 
@@ -69,12 +76,15 @@ the signature is checked the body is a stranger's input.
   time. A failure is a `401` with nothing read from the body and nothing stored but a count. *Why: a
   body parsed and written out again differs by a space or a key order, so a real delivery fails.*
 - **Reject a signed timestamp outside a few minutes of now**, where the provider signs one. Five is
-  usual. *Why: a captured delivery is valid forever otherwise.*
-- **Insert the delivery id under a unique constraint, then answer `2xx`.** A repeat gets the same
-  `2xx` and no second effect. *Why: providers send again when your answer was slow or lost, and an
-  answer given before the insert loses the event if the process dies.*
-- **Do the work from a queue or the stored row**, per `async-work.md`. *Why: the provider's timeout
-  is a few seconds, and work past it is a retry that arrives while the first is still running.*
+  usual. Where its retries keep the first timestamp, the window has to cover its retry period. *Why:
+  a captured delivery is valid forever otherwise.*
+- **Store the raw event with its delivery id, unique on provider and id, then answer `2xx`.** A
+  repeat gets the same `2xx` and no second effect. *Why: providers send again when your answer was
+  slow or lost, and an answer given before the insert loses the event if the process dies.*
+- **Do the work from the stored row**, or from an outbox row written with it, per `async-work.md`.
+  Never store the id and then publish: a crash between the two loses the event, and the provider's
+  retry looks like a repeat. *Why: the provider's timeout is a few seconds, and work past it is a
+  retry that arrives while the first is still running.*
 - **Expect events late and out of order.** Where the state matters, fetch it from the provider. For
   money, match amount, currency and reference to your own record before acting.
 - **Accept two secrets during a rotation**, then remove the old one. One secret per provider and

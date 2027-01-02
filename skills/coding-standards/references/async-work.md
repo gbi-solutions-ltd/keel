@@ -118,9 +118,9 @@ Nothing returns an error to a user here, so the queue is the only place the fail
   has to be carried, and it is easy to leave out of the schema.
 - **Alert on consumer lag, dead letter depth and age, and processing time.** Lag is the leading
   indicator; everything else tells you afterwards.
-- **Keep the payload in the dead letter queue and log its id**, with the error and the attempt count.
-  Never the payload itself, which `house-defaults.md` keeps out of logs. The queue is where the input
-  is kept for replay, under its own access control and retention.
+- **Keep the payload in the dead letter queue and log its id**, with the error and the attempt
+  count. Never the payload itself, which `house-defaults.md` keeps out of logs. The queue is where
+  the input is kept for replay, under its own access control and retention.
 
 ## Testing it
 
@@ -141,6 +141,6 @@ Nothing returns an error to a user here, so the queue is the only place the fail
 - No dead letter path, or one with no alert.
 - An unbounded retry on a consumer.
 - Order assumed across partitions or queues.
-- A cron job with no lease, in a service that runs more than one instance, or a lease shorter than the
-  job with nothing renewing it.
+- A cron job with no lease, in a service that runs more than one instance, or a lease shorter than
+  the job with nothing renewing it.
 - A new message schema with no trace context field.

@@ -107,10 +107,11 @@ clears a kit's own inline value, so nothing is rendered).
   server; `apiFetch` sends it with `credentials: 'same-origin'`. Nothing writes a token to storage:
   rule `token-storage`. No token in a URL: rule `token-in-url`.
 - **CSRF**: double submit, when we draft the contract (a backend's contract may check
-  `Sec-Fetch-Site` and `Origin` instead; it wins, see [api-integration.md](api-integration.md)). The server sets a readable `csrf_token` cookie; `apiFetch` copies it to
-  `X-CSRF-Token` on every state-changing method; the server compares. Tested in `http.test.ts`, which the app writes (the scaffold ships none:
-  [an example](stacks/react-vite-patterns.md#the-http-and-telemetry-tests)). The
-  server half is a gap until the backend confirms it.
+  `Sec-Fetch-Site` and `Origin` instead; it wins, see [api-integration.md](api-integration.md)). The
+  server sets a readable `csrf_token` cookie; `apiFetch` copies it to `X-CSRF-Token` on every
+  state-changing method; the server compares. Tested in `http.test.ts`, which the app writes (the
+  scaffold ships none: [an example](stacks/react-vite-patterns.md#the-http-and-telemetry-tests)).
+  The server half is a gap until the backend confirms it.
 - **XSS**: no `dangerouslySetInnerHTML`, `v-html`, `:innerHTML` binding or `innerHTML` assignment.
   Biome and rule `unsafe-html`.
 - **No frontend secrets.** Everything `VITE_*`, `NEXT_PUBLIC_*` or `NUXT_PUBLIC_*` is public. Rule

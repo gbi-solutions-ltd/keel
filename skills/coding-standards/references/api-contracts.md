@@ -105,12 +105,15 @@ never changes meaning.**
 - **Prefer cursor pagination** for anything that changes while being read. Offset pagination over a
   table receiving inserts skips and repeats rows, which in a transaction list is a support ticket
   claiming money is missing.
-- **The sort ends in a unique column**, `created_at, id`, and the cursor carries both. *Why: on
+- **The sort ends in a unique column**, `created_at, id`, and the cursor carries both, at
+  the database's own precision. A timestamp cut to milliseconds skips or repeats rows. *Why: on
   `created_at` alone, rows of one moment are split by a page boundary and some are never returned.*
-- **An index matches the filter and the sort, in that order.** *Why: without one each page sorts the
+- **An index holds the equality filters, then the sort columns.** A range filter on another column
+  cannot use the sort order, so measure that one. *Why: without one each page sorts the
   whole set, and the cursor has bought nothing.*
 - **The cursor is opaque, and good only for the query that made it.** A malformed one, or one used
-  with another sort, is a `400`. It grants nothing: the tenant and permission checks run on every page.
+  with another sort, is a `400`. It grants nothing: the tenant and permission checks run on every
+  page.
 - **No total by default.** Fetch one row more than the page to know whether there is a next. *Why:
   counting a large filtered set can cost more than the page.*
 - **Offset paging is fine for a small list that rarely changes**, or where people need to jump to a
@@ -136,11 +139,11 @@ never changes meaning.**
 - **Include a timestamp in the signed payload and reject old ones**, or a captured delivery can be
   replayed.
 - **You are at-least-once too.** Say so in the documentation and give every delivery an id so
-  receivers can deduplicate. Everything in `async-work.md` about consumers applies to your receivers, and
-  `safe-writes.md` is the receiving side.
-- **A customer's webhook address is input.** HTTPS only, no private or internal address, checked on the
-  address actually connected to, and redirects not followed. *Why: otherwise your server makes requests
-  inside your own network for whoever registers a URL.*
+  receivers can deduplicate. Everything in `async-work.md` about consumers applies to your
+  receivers, and `safe-writes.md` is the receiving side.
+- **A customer's webhook address is input.** HTTPS only, no private or internal address, checked on
+  the address actually connected to, and redirects not followed. *Why: otherwise your server makes
+  requests inside your own network for whoever registers a URL.*
 - **Two secrets sign during a rotation**, so receivers can switch without a gap.
 - **Retry with backoff and give up visibly**, with a way for the receiver to fetch what they missed.
   A webhook with no catch-up endpoint makes their outage into your support load.

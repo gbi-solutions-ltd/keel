@@ -137,10 +137,11 @@ Detail is in [rate-limiting.md](rate-limiting.md).
   success by every client library, and a rejection with no delay produces the retry storm the limiter
   was meant to prevent.*
 
-- **Every list is paged, with a cap the server sets**, an internal screen's included. Page by cursor
-  where rows arrive while it is read. *Why: an unpaged list works until the largest customer opens it,
-  and then it takes the database with it.* How is in [api-contracts.md](api-contracts.md),
-  "Pagination, filtering and limits", which applies to an internal list too.
+- **Every list that grows with use is paged, with a cap the server sets**, an internal screen's
+  included. Page by cursor where rows arrive while it is read. *Why: an unpaged list works until the
+  largest customer opens it, and then it takes the database with it.* How is in
+  [api-contracts.md](api-contracts.md), "Pagination, filtering and limits", which applies to an
+  internal list too.
 
 ## Money
 
@@ -171,11 +172,11 @@ Detail is in [rate-limiting.md](rate-limiting.md).
   from our own code" stops being true the moment someone reuses the function. Where a column or table
   name must vary, use an allowlist, since placeholders cannot bind identifiers.*
 - **Input is validated where it enters**, against a schema, for type, length and range. Code behind
-  that point takes the parsed type. *Why: a check repeated in each layer is missing from one of them,
-  and nobody can say which layer may trust its input.*
+  that point takes the parsed type. *Why: a check repeated in each layer is missing from one of
+  them, and nobody can say which layer may trust its input.*
 - **A request body is never copied whole onto a stored record.** Name the fields a caller may set.
-  *Why: the day a `role` or `balance` column is added, a caller who sends it can set it, and no line of
-  the endpoint changed.*
+  *Why: the day a `role` or `balance` column is added, a caller who sends it can set it, and no line
+  of the endpoint changed.*
 - **Migrations are forward-only and reviewed.** A schema reconstructed from application code is
   documentation, not a migration, and must say so.
 - **Every table's owner is named.** Shared write access with no owner is how schemas rot.

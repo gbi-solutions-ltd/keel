@@ -177,22 +177,27 @@ fi
 
 # A rubric bullet ends in a reference and a quoted section. A section that moved or was renamed
 # leaves the reviewer looking for a heading that is not there.
-if out="$(python3 - "$rubric" skills/coding-standards/references <<'PYC'
+# Every "See `x.md`" has to be one the pattern reads, or a citation in another form would pass unread.
+IFS= read -r -d '' cites_py <<'PYC' || true
 import re, sys
 text = re.sub(r"\s+", " ", open(sys.argv[1]).read())
-seen, lost = 0, []
-for name, rest in re.findall(r'`([a-z-]+\.md)`,((?: (?:and )?"[^"]+",?)+)', text):
+pat = r'`([a-z-]+\.md)`,((?: (?:and )?"[^"]+",?)+)'
+lost, read = [], 0
+for name, rest in re.findall(pat, text):
     heads = re.findall(r"^#+ (.+)$", open(f"{sys.argv[2]}/{name}").read(), re.M)
     for title in re.findall(r'"([^"]+)"', rest):
-        seen += 1
+        read += 1
         if not any(h.startswith(title.rstrip(".,")) for h in heads):
             lost.append(f"{name}: {title}")
-if not seen:
+for m in re.finditer(r"See `[a-z-]+\.md`", text):
+    if not re.match("See " + pat, text[m.start():]):
+        lost.append("not in a form this reads: " + text[m.start():m.start() + 60])
+if not read:
     lost.append("no citation was read")
 print("; ".join(lost))
 sys.exit(bool(lost))
 PYC
-)"; then
+if out="$(python3 -c "$cites_py" "$rubric" skills/coding-standards/references)"; then
     ok "every section the review rubric cites exists in its reference"
 else
     bad "every section the review rubric cites exists in its reference" "$out"
