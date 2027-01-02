@@ -153,7 +153,7 @@ support the same conclusion, since the README calls a gap of two chance. No defe
 - No keel run stopped to ask, had a call refused or met the $3 limit.
 
 **keel's guards were not working in this run**, found on 2027-01-01 after it. On Linux none of the three
-could read its event (`CHANGELOG.md`, Unreleased), so nothing would have held a keel run that ended
+could read its event (`CHANGELOG.md`, 0.34.1), so nothing would have held a keel run that ended
 without a test. The defect counts stand, since they come from hidden tests. The cost is that of keel
 without its guards.
 

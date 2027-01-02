@@ -9,11 +9,6 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
-- **Fixed: the three guards did nothing on Linux**, in 0.34.0 too. Claude Code hands a hook its event
-  on a socket, which Linux will not reopen through `/dev/stdin`, so `sensitive-guard`, `review-guard`
-  and `done-guard` read nothing: a commit of a declared sensitive file went through unasked, a
-  subagent's `git stash` was not refused, and a turn could end with no test run. Seen on five Claude
-  Code versions, 2.1.259 to 2.1.358; macOS is not tested. `tests/test-hook-stdin.sh` uses a socket.
 - **A new project enforces from the start** (ADR-0030). `keel init` and `keel new` draft
   `hard_block_paths` from path names (auth, money movement, credentials, migrations, CI workflows)
   and set `gates.done_verified` to `required` where they find a test command. `init` prints the
@@ -34,6 +29,16 @@ Entries are terse by design; the narrative for each release is in this file's gi
   run against $0.18. On these tasks keel is not worth its price (`tests/evals/compare/results.md`).
   On a harder set of six, `hard/`, plain Claude Code alone left no defect in 12 runs either, so keel
   was not run on it.
+
+## 0.34.1 - 2027-01-01
+
+- The release gate of 0.34.0 transfers: nothing under `skills/` or `tests/evals/` changed since.
+  `tests/probe-agent-id.sh` was not owed: Claude Code is the version of that gate, 2.1.358.
+- **Fixed: the three guards did nothing on Linux**, in 0.34.0 too. Claude Code hands a hook its event
+  on a socket, which Linux will not reopen through `/dev/stdin`, so `sensitive-guard`, `review-guard`
+  and `done-guard` read nothing: a commit of a declared sensitive file went through unasked, a
+  subagent's `git stash` was not refused, and a turn could end with no test run. Seen on five Claude
+  Code versions, 2.1.259 to 2.1.358; macOS is not tested. `tests/test-hook-stdin.sh` uses a socket.
 
 ## 0.34.0 - 2026-12-31
 
