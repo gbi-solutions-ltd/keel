@@ -71,10 +71,14 @@ def above(d):
         d = os.path.dirname(d)
 
 def strictest():
-    """The gate of the session's project, or of every project in the folder it was started in."""
-    here = above(cwd)
+    """The gate of the project a `cd` leads to, else the session's own, else of every project in the
+    folder it was started in."""
+    moved = re.findall(r"(?:^|[;&|(\n])\s*cd\s+['\"]?([^\s;&|)'\"]+)", command)
+    to = os.path.join(cwd, os.path.expanduser(moved[-1])) if moved else ""
+    known = os.path.isdir(to)
+    here = above(to if known else cwd)
     modes = []
-    for p in [here] if here else glob.glob(os.path.join(glob.escape(cwd), "*", ".keel", "profile.json")):
+    for p in [here] if here else [] if known else glob.glob(os.path.join(glob.escape(cwd), "*", ".keel", "profile.json")):
         try:
             with open(p, encoding="utf-8") as fh:
                 text = fh.read()

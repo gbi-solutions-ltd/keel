@@ -74,7 +74,8 @@ check "no transcript to read" "$(run "$pay" "$w/gone.jsonl" 'gh pr create')" ask
 check "a subfolder of the project" "$(mkdir -p "$pay/src"; run "$pay/src" "$none" 'gh pr create')" ask
 check "a session in the folder above, by cd" "$(run "$w/top" "$none" 'cd pay && gh pr create')" ask
 check "a session in the folder above, by gh api" "$(run "$w/top" "$none" 'gh api repos/a/pay/pulls -f title=x')" ask
-check "another repository beside it" "$(run "$w/top" "$none" 'cd plain && gh pr create')" ask
+check "a project beside it with no gate, by cd" "$(run "$w/top" "$none" 'cd plain && gh pr create')" silent
+check "from a project with no gate into one with it" "$(run "$w/absent" "$none" "cd '../top/pay' && gh pr create")" ask
 check "warn says so and lets it through" "$(run "$w/warn" "$none" 'gh pr create')" warn
 check "off" "$(run "$w/off" "$none" 'gh pr create')" silent
 check "a project that never set it" "$(run "$w/absent" "$none" 'gh pr create')" silent
