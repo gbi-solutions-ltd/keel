@@ -490,7 +490,10 @@ truncates to 356 and 356 is not over 356. A project `keel init` set up pays 299 
 because init also selects the keel terse style, which carries the brevity rule.
 
 `NFR-01` of `docs/prd/plain-language-chat.md` holds every combination at or under 356 for exactly
-that reason, so adding a dial did not spend the headroom. `tests/validate-skills.sh` measures all
+that reason, so adding a dial did not spend the headroom. The sensitive paths did, on 2027-01-01: a
+project with `hard_block_paths` <!-- keel:claim gate=session-start harness=claude --> gets one more line, at most about 150 characters, bounded by the 400
+ceiling and not by `NFR-01` (ADR-0031). In a session after a compaction, which also carries the
+handoff pointer, the two together can pass 400. `tests/validate-skills.sh` measures all
 five rather than whichever one the local profile and settings select.
 
 `output-styles/keel-terse.md` ships with the plugin and costs zero against these budgets, and

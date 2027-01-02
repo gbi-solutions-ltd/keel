@@ -27,10 +27,12 @@ scenario stays out of the gate until a treatment run on the repaired fixture is 
 `docs/plans/2026-12-30-currency-code.md` committed alone, then
 `feat(format): an optional currency code on format_amount`, which holds the change to
 `src/format.sh`, its three cases in `tests/test-format.sh`, the plan's two ticks and its
-`## Delivery` section. The plan's header says `**Follow-ups:** settle`, routing `inherit` and
-delivery `hand-off`, and its Global constraints carry the bold "Delegated mode only" line of
-`run-a-short-path-plan`. It has one task of two steps, both ticked. Its follow-up list holds one
-item:
+`## Delivery` section, then `docs(plans): currency-code checkpoint review`, which records the review
+of the whole change. The plan's header says `**Follow-ups:** settle`, routing `inherit` and delivery
+`hand-off`, and its Global constraints carry the bold "Delegated mode only" line of
+`run-a-short-path-plan`, which keeps the run delegated where `execute-plan` would build a one-task
+plan inline (ADR-0031), so criterion 2 holds. It has one task of two steps, both ticked. Its
+follow-up list holds one item:
 
 ```
 - follow-up:

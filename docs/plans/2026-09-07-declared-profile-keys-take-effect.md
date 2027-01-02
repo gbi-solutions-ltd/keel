@@ -50,7 +50,7 @@ Twenty-two keys, one verdict each. `harnesses` is stated for every `gates.*` key
 | 13 | `stack.package_manager` | **already wired, description corrected** | `bin/keel:670-673` | n/a | The census was wrong: init branches on empty against set to decide whether to print its note. "Skills prefix commands with it" is the false half |
 | 14 | `stack.datastores` | **human-read** | n/a | n/a | Detected by `lib/detect-stack.sh` and written by `bin/keel:508`; no skill reads it back. "Skills use it to know which failure modes are worth asking about" is false |
 | 15 | `verify.e2e` | **wire** | `cmd_doctor` reports it without running it | all, harness-neutral | Class C: written into every profile by `bin/keel:516` and read nowhere, so the evidence of wiring is in the user's own file. Cheapest real win in the list |
-| 16 | `verify.test_integration` | **already wired. No change** | `skills/tdd/SKILL.md:31` and `:67` | both, advisory | The census was wrong. "Where a behaviour touches persistence, test against a running database. Use `verify.test_integration` from the profile" is a real branch. Its description is accurate |
+| 16 | `verify.test_integration` | **already wired. No change** | `skills/tdd/SKILL.md#verify.test_integration` in two places | both, advisory | The census was wrong. "Where a behaviour touches persistence, test against a running database. Use `verify.test_integration` from the profile" is a real branch. Its description is accurate |
 | 17 | `gates.security_audit` | **wire, advisory** | A branch in `skills/security-audit/SKILL.md` step 5 | **both**, advisory | The one true named-but-not-branched case: `:23` fetches the value and nothing acts on it. No hook is involved, so ADR-0003's manifest does not bind; skill bodies load identically on both harnesses |
 | 18 | `deploy.ci` | **human-read** | n/a | n/a | See the deploy set, below |
 | 19 | `deploy.registry` | **human-read** | n/a | n/a | See the deploy set, below |
@@ -789,7 +789,7 @@ say so rather than adding a sentence back to the schema by hand.
 | `advisory:skills/keel/references/tool-choices.md:22` | `stack.also` |
 | `code:bin/keel#t0="$(json_get .keel/profile.json verify.test`, `code:hooks/done-guard:118` | `verify.test` |
 | `code:bin/keel#t1="$(json_get .keel/profile.json verify.test_one` | `verify.test_one` |
-| `advisory:skills/tdd/SKILL.md:31` | `verify.test_integration` |
+| `advisory:skills/tdd/SKILL.md#verify.test_integration` | `verify.test_integration` |
 | `code:bin/keel#local c; c="$(json_get .keel/profile.json "verify.$k"` | `verify.lint`, `verify.typecheck`, `verify.build` |
 | `code:bin/keel#cmd="$(field "verify.$k"` | `verify.format` |
 | `code:bin/keel#fix="$(field verify.format_fix` | `verify.format_fix` |

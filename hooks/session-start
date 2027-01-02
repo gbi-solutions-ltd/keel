@@ -40,7 +40,8 @@
 # was nineteen characters and six are left. The fail threshold in tests/validate-skills.sh is 1,286
 # and not 1,285, because 1285*10/36 truncates to 356 and 356 is not over 356.
 #
-# Nothing further goes in this output without taking words out first. The handoff pointer, printed
+# The sensitive paths near the end have a
+# bound of their own, the 400 token ceiling. Nothing further goes in without taking words out first. The handoff pointer, printed
 # only after a compaction, is bounded apart, against the 400 ceiling, by tests/test-session-start.sh.
 #
 # NO python3 HERE. This runs before every session, so it must not depend on an interpreter being
@@ -232,6 +233,28 @@ Read .keel/handoff.md first, written ${when:+$when }when context was compacted. 
     # hide that redirection's own error.
     # shellcheck disable=SC2015
     [ -n "$seen" ] && mkdir -p "$(dirname "$seen")" 2>/dev/null && : 2>/dev/null > "$seen" || true
+fi
+
+# The project's sensitive paths, so they are known before the first edit. Third exception to the
+# header's rule: it moves only when a person edits hard_block_paths.
+#
+# Advisory: hooks/sensitive-guard, which parses the profile, is what asks at the commit. So this
+# reads the text, with no python3. Only a plain path is printed, since this goes into every prompt
+# and a profile can hold any text. About 150 characters at most, which with the longest form above stays
+# inside the 400 token ceiling. The rest are counted.
+paths_re='"hard_block_paths"[[:space:]]*:[[:space:]]*\[([^]]*)\]'
+if [[ $style_text =~ $paths_re ]]; then
+    list="${BASH_REMATCH[1]}" shown="" more=0
+    name_re='"([^"]*)"' plain_re='^[][A-Za-z0-9._/*@-]+$'
+    while [[ $list =~ $name_re ]]; do
+        p="${BASH_REMATCH[1]}"; list="${list#*\"*\"}"
+        if [[ $p =~ $plain_re ]] && [ "$more" -eq 0 ] && [ $(( ${#shown} + ${#p} )) -le 66 ]
+        then shown="${shown:+$shown, }$p"
+        else more=$((more + 1)); fi
+    done
+    [ "$more" -eq 0 ] || shown="${shown:+$shown, and }$more more in hard_block_paths"
+    [ -z "$shown" ] || CONTEXT="$CONTEXT
+Sensitive, so get approval before editing: $shown"
 fi
 
 ver=""

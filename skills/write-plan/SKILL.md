@@ -1,6 +1,6 @@
 ---
 name: write-plan
-description: Use when a design or stories exist and implementation is about to start, or the user asks for an implementation plan or a task breakdown, or asks to implement a small change.
+description: Use when a design or stories exist and implementation is about to start, or the user asks for an implementation plan or a task breakdown, or a change is too large or sensitive to build directly.
 allowed-tools: [Read, Write, Grep, Glob, Bash, Agent, AskUserQuestion]
 ---
 
@@ -23,8 +23,9 @@ Check `profile.artifacts` for mapped paths first. Otherwise stories at
 `<docs_root>/stories/<slug>.md`, architecture at `<docs_root>/architecture/<slug>.md`
 if it exists, and `.keel/profile.json` for the verify commands. Read the ADRs the stories point at.
 
-If no stories exist, stop and name `keel:write-user-stories` as next; it routes to `write-prd` where
-no PRD exists. Small work with no stories follows `references/short-path.md` instead.
+If no stories exist, small work follows `references/short-path.md`. For larger work, name
+`keel:write-user-stories` as next (it routes to `write-prd` where no PRD exists) and stop, unless
+the user declines stories: then plan from behaviours they approve, with `**Stories:** none`.
 
 On a greenfield project every verify command is `null`. Task 1 creates the toolchain and writes them
 into the profile; the template says how.

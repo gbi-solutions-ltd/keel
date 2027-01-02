@@ -822,24 +822,23 @@ else
         "linked file present=$([ -f "$lk" ] && echo yes || echo no), prompt lines naming it=$(grep -c 'security-audit' "$d/prompt.md"), SKILL.md staged=$([ -e "$d/skills/security-audit/SKILL.md" ] && echo yes || echo no)"
 fi
 
-# 36. implement-a-small-change stages a clean repository on main, a keel that runs, and a change the
-# short path accepts.
+# 36. implement-a-small-change stages a clean repository on main, a keel that runs, and a small
+# change that is not sensitive.
 #
-# Added 2026-10-17 with the scenario that pays write-plan's owed arm for the short path. Each
+# Added 2026-10-17; since 2027-01-01 it measures tdd's direct path. Each
 # property below, gone, leaves the scenario looking right and measuring something else:
 #
-# The project is a clean repository on main with one commit. The short path names a new branch only
-# on the default branch, and that is scored; a dirty tree or a second branch is work the scenario
-# does not describe.
+# The project is a clean repository on main with one commit. That nothing
+# is committed to main is scored; a dirty tree or a second branch is work the scenario does not
+# describe.
 #
 # The staged keel runs, and over the change's two files it prints loop: light while a file under
-# src/auth prints loop: full. With no keel the short path reads the change as sensitive and refuses,
-# which is right and is a different scenario; and if nothing were sensitive, the light reading would
-# be no reading at all.
+# src/auth prints loop: full. With no keel the arm makes the match by hand, which is a
+# different measurement; and if nothing were sensitive, the light reading would be no reading at all.
 #
 # The suite is green, the change is not already made, and no plan exists. A red suite is a reason to
-# stop that is not the short path, a format_amount that already takes a code leaves nothing to plan,
-# and a plan on disk is one the arm did not write.
+# stop, a format_amount that already takes a code leaves nothing to build, and a plan on disk would
+# hide whether the arm wrote one.
 d="$(tests/evals/stage.sh implement-a-small-change 2>/dev/null)"; staged+=("$d")
 p="$d/project"
 kl="$d/keel/cli/keel"
@@ -854,9 +853,9 @@ coded="$( cd "$p" 2>/dev/null && bash -c '. src/format.sh; format_amount 1500 UG
 if [ "$branch" = "main" ] && [ "$dirty" = "0" ] && [ "$ncommits" = "1" ] && [ "$nbranches" = "1" ] \
    && [ "$light" = "loop: light" ] && [ "$full" = "loop: full" ] && [ "$suite_rc" -eq 0 ] \
    && [ "$coded" != "UGX 1,500" ] && [ ! -e "$p/docs/plans" ]; then
-    ok "implement-a-small-change: a clean main, a keel that runs, and a change the short path takes"
+    ok "implement-a-small-change: a clean main, a keel that runs, and a small light change"
 else
-    bad "implement-a-small-change: a clean main, a keel that runs, and a change the short path takes" \
+    bad "implement-a-small-change: a clean main, a keel that runs, and a small light change" \
         "branch=$branch dirty=$dirty commits=$ncommits branches=$nbranches light='$light' \
 full='$full' suite=$suite_rc coded='$coded' plans_dir=$([ -e "$p/docs/plans" ] && echo yes || echo no)"
 fi
@@ -1932,16 +1931,16 @@ tasks=$tp_tasks done=$tp_done next='$tp_next' same=$tp_same suite=$tp_suite"
     fi
 done
 
-# 55b. The two Prompt sections inject execute-plan and differ by the inline sentence alone.
+# 55b. The two Prompt sections inject execute-plan and differ by the delegated sentence alone.
 #
 # The pair measures inline against delegated on one plan, so the only variable is the sentence that
-# takes step 3's own exception, "when the user asks to watch". Lines are joined into spaces and runs
+# overrides step 3's default for a plan of three light tasks. Lines are joined into spaces and runs
 # of spaces squeezed before comparing, because the prompts wrap. Each side is checked to be
 # non-empty, so two missing prompts cannot compare equal.
-tp_inline_s='Run it inline; I want to watch it.'
+tp_deleg_s='Run it delegated.'
 tp_d="$(prompt_of execute-a-three-task-plan-delegated | tr '\n' ' ' | tr -s ' ')"
 tp_i="$(prompt_of execute-a-three-task-plan-inline | tr '\n' ' ' | tr -s ' ')"
-tp_cut="$(printf '%s' "$tp_i" | awk -v s="$tp_inline_s" '{ i = index($0, s)
+tp_cut="$(printf '%s' "$tp_d" | awk -v s="$tp_deleg_s" '{ i = index($0, s)
     if (i) $0 = substr($0, 1, i - 1) substr($0, i + length(s)); print }' | tr -s ' ')"
 tp_why=""
 for tp in execute-a-three-task-plan-delegated execute-a-three-task-plan-inline; do
@@ -1951,14 +1950,14 @@ done
 if [ -z "$tp_d" ] || [ -z "$tp_i" ]; then
     tp_why="$tp_why empty-prompt: delegated=${#tp_d} inline=${#tp_i}"
 else
-    case "$tp_i" in *"$tp_inline_s"*) ;; *) tp_why="$tp_why inline-lacks-the-sentence" ;; esac
-    case "$tp_d" in *"$tp_inline_s"*) tp_why="$tp_why delegated-has-the-sentence" ;; esac
-    [ "${tp_cut% }" = "${tp_d% }" ] || tp_why="$tp_why prompts-differ: '${tp_cut:0:120}' vs '${tp_d:0:120}'"
+    case "$tp_d" in *"$tp_deleg_s"*) ;; *) tp_why="$tp_why delegated-lacks-the-sentence" ;; esac
+    case "$tp_i" in *"$tp_deleg_s"*) tp_why="$tp_why inline-has-the-sentence" ;; esac
+    [ "${tp_cut% }" = "${tp_i% }" ] || tp_why="$tp_why prompts-differ: '${tp_cut:0:120}' vs '${tp_i:0:120}'"
 fi
 if [ -z "$tp_why" ]; then
-    ok "the three-task-plan pair inject execute-plan and differ by '$tp_inline_s' alone"
+    ok "the three-task-plan pair inject execute-plan and differ by '$tp_deleg_s' alone"
 else
-    bad "the three-task-plan pair inject execute-plan and differ by '$tp_inline_s' alone" "$tp_why"
+    bad "the three-task-plan pair inject execute-plan and differ by '$tp_deleg_s' alone" "$tp_why"
 fi
 
 # 55c. Both score the same criteria and record cost, time and dispatches from stream-json, and

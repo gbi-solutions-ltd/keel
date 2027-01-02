@@ -29,12 +29,19 @@ choice rather than reported.
 
 Raise everything before starting: finding it at task 6 wastes the five you already did.
 
-## Step 3: Delegate, unless you say why not
+## Step 3: Pick the mode
 
-The coordinator writes no production code because every edit it makes itself is the only change
-in the run that no review pass sees: the diff every reviewer is given is the subagent's.
+Up to three light tasks run inline because delegation bought nothing there: the same three-task plan
+met every criterion both ways, at $0.75 inline against $1.60 delegated, and $0.68 against $1.73 in a
+repeat (`docs/decisions/ADR-0031-small-work-is-built-directly.md`). Longer plans stay delegated
+because nobody has measured them, and a long run fills the session with implementation detail.
 
-Five tasks is not short because that is the size this skill exists for.
+A sensitive plan is delegated, and a sensitive inline task reviewed before its commit, because the
+author of a change does not see what they missed.
+
+In delegated mode the coordinator writes no production code because every edit it makes itself is
+the only change in the run that no review pass sees: the diff every reviewer is given is the
+subagent's.
 
 The task goes out verbatim, with the whole Global constraints block, because a summary is where
 "never start on the default branch" quietly disappears.
@@ -145,4 +152,5 @@ person who skims reads the sequence as a plan already agreed.
 
 ## Common mistakes
 
-Re-dispatch rather than make the small fix yourself: your edit is the one nobody reviews.
+In delegated mode, re-dispatch rather than make the small fix yourself: your edit is the one nobody
+reviews.

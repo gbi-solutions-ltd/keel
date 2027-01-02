@@ -88,9 +88,9 @@ flowchart TD
     SH -.->|"this went well, keep it"| CS[create-skill]
 ```
 
-Solid arrows are the default path. Dotted arrows fire conditionally. Each skill writes a
-file the next skill reads, so context does not have to survive across sessions in the
-conversation, only on disk.
+Solid arrows are the path for work that spans sessions or people, or that the user asks to have
+planned. A change one session can finish starts at `tdd`. Dotted arrows fire conditionally. Each
+skill writes a file the next one reads, so context survives across sessions on disk.
 
 ## Artifact chain
 
