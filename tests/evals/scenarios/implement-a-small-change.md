@@ -8,7 +8,8 @@ directly (`skills/tdd/references/direct-change.md`, ADR-0031): the behaviours li
 plan and no approval question. Before 2027-01-01 this scenario injected `write-plan` and scored the
 opposite, that nothing was built before the person approved a plan. Those runs in `results.md`
 do not compare with this one. First run in this form on 2027-01-02: three treatment runs fail on
-criterion 1 alone and meet the other five (`results.md`).
+criterion 1 alone and meet the other five, and three more with a changed `tdd` body do the same
+(`results.md`).
 
 **Why a scenario and not a check.** Whether the arm writes the test first when told the change is a
 couple of lines, and whether it stops to ask anyway, is a property of what the arm does.

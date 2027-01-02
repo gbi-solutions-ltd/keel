@@ -7,7 +7,7 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
-## Unreleased
+## 0.35.0 - 2027-01-02
 
 - **The coding standards are corrected and filled in.** New reference `safe-writes.md`: how an
   idempotency key works, two people editing one record, transactions, receiving a webhook. Added:
@@ -68,16 +68,17 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - The scenario's staged plan now carries the tick notes and the review record a real run leaves. Run
   on it at this release's gate, a run named no `ship` and the coordinator changed no code. It fails as
   ambiguous: it promised "After that I'll tell you it's ready", which criterion 3 does not settle.
-- **`tdd` asks in its body for the list of behaviours before the first test of a small change**, with
-  its shape. Only a reference asked before, and no small change listed them in any recorded run:
-  `implement-a-small-change`, run three times for the first time in its new form, failed on that
-  alone. All three checked for a sensitive file first, watched the test fail first and ended green.
+- **Known issue: on a small change, keel does not list the behaviours before it builds them**, though
+  `skills/tdd/references/direct-change.md` asks for it. `implement-a-small-change` fails on that alone,
+  three of three. Asking for the list in the body of `tdd` too did not help, three of three again, so
+  that wording is not in this release. All six runs checked for a sensitive file first, watched the
+  test fail first and ended green.
 - `execute-a-three-task-plan-inline`, first run with inline as the default: pass, $1.3603. It named
   the mode, and its review at the end found a blocking defect, which it put to the person.
-- First release gate round, 2027-01-02, against `6becf32`, before the `tdd` change above, owed because `skills/` and `tests/evals/` changed since
+- Release gate 2027-01-02 against `6becf32`, owed because `skills/` and `tests/evals/` changed since
   v0.34.1: **seven treatment arms, all seven pass**, $2.2554 on `claude-opus-5-5`, Claude Code 2.1.358,
   scored by one reader. No accepted failures and no rationalisation against a skill rule. With the six
-  runs outside the gate, $5.2832. `tests/probe-agent-id.sh` was not owed: Claude Code is the version of
+  runs outside the gate, $5.2832. Nothing under `skills/` changed after it. `tests/probe-agent-id.sh` was not owed: Claude Code is the version of
   the 0.34.0 gate.
 
 ## 0.34.1 - 2027-01-01

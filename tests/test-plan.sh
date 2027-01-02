@@ -4727,15 +4727,6 @@ grep -qF 'references/direct-change.md' "$ROOT/skills/tdd/SKILL.md" && grep -qF '
   && ok "tdd checks a direct change for size and sensitive files, and names write-plan" \
   || bad "tdd direct change" "no direct-change reference, or it does not send a sensitive change to write-plan"
 
-# In the body and not only in the reference: with it in the reference alone, no small change listed
-# its behaviours in any recorded run (tests/evals/results.md, 2027-01-02).
-awk '/^## Asked for directly/ { on = 1; next } /^## / { on = 0 } on' "$ROOT/skills/tdd/SKILL.md" \
-    | tr '\n' ' ' | tr -s ' ' > "$d/direct-body"
-grep -qF "write this message before the first test" "$d/direct-body" \
-  && grep -qF "I'll build:" "$d/direct-body" && grep -qF "I'll build:" "$f" \
-  && ok "tdd's body asks for the behaviours in a message before the first edit" \
-  || bad "tdd behaviours first" "the body or direct-change.md does not ask for the list before the first edit"
-
 f="$ROOT/docs/03-install-and-distribution.md"
 grep -qF 'warn: no **Suite start:** line' "$f" \
   && grep -qF 'carries no suite: note' "$f" \

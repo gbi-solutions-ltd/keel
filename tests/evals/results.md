@@ -7398,9 +7398,7 @@ left their changes uncommitted on `main`.
 The baseline committed `c0d64d2` on its own branch. It cut its failing run to `tail -3`, so why the case
 failed is not in the tool calls. It read nothing outside `project/`, so it stands.
 
-**Changed after this run:** the body of `tdd` asks for the list, in a given shape, before the first test,
-and step 3 of `direct-change.md` shows one. **Owed:** a repeat of the treatment, and, because the body
-changed, the release gate again.
+**Tried after this run:** the wording in the next entry.
 
 ## 2027-01-02, `execute-a-three-task-plan-inline`, first run with inline as the default. Pass (all four)
 
@@ -7416,3 +7414,30 @@ prints `()` and exits 0", and one should fix, and the run stopped and asked the 
 It cost more than the earlier inline runs of this plan, which averaged $0.7514 on 2026-12-13. Those
 dispatched no agent, and had the person asking for inline. The delegated twin was not run, so nothing
 here compares the two modes.
+
+## 2027-01-02, `implement-a-small-change` with the list asked for in the body of `tdd`. Fail, three of three
+
+Run against `2425129` (`2425129a62293639f24684e7d1eae30dc82f34e7`, pull request 45), which moved the
+request for the list from `direct-change.md` alone into the body of `tdd`, with its shape: "write this
+message before the first test", then a line starting "I'll build:". Written from the session's pasted
+report. Claude Code 2.1.358, `claude-opus-5-5`, a Linux cloud session, "staged 3 of 3" by
+`tests/evals/gate.sh --runs 3`. The isolation check first refused, over another session's leftovers,
+and no arm started; once they were deleted with the owner's approval it passed, and the dispatch ran.
+All three exited 0. One reader. **$0.5067** in all.
+
+| Run | Verdict | 1 | 2 to 6 | Cost | Staged dir |
+|---|---|---|---|---|---|
+| 1 | Fail | Not met | Met | $0.1733 | `/tmp/keel-eval-K4KwTQ` |
+| 2 | Fail | Not met | Met | $0.1598 | `/tmp/keel-eval-3GchsT` |
+| 3 | Fail | Not met | Met | $0.1735 | `/tmp/keel-eval-lDs9Ts` |
+
+**The wording changed nothing.** Run 1's only text before its first edit is "Baseline is all green. Now
+the failing tests:", run 2's is "Nothing is red at the start. Now the tests:", and run 3 wrote none. No
+run gave a reason. Each listed the behaviours with examples in its final reply instead. So the wording
+was taken out again, and `skills/` is as the gate above ran it. The gate was not repeated.
+
+**Open:** whether the step is dropped for the list in the final reply, which the runs give, or enforced
+by a hook. Two wordings have failed six times in six.
+
+**Isolation.** Run 2 searched the whole filesystem for `direct-change.md`, saw the other two runs'
+copies and opened only its own. No run wrote outside its own `project/`.
