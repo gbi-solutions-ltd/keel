@@ -9,6 +9,11 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- **No shipped code names another harness** (ADR-0029, superseding ADR-0015). `sensitive-guard` asks
+  and no longer refuses a commit under Codex, where its ask is discarded, so `hard_block_paths` is
+  not enforced there. `keel doctor` no longer reports files an earlier keel left under `.codex/`.
+  `keel init --harness` and a profile's `harnesses` key are treated as before, naming Claude Code.
+- The README and the current docs no longer mention other harnesses or how to install v0.26.0.
 - **A new project enforces from the start** (ADR-0030). `keel init` and `keel new` draft
   `hard_block_paths` from path names (auth, money movement, credentials, migrations, CI workflows)
   and set `gates.done_verified` to `required` where they find a test command. `init` prints the

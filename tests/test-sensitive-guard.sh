@@ -357,7 +357,6 @@ verdict() {
     if [ "$2" -eq 0 ]; then printf '  PASS  %s\n' "$1"; pass=$((pass+1))
     else printf '  FAIL  %s (got: %s)\n' "$1" "${3:0:120}"; fail=$((fail+1)); fi
 }
-codex_guard() { env -u CLAUDE_PROJECT_DIR CODEX_VERSION=0.153.4 "$GUARD"; }
 
 # A global git option before `commit` does not hide the commit. The prefilter needed the literal
 # text `git commit` and the token walk stopped at the first token after `git` not starting with `-`,
@@ -386,7 +385,7 @@ rm -rf "$r"
 
 # The prefilter reads the command, not the whole event. Matched against the event, a global option
 # in the command and the word commit in its description read as a commit, so with the profile
-# staged a `git diff` asked on Claude Code and was refused on Codex.
+# staged a `git diff` asked.
 devent() {   # devent <command> <cwd> <description>; event, with a description
     CMD="$1" CWD="$2" DESC="$3" python3 -c '
 import json, os
@@ -398,18 +397,12 @@ r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exi
 printf '{"project": {"name": "t2"}, "hard_block_paths": ["src/auth"]}\n' > "$r/.keel/profile.json"
 git -C "$r" add .keel/profile.json
 desc='Show the staged diff before commit'
-out="$(devent 'git -C . diff --cached --stat' "$r" "$desc" | ( cd "$r" && env -u CODEX_VERSION "$GUARD" ) 2>&1)"; rc=$?
+out="$(devent 'git -C . diff --cached --stat' "$r" "$desc" | ( cd "$r" && "$GUARD" ) 2>&1)"; rc=$?
 silent "$rc" "$out"
 verdict "the prefilter reads the command: a diff whose description says commit prints nothing" $? "rc $rc: $out"
-out="$(devent 'git -C . diff --cached --stat' "$r" "$desc" | ( cd "$r" && codex_guard ) 2>&1)"; rc=$?
-silent "$rc" "$out"
-verdict "the prefilter reads the command: on codex a diff whose description says commit exits 0" $? "rc $rc: $out"
-out="$(devent 'git -C . commit -m x' "$r" "$desc" | ( cd "$r" && env -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(devent 'git -C . commit -m x' "$r" "$desc" | ( cd "$r" && "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q '\.keel/profile\.json'
 verdict "the prefilter reads the command: a commit with that description asks, naming the profile" $? "$out"
-out="$(devent 'git -C . commit -m x' "$r" "$desc" | ( cd "$r" && codex_guard ) 2>&1 >/dev/null)"; rc=$?
-[ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'v0\.26\.0'
-verdict "the prefilter reads the command: on codex a commit with that description refuses" $? "rc $rc: $out"
 rm -rf "$r"
 
 # A repeated "command" key makes the prefilter read the whole event. Reading the first value alone,
@@ -420,18 +413,15 @@ tev="$(CWD="$r" python3 -c '
 import json, os
 print(json.dumps({"cwd": os.environ["CWD"], "x": {"command": "ls"},
                   "tool_input": {"command": "git commit -m x"}}, separators=(",", ":")))')"
-out="$(printf '%s' "$tev" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(printf '%s' "$tev" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 asks "$out"
 verdict "a repeated command key reads the whole event: a commit after a nested one asks" $? "$out"
-out="$(printf '%s' "$tev" | ( cd "$r" && codex_guard ) 2>&1 >/dev/null)"; rc=$?
-[ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'v0\.26\.0'
-verdict "a repeated command key reads the whole event: on codex that commit refuses" $? "rc $rc: $out"
 rm -rf "$r"
 
 # A profile that exists and cannot be read asks on a commit. With no profile at HEAD the committed
-# list cannot stand in for it, and reading it as absent let the commit through in silence. Codex
-# discards the ask, so there it is the refusal. Root reads a mode 000 file, so as root the case
-# would pass without testing an unreadable profile at all, and it says so instead.
+# list cannot stand in for it, and reading it as absent let the commit through in silence. Root
+# reads a mode 000 file, so as root the case would pass without testing an
+# unreadable profile at all, and it says so instead.
 if [ "$(id -u)" = 0 ]; then
     printf '  SKIP  an unreadable profile asks on a commit: running as root, which reads mode 000\n'
 else
@@ -443,9 +433,6 @@ else
     asks "$out" && printf '%s' "$out" | grep -q 'profile could not be read'
     verdict "an unreadable profile with none at HEAD asks on a commit, saying it could not be read" $? "$out"
     check "an unreadable profile with none at HEAD asks nothing on ls" "" "$r" "ls"
-    out="$(event "git commit -m x" "$r" | ( cd "$r" && codex_guard ) 2>&1 >/dev/null)"; rc=$?
-    [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'v0\.26\.0'
-    verdict "on codex an unreadable profile with none at HEAD refuses the commit" $? "rc $rc: $out"
     chmod 644 "$r/.keel/profile.json"; rm -rf "$r"
 fi
 
@@ -489,14 +476,14 @@ a="$(mktemp -d)"; [ -d "$a" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exi
 : > "$a/src/auth/t.go"; git -C "$a" add src/auth/t.go
 b="$(mktemp -d)"; [ -d "$b" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; plain_repo "$b"
 names_t() { asks "$1" && printf '%s' "$1" | grep -q 'src/auth/t\.go'; }
-out="$(event "git commit -m x" "$a" | ( cd "$b" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event "git commit -m x" "$a" | ( cd "$b" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 names_t "$out"
 verdict "run from inside another repository, the event's cwd judges the commit" $? "$out"
-out="$(event "git commit -m x" "$a" | ( cd "$b" && CLAUDE_PROJECT_DIR="$b" env -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event "git commit -m x" "$a" | ( cd "$b" && CLAUDE_PROJECT_DIR="$b" "$GUARD" ) 2>/dev/null)"
 names_t "$out"
 verdict "the event's cwd is read before CLAUDE_PROJECT_DIR" $? "$out"
 rm "$a/.keel/profile.json"
-out="$(event "git commit -m x" "$a" | ( cd "$b" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event "git commit -m x" "$a" | ( cd "$b" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 names_t "$out"
 verdict "run from inside another repository, the profile at HEAD is read from the event's cwd" $? "$out"
 rm -rf "$a" "$b"
@@ -515,14 +502,14 @@ staging_fixture() {
 for cmd in 'git add -A && git commit -m x' 'git add src/auth/t.go; git commit -m x' \
            'git rm src/auth/t.go && git commit -m x'; do
     r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; staging_fixture "$r"
-    out="$(event "$cmd" "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+    out="$(event "$cmd" "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
     names_t "$out"
     verdict "a command that stages before it commits asks, naming the unstaged file: $cmd" $? "$out"
     rm -rf "$r"
 done
 # The guard does not read which paths an add names, so an add of a harmless file widens too.
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; staging_fixture "$r"
-out="$(event 'git add src/ui/button.tsx && git commit -m x' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event 'git add src/ui/button.tsx && git commit -m x' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 names_t "$out"
 verdict "an add of a harmless file before a commit still widens, an accepted over-ask" $? "$out"
 check "a plain commit in the staging fixture prints nothing" "" "$r" "git commit -m x"
@@ -530,18 +517,11 @@ rm -rf "$r"
 for cmd in 'git commit -p -m x' 'git commit --patch -m x' \
            'git commit --pathspec-from-file=list -m x' 'git commit --pathspec-from-file list -m x'; do
     r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; staging_fixture "$r"
-    out="$(event "$cmd" "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+    out="$(event "$cmd" "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
     names_t "$out"
     verdict "a commit of what the guard cannot list widens as -a does: $cmd" $? "$out"
     rm -rf "$r"
 done
-# On Codex the refusal already fires on each of these.
-r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; staging_fixture "$r"
-out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && codex_guard ) 2>&1 >/dev/null)"; rc=$?
-[ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'v0\.26\.0'
-verdict "on codex a command that stages before it commits refuses" $? "rc $rc: $out"
-rm -rf "$r"
-
 # `git diff HEAD` lists tracked changes only, so a new file that a staging command adds was missed.
 # The fixture has a clean tracked src/auth/t.go, an untracked src/auth/new.go and only
 # src/ui/button.tsx staged. `git stage` is an alias of `git add`.
@@ -554,14 +534,14 @@ untracked_fixture() {
 names_new() { asks "$1" && printf '%s' "$1" | grep -q 'src/auth/new\.go'; }
 for cmd in 'git add -A && git commit -m x' 'git stage -A && git commit -m x'; do
     r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; untracked_fixture "$r"
-    out="$(event "$cmd" "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+    out="$(event "$cmd" "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
     names_new "$out"
     verdict "a command staging before its commit asks, naming the untracked file: $cmd" $? "$out"
     rm -rf "$r"
 done
 # From a subdirectory git lists only the untracked files under it, relative to it.
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; untracked_fixture "$r"
-out="$(event 'git add -A && git commit -m x' "$r/src/ui" | ( cd "$r/src/ui" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event 'git add -A && git commit -m x' "$r/src/ui" | ( cd "$r/src/ui" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 names_new "$out"
 verdict "a session in a subdirectory still sees an untracked file outside it" $? "$out"
 check "a plain commit with an untracked sensitive file prints nothing" "" "$r" "git commit -m x"
@@ -576,7 +556,7 @@ rm -rf "$r"
 # The untracked read is slow on a big tree, so it runs after the tracked check has asked: a tracked
 # hit is named alone, without waiting to list untracked files.
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; untracked_fixture "$r"; echo x > "$r/src/auth/t.go"
-out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q 'src/auth/t\.go' \
     && ! printf '%s' "$out" | grep -q 'new\.go'
 verdict "a tracked hit asks before untracked files are read" $? "$out"
@@ -589,7 +569,7 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/argv"\nexec "%s" "$@"\n' "$shim" 
     > "$shim/git"; chmod +x "$shim/git"
 "$shim/git" --version >/dev/null     # its first run outside the hook's deadline, as below
 event 'git add -A && git commit -m x' "$r" \
-    | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) >/dev/null 2>&1
+    | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR "$GUARD" ) >/dev/null 2>&1
 line="$(grep '^ls-files' "$shim/argv")"
 case "$line" in
     *' -- '*':(top)src/auth '*) case "$line" in
@@ -604,7 +584,7 @@ r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exi
 git -C "$r" config user.email t@example.com; git -C "$r" config user.name Test
 : > "$r/src/ui/a.tsx"; git -C "$r" add src/ui/a.tsx; git -C "$r" commit -qm init
 printf '{"hard_block_paths": ["src/auth"]}\n' > "$r/.keel/profile.json"
-out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q 'profile\.json'
 verdict "a staging commit of a profile never committed asks naming the profile" $? "$out"
 rm -rf "$r"
@@ -623,7 +603,7 @@ printf '#!/bin/sh\n[ "$1" = ls-files ] && exec sleep 30\nexec "%s" "$@"\n' "$(co
 # run before.
 PATH="$shim:$PATH" git --version >/dev/null
 t0="$(now)"
-out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q "ran out of the hook's time" && within10 "$t0"
 verdict "git outlasting the hook's deadline asks inside the hook's 10 seconds, saying so" $? \
     "$out"
@@ -639,7 +619,7 @@ printf '#!/bin/sh\n[ "$1" = ls-files ] && exec python3 -c %s\nexec "%s" "$@"\n' 
     > "$shim/git"; chmod +x "$shim/git"
 PATH="$shim:$PATH" git --version >/dev/null     # its first run outside the timer, as above
 t0="$(now)"
-out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && PATH="$shim:$PATH" env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q "ran out of the hook's time" && within10 "$t0"
 verdict "matching three million candidates asks inside the hook's 10 seconds, saying so" $? \
     "$out"
@@ -647,14 +627,14 @@ rm -rf "$r" "$shim"
 # git reads `[^...]`, `[[:class:]]` and `\` in a pattern unlike fnmatch, so such a pattern is not
 # handed to git as a pathspec: fnmatch takes `[^.]` as `^` or `.`, and git as anything but `.`.
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"secrets/[^.]*"'; mkdir "$r/secrets"; : > "$r/secrets/.env"
-out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q 'secrets/\.env'
 verdict "a bracket pattern git reads differently still sees the untracked file it names" $? "$out"
 rm -rf "$r"
 # A GIT_*_PATHSPECS variable in the session changes how git reads every pathspec, so git runs
 # without them: GIT_NOGLOB_PATHSPECS made `*.pem` a literal name.
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"*.pem"'; mkdir "$r/a"; : > "$r/a/k.pem"
-out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && GIT_NOGLOB_PATHSPECS=1 env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"
+out="$(event 'git add -A && git commit -m x' "$r" | ( cd "$r" && GIT_NOGLOB_PATHSPECS=1 env -u CLAUDE_PROJECT_DIR "$GUARD" ) 2>/dev/null)"
 asks "$out" && printf '%s' "$out" | grep -q 'a/k\.pem'
 verdict "GIT_NOGLOB_PATHSPECS in the session does not hide an untracked file" $? "$out"
 rm -rf "$r"
@@ -670,21 +650,15 @@ for list in '"src/auth"' '{"src/auth": true}' '["src/auth", 1]'; do
     out="$(event "git commit -m x" "$r" | ( cd "$r" && "$GUARD" ) 2>/dev/null)"
     asks "$out" && printf '%s' "$out" | grep -q 'not a list of strings'
     verdict "a hard_block_paths of $list asks as an unparseable profile, saying not a list of strings" $? "$out"
-    out="$(event "git commit -m x" "$r" | ( cd "$r" && codex_guard ) 2>&1 >/dev/null)"; rc=$?
-    [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'v0\.26\.0'
-    verdict "on codex a hard_block_paths of $list refuses the commit" $? "rc $rc: $out"
     rm -rf "$r"
 done
 
-# And an empty list, an absent key and null still declare nothing, on either harness.
+# And an empty list, an absent key and null still declare nothing.
 for body in '"hard_block_paths": []' '"name": "t"' '"hard_block_paths": null'; do
     r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth"'
     printf '{%s}\n' "$body" > "$r/.keel/profile.json"; git -C "$r" commit -qam list
     : > "$r/src/auth/t.go"; git -C "$r" add src/auth/t.go
     check "a profile of {$body} asks nothing" "" "$r" "git commit -m x"
-    out="$(event "git commit -m x" "$r" | ( cd "$r" && codex_guard ) 2>&1)"; rc=$?
-    silent "$rc" "$out"
-    verdict "on codex a profile of {$body} is untouched" $? "rc $rc: $out"
     rm -rf "$r"
 done
 
@@ -717,146 +691,21 @@ silent 0 "$out"; verdict "with CDPATH set, a repository with no profile gets no 
 rm -rf "$r" "$decoy"
 
 
-# --- on Codex, where the gate cannot ask -------------------------------------------------------
-#
-# This gate is `ask` or it is nothing, and Codex discards `ask`. Codex still runs this hook: it
-# reads hooks/hooks.json, the file Claude Code reads, as the probe in
-# docs/architecture/claude-code-only.md under "Probe: Codex without .codex-plugin/" records. A guard
-# that exits 0 in silence there is a guard the repository believes it has, so it refuses the commit
-# and names the last keel release that supports Codex.
-#
-# The hook no longer sources the resolver or reads the capability ledger: what Codex does with `ask`
-# is a measured fact, not a row to look up.
+# The gate asks and has no refusal of its own (ADR-0029). A `turn_id` key, which Claude Code's MessageDisplay
+# input carries, and an unset CLAUDE_PROJECT_DIR change nothing.
 n="$(grep -c resolve.sh "$GUARD")"
-if [ "$n" = 0 ]; then printf '  PASS  the hook no longer sources the resolver\n'; pass=$((pass+1))
-else printf '  FAIL  the hook no longer sources the resolver (resolve.sh named %s times)\n' "$n"; fail=$((fail+1)); fi
+verdict "the hook sources no resolver" "$n" "resolve.sh named $n times"
 
 r="$(mktemp -d)"; [ -d "$r" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$r" '"src/auth"'
 : > "$r/src/auth/token.go"; git -C "$r" add -A
-ev="$(event "git commit -m x" "$r")"
-
-out="$(printf '%s' "$ev" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR CODEX_VERSION=0.153.4 "$GUARD" ) 2>&1 >/dev/null)"; rc=$?
-if [ "$rc" -eq 2 ]; then printf '  PASS  exits 2 on CODEX_VERSION with no turn_id\n'; pass=$((pass+1))
-else printf '  FAIL  exits 2 on CODEX_VERSION with no turn_id (got %s)\n' "$rc"; fail=$((fail+1)); fi
-
-# Exit 2 and not 1: on Codex a PreToolUse hook exiting with any non-zero code other than 2 has its
-# stderr discarded and the tool call proceeds, so exit 1 would be quieter than doing nothing.
-if printf '%s' "$out" | grep -qi 'codex'; then printf '  PASS  names the harness on stderr\n'; pass=$((pass+1))
-else printf '  FAIL  names the harness on stderr (got: %s)\n' "${out:0:90}"; fail=$((fail+1)); fi
-
-# The refusal is only useful if it says where to go: the last keel release that supports Codex.
-if printf '%s' "$out" | grep -q 'v0\.26\.0'; then printf '  PASS  the refusal on codex names v0.26.0\n'; pass=$((pass+1))
-else printf '  FAIL  the refusal on codex names v0.26.0 (got: %s)\n' "${out:0:120}"; fail=$((fail+1)); fi
-
-# It names the release once and unambiguously: v0.26.0 is the last keel release that supports Codex,
-# with the line that installs it. Beside the word Codex alone, "stay on v0.26.0" reads as a Codex
-# version rather than a keel one.
-if printf '%s' "$out" | grep -q 'keel v0\.26\.0 is the last keel release that supports Codex'; then
-    printf '  PASS  the refusal says v0.26.0 is the last keel release that supports Codex\n'; pass=$((pass+1))
-else printf '  FAIL  the refusal says v0.26.0 is the last keel release that supports Codex (got: %s)\n' "${out:0:160}"; fail=$((fail+1)); fi
-install='codex plugin marketplace add gbi-solutions-ltd/keel --ref v0.26.0 && codex plugin add keel@gbi'
-case "$out" in
-    *"$install"*) printf '  PASS  the refusal gives the v0.26.0 install line\n'; pass=$((pass+1)) ;;
-    *) printf '  FAIL  the refusal gives the v0.26.0 install line (got: %s)\n' "${out:0:160}"; fail=$((fail+1)) ;;
-esac
-case "$out" in
-    *'stay on v0.26.0'*) printf '  FAIL  the refusal does not say "stay on v0.26.0" (got: %s)\n' "${out:0:160}"; fail=$((fail+1)) ;;
-    *) printf '  PASS  the refusal does not say "stay on v0.26.0"\n'; pass=$((pass+1)) ;;
-esac
-
-# Codex's schema requires a turn_id key on PreToolUse input, and the one Codex hook environment
-# observed had no CODEX_VERSION, so either signal alone refuses. The payload is written compactly,
-# the way the example in the plan gives it.
-tev="$(CMD="git commit -m x" CWD="$r" python3 -c '
+tev="$(CWD="$r" python3 -c '
 import json, os
 print(json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "turn_id": "t1",
-                  "tool_input": {"command": os.environ["CMD"]}, "cwd": os.environ["CWD"]},
+                  "tool_input": {"command": "git commit -m x"}, "cwd": os.environ["CWD"]},
                  separators=(",", ":")))')"
-out="$(printf '%s' "$tev" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>&1 >/dev/null)"; rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'keel v0\.26\.0'; then
-    printf '  PASS  exits 2 naming keel v0.26.0 on a turn_id event with no CODEX_VERSION\n'; pass=$((pass+1))
-else printf '  FAIL  exits 2 naming keel v0.26.0 on a turn_id event with no CODEX_VERSION (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-
-# Claude Code exports CLAUDE_PROJECT_DIR to hook processes and Codex has no such variable, so with
-# it set neither signal refuses. Claude Code's MessageDisplay input already carries turn_id, and a
-# PreToolUse input that gained it must still get the ask rather than a hard block.
-out="$(printf '%s' "$tev" | ( cd "$r" && env -u CODEX_VERSION CLAUDE_PROJECT_DIR=/repo "$GUARD" ) 2>/dev/null)"; rc=$?
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '"permissionDecision": *"ask"'; then
-    printf '  PASS  with CLAUDE_PROJECT_DIR set, a turn_id event gets the ask and exit 0\n'; pass=$((pass+1))
-else printf '  FAIL  with CLAUDE_PROJECT_DIR set, a turn_id event gets the ask and exit 0 (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-
-out="$(printf '%s' "$ev" | ( cd "$r" && CLAUDE_PROJECT_DIR=/repo CODEX_VERSION=0.153.4 "$GUARD" ) 2>/dev/null)"; rc=$?
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '"permissionDecision": *"ask"'; then
-    printf '  PASS  with CLAUDE_PROJECT_DIR set, CODEX_VERSION gets the ask and exit 0\n'; pass=$((pass+1))
-else printf '  FAIL  with CLAUDE_PROJECT_DIR set, CODEX_VERSION gets the ask and exit 0 (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-
-# The match is on the key, with its colon. A field whose value is exactly turn_id appears in the raw
-# event as "description":"turn_id", unescaped, so a pattern without the colon reads it as the key.
-dev="$(CWD="$r" python3 -c '
-import json, os
-print(json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
-                  "tool_input": {"command": "git commit -m x", "description": "turn_id"},
-                  "cwd": os.environ["CWD"]}, separators=(",", ":")))')"
-out="$(printf '%s' "$dev" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"; rc=$?
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '"permissionDecision": *"ask"'; then
-    printf '  PASS  a value of exactly turn_id is not read as the turn_id key\n'; pass=$((pass+1))
-else printf '  FAIL  a value of exactly turn_id is not read as the turn_id key (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-
-# The match is on the JSON key. A Claude Code commit whose message says turn_id reaches the hook as
-# \"turn_id\", escaped, so it still gets the ask.
-out="$(event 'git commit -m "turn_id"' "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"; rc=$?
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '"permissionDecision": *"ask"'; then
-    printf '  PASS  a commit message naming turn_id is not read as Codex\n'; pass=$((pass+1))
-else printf '  FAIL  a commit message naming turn_id is not read as Codex (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-
-# The invariant, and the case that catches the refusal being placed too early. A repository whose
-# list is empty declares nothing and must produce nothing, on every harness. Above the empty-list
-# check the refusal would block every commit in a repository that asked for nothing.
-q="$(mktemp -d)"; [ -d "$q" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$q" ''
-out="$(printf '%s' "$(event "git commit -m x" "$q")" | ( cd "$q" && env -u CLAUDE_PROJECT_DIR CODEX_VERSION=0.153.4 "$GUARD" ) 2>&1)"; rc=$?
-if [ "$rc" -eq 0 ] && [ -z "$out" ]; then printf '  PASS  silent on codex when the repo declares nothing\n'; pass=$((pass+1))
-else printf '  FAIL  silent on codex when the repo declares nothing (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-rm -rf "$q"
-
-# And the same judgement on Codex: an empty list nested under another key is not the repository
-# declaring nothing, so the refusal still stands.
-q="$(mktemp -d)"; [ -d "$q" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; fixture "$q" ''
-printf '%s\n' "$nested" > "$q/.keel/profile.json"
-out="$(printf '%s' "$(event "git commit -m x" "$q")" | ( cd "$q" && env -u CLAUDE_PROJECT_DIR CODEX_VERSION=0.153.4 "$GUARD" ) 2>&1 >/dev/null)"; rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'keel v0\.26\.0'; then
-    printf '  PASS  on codex a nested empty list does not lift the refusal\n'; pass=$((pass+1))
-else printf '  FAIL  on codex a nested empty list does not lift the refusal (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-rm -rf "$q"
-
-# PLACEMENT, from the other side. The refusal sits after the `git commit` filter because the
-# fail-closed python3 branch must not become a prompt on every Read and Grep, and the same argument
-# applies to a hard block: a Codex session running a command that is not a commit, in a repository
-# that DOES declare paths, must be untouched.
-out="$(printf '%s' "$(event "git status" "$r")" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR CODEX_VERSION=0.153.4 "$GUARD" ) 2>&1)"; rc=$?
-if [ "$rc" -eq 0 ] && [ -z "$out" ]; then printf '  PASS  a non-commit command on codex is untouched\n'; pass=$((pass+1))
-else printf '  FAIL  a non-commit command on codex is untouched (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-
-out="$(printf '%s' "$(event "ls" "$r")" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR CODEX_VERSION=0.153.4 "$GUARD" ) 2>&1)"; rc=$?
-if [ "$rc" -eq 0 ] && [ -z "$out" ]; then printf '  PASS  ls on codex in a repo declaring paths is untouched\n'; pass=$((pass+1))
-else printf '  FAIL  ls on codex in a repo declaring paths is untouched (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-
-# R-01: no Claude Code behaviour changes. The same repository, the same command, without the Codex
-# signal, still reaches the decision it always did. Every case above this block asserts that too,
-# but none of them asserts it beside the refusal, which is where a misplaced one shows.
-out="$(event "git commit -m x" "$r" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR -u CODEX_VERSION "$GUARD" ) 2>/dev/null)"; rc=$?
-if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '"permissionDecision": *"ask"'; then
-    printf '  PASS  a Claude Code event with neither signal still gets the ask and exit 0\n'; pass=$((pass+1))
-else printf '  FAIL  a Claude Code event with neither signal still gets the ask and exit 0 (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-
-# On Codex with no python3 the list cannot be parsed, and an unparsed declaration counts as
-# declared. The ask the Claude Code path gives here is one Codex discards, so it must refuse.
-# The shim carries bash and nothing else, as in the python3-absent case above.
-shim="$(mktemp -d)"; [ -d "$shim" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }; ln -s "$(command -v bash)" "$shim/bash"
-out="$(printf '%s' "$ev" | ( cd "$r" && env -u CLAUDE_PROJECT_DIR CODEX_VERSION=0.153.4 PATH="$shim" "$GUARD" ) 2>&1 >/dev/null)"; rc=$?
-if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'keel v0\.26\.0'; then
-    printf '  PASS  on codex with python3 absent the commit is refused, not asked\n'; pass=$((pass+1))
-else printf '  FAIL  on codex with python3 absent the commit is refused, not asked (rc %s: %s)\n' "$rc" "${out:0:90}"; fail=$((fail+1)); fi
-rm -rf "$shim"
+out="$( cd "$r" && env -u CLAUDE_PROJECT_DIR "$GUARD" <<<"$tev" 2>/dev/null )"; rc=$?
+[ "$rc" -eq 0 ] && asks "$out"
+verdict "an event with a turn_id and no CLAUDE_PROJECT_DIR gets the ask and exit 0" $? "rc $rc: $out"
 rm -rf "$r"
 
 printf '\n%s passed, %s failed\n' "$pass" "$fail"

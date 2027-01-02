@@ -21,9 +21,6 @@ The remediation plan built from section 10 is
 keel is a Claude Code plugin plus a per-project bootstrap that makes a house delivery process the
 default (README.md:1-3). It ships 27 skills, a bash CLI, and seven hook scripts.
 
-Correction: as of 2026-10-30, v0.26.0 is the last keel release with Codex support, and keel now
-serves Claude Code only (ADR-0013).
-
 | | |
 |---|---|
 | Type | Claude Code plugin, bash CLI, markdown skills |

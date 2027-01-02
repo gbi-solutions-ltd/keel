@@ -1240,8 +1240,8 @@ for flag in "--harness codex" "--harness=codex"; do
     out="$( cd "$w" && git init -q -b main . && "$ROOT/cli/keel" init $flag -y 2>&1 )"; rc=$?
     written="$(cd "$w" && find . -path ./.git -prune -o -type f -print | head -3)"
     case "$rc|$out" in
-      1\|*--harness*"Claude Code only"*v0.26.0*) ok "init refuses $flag, naming Claude Code only and v0.26.0" ;;
-      *) bad "init refuses $flag, naming Claude Code only and v0.26.0" "rc=$rc out=${out:0:160}" ;;
+      1\|*--harness*"Claude Code only"*) ok "init refuses $flag, naming Claude Code only" ;;
+      *) bad "init refuses $flag, naming Claude Code only" "rc=$rc out=${out:0:160}" ;;
     esac
     [ -z "$written" ] && ok "a refused $flag writes nothing" \
       || bad "a refused $flag writes nothing" "$written"
@@ -1271,61 +1271,21 @@ p=sys.argv[1]; d=json.load(open(p)); d["schema_version"]=6; d["harnesses"]=["cla
 json.dump(d, open(p,"w"), indent=2)
 SIX
 out="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 )"
-printf '%s\n' "$out" | grep -E '^WARN .*harnesses, retired in schema 7\..*v0\.26\.0' >/dev/null \
-  && ok "doctor reports harnesses as retired in schema 7, naming v0.26.0" \
-  || bad "doctor reports harnesses as retired in schema 7, naming v0.26.0" "$(printf '%s\n' "$out" | grep -i harness | head -2)"
+printf '%s\n' "$out" | grep -E '^WARN .*harnesses, retired in schema 7\..*Claude Code only' >/dev/null \
+  && ok "doctor reports harnesses as retired in schema 7" \
+  || bad "doctor reports harnesses as retired in schema 7" "$(printf '%s\n' "$out" | grep -i harness | head -2)"
 printf '%s\n' "$out" | grep -q '^WARN .*profile is at schema version 6' \
   && ok "the schema 6 warning still prints beside the retired key" \
   || bad "the schema 6 warning still prints beside the retired key" "no schema version 6 warning"
 rm -rf "$w"
 
-# The agent files keel wrote for Codex are left in place and named once as no longer managed. A
-# repository's own .codex/config.toml is not keel's and gets no line.
+# Doctor reads no AGENTS.md, with or without an old keel block in it.
 w="$(mktemp -d)"; [ -d "$w" ] || { echo "$0: mktemp -d failed" >&2; kill $$; exit 1; }
 ( cd "$w" && git init -q -b main . && "$ROOT/cli/keel" init -y >/dev/null 2>&1 )
-mkdir -p "$w/.codex/agents"
-for agent in keel-fanout keel-implementer; do
-    rm -f "$w/.codex/agents/"*.toml
-    echo 'x = 1' > "$w/.codex/agents/$agent.toml"
-    n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c '^WARN .*no longer manages.*v0\.26\.0' )"
-    [ "$n" = 1 ] && ok "doctor names .codex/agents/$agent.toml as no longer managed" \
-      || bad "doctor names .codex/agents/$agent.toml as no longer managed" "$n matching lines"
-done
-echo 'x = 1' > "$w/.codex/agents/keel-fanout.toml"
-n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c 'no longer manages' )"
-[ "$n" = 1 ] && ok "both agent files are one warning" || bad "both agent files are one warning" "$n lines"
-rm -rf "$w/.codex/agents"; echo 'model = "x"' > "$w/.codex/config.toml"
-n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c 'no longer manages' )"
-[ "$n" = 0 ] && ok "a repository's own .codex/config.toml gets no such line" \
-  || bad "a repository's own .codex/config.toml gets no such line" "$n lines"
-
-# The managed block v0.26.0 appended to .codex/config.toml, after the repository's own settings, is
-# named once, as can be deleted. Doctor still reads no AGENTS.md, with or without that block.
-cfg_block_line='^WARN .*\.codex/config\.toml.*v0\.26\.0.*can be deleted'
-n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c "$cfg_block_line" )"
-[ "$n" = 0 ] && ok "doctor warns about the keel block v0.26.0 left: a config.toml of model = x gives no such line" \
-  || bad "doctor warns about the keel block v0.26.0 left: a config.toml of model = x gives no such line" "$n lines"
 printf 'AGENTS.md\n<!-- keel:start v1 -->\nold block\n<!-- keel:end -->\n' > "$w/AGENTS.md"
 n="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 | grep -c 'AGENTS\.md' )"
-[ "$n" = 0 ] && ok "doctor still reads no AGENTS.md: an old keel block there gets no line" \
-  || bad "doctor still reads no AGENTS.md: an old keel block there gets no line" "$n lines"
-cat >> "$w/.codex/config.toml" <<'TOML'
-
-# keel:start v1 - managed by keel init, edits here are overwritten
-# Path denies only: Codex has no command-pattern rule syntax and no ask, so keel's
-# 13 ask rules have no counterpart here and none is faked.
-# See docs/harness-support.md for what this harness does and does not enforce.
-[permissions.keel.filesystem.":workspace_roots"]
-".env" = "deny"
-# keel:end
-TOML
-out="$( cd "$w" && "$ROOT/cli/keel" doctor 2>&1 )"
-n="$(printf '%s\n' "$out" | grep -c "$cfg_block_line")"
-[ "$n" = 1 ] && ok "doctor warns about the keel block v0.26.0 left: the keel table in .codex/config.toml gives one line" \
-  || bad "doctor warns about the keel block v0.26.0 left: the keel table in .codex/config.toml gives one line" "$n lines"
-n="$(printf '%s\n' "$out" | grep -c 'AGENTS\.md')"
-[ "$n" = 0 ] && ok "doctor still reads no AGENTS.md: an old keel block there gets no line beside the config.toml block" \
-  || bad "doctor still reads no AGENTS.md: an old keel block there gets no line beside the config.toml block" "$n lines"
+[ "$n" = 0 ] && ok "doctor reads no AGENTS.md: an old keel block there gets no line" \
+  || bad "doctor reads no AGENTS.md: an old keel block there gets no line" "$n lines"
 rm -rf "$w"
 
 # Doctor no longer asks which harness is running. With every Codex signal set it prints what it
@@ -1355,21 +1315,14 @@ printf '%s\n' "$with" | grep -q 'below the 200000 default' && ok "the context wi
   || bad "the context window floor sentence is the Claude Code one" "not printed"
 rm -rf "$w" "$ch"
 
-# The multi-harness plumbing is gone, and the only lines naming Codex are the v0.26.0 notices.
+# The multi-harness plumbing is gone, and no shipped code names Codex (ADR-0029).
 left="$(grep -nE 'harness_each|HARNESS_SET|harness_set_for_repo|harness_hooks_trusted|HARNESS_FLAG|harness_running' "$KEEL")"
 [ -z "$left" ] && ok "cli/keel carries none of the multi-harness plumbing" \
   || bad "cli/keel carries none of the multi-harness plumbing" "$(printf '%s' "$left" | head -2 | tr '\n' ' ')"
-codex_lines="$(grep -ni codex "$KEEL")"
-n_codex="$(printf '%s\n' "$codex_lines" | grep -c .)"
-n_noted="$(printf '%s\n' "$codex_lines" | grep -c '# names Codex: the v0.26.0 notice$')"
-[ "$n_codex" = 3 ] && [ "$n_noted" = 3 ] && ok "cli/keel names Codex only in the three v0.26.0 notices" \
-  || bad "cli/keel names Codex only in the three v0.26.0 notices" "$n_codex lines, $n_noted carrying the comment: $(printf '%s\n' "$codex_lines" | grep -v '# names Codex: the v0.26.0 notice$' | head -2 | tr '\n' ' ')"
-# The fourth notice is the harnesses row, which lives in the register cli/keel sources.
-codex_lines="$(grep -ni codex "$ROOT/lib/retired-keys.sh" 2>&1)"
-n_codex="$(printf '%s\n' "$codex_lines" | grep -c .)"
-n_noted="$(printf '%s\n' "$codex_lines" | grep -c '# names Codex: the v0.26.0 notice$')"
-[ "$n_codex" = 1 ] && [ "$n_noted" = 1 ] && ok "lib/retired-keys.sh names Codex only in its v0.26.0 notice" \
-  || bad "lib/retired-keys.sh names Codex only in its v0.26.0 notice" "$n_codex lines, $n_noted carrying the comment: $(printf '%s\n' "$codex_lines" | head -2 | tr '\n' ' ')"
+for f in cli/keel lib/retired-keys.sh hooks/sensitive-guard; do
+    n="$(grep -ic codex "$ROOT/$f")"
+    [ "$n" = 0 ] && ok "$f names no Codex" || bad "$f names no Codex" "${n:-unreadable} lines"
+done
 
 # The register defines retired_keys and nothing else, and runs nothing when sourced, so the checks
 # that source it run no part of keel. A sourced file that ran a command would run it in every check.

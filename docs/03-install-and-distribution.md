@@ -1293,6 +1293,8 @@ Rules:
 
 - Content between the markers is owned by keel and replaced wholesale on upgrade.
 - Content outside the markers is owned by the project and never touched.
+- The block goes in `CLAUDE.md` alone. An `AGENTS.md` already in the repository is left byte for
+  byte and unstaged, and `keel doctor` does not read it.
 - Missing markers mean a fresh append, never a rewrite.
 - Duplicate markers are an error that `keel doctor` reports rather than silently fixing.
 - The version in the open marker lets a future upgrade migrate old blocks knowingly.
@@ -1300,21 +1302,6 @@ Rules:
 The managed block is in [`templates/project-claude-md-block.md`](../templates/project-claude-md-block.md)
 and is deliberately short, around 450 tokens, because it sits in every request. See
 [doc 05](05-token-and-memory-design.md).
-
-## Other harnesses
-
-`keel init` writes the managed block to `CLAUDE.md` alone. An `AGENTS.md` already in the
-repository is left byte for byte and unstaged, and `keel doctor` does not read it, because its
-readers are other harnesses and keel serves Claude Code only (ADR-0013).
-v0.26.0 is the last keel release that wrote `AGENTS.md`, which Cursor, Codex, Copilot CLI and
-Gemini CLI read.
-
-v0.26.0 is also the last keel release with Codex support, and a separate keel plugin for Codex is
-planned. Until it ships, a Codex user installs the v0.26.0 tag:
-
-```bash
-codex plugin marketplace add gbi-solutions-ltd/keel --ref v0.26.0 && codex plugin add keel@gbi
-```
 
 ## Rollout
 

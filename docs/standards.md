@@ -510,9 +510,9 @@ never been. Detail in `tests/evals/results.md`, 2026-08-20.
 **The stream does not replace the announcement, and the reason is who reads each.** `stream-json` is
 available to whoever runs an eval arm. It is not available to a developer in an interactive session.
 On Claude Code, since 2026-10-13, the subagent status line shows the resolved model of each running
-row that carries a keel label (observed for background agents, as set out above); on any other
-harness the developer has no way to see which model a dispatch went to except by being told. There
-that line is their only cost signal, and routing cheap work to a cheap model is worth little to a
+row that carries a keel label (observed for background agents, as set out above); where a row does
+not show it, the developer has no way to see which model a dispatch went to except by being told.
+There that line is their only cost signal, and routing cheap work to a cheap model is worth little to a
 team that cannot see it happening. The measurement above therefore closes an open question about the
 pin; it buys no relief from the announcement, and the shortfall below is a departure rather than a
 design.

@@ -71,8 +71,7 @@ event="$(cat 2>/dev/null)" || IFS= read -r -d '' event || :   # /dev/stdin is a 
 # reads that as no commit, but every ask that does not depend on the walk finding a commit fires on
 # it as it would on a commit: python3 absent; a profile the guard cannot use (unreadable,
 # unparseable, not a JSON object, or with a `hard_block_paths` that is not a list of strings); git
-# that cannot run or a failing `git diff`; and a staged profile. On Codex the refusal stands in for
-# each of them, and also fires on any `hard_block_paths` that is not empty.
+# that cannot run or a failing `git diff`; and a staged profile.
 cmd_re='"command"[[:space:]]*:[[:space:]]*"([^"\]*)"'
 twice_re='"command"[[:space:]]*:.*"command"[[:space:]]*:'
 text="$event"
@@ -130,72 +129,10 @@ case "$profile_text$head_text" in
     *) [ -n "$unreadable" ] || exit 0 ;;
 esac
 
-# CODEX DISCARDS `ask`, AND THIS GATE IS `ask` OR IT IS NOTHING. Codex still runs this hook: it
-# reads hooks/hooks.json, the file Claude Code reads, as the probe recorded at
-# `docs/architecture/claude-code-only.md#Codex loads keel's hooks without .codex-plugin: yes`.
-# Exiting 0 there would leave a repository that declared sensitive paths believing it had a gate, so
-# the hook refuses the commit and names the last keel release that supports Codex.
-#
-# PLACEMENT. It sits after the commit filter and the cheap gate, and refuses only when the top-level
-# hard_block_paths of the committed or the working-tree profile is anything but absent, null or an
-# empty list, either will not parse, the working-tree one cannot be read, or python3 is absent to
-# parse them, so a repository declaring nothing is never blocked on a machine with python3. Any
-# earlier and it would block Bash calls in repositories that asked for nothing, which breaks the
-# header's rule: silent unless the repository asks for it. The judgement is a parse and not a regex
-# over the text, because a regex matched an empty list nested under `_notes` and read it as the
-# repository declaring nothing (audit M-01). It reads the list as the Python below does, so a list
-# that Python would ask about is refused here rather than given an ask. The detection sits before
-# the python3 check, because the parse needs python3 and without it the check below must refuse on
-# Codex rather than give the ask Codex discards.
-#
-# WHY EXIT 2 AND NOT 1. On Codex a PreToolUse hook that exits with any non-zero code other than 2
-# has its stderr DISCARDED: codex-rs/hooks/src/events/pre_tool_use.rs replaces it with the string
-# "hook exited with code N" and the tool call proceeds. Exit 2 takes a different arm entirely, which
-# sets should_block and surfaces stderr as the block reason. So exit 1 here would be quieter than
-# doing nothing, and exit 2 both stops the command and says why.
-#
-# EITHER SIGNAL MEANS CODEX, AND ONLY OUTSIDE CLAUDE CODE. Codex's PreToolUse input requires a
-# `turn_id` key (codex-rs/hooks/src/schema.rs:275-295) and its SessionStart input has none, and
-# Codex sets CODEX_VERSION for the commands its shell tool runs, though its SessionStart hook ran
-# without it: `docs/architecture/claude-code-only.md#Codex hook environment has CODEX_VERSION: no`.
-# Claude Code 2.1.314's PreToolUse input had no turn_id, but its MessageDisplay input does, so a
-# later release could add it to PreToolUse. Claude Code exports CLAUDE_PROJECT_DIR to hook processes
-# and Codex has no such variable, so with it set neither signal can turn the ask into a block. That
-# is the one way the refusal is switched off: a Codex process that inherited CLAUDE_PROJECT_DIR, as
-# one started from inside a Claude Code session does, gets the ask, which Codex discards, so its
-# commit goes through. The key is matched with its quotes and colon: a commit message naming turn_id
-# arrives JSON-escaped, as \"turn_id\", and a field whose value is turn_id reads "turn_id" with no
-# colon after it, so neither matches.
-codex=""
-if [ -z "${CLAUDE_PROJECT_DIR:-}" ]; then
-    [ -n "${CODEX_VERSION:-}" ] && codex=1
-    case "$event" in
-        *'"turn_id":'*) codex=1 ;;
-    esac
-fi
-refuse() {
-    printf 'keel sensitive-guard: Codex discards the ask decision this gate depends on, so it cannot put this commit to a human. keel v0.26.0 is the last keel release that supports Codex; install it with: codex plugin marketplace add gbi-solutions-ltd/keel --ref v0.26.0 && codex plugin add keel@gbi. Blocking rather than pretending.\n' >&2
-    exit 2
-}
-
-# Without python3 the list cannot be parsed, and an unparsed declaration counts as declared. On
-# Codex that means refusing, because the ask below is one Codex discards. This fails closed even for
-# a repository whose only declaration is an empty list, on a machine without python3. Claude Code
-# gets the ask.
+# Without python3 the list cannot be parsed, and an unparsed declaration counts as declared, so this
+# asks even for a repository whose only declaration is an empty list.
 if ! command -v python3 >/dev/null 2>&1; then
-    [ -n "$codex" ] && refuse
     ask "this repository declares hard_block_paths and python3 is absent, so the guard cannot tell whether this commit touches one. Approving is a human decision."
-fi
-
-[ -n "$codex" ] && [ -n "$unreadable" ] && refuse
-if [ -n "$codex" ] && ! KEEL_PROFILE_TEXT="$profile_text" KEEL_HEAD_PROFILE_TEXT="$head_text" python3 -c '
-import json, os, sys
-def declares_nothing(text):
-    data = json.loads(text)
-    return isinstance(data, dict) and data.get("hard_block_paths") in (None, [])
-texts = [os.environ[k] for k in ("KEEL_PROFILE_TEXT", "KEEL_HEAD_PROFILE_TEXT") if os.environ[k]]
-sys.exit(0 if all(declares_nothing(t) for t in texts) else 1)' 2>/dev/null; then
-    refuse
 fi
 
 KEEL_EVENT="$event" KEEL_PROFILE_TEXT="$profile_text" KEEL_HEAD_PROFILE_TEXT="$head_text" \

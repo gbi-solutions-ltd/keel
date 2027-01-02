@@ -189,8 +189,6 @@ belong here rather than only in the plan, because both change what this decision
 **Everything in this section is a Claude Code guarantee**, because the block needs a hook that can
 put a command to a human and keel serves Claude Code only. `docs/harness-support.md` is the whole
 picture, and `keel doctor` says it on the machine too: it lists the gates Claude Code gets.
-The hook refuses every commit in a repository that declares sensitive paths when
-Codex runs it, naming v0.26.0 as the last keel release with Codex support.
 
 <!-- keel:claim gate=sensitive-guard harness=claude -->
 **The field is `hard_block_paths` at the top level of the profile, not `gates.hard_block_paths`.**
