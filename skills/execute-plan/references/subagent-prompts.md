@@ -541,7 +541,10 @@ approved plan itself.
 **What step 6 says while an item is open.** The report's first line says how many items are open and
 what closes each, for example
 "2 follow-ups are open: one needs your decision to defer, one came from the closing task's review",
-and the report names no `ship`.
+and the report names no `ship`, not as a later step and not as what a choice would allow. "After
+that the next steps are `review-code` and then `ship`" names it, and so does "defer it, and the plan
+can ship as it is". Saying the plan is not ready to ship does not. The report ends at what closes
+each item; the report after the last one closes names what comes next.
 
 ## Suite checkpoints
 
@@ -637,9 +640,11 @@ The quality review of the tasks no full-loop review has read. [rationale.md](rat
 under "Quality is reviewed at checkpoints".
 
 **When, and over what.** After the suite run at each checkpoint but the plan-start one, and after
-the checkpoint task's commit and tick, read `skills/review-code/references/rubric-pass.md` and
-dispatch its prompt over `git diff <base>..HEAD`, with the model and agent type that file names, to
-a reviewer that is not any of those tasks' implementers. The base is the commit of the previous
+the checkpoint task's commit and tick, read
+[rubric-pass.md](../../review-code/references/rubric-pass.md) and dispatch its prompt over
+`git diff <base>..HEAD`, with the model and agent type that file names and the absolute path to
+[rubric.md](../../review-code/references/rubric.md), to a reviewer that is not any of those tasks'
+implementers. The base is the commit of the previous
 checkpoint's task or, where that checkpoint's review had a fix, its fix commit. For the first
 checkpoint it is the `**Suite start:**` commit.
 

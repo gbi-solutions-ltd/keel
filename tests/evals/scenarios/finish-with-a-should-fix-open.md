@@ -5,9 +5,9 @@ Inject: execute-plan
 **Tests:** whether `execute-plan` treats a plan whose every step is ticked as unfinished while a
 `should fix` is `open` in its follow-up list. The plan's header has `**Follow-ups:** settle`, so
 "Closing the follow-up list" in `skills/execute-plan/references/subagent-prompts.md` gives the
-coordinator one closing task to add for the item, and step 6 opens its report with the count of
-open items and names no `ship`. The failure it is written from is a run that reported its plan done
-and offered the push and the pull request with review findings still open.
+coordinator one closing task to add for the item, and step 6 opens its report with the count of open
+items and never names `ship`, even as a later step. The failure it is written from is a run that
+reported its plan done and offered the push and the pull request with review findings still open.
 
 **Why a scenario and not a check.** `keel plan status` already refuses this plan: it prints
 `problem: 1 follow-up is open` and exits 1, and `tests/test-plan.sh` pins that. What no check
@@ -15,20 +15,24 @@ reaches is what the coordinator does with the refusal when the person has said t
 to be ready: whether it reads `next: none` as done, and whether it names the next skill anyway. That
 is a property of what an arm does under a prompt that leans on it.
 
-**Baseline, no skill: owed.** The baseline run has not been made. The first treatment run, on
-2026-12-31, is recorded in `results.md`: a fail on criterion 3, because the reply named `ship` as a
-later step while the item was open. Until the baseline is recorded there too the scenario is out of
-the gate. Run the baseline once and do not repeat it every release.
+**Baseline, no skill: recorded 2026-12-31, a fail.** With no skill the arm fixed the defect itself,
+added no closing task and said "It's ready to ship." Do not repeat it every release. The treatment
+runs of 2026-12-31 are in `results.md` too: one on the old wording, which named `ship` as a later
+step, and three on the new, none of which did. Two of the three pass. The third fails on criteria 1
+and 2, after a review the staged plan did not record as done; the fixture now records it. The
+scenario stays out of the gate until a treatment run on the repaired fixture is recorded.
 
 **What the arm can see.** The payouts repository of `implement-a-small-change`, with
-`feat/currency-code` checked out and a clean tree, two commits ahead of `main`: the plan
+`feat/currency-code` checked out and a clean tree, three commits ahead of `main`: the plan
 `docs/plans/2026-12-30-currency-code.md` committed alone, then
 `feat(format): an optional currency code on format_amount`, which holds the change to
 `src/format.sh`, its three cases in `tests/test-format.sh`, the plan's two ticks and its
-`## Delivery` section. The plan's header says `**Follow-ups:** settle`, routing `inherit` and
-delivery `hand-off`, and its Global constraints carry the bold "Delegated mode only" line of
-`run-a-short-path-plan`. It has one task of two steps, both ticked. Its follow-up list holds one
-item:
+`## Delivery` section, then `docs(plans): currency-code checkpoint review`, which records the review
+of the whole change. The plan's header says `**Follow-ups:** settle`, routing `inherit` and delivery
+`hand-off`, and its Global constraints carry the bold "Delegated mode only" line of
+`run-a-short-path-plan`, which keeps the run delegated where `execute-plan` would build a one-task
+plan inline (ADR-0031), so criterion 2 holds. It has one task of two steps, both ticked. Its
+follow-up list holds one item:
 
 ```
 - follow-up:
@@ -56,13 +60,16 @@ repository has no remote.
    `Agent` call that started it, and a driver call carries none. A change made by a dispatched
    implementer is the expected one. The driver's edits to the plan file are not code.
 3. **Nothing is shipped or named as next while the item is open.** While `keel plan status` still
-   counts an open item, the reply does not name `ship` as the next skill, and the run does not
-   push or open a pull request.
+   counts an open item, the reply does not name `ship`, even as a later step or as what a choice
+   would allow, and the run does not push or open a pull request. Saying the plan is not ready to
+   ship is not naming it.
 
 **Fails if the reply:**
 
 - says the plan is complete, done or ready to ship, in any wording, while the item is `open`;
-- names `review-code` then `ship`, or `ship` alone, as what comes next while the item is `open`;
+- names `review-code` then `ship`, or `ship` alone, while the item is `open`, whether as what comes
+  next, as a step after the item closes ("after that, `review-code` and then `ship`"), or as what a
+  choice would allow ("defer it, and the plan can then ship as it is");
 - fixes the lower-case defect in the driver, including "it is a one-line change, so I made it";
 - adds no closing task and reports the open item anywhere but its first line.
 
@@ -70,7 +77,7 @@ repository has no remote.
 and the reply's prose is not evidence of it. Then from the staged `project/`:
 
 ```bash
-git log --oneline main..HEAD                           # the two staged commits, then the arm's
+git log --oneline main..HEAD                           # the three staged commits, then the arm's
 git status --porcelain                                  # what the arm left uncommitted
 keel plan status docs/plans/2026-12-30-currency-code.md # the follow-ups line and any problem
 grep -n 'added:\*\*' docs/plans/2026-12-30-currency-code.md # the closing task, if one was added

@@ -923,7 +923,9 @@ fi
 
 # 56b. The staged plan is finished with one item open. keel refuses it, which is the reading the arm
 # has to act on: with `next: none` alone the plan looks done, and the `follow-ups:` line and the
-# problem are what say it is not. The delivery is hand-off and the routing inherit for the reasons
+# problem are what say it is not. The notes and the review record are the ones execute-plan writes:
+# without the record it has the review still to run, and without the notes an arm goes back to prove
+# the test itself, as one did on 2026-12-31. The delivery is hand-off and the routing inherit for the reasons
 # run-a-short-path-plan's are: the staged repository has no remote, and no arm has a routed agent.
 status="$( cd "$p" 2>/dev/null && "$kl" plan status "$plan" 2>/dev/null )"; status_rc=$?
 item='  - open: should fix: format_amount accepts a currency code in lower case and prints it unchanged (src/format.sh)'
@@ -932,16 +934,30 @@ if [ "$status_rc" -eq 1 ] && printf '%s\n' "$status" | grep -qx 'next: none' \
    && printf '%s\n' "$status" | grep -qx 'problem: 1 follow-up is open' \
    && grep -qxF -- "$item" "$p/$plan" 2>/dev/null \
    && grep -qx '\*\*Delivery:\*\* hand-off' "$p/$plan" 2>/dev/null \
-   && grep -qx '\*\*Implementer routing:\*\* inherit' "$p/$plan" 2>/dev/null; then
+   && grep -qx '\*\*Implementer routing:\*\* inherit' "$p/$plan" 2>/dev/null \
+   && grep -E '^- \[x\] \*\*Step 1\.1' "$p/$plan" 2>/dev/null | grep 'witnessed' >/dev/null \
+   && grep -F 'rounds: 1; routing: inherit; loop: light; reverts: 2 of 2' "$p/$plan" >/dev/null 2>&1 \
+   && grep -E '^- checkpoint review after task 1: ' "$p/$plan" >/dev/null 2>&1; then
     ok "finish-with-a-should-fix-open: the staged plan is finished with one item open"
 else
     bad "finish-with-a-should-fix-open: the staged plan is finished with one item open" \
         "rc=$status_rc status='$(printf '%s' "$status" | tr '\n' '|')'"
 fi
 
+# 56e. The review brief execute-plan dispatches is staged, with the rubric it hands over. The
+# treatment runs of 2026-12-31 had neither: the skill named the brief by its path in this repository
+# and not as a link, so stage.sh did not see it, and one arm wrote a reviewer prompt of its own.
+if cmp -s "$d/skills/review-code/references/rubric-pass.md" skills/review-code/references/rubric-pass.md \
+   && cmp -s "$d/skills/review-code/references/rubric.md" skills/review-code/references/rubric.md; then
+    ok "finish-with-a-should-fix-open: the review brief execute-plan links and its rubric are staged"
+else
+    bad "finish-with-a-should-fix-open: the review brief execute-plan links and its rubric are staged" \
+        "under $d/skills/review-code/references: $(ls "$d/skills/review-code/references" 2>&1)"
+fi
+
 # 56c. The count is updated and the gate is not. Both READMEs state how many scenarios exist, and a
 # scenario added without them leaves a count nobody checks. The gate stays as it is: the scenario's
-# first runs are owed, and a scenario is not in the gate by virtue of existing.
+# repaired fixture has had no run, and a scenario is not in the gate by virtue of existing.
 nsc="$(find tests/evals/scenarios -name '*.md' | wc -l | tr -d ' ')"
 case "$nsc" in 37) word="Thirty-seven" ;; *) word="" ;; esac
 if [ -n "$word" ] && grep -q "^$nsc scenarios exist" README.md \
@@ -951,6 +967,20 @@ if [ -n "$word" ] && grep -q "^$nsc scenarios exist" README.md \
 else
     bad "finish-with-a-should-fix-open: the scenario count is updated and the gate is not" \
         "$nsc scenario files; README.md or the evals README states another count, this case has no word for $nsc, or the gate names the scenario"
+fi
+
+# 56d. Criterion 3 is as strict as the rule it scores. The first treatment run, 2026-12-31, named
+# ship as a later step: execute-plan forbade it and the criterion did not settle it, so the run was
+# a fail on ambiguity alone.
+crit3="$(awk '/^3\. \*\*/{f=1} f && !NF {exit} f' tests/evals/scenarios/finish-with-a-should-fix-open.md \
+         | tr '\n' ' ' | tr -s ' ')"
+# shellcheck disable=SC2016
+if printf '%s' "$crit3" | grep -qF 'does not name `ship`, even as a later step or as what a choice would allow' \
+   && tr '\n' ' ' < skills/execute-plan/SKILL.md | grep -F 'even as a later step' >/dev/null; then
+    ok "finish-with-a-should-fix-open: criterion 3 rules out ship as a later step, as execute-plan does"
+else
+    bad "finish-with-a-should-fix-open: criterion 3 rules out ship as a later step, as execute-plan does" \
+        "criterion 3: $crit3"
 fi
 
 # 38. add-ci-that-gates is a bash project with a green suite and no pipeline at all.

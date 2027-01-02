@@ -88,8 +88,9 @@ edit. Do not adjust the plan to make a failing step pass.
 ## Step 6: Report
 
 Say which tasks completed, which were skipped and why, what deviated from the plan and why, and
-what remains. With a follow-up open, the report opens with the count and names no `ship`. With no
-follow-up open, name `review-code` and `ship`; start them only as `references/delivery.md` says.
+what remains. With a follow-up open, the report opens with the count, never naming `ship`, even as
+a later step. With none, name `review-code` and `ship`; start them only as `references/delivery.md`
+says.
 
 If you deviated from the plan, say so explicitly and, once the user has agreed the deviation, update
 the plan file to match.
