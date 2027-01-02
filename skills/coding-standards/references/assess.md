@@ -14,7 +14,7 @@ Write `<docs_root>/audits/YYYY-MM-DD-standards.md`, following
 project, never edit `standards.md`. **The report is one numbered section per check, in this
 order:**
 
-1. **House-defaults coverage.** `standards.md` against all ten references the index lists,
+1. **House-defaults coverage.** `standards.md` against all eleven references the index lists,
    applicable or not, each row saying what decided it. All but the frontend predicate are prose, not
    profile fields. No code read.
    - **The house defaults themselves, reported as check 1b**, counted as

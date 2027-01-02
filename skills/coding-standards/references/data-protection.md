@@ -41,8 +41,11 @@ Concretely, at review time: a new personal column in a migration comes with the 
 what reads it. If nothing reads it, it does not ship.
 
 **Do not collect a full identifier where a partial one does the job.** Storing the last four digits
-and a salted HMAC of the whole value supports lookup and support conversations without holding the
-value itself.
+and a keyed hash (HMAC) of the whole value supports lookup and support conversations without holding
+the value itself. The key comes from the key management service, and there is no salt per record,
+which would make lookup impossible. **Not for card numbers:** PCI DSS asks for extra controls where
+a hash and the truncated digits of one card are both kept, because together they help rebuild it.
+Keep one, or the provider's token.
 
 ## Retention is a schedule that runs, not a policy document
 

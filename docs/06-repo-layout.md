@@ -60,6 +60,7 @@ keel/
 │   │   ├── references/observability.md
 │   │   ├── references/rate-limiting.md
 │   │   ├── references/resilience.md
+│   │   ├── references/safe-writes.md
 │   │   ├── references/seed.md
 │   │   ├── references/standards-template.md
 │   │   └── references/time-and-dates.md

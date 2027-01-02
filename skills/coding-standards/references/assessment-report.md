@@ -48,7 +48,7 @@ what the `A finding?` column of check 4's category table marks yes.
 8. Not covered, explicit
 
 That is the ranked order, highest-yield first, which is not cheapest first: check 1 costs the most
-on a first run, because ten topic references have to be read before a single rule can be disposed
+on a first run, because eleven topic references have to be read before a single rule can be disposed
 of. Every check runs every time, so report every one even where it found nothing. A check that comes
 back clean is a result, and a reader who cannot see that it ran cannot tell it from a check that was
 skipped.
@@ -90,9 +90,9 @@ The four dispositions:
 | `Departed` | It does not apply here and a departure row says so, with a reason |
 | `Omitted` | It appears nowhere, and no departure row accounts for it. **This is the coverage failure** |
 
-**One row per reference the index lists, all ten**, including the ones that do not apply. A report
+**One row per reference the index lists, all eleven**, including the ones that do not apply. A report
 that lists only the applicable ones cannot be compared against a run that judged applicability
-differently. `Decided by` is required on every row, applicable or not: nine of the ten index rows
+differently. `Decided by` is required on every row, applicable or not: ten of the eleven index rows
 are prose predicates rather than profile fields, so without the deciding fact a second run can reach
 a different verdict and nobody can see why.
 

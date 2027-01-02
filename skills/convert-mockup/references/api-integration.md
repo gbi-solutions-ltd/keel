@@ -19,11 +19,12 @@ and the runtime validators from it. Nobody writes a fetch call or a response typ
 | No backend yet | The draft is the specification the backend is built to | Same |
 
 **A vendored contract wins.** The rules under "Drafting from the mockup" are defaults for a contract
-we write. A backend's own contract may differ on purpose: `403 step_up_required` instead of `401`,
-an Origin check instead of a CSRF token, RFC 9457 `problem+json` errors, `page` and `pageSize`
-paging, money as a decimal string. Follow it. The mutator then parses that error shape (a request id
-from an `X-Request-ID` header, a Blob for a non-JSON success), money is formatted from the string and
-never through `parseFloat`, and each departure from these defaults is a row in the conversion plan.
+we write. A backend's own contract may differ on purpose: `403 step_up_required` instead of `401`, a
+`Sec-Fetch-Site` and `Origin` check instead of a CSRF token, RFC 9457 `problem+json` errors, `page`
+and `pageSize` paging, money as a decimal string. Follow it. The mutator then parses that error
+shape (a request id from an `X-Request-ID` header, a Blob for a non-JSON success), money is
+formatted from the string and never through `parseFloat`, and each departure from these defaults is
+a row in the conversion plan.
 
 **Drafting from the mockup.** Each `needs.api` line becomes an operation, and so does whatever
 the shell shows (the user's name, the role's label, the organisation): no page lists those, so
@@ -42,11 +43,12 @@ drafting, because the draft becomes the real contract more often than not:
   the port's first typecheck and needs a new sign-off round.
 - Money, where there is any, is an integer `amount` in minor units plus a `currency`; instants are
   `format: date-time`.
-- A write that must not happen twice takes an `Idempotency-Key`, one per intent: the same details
-  retried reuse the key; changed details get a new one. The mock API replays the first answer for
-  a reused key and refuses one reused with a different body (`422 idempotency_key_reused`). With
-  Orval, pass the header per call through the generated function in `useMutation`; a hook's
-  request options are fixed when the hook is created.
+- A write that must not happen twice takes an `Idempotency-Key`, one per intent: a retry reuses it
+  while the outcome is unknown (a timeout, a `5xx`). Changed details get a new one, and so does a
+  try after a final answer, a refusal included, or the old refusal comes back. The mock API replays
+  the first answer for a reused key and refuses one reused with a different body (`422
+  idempotency_key_reused`). With Orval, pass the header per call through the generated function in
+  `useMutation`; a hook's request options are fixed when the hook is created.
 - Authentication is a cookie security scheme, served by the app's own API (a backend for frontend)
   whatever identity provider sits behind it, so the browser never holds a token. A step-up is asked
   for with `401 step_up_required` and handled by one generic guard. Permissions are data

@@ -5,12 +5,12 @@
 | Mockup | `{{mockup-dir}}`, inventory of {{date}} |
 | Sign-off | round {{n}}, {{date}}, by {{who}} (`docs/signoff.json`); `check-config --ready-to-port` {{passes / the lines it printed}} |
 | Package | brief `{{path}}`, decisions `{{path}}`, sign-off page `{{path}}`{{, token map, component map}} |
-| Target | {{new repo at `{{output-dir}}` / existing repo `{{path}}`, snapshot `{{path}}`, standards `{{path or "seeded in Step 5"}}`}} |
+| Target | {{new repo at `{{output-dir}}` / existing repo `{{path}}`, snapshot `{{path}}`, standards `{{path or "written in Step 5"}}`}} |
 | Output | `{{output-dir}}` |
 | Contract | `{{location}}` {{version}}, sign-off round {{n}}, imported with `import-mockup --only contract`; {{drafted from the mockup / the backend's}} |
 | Design framework | {{none: the mockup's CSS / Tailwind / a component kit / the client's library, name and version}}; i18n {{none / library, locales}}; route {{pixel port then adopt / straight onto the framework}} ([design-frameworks.md](../../mockup/references/design-frameworks.md)) |
 | Size | {{pages}} pages, {{screens}} screens; {{one session / waves, see large-ports.md}} |
-| Standards | `<docs_root>/standards.md`, {{existing / seeded by keel:coding-standards}}; departures: {{none / list}} |
+| Standards | `<docs_root>/standards.md`, {{existing / seeded or derived by keel:coding-standards}}; departures: {{none / list}} |
 
 > Approve or correct this before any code is written.
 

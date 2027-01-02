@@ -16,6 +16,7 @@ where the shape becomes clear and the cost of extraction is still one file.
 | Primitives | Button, Input, Select, Modal, Table, Badge | Nothing. No domain, no fetching, no routing |
 | Composites | DataTable, FormField, ConfirmDialog | Primitives only |
 | Domain | PayoutTable, MerchantForm | Composites, and its own domain types |
+| Layout | The shell: header, navigation, page frame | Domain and below, and the route table |
 | Pages | Route entry points | Everything below, plus data fetching |
 
 A primitive importing a domain type is the boundary breaking, and it is how a design system becomes
@@ -111,16 +112,8 @@ audience mostly on phones, the broken one is the common one.
   a desktop screenshot has approved nothing about the screen most of their users see.*
 
 Enforce it: a browser check across every screen at each signed-off width and at 320px, failing on
-horizontal overflow and on crowded undersized targets. mockup-engine's `quality-check.mjs` does
-this: crowding through axe's `target-size` rule (on every target, covered ones included), and the
-44px touch size as a warning, skipping targets that are covered or off screen.
-
-Add to "What review looks for":
-
-- A `max-width` media query where a `min-width` one would do.
-- A breakpoint value that is not in the token file's list.
-- A fixed width on a container, or a table with no scrolling container.
-- An interactive element under 24px with a neighbour inside 24px.
+horizontal overflow and on crowded undersized targets. axe's `target-size` rule covers the
+crowding.
 
 ## Security
 
@@ -133,10 +126,18 @@ refresh token in an `HttpOnly` cookie.
 
 Never put a token in a URL. It reaches logs, the referrer header, and browser history.
 
-**CSRF.** Cookie authentication needs CSRF protection; bearer headers do not. Cookie plus a
-state-changing endpoint means a per-session token in a header the server checks, and `SameSite=Lax`
-or `Strict` as defence in depth rather than as the only control. Never rely on checking `Origin`
-alone.
+**CSRF.** Cookie authentication needs CSRF protection; bearer headers do not. On every
+state-changing endpoint, sign-in included, the server checks one of two things, and no `GET` changes
+state:
+
+- **A token** bound to the session, sent back in a header.
+- **Where the request came from.** Accept an `Origin` that is exactly one on the app's list, or a
+  `Sec-Fetch-Site` of `same-origin`. Refuse everything else, a request with neither header included.
+  The list is what lets `app.example.com` write to `api.example.com`. Compare whole origins, never a
+  prefix or suffix.
+
+`SameSite=Lax` or `Strict` is defence in depth, never the only control. *Why: it trusts every
+subdomain, including one somebody else runs.*
 
 **XSS.** No `dangerouslySetInnerHTML`, `v-html`, or equivalent on anything a user can influence. If
 rendering HTML is genuinely required, sanitise with a maintained library, at render, and say why in a
@@ -169,24 +170,50 @@ keel's `authorisation.md` makes the server the enforcer. These are the rules for
   the first, and the drift is invisible until someone clicks.*
 - **Hide by default; disable with an explanation only when the user must know the action exists.**
   *Why: a disabled control with no reason reads as a fault and generates support tickets.*
-- **Every role is reviewed.** Mockups preview each role, and visual tests run per role. *Why: the
+- **Every role is reviewed**, in the design and in the visual tests. *Why: the
   role that sees least is the one nobody looked at.*
-
-Add to "What review looks for":
-
-- A menu item or link not derived from the route table.
-- A per-record permission rule evaluated in frontend code.
 
 ## Reports and exports
 
 - **Exports are built server side for the whole filtered result**, as a background job with its own
   permission and an audit record. *Why: a browser export contains only the visible page, and it is
   the one path by which bulk data leaves with no server-side record.*
-- **CSV cells starting with `=`, `+`, `-` or `@` are prefixed with a quote**, and files are UTF-8
-  with a byte order mark. *Why: a spreadsheet runs a cell that starts with a formula character
-  (CSV injection), and Excel misreads UTF-8 without the mark.*
+- **A CSV text cell starting with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed is
+  prefixed with a single quote**, every text cell is wrapped in double quotes with inner ones
+  doubled, and files are UTF-8 with a byte order mark. *Why: a spreadsheet runs a cell that starts
+  with a formula character (CSV injection), and Excel misreads UTF-8 without the mark.*
+- **A number is written as a number, never prefixed.** *Why: a quote in front of `-1250.00` makes
+  the refund text, and the column no longer adds up.*
+- **Offer `.xlsx` where people will edit and save the file.** Its cells carry a type, so text stays
+  text. *Why: saving a CSV again in Excel can drop the quote and bring the formula back.*
 - **Filters and sort live in the URL.** *Why: a report view that cannot be linked gets screenshotted
   and the screenshot goes stale.*
+
+## Every view that loads data has four states
+
+**The rule: loading, empty, error and ready are each designed and each tested.** *Why: the ready
+state is the one everybody builds; the other three are what a new customer, a slow phone and a bad
+day see.*
+
+- **Loading** holds the shape of what is coming, so nothing moves when it arrives, and is announced.
+  A filter or a page change keeps the current rows on screen.
+- **Empty** says what belongs there and how to add the first one. No results for a filter is a
+  different message from nothing yet.
+- **Error** says what failed in our words and offers a retry. It never looks like empty. *Why: "no
+  payments" shown for a failed request is a wrong answer, and somebody acts on it.*
+
+## The first load has a budget
+
+**The rule: a number for the JavaScript and CSS of the first load, checked in CI on the production
+build.** *Why: size grows one reasonable dependency at a time, and no single change looks like the
+cause.*
+
+- **Set it from the first real build, with headroom**, for the phones the audience has. A change
+  that needs more raises the number in its own diff, with the reason.
+- **Routes load their own code.** A chart library is not in the sign-in page.
+- **Images and late content have their space reserved**, by width and height or an aspect ratio, and
+  images below the first screen load lazily. The main image does not. *Why: content that moves as
+  the page loads puts a tap on the wrong control.*
 
 ## No silent failure
 
@@ -202,23 +229,24 @@ Add to "What review looks for":
 ## Sign-in and second factors in the browser
 
 - **The browser holds no token.** Sign-in, second steps and step-ups go to the app's own API, which
-  sets an `HttpOnly` session cookie. Why: a token in script is one XSS away from theft, and the
-  identity provider can change without touching the UI. Check: `check-frontend` rules
-  `token-storage` and `token-in-url`.
-- **The server decides when a step-up is needed** and says so with `401 step_up_required`; one
-  generic guard asks for the code and retries. Why: a client-side rule for "sensitive actions"
-  drifts from the server's and is bypassable anyway. Check: a test per guarded action.
-- **Authenticator app and email codes at least; SMS only on request, labelled less secure;
-  recovery codes shown once.** Why: SIM swap makes SMS the weakest factor, and a lost device
-  without recovery codes is a support ticket. Check: the module's page tests.
-- **The last factor cannot be removed while MFA is required** (`409 last_factor`), and the UI says
-  why. Why: otherwise a user locks themselves out in two clicks. Check: a test.
-- **An idle session is warned, then ends on a page that says why.** The server owns the timeout
-  and the session carries it (`idle_timeout_seconds`); the browser mirrors it only to warn. Why: a
-  session that dies silently turns the next click into an unexplained error. Check: a hook test.
+  sets an `HttpOnly` session cookie. *Why: a token in script is one XSS away from theft, and the
+  identity provider can change without touching the UI.*
+- **The server decides when a second check is needed** and says so with a distinct error code; one
+  generic guard asks for the code and retries. *Why: a client-side rule for "sensitive actions"
+  drifts from the server's and is bypassable anyway.*
+- **Authenticator app and email codes at least; SMS only on request, labelled less secure; recovery
+  codes shown once.** *Why: SIM swap makes SMS the weakest factor, and a lost device without
+  recovery codes is a support ticket.*
+- **The last factor cannot be removed while a second factor is required**, and the UI says why.
+  *Why: otherwise a user locks themselves out in two clicks.*
+- **An idle session is warned, then ends on a page that says why.** The server owns the timeout and
+  the browser mirrors it only to warn. *Why: a session that dies silently turns the next click into
+  an unexplained error.*
 - **A password reset request answers the same for any address**, and the server, not the browser,
-  judges a password. Why: a different answer reveals who has an account, and a browser rule is a
-  copy that drifts. Check: a test that an unknown address gets the same page.
+  judges a password. *Why: a different answer reveals who has an account, and a browser rule is a
+  copy that drifts.*
+
+Each of these is a test.
 
 ## What review looks for
 
@@ -233,3 +261,13 @@ Add to "What review looks for":
 - An input whose only label is its placeholder, or an icon button with no accessible name.
 - A modal that does not move focus in, trap it, and return it on close.
 - An error or status conveyed by colour alone.
+- A `max-width` media query where a `min-width` one would do.
+- A breakpoint value that is not in the token file's list.
+- A fixed width on a container, or a table with no scrolling container.
+- An interactive element under 24px with a neighbour inside 24px.
+- A menu item or link not derived from the route table.
+- A per-record permission rule evaluated in frontend code.
+- A view that loads data with no empty or error state, or an error that renders as empty.
+- A state-changing endpoint on cookie authentication with neither a CSRF token nor an origin check.
+- A new dependency in the first load, or a budget raised with no reason given.
+- An image or late content with no space reserved.

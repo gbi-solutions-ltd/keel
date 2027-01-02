@@ -57,8 +57,9 @@ plan goes to `keel:write-plan` and `keel:execute-plan`.
 ## Step 5: Scaffold and bind the standards
 
 Scaffold per [templates/app-scaffold/README.md](../../lib/mockup-engine/templates/app-scaffold/README.md) and the stack
-reference. Without `<docs_root>/standards.md`, run **REQUIRED SUB-SKILL:** `keel:coding-standards`
-in seed mode (the scaffold's files do not count as existing code). Wire `typecheck`, `lint`
+reference. Without `<docs_root>/standards.md`, run **REQUIRED SUB-SKILL:** `keel:coding-standards`:
+seed mode in a new repo (the scaffold's files do not count as existing code), author mode in an
+existing one. Wire `typecheck`, `lint`
 (Biome, then `check-frontend.mjs`), `test` and the audit, and see each fail on a planted defect
 before the first page: the minimum to get there is in the step detail.
 

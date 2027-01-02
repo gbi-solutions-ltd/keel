@@ -97,7 +97,8 @@ A mocked build exists to run the gate on built output; it is never deployed.
 - **The session.** The layout reads it on the server (`react` `cache`, shared with the page); a 401
   redirects to `SIGN_IN_URL` with `return_to` the current path (from a request header `proxy.ts`
   sets: a layout has no pathname); 503 maintenance draws the maintenance page in place of the app.
-- **CSRF.** The server sends the `csrf_token` cookie's value as the header, so the backend's
+- **CSRF.** The server forwards the browser's `Origin` and `Sec-Fetch-Site`, which a write with no
+  session is checked by. It sends the `csrf_token` cookie's value as the header, so the backend's
   double-submit check passes by construction. Next.js refuses a Server Action whose `Origin` is not
   the host (proven by a probe); with the session cookie `SameSite=Lax` that is the defence. Audit it.
 - **`Set-Cookie` from a server read is dropped**: fine while only the sign-in (proxied) and sign-out

@@ -14,7 +14,7 @@ This index lives here rather than in the skill body so that adding another costs
 budget a skill body is held to.
 
 Read the ones that apply and fold their rules into the project's `standards.md`. Do not read them
-all: most projects need four or five.
+all: most projects need five or six.
 
 | Reference | Read it when |
 |---|---|
@@ -22,6 +22,7 @@ all: most projects need four or five.
 | [time-and-dates.md](time-and-dates.md) | Always. Short, and the highest defect rate here |
 | [resilience.md](resilience.md) | Anything is called over a network |
 | [async-work.md](async-work.md) | There is a queue, a worker, a scheduled job, or a published event |
+| [safe-writes.md](safe-writes.md) | More than one request or worker can write the same data, or the project receives webhooks |
 | [authorisation.md](authorisation.md) | There is a UI, an API that serves one, or more than one kind of user |
 | [rate-limiting.md](rate-limiting.md) | The project exposes an API |
 | [api-contracts.md](api-contracts.md) | It has a consumer you cannot deploy: a partner, an app in the field, another team's service |
@@ -136,6 +137,12 @@ Detail is in [rate-limiting.md](rate-limiting.md).
   success by every client library, and a rejection with no delay produces the retry storm the limiter
   was meant to prevent.*
 
+- **Every list that grows with use is paged, with a cap the server sets**, an internal screen's
+  included. Page by cursor where rows arrive while it is read. *Why: an unpaged list works until the
+  largest customer opens it, and then it takes the database with it.* How is in
+  [api-contracts.md](api-contracts.md), "Pagination, filtering and limits", which applies to an
+  internal list too.
+
 ## Money
 
 - **Never a float for an amount.** Integer minor units, or a decimal type. *Why: binary floating
@@ -148,7 +155,7 @@ Detail is in [rate-limiting.md](rate-limiting.md).
 - **Money-moving endpoints are idempotent**, keyed on a caller-supplied idempotency key. *Why: the
   network will deliver a request twice. A timeout on the caller's side after the write has committed
   is indistinguishable from a failure, so the caller retries, and without a key the money moves
-  twice.*
+  twice.* How a key works is in [safe-writes.md](safe-writes.md).
 - **Round explicitly, and never in our favour.** State the rule in code, at the point of rounding.
   *Why: implicit rounding is whatever the language does, which varies by type and platform. And
   rounding that consistently favours us is systematic, so it accumulates into a number a regulator
@@ -164,6 +171,12 @@ Detail is in [rate-limiting.md](rate-limiting.md).
   *Why: it is the only reliable defence against injection, and "this value is safe because it comes
   from our own code" stops being true the moment someone reuses the function. Where a column or table
   name must vary, use an allowlist, since placeholders cannot bind identifiers.*
+- **Input is validated where it enters**, against a schema, for type, length and range. Code behind
+  that point takes the parsed type. *Why: a check repeated in each layer is missing from one of
+  them, and nobody can say which layer may trust its input.*
+- **A request body is never copied whole onto a stored record.** Name the fields a caller may set.
+  *Why: the day a `role` or `balance` column is added, a caller who sends it can set it, and no line
+  of the endpoint changed.*
 - **Migrations are forward-only and reviewed.** A schema reconstructed from application code is
   documentation, not a migration, and must say so.
 - **Every table's owner is named.** Shared write access with no owner is how schemas rot.
@@ -195,8 +208,9 @@ Detail, including stampede handling and the database query cache, is in [caching
   alone, where the identity was in the token, serves one customer's data to another. That is an
   incident report rather than a slow page.*
 - **Invalidation lands in the same commit as the write path, and deletes rather than updates.**
-  *Why: an invalidation added later covers the write path someone remembered. A write-through update
-  races with a read that already holds the old value, where a delete is idempotent and costs one miss.*
+  *Why: an invalidation added later covers the write path someone remembered. Two
+  updates can land in the opposite order to their writes and leave the older value, where a delete
+  carries no value to be wrong.*
 - **Nothing that moves money is cached without invalidation on every write path.** A missed
   invalidation there is as serious as a wrong posting.
 - **A new cache ships with a hit-rate metric.** *Why: a cache at a 4% hit rate is spending memory

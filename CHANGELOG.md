@@ -9,6 +9,24 @@ Entries are terse by design; the narrative for each release is in this file's gi
 
 ## Unreleased
 
+- **The coding standards are corrected and filled in.** New reference `safe-writes.md`: how an
+  idempotency key works, two people editing one record, transactions, receiving a webhook. Added:
+  page detail and the address check in `api-contracts.md`, clean shutdown and database limits in
+  `resilience.md`, metrics and alerts in `observability.md`, four view states and a first-load budget
+  in `frontend.md`, and input validation and paged lists in the house defaults. Corrected: deleting a
+  cache entry still leaves a race; `INCR` with an expiry is a fixed window; the `RateLimit-*` names
+  are not the draft's; a dead letter's payload is not logged; updates are ordered by version, not
+  time; a job's lease is renewed and fenced; a lookup hash is keyed, not salted; a breaker is for a
+  dependency called often enough to trip it; CSRF may be checked by `Sec-Fetch-Site` with `Origin`;
+  the formula guard covers text cells only, so a negative amount stays a number.
+- `review-code` checks `frontend.md`, which its rubric never named, and the new rules.
+- **The sample backend follows those standards.** It stores a refusal against its idempotency key,
+  except a 401, 403 or 429, checks the caller's permissions again before a replay, and refuses a
+  write with no session that does not say where it came from. An app built from the template copies
+  `lib/` again, with its new migration, and its frontend makes a new key after a refusal: reused, the
+  old refusal comes back. The conversion and mockup guides now say so.
+- `convert-mockup` into an existing repository with no standards file derives one from its code. It
+  asked for seed mode, which refuses a repository that has code.
 - **Installs come from the latest release, not from `main`** (ADR-0032). The marketplace entry names
   the `stable` branch, which the release runbook moves once a release is published. Before, a new
   install got whatever was on `main`, labelled with the last release's version. Adding a local clone

@@ -19,7 +19,8 @@ config is not approval to write to it.
    `.keel/profile.json`). The engine does not do that skill's work.
 2. **Its standards.** When the repo has `<docs_root>/standards.md`, it binds the port; run keel
    `coding-standards` in assess mode to see where the repo already departs from it. Without one,
-   Convert Step 5 seeds it from the repo, never from the engine's defaults.
+   Convert Step 5 runs `coding-standards` in author mode, which derives it from the repo's code.
+   Seed mode is for a repo with none.
 3. **Check it against the package.** `check-config.mjs <mockup> --ready-to-port` reads the repo's
    `package.json` and prints, as `not ready:` lines:
    - no snapshot yet;

@@ -92,8 +92,11 @@ repository), every finding fixed with a test.
 - **Permissions read on every request** (`permissionsOf(user, db)`), so a role change reaches open
   sessions at once.
 - **CSRF**: with a session, the `X-CSRF-Token` header must match the token bound to that session
-  (its hash on the session row). Without a session, a write from another site (Origin,
-  Sec-Fetch-Site) is refused. Request bodies are JSON only, so a cross-site form cannot send one.
+  (its hash on the session row). Without a session, a write is let through only from an
+  origin in `ALLOWED_ORIGINS`, with `Sec-Fetch-Site: same-origin`, or, from a browser that sends no
+  `Sec-Fetch-Site`, from this host's own origin. One that names no source is refused, so a script
+  sends `Sec-Fetch-Site: same-origin` itself (`testApp` adds it to `app.inject`). Request bodies are
+  JSON only, so a cross-site form cannot send one.
   The token is derived one way from the session token, so the server can give it again: it goes
   out as the `csrf_token` cookie at sign-in, and as an `X-CSRF-Token` header on every answer with a
   session.
@@ -109,7 +112,10 @@ repository), every finding fixed with a test.
   build is never served without its headers file; a statement may run 10 s and a transaction sit
   idle 15 s; mail goes out only after the commit; invalid requests keep at most 20 problems.
 - **Idempotency keys** cover the path, the query and the body, and are held under a lock while the
-  first request runs.
+  first request runs. A refusal is stored like any other answer, except a `401`, `403` or `429`,
+  which settle nothing. Before a replay, each permission the first run passed with `ctx.need` is
+  checked again. `ctx.can` is a question and is not, so gate with `ctx.need`. A replay carries the
+  status and the body, not the handler's extra headers.
 - **Migrations in their own service**: compose runs `node server.mjs --migrate-only` once, as the
   owner, then starts the server with the application's role only (`MIGRATIONS=external`); only the
   dev override gives the server the owner's URL, for its reset. Outside dev the server closes any

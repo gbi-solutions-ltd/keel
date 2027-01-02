@@ -140,6 +140,76 @@ else
         "a heading was renamed, so the exclusion no longer subtracts what it says it does"
 fi
 
+# ---- the topic references: counted, reviewed, and cited by sections that exist ------------------
+#
+# The index in house-defaults.md is the list. Three documents say how many it holds in words, and
+# code review reads the rules only through the rubric, which for months named every reference but
+# frontend.md. Both are compared with the index, so a new reference cannot miss either.
+idx="$(sed -n 's/^| \[\([a-z-]*\.md\)\](.*/\1/p' "$hd" | sort -u)"
+idx_n="$(printf '%s\n' "$idx" | grep -c .)"
+idx_word="$(echo "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen" | cut -d' ' -f$((idx_n + 1)))"
+prose_word="$(echo "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen" | cut -d' ' -f"$idx_n")"
+while IFS='|' read -r file phrase; do
+    if grep -qF "$phrase" "$file"; then
+        ok "$file counts the index's $idx_n references"
+    else
+        bad "$file counts the index's $idx_n references" "\"$phrase\" is not in it"
+    fi
+done <<CLAIMS
+skills/coding-standards/references/assess.md|all $idx_word references the index lists
+skills/coding-standards/references/assessment-report.md|because $idx_word topic references have
+skills/coding-standards/references/assessment-report.md|the index lists, all $idx_word**
+skills/coding-standards/references/assessment-report.md|$prose_word of the $idx_word index rows
+SOURCES.md|the $idx_word topic references
+CLAIMS
+
+rubric="skills/review-code/references/rubric.md"
+unreviewed=""
+for r in $idx; do
+    grep -qF "\`$r\`" "$rubric" || unreviewed="$unreviewed $r"
+done
+if [ "$idx_n" -gt 0 ] && [ -z "$unreviewed" ]; then
+    ok "the review rubric names every topic reference the index lists"
+else
+    bad "the review rubric names every topic reference the index lists" \
+        "index rows read: $idx_n; never named in $rubric:$unreviewed"
+fi
+
+# A rubric bullet ends in a reference and a quoted section. A section that moved or was renamed
+# leaves the reviewer looking for a heading that is not there.
+# Every "See `x.md`" has to be one the pattern reads, or a citation in another form would pass unread.
+IFS= read -r -d '' cites_py <<'PYC' || true
+import re, sys
+text = re.sub(r"\s+", " ", open(sys.argv[1]).read())
+pat = r'`([a-z-]+\.md)`,((?: (?:and )?"[^"]+",?)+)'
+lost, read = [], 0
+for name, rest in re.findall(pat, text):
+    heads = re.findall(r"^#+ (.+)$", open(f"{sys.argv[2]}/{name}").read(), re.M)
+    for title in re.findall(r'"([^"]+)"', rest):
+        read += 1
+        if not any(h.startswith(title.rstrip(".,")) for h in heads):
+            lost.append(f"{name}: {title}")
+for m in re.finditer(r"See `[a-z-]+\.md`", text):
+    if not re.match("See " + pat, text[m.start():]):
+        lost.append("not in a form this reads: " + text[m.start():m.start() + 60])
+if not read:
+    lost.append("no citation was read")
+print("; ".join(lost))
+sys.exit(bool(lost))
+PYC
+if out="$(python3 -c "$cites_py" "$rubric" skills/coding-standards/references)"; then
+    ok "every section the review rubric cites exists in its reference"
+else
+    bad "every section the review rubric cites exists in its reference" "$out"
+fi
+
+leftover="$(grep -lF "Add to \"What review looks for\"" skills/coding-standards/references/*.md | tr '\n' ' ')"
+if [ -z "$leftover" ]; then
+    ok "no reference carries review items outside its own review list"
+else
+    bad "no reference carries review items outside its own review list" "$leftover"
+fi
+
 # claim_in takes the FIRST match of its phrase in the file. The phrase below is unique today:
 # "denominator is" does not otherwise occur in assessment-report.md. A sentence added above it
 # carrying a digit in the same shape would silently make this read the wrong number and still pass.

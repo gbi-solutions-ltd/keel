@@ -1118,7 +1118,7 @@ above, so it is not a relative link and the link rule does not apply to it.
 Run: `tests/validate-citations.sh`
 Expected: `OK`. This is the check that reads a cited heading. The rubric's style quotes a heading's
 opening clause with a trailing period and the checker tolerates that, as
-`skills/review-code/references/rubric.md:172` already does, so a heading quoted wrongly fails here
+`skills/review-code/references/rubric.md#"Isolate."` already does, so a heading quoted wrongly fails here
 rather than silently pointing at nothing.
 
 - [x] **Step 4.3: Run the suite at the unit boundary, then hand over** Note: 21 of 22 suite jobs pass; tests/test-keel.sh (does not read the changed file) cannot finish inside the 120 s tool limit here, so it was not seen; shellcheck absent
