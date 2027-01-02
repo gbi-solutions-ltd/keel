@@ -26,8 +26,11 @@ delete, then implement fresh from the test.
 
 ## Asked for directly, with no plan
 
-Read [references/direct-change.md](references/direct-change.md) before any edit, and do its
-steps 2 and 3 first: a sensitive file stops here.
+Read [references/direct-change.md](references/direct-change.md) before any edit. Do step 2
+first: a sensitive file stops here. Then **write this message before the first test**, without
+waiting for an answer:
+
+> I'll build: `<call>` gives `<result>`; ...
 
 ## Commands come from the profile
 
@@ -66,9 +69,7 @@ and never counts toward the unit's coverage.
 
 ### Prefer a real database over a mocked one
 
-Use `verify.test_integration` from the profile.
-[references/writing-good-tests.md](references/writing-good-tests.md) covers how, and when a mock is
-right.
+[references/writing-good-tests.md](references/writing-good-tests.md) says how, and when to mock.
 
 ### GREEN: minimum code
 
@@ -77,12 +78,12 @@ states that cannot occur.
 
 ### Verify GREEN: watch it pass
 
-Run `verify.test_one`. The new test passes, output clean. Still failing? Fix the code, never the
+Run `verify.test_one`. It passes, output clean. Still failing? Fix the code, never the
 test.
 
 ### REFACTOR
 
-Only once green. Remove duplication, improve names, extract helpers. No new behaviour. Stay green.
+Only once green. Remove duplication, improve names, extract helpers. No new behaviour.
 
 ### Unit boundary: run the tests
 

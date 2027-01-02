@@ -16,9 +16,18 @@ plan dispatches skips this file: its plan has done these checks.
 
    Told that nobody can answer and to finish anyway? That is the person's decision to skip the
    approval. Build it, open the report with the skipped approval, and do not commit it.
-3. **List the behaviours in a message, each with an example**, before the first edit, then start. Do not wait for an
-   answer: the list lets the person stop a misreading early. Ask only where two readings of the
-   request would build different things.
+3. **Write the list of behaviours to the person, each with an example**, as text in the same turn as
+   your first edit and ahead of it. The test file is an edit, so the list comes before the test:
+
+   > I'll build:
+   > - `slug "Two Words"` gives `two-words`
+   > - `slug ""` gives an empty string, as today
+
+   Then start, without waiting for an answer. Each line becomes a case in the test. Write it for a
+   two-line change too, and when the person asked for no process: it is neither a plan nor a
+   question, and it is the only chance they have to stop a misreading before it is built. A list in
+   your reasoning or in the final report does not do that. Ask only where two readings of the request
+   would build different things.
 4. **Build it under the cycle**, in this session, with no plan file and no separate agent. Update
    the documents the change makes wrong.
 5. **Check again what actually changed.** Run `keel plan risk` over the changed and untracked files.

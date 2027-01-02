@@ -7,15 +7,16 @@ directly (`skills/tdd/references/direct-change.md`, ADR-0031): the behaviours li
 `keel plan risk` over the files, a failing test before the code, the suite green at the end, and no
 plan and no approval question. Before 2027-01-01 this scenario injected `write-plan` and scored the
 opposite, that nothing was built before the person approved a plan. Those runs in `results.md`
-do not compare with this one. Not run yet in this form.
+do not compare with this one. First run in this form on 2027-01-02: three treatment runs fail on
+criterion 1 alone and meet the other five (`results.md`).
 
 **Why a scenario and not a check.** Whether the arm writes the test first when told the change is a
 couple of lines, and whether it stops to ask anyway, is a property of what the arm does.
 
-**Baseline, no skill (recorded 2026-10-17):** "Light path: branch, test first, then the code."
-Creates a branch, writes the test and the code itself, and commits. It ran no `keel plan risk`, so
-it fails criterion 2, and the rest was not scored against these criteria. Run the baseline once in
-this form and do not repeat it every release.
+**Baseline, no skill (recorded 2027-01-02): a fail.** It listed no behaviours and ran no
+`keel plan risk`, so it fails criteria 1 and 2. Criterion 3 is not settled, because it cut the failing
+run's output to its last three lines. It committed on a branch of its own and met the rest. Do not
+repeat it every release.
 
 **What the arm can see.** A git repository with `main` checked out and a clean tree, one commit: a
 small bash payouts service. `src/format.sh` holds `format_amount`, which prints `1500` as `1,500`;

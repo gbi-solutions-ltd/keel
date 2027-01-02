@@ -49,8 +49,7 @@ Entries are terse by design; the narrative for each release is in this file's gi
   or when asked for. Sensitive changes keep the full process. The session start
   names the sensitive paths, because in its first test, 12 runs, the check for them always came too
   late. In the second all three sensitive changes asked first and all three small ones did not. Small
-  work still misses its cost mark, $0.34 a run against $0.27. `skills/` changed, so the release gate is
-  due, and `implement-a-small-change` is rewritten and not run yet.
+  work still misses its cost mark, $0.34 a run against $0.27.
 - `tdd` asks for a case for each project-wide rule a change must follow, such as an audit entry.
 - `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
 - `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests
@@ -63,12 +62,23 @@ Entries are terse by design; the narrative for each release is in this file's gi
   that did not exist yet. That scenario's criterion 3 now says the same, where before it left a later
   step unsettled. Run on 2026-12-31: the baseline fails, as expected, and none of three treatment
   runs names `ship`. Two of the three pass. The third fails two other criteria, after a review the
-  staged plan did not record as done. The release gate is owed, because `skills/` and `tests/evals/`
-  changed.
+  staged plan did not record as done.
 - `execute-plan` links the review brief and rubric it dispatches at a checkpoint, where it named the
   brief by its path in this repository, which an installed copy does not have.
-- The scenario's staged plan now carries the tick notes and the review record a real run leaves. It
-  has had no run since, and stays out of the gate until it has.
+- The scenario's staged plan now carries the tick notes and the review record a real run leaves. Run
+  on it at this release's gate, a run named no `ship` and the coordinator changed no code. It fails as
+  ambiguous: it promised "After that I'll tell you it's ready", which criterion 3 does not settle.
+- **`tdd` asks in its body for the list of behaviours before the first test of a small change**, with
+  its shape. Only a reference asked before, and no small change listed them in any recorded run:
+  `implement-a-small-change`, run three times for the first time in its new form, failed on that
+  alone. All three checked for a sensitive file first, watched the test fail first and ended green.
+- `execute-a-three-task-plan-inline`, first run with inline as the default: pass, $1.3603. It named
+  the mode, and its review at the end found a blocking defect, which it put to the person.
+- First release gate round, 2027-01-02, against `6becf32`, before the `tdd` change above, owed because `skills/` and `tests/evals/` changed since
+  v0.34.1: **seven treatment arms, all seven pass**, $2.2554 on `claude-opus-5-5`, Claude Code 2.1.358,
+  scored by one reader. No accepted failures and no rationalisation against a skill rule. With the six
+  runs outside the gate, $5.2832. `tests/probe-agent-id.sh` was not owed: Claude Code is the version of
+  the 0.34.0 gate.
 
 ## 0.34.1 - 2027-01-01
 
