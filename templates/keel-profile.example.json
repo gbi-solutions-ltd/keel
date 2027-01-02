@@ -36,9 +36,14 @@
     "coding_standards": "required",
     "security_audit": "required",
     "commit_guard": "off",
-    "done_verified": "warn",
+    "done_verified": "required",
     "suite_warn_seconds": 60
   },
+  "hard_block_paths": [
+    ".github/workflows",
+    "src/auth",
+    "src/payouts"
+  ],
   "conventions": {
     "commit_style": "conventional",
     "default_branch": "main",

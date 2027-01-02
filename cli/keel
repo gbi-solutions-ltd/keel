@@ -307,6 +307,17 @@ write_profile() {
     read -r lang rt fw pm <<<"$(detect_stack)"
     kind="$(project_kind)"
     ui="$(detect_has_ui)"
+    # A new project enforces from the start: the paths whose names look sensitive are declared, and
+    # a turn that edits code has to run a test, where there is a test command to run. A project that
+    # already has a profile keeps its own answers, and one that never gave any gets doctor's warning
+    # rather than a gate switched on under it. ADR-0030.
+    local sensitive="" done=warn
+    if [ ! -f .keel/profile.json ] || [ "${FORCE:-0}" -eq 1 ]; then
+        sensitive="$(detect_sensitive_paths)"
+        # The workflow write_ci is about to write, on the condition init runs it.
+        ci_marker_present || sensitive="$(printf '%s\n%s' "$sensitive" "$(git rev-parse --show-prefix 2>/dev/null).github/workflows")"
+        [ -n "$(detect_verify test "$lang")" ] && done=required
+    fi
     mkdir -p .keel
     local name; name="$(basename "$PWD")"
     local pm_json; pm_json="$(json_or_null "$pm")"
@@ -335,10 +346,8 @@ write_profile() {
           else printf '    "%s": "%s"' "$k" "$(printf '%s' "$v" | sed 's/"/\\"/g')"; fi
       done
       printf '\n  },\n'
-      # done_verified starts at "warn", not "required". The Stop hook it drives refuses to let a
-      # turn end, which is not something to switch on for a repository without being asked. A
-      # project raises it to "required" once it has seen the warning fire and agreed with it.
-      # coding_standards starts at "required", unlike done_verified and commit_guard, because
+      # $done is "required" on a new project with a test command, and "warn" otherwise (ADR-0030).
+      # coding_standards starts at "required", unlike commit_guard, because
       # doctor's own FR-10 check turns an unmet "required" into a named failure rather than silence
       # (cli/keel#gates.coding_standards is a promise about a document): a fresh project sees the
       # gap immediately and writes docs/standards.md (coding-standards' seed mode covers a project
@@ -349,7 +358,8 @@ write_profile() {
       # value is safe because a floor is raised by observation in flight. It was a ceiling until
       # 2026-08-18, and writing this key before that change would have hard-stopped every 1M
       # session at 170,000 tokens permanently.
-      printf '  "gates": { "coding_standards": "required", "security_audit": "required", "commit_guard": "off", "done_verified": "warn", "context_window": 200000, "suite_warn_seconds": 60 },\n'
+      printf '  "gates": { "coding_standards": "required", "security_audit": "required", "commit_guard": "off", "done_verified": "%s", "context_window": 200000, "suite_warn_seconds": 60 },\n' "$done"
+      [ -z "$sensitive" ] || printf '  "hard_block_paths": [%s],\n' "$(json_str_array "$sensitive")"
       printf '  "observability": { "backend": "signoz", "otlp_endpoint_var": "OTEL_EXPORTER_OTLP_ENDPOINT" },\n'
       # response_style and explain_level are written explicitly rather than left absent and
       # defaulted. Terse and technical are what a project gets without asking, so the keys that
@@ -590,6 +600,24 @@ stage_for_team() {
     return 0
 }
 
+# hard_block_paths as it stands in the profile, one a line; nothing for an absent or empty list.
+declared_sensitive() {
+    have_python || return 0
+    python3 -c 'import json; print("\n".join(json.load(open(".keel/profile.json")).get("hard_block_paths") or []))' 2>/dev/null
+}
+
+# What a new project now enforces, said where a person can still correct it.
+say_new_gates() {
+    local s; s="$(declared_sensitive)"
+    if [ -n "$s" ]; then
+        say "  sensitive $(printf '%s\n' "$s" | grep -c .) paths, chosen by name, in hard_block_paths: $(printf '%s\n' "$s" | paste -sd, - | sed 's/,/, /g')"
+        say "            A commit touching one asks a person first. Read the list in .keel/profile.json: remove what is not sensitive and add what the names do not show."
+    fi
+    [ "$(json_get .keel/profile.json gates.done_verified || true)" = required ] \
+        && say "  tests     a turn that edits code must run a test before it ends (gates.done_verified is required)"
+    return 0
+}
+
 cmd_init() {
     # init is non-interactive today, so -y is accepted and has no effect. It is kept so scripts
     # written against it keep working when prompts are added.
@@ -616,6 +644,7 @@ cmd_init() {
         [ $rc -eq 3 ] && die "$f has an unbalanced keel marker. Fix it by hand."; [ $rc -eq 4 ] && die "$f links outside this repository. keel will not write through it."
     done
 
+    local fresh=0; { [ ! -f .keel/profile.json ] || [ "$FORCE" -eq 1 ]; } && fresh=1
     write_profile "$root"
     # write_profile has just replaced the file and cleared the cache. Fill it here, in this shell,
     # so the reads below and the ones inside render_block inherit it full. Each of those is a $( ),
@@ -668,6 +697,11 @@ cmd_init() {
     if [ "$(json_get .keel/profile.json gates.coding_standards || true)" = required ] && [ ! -f "$root/standards.md" ]; then
         say "  action    gates.coding_standards is required and $root/standards.md does not exist yet. Run coding-standards to write it (seed mode, with no code yet to derive one from), or set the gate to warn or off."
     fi
+    [ "$fresh" -eq 1 ] && say_new_gates
+    # Offered and not installed: it writes into the developer's own git directory, once per clone.
+    git rev-parse --git-dir >/dev/null 2>&1 && [ "$(guard_state)" = absent ] \
+        && [ "$(json_get .keel/profile.json conventions.protect_default_branch || true)" != false ] \
+        && say "  action    run 'keel guard install' to refuse a push straight to the default branch outside a session too"
     local pmn; pmn="$(json_get .keel/profile.json stack.package_manager || true)"
     # Deliberately not "then re-run with --force": --force re-detects, so it would discard the very
     # value this note asks for. The profile is the place to correct it, and init leaves it alone.
@@ -1119,6 +1153,7 @@ N
     say "  profile   .keel/profile.json"
     say "  docs      $root/  (start with NEXT-STEPS.md)"
     say "  ci        .github/workflows/ci.yml"
+    say_new_gates
     say "  action    gates.coding_standards is required and $root/standards.md does not exist yet. Run coding-standards to write it (seed mode, with no code yet to derive one from), or set the gate to warn or off."
     say ""
     say "Next: cd $name && use coding-standards, then \"use write-prd\"."
@@ -1431,6 +1466,14 @@ PY
     if grep -q '"hard_block_paths"' .keel/profile.json 2>/dev/null; then
         harness_provides claude pretooluse_ask \
           || warn "this repository declares hard_block_paths, which is not enforced for its claude users"
+    else
+        # An absent list is nobody's answer, where an empty one is the answer none.
+        local sens; sens="$(detect_sensitive_paths)"
+        if [ -n "$sens" ]; then
+            warn "hard_block_paths is not set, so no commit asks a person first and every change gets the light review. These paths have sensitive names: $(json_str_array "$sens"). Add the ones that are sensitive to .keel/profile.json as \"hard_block_paths\": [...], or [] if none is"
+        else
+            good "hard_block_paths is not set, and no path here has a name keel reads as sensitive"
+        fi
     fi
 
     local root; root="$(docs_root)"

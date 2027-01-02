@@ -1,0 +1,38 @@
+{
+  "file": "src/domain/money.js",
+  "mutants": [
+    {
+      "name": "yen are shown with decimals",
+      "from": ".toFixed(DECIMALS[currency])",
+      "to": ".toFixed(2)"
+    },
+    {
+      "name": "decimals of a yen are accepted",
+      "from": ": /^\\d+$/",
+      "to": ": /^\\d+(\\.\\d+)?$/"
+    },
+    {
+      "name": "the lowest price is fifty yen",
+      "from": "(DECIMALS[currency] ? 10 ** DECIMALS[currency] / 2 : 1)",
+      "to": "50"
+    },
+    {
+      "name": "the reminder divides by a hundred",
+      "from": "${format(amount, invoice.currency)}",
+      "to": "${invoice.currency} ${(amount / 100).toFixed(2)}",
+      "file": "src/domain/reminders.js"
+    },
+    {
+      "name": "the export divides by a hundred",
+      "from": "inMainUnit(i.total, i.currency)",
+      "to": "(i.total / 100).toFixed(2)",
+      "file": "src/handlers/exports.js"
+    },
+    {
+      "name": "the digest divides by a hundred",
+      "from": "${format(sum, c)}",
+      "to": "${c} ${(sum / 100).toFixed(2)}",
+      "file": "src/jobs/digest.js"
+    }
+  ]
+}

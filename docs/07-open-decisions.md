@@ -216,7 +216,7 @@ judges the session's repository, not one that `-C`, `--git-dir` or `--work-tree`
 in another (`git -C ../other commit`, `cd ../other && git commit`) passes in silence. It raises the
 cost of a careless commit, is not a boundary against a determined one, and review is the boundary.
 
-The list of paths that get the non-overridable block, proposed here and confirmed per repo in
+The paths that get that block, proposed here, drafted by `keel init` (ADR-0030), confirmed per repo in
 <!-- keel:claim gate=sensitive-guard harness=claude -->
 `hard_block_paths`:
 

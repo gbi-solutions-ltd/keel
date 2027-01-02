@@ -1,0 +1,5 @@
+{ "file": "src/report.js", "mutants": [
+  { "name": "the last day is lost, as reported", "from": "Date.UTC(year, month, 1)", "to": "Date.UTC(year, month, 0)" },
+  { "name": "the next month's first instant counts", "from": "at >= to", "to": "at > to" },
+  { "name": "the statement still loses the last day", "file": "src/statement.js", "from": "Date.UTC(year, month, 1)", "to": "Date.UTC(year, month, 0)" }
+] }

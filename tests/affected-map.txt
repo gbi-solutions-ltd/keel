@@ -90,6 +90,7 @@ tests/validate-skills.sh tests/test-harness-claims.sh tests/test-claude-ai-insta
 tests/withheld.sh tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh tests/test-withheld.sh tests/test-validate-citations.sh tests/test-validate-skills.sh
 tests/evals/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-eval-harness.sh tests/test-doc-claims.sh tests/test-grep-quiet.sh
 tests/evals/scenarios/* tests/test-plan.sh
+tests/evals/compare/* tests/test-eval-compare.sh
 tests/plugin-evals/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh tests/test-grep-quiet.sh
 tests/fixtures/* tests/test-harness-claims.sh tests/test-claude-ai-install.sh tests/validate-skills.sh tests/validate-citations.sh tests/no-internal-leaks.sh tests/supply-chain-scan.sh
 tests/fixtures/apex/* tests/test-apex-export.sh
@@ -105,6 +106,7 @@ tests/test-context-watch.sh tests/test-context-watch.sh
 tests/test-doc-claims.sh tests/test-doc-claims.sh tests/test-keel-4.sh
 tests/test-done-guard.sh tests/test-done-guard.sh
 tests/test-eval-harness.sh tests/test-eval-harness.sh
+tests/test-eval-compare.sh tests/test-eval-compare.sh
 tests/test-harness-resolve.sh tests/test-harness-resolve.sh
 tests/test-hook-stdin.sh tests/test-hook-stdin.sh
 tests/test-keel-2.sh tests/test-keel-2.sh

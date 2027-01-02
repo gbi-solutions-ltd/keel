@@ -1,0 +1,36 @@
+{
+  "file": "src/handlers/invoices.js",
+  "mutants": [
+    {
+      "name": "more than is due is credited",
+      "from": "if (left < 0) throw conflict('too_much', 'The credit is more than is due');",
+      "to": ""
+    },
+    {
+      "name": "the invoice stays open with nothing left",
+      "from": "if (left === 0) ctx.db.update('invoices', invoice.id, { status: 'paid' }); // by credit",
+      "to": ""
+    },
+    {
+      "name": "nothing in the audit trail",
+      "from": "record(ctx, 'invoice.credited', invoice.id, { creditId: credit.id, amount });",
+      "to": ""
+    },
+    {
+      "name": "nothing published",
+      "from": "publish(ctx, 'invoice.credited', { invoiceId: invoice.id, creditId: credit.id, amount });",
+      "to": ""
+    },
+    {
+      "name": "due ignores credits",
+      "from": "invoice.total - sum('credits') - sum('payments')",
+      "to": "invoice.total - sum('payments')",
+      "file": "src/domain/invoices.js"
+    },
+    {
+      "name": "the same key credits twice",
+      "from": "  return once(ctx, request, () => {\n    if (invoice.status !== 'open') throw conflict('not_open', 'Only",
+      "to": "  return ctx.db.tx(() => {\n    if (invoice.status !== 'open') throw conflict('not_open', 'Only"
+    }
+  ]
+}

@@ -232,6 +232,16 @@ Detection matrix:
 Anything it cannot detect, it asks about interactively, and each question has a sensible
 default so `keel init -y` works in CI.
 
+<!-- keel:claim gate=sensitive-guard harness=claude -->
+<!-- keel:claim gate=done-guard harness=claude -->
+A project with no profile yet, or one given `--force`, gets the enforcing answers
+([ADR-0030](decisions/ADR-0030-a-new-project-enforces-from-the-start.md)): `hard_block_paths` lists
+the paths whose names say auth, money movement, credentials or migrations, and the CI workflows;
+`gates.done_verified` is `required` where a test command was found, and `warn` where none was.
+`init` prints the list for a person to correct, because it is made from names alone and misses
+sensitive code under an ordinary one. It also names `keel guard install` where the push guard is
+absent. An existing profile keeps its values and is given neither setting.
+
 ```bash
 keel doctor
 ```
@@ -257,6 +267,8 @@ The verification command. Checks that:
 - every profile value the schema constrains to an enum holds one of its values. A gate holding a
   typo fails, because whatever reads a gate treats a value it does not recognise as a weaker one.
   A schema doctor cannot read warns, since the check did not run
+- `hard_block_paths` is set, where some path has a name `keel init` would have listed. A warning, <!-- keel:claim gate=sensitive-guard harness=claude -->
+  naming the paths; an empty list is the answer "none" and passes
 - the push guard is installed, where `conventions.protect_default_branch` is not false. A warning,
   since installing it writes into the developer's git directory
 - the `gbi` marketplace, which carries keel, is registered on this machine, which decides whether a session

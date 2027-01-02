@@ -14,6 +14,16 @@ Entries are terse by design; the narrative for each release is in this file's gi
   not enforced there. `keel doctor` no longer reports files an earlier keel left under `.codex/`.
   `keel init --harness` and a profile's `harnesses` key are treated as before, naming Claude Code.
 - The README and the current docs no longer mention other harnesses or how to install v0.26.0.
+- **A new project enforces from the start** (ADR-0030). `keel init` and `keel new` draft
+  `hard_block_paths` from path names (auth, money movement, credentials, migrations, CI workflows)
+  and set `gates.done_verified` to `required` where they find a test command. `init` prints the
+  list to correct and names `keel guard install`. An existing profile keeps its values.
+- `keel doctor` warns when `hard_block_paths` is absent and some path has a sensitive name.
+- `tests/evals/compare/` compares keel with plain Claude Code on four tasks, scored by hidden tests
+  and planted defects. First run, 2027-01-01: neither left a defect in 12 runs, and keel cost $0.32 a
+  run against $0.18. On these tasks keel is not worth its price (`tests/evals/compare/results.md`).
+  On a harder set of six, `hard/`, plain Claude Code alone left no defect in 12 runs either, so keel
+  was not run on it.
 
 ## 0.34.1 - 2027-01-01
 

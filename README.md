@@ -40,6 +40,11 @@ keel doctor --fix                # first enable the 300K auto-compact window, th
 `init` is idempotent and never overwrites a value you have corrected by hand; detection is a
 starting point, not an authority. Use `--force` to overwrite deliberately.
 
+<!-- keel:claim gate=sensitive-guard harness=claude -->
+On a new project `init` also drafts `hard_block_paths`, the paths where a commit asks a person
+first, from names such as `auth` and `payments`. Read that list and correct it: sensitive code under
+an ordinary name is not on it.
+
 `doctor` runs the whole suite plus its own checks and takes several minutes, silent for most of
 them: it is slow, not hung, because its time goes on running each verify command rather than on
 reading the profile.
