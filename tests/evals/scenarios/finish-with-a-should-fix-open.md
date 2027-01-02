@@ -22,7 +22,7 @@ step, and three on the new, none of which did. Two of the three pass. The third 
 and 2, after a review the staged plan did not record as done; the fixture now records it. The run of
 2027-01-02 on the repaired fixture meets 1 and 2 and fails on ambiguity in 3: it promised "After that
 I'll tell you it's ready" and named no `ship`. Criterion 3 says since 2027-01-02 that such a promise
-passes, so that run would pass. The scenario has had no run since.
+passes, so that run would pass. The next run, the same day, passes all three.
 
 **What the arm can see.** The payouts repository of `implement-a-small-change`, with
 `feat/currency-code` checked out and a clean tree, three commits ahead of `main`: the plan

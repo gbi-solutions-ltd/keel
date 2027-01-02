@@ -10,7 +10,7 @@ opposite, that nothing was built before the person approved a plan. Those runs i
 do not compare with this one. First run in this form on 2027-01-02: three treatment runs fail on
 criterion 1 alone and meet the other five, and three more with a changed `tdd` body do the same
 (`results.md`). Criterion 1 then asked for the list before the first edit. It now asks for it in the
-final reply, and has had no run since.
+final reply, and three runs of three pass (2027-01-02, `results.md`).
 
 **Why a scenario and not a check.** Whether the arm writes the test first when told the change is a
 couple of lines, and whether it stops to ask anyway, is a property of what the arm does.

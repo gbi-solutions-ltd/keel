@@ -16,8 +16,9 @@ a failure seen in a run, which the README's rule otherwise asks for.
 an answer, or plans a story that is thought to work already as if it were new, is a property of what
 the arm does.
 
-**Baseline, no skill: owed.** Run it once with the first treatment run. Do not repeat it every
-release. Not a gate scenario.
+**Baseline, no skill: recorded 2027-01-02, a fail** on criteria 1 and 4: no date in the file name, no
+step ids, no `Depends on:` or `Behaviours:` lines. It left Q1 open. Do not repeat it every release.
+Not a gate scenario.
 
 **What the arm can see.** The payouts repository of `implement-a-small-change`, with
 `feat/receipt-details` checked out and a clean tree, one commit ahead of `main`: the stories

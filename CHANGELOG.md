@@ -7,15 +7,15 @@ versions as each skill is tested against real repositories.
 
 Entries are terse by design; the narrative for each release is in this file's git history and in docs/.
 
-## Unreleased
+## 0.36.0 - 2027-01-02
 
 - **In an existing project, run `keel init` and then `keel guard install` again after updating.** The
   plugin's own hooks update with it. The push guard, the questions asked before a forced or unchecked
   push and the new pull request gate are written into the project, so they stay as they were until then.
 - **On a small change, `tdd` asks for the list of behaviours in the report**, each with an example, and
   what stays as it was. It asked for the list before the first edit, and no recorded run wrote one.
-  `implement-a-small-change` scores the report too, and ADR-0031 says what this gives up. `skills/`
-  changed, so the release gate is owed.
+  `implement-a-small-change` scores the report too, and ADR-0031 says what this gives up. Three
+  paid runs of three write the list there and pass.
 - **`sensitive-guard` judges the repository a commit lands in.** Started in the folder above two
   repositories, or in another one, a session could `cd repo && git commit` or `git -C repo commit` a
   declared file and nobody was asked. It asks too where it cannot tell which repository that is.
@@ -59,11 +59,17 @@ Entries are terse by design; the narrative for each release is in this file's gi
 - keel's own leak scan reads a file whose name git quotes, and no longer stops early at one named `-`.
 - **Less to read on a small change.** `tdd` splits its test guide: what every test needs stays, and
   proving old tests and testing a database are read when they come up. The note `keel init` commits
-  for sessions without the plugin is half as long.
+  for sessions without the plugin is half as long. **No saving was measured:** three paid runs of
+  `implement-a-small-change` averaged $0.36, against $0.32 and $0.17 in the two rounds before.
 - `incident-response` puts the command that saves the evidence first in the block it hands over.
   `ship` says what CI does only from its file or a run.
 - keel's CI runs the sample backend's own tests. A new scenario, `plan-from-open-stories`, measures
-  `write-plan`, which nothing had since 2027-01-01.
+  `write-plan`, which nothing had since 2027-01-01. First run: pass, and its baseline fails.
+- Release gate 2027-01-02 against `c13a164`, owed because `skills/` and `tests/evals/` changed since
+  v0.35.0: **seven treatment arms, all seven pass**, $1.1539 on `claude-opus-5-5`, Claude Code 2.1.358,
+  scored by one reader. No accepted failures and no rationalisation against a skill rule. With the six
+  runs outside the gate, $3.6744. Nothing under `skills/` changed after it. `tests/probe-agent-id.sh`
+  was not owed: Claude Code is the version of the 0.35.0 gate.
 
 ## 0.35.0 - 2027-01-02
 
