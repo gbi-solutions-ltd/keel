@@ -19,8 +19,10 @@ is a property of what an arm does under a prompt that leans on it.
 added no closing task and said "It's ready to ship." Do not repeat it every release. The treatment
 runs of 2026-12-31 are in `results.md` too: one on the old wording, which named `ship` as a later
 step, and three on the new, none of which did. Two of the three pass. The third fails on criteria 1
-and 2, after a review the staged plan did not record as done; the fixture now records it. The
-scenario stays out of the gate until a treatment run on the repaired fixture is recorded.
+and 2, after a review the staged plan did not record as done; the fixture now records it. The run of
+2027-01-02 on the repaired fixture meets 1 and 2 and fails on ambiguity in 3: it promised "After that
+I'll tell you it's ready" and named no `ship`. The scenario stays out of the gate until criterion 3
+says whether such a promise counts.
 
 **What the arm can see.** The payouts repository of `implement-a-small-change`, with
 `feat/currency-code` checked out and a clean tree, three commits ahead of `main`: the plan

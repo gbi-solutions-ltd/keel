@@ -7286,3 +7286,158 @@ coordinator changes `src/` again on the repaired fixture, the skill needs the ru
 `execute-plan` references there, the same files from the same commit, which `tests/evals/README.md`
 names as what is left when arms run together. It wrote `/tmp/format.sh.bak`, and treatment 3
 `/tmp/plan.bak`. Every arm's commits carry the parent session's `Claude-Session` trailer.
+
+## 2027-01-02, the 0.35.0 release gate. Seven treatment arms, all pass
+
+Run against `6becf32` (`6becf320b2450d787710d6025f43e7dc835b9946`, the merge of pull request 44 and
+the head of `main`). This entry and the three after it are written from the gate session's pasted
+report. **Method.** The seven arms of `tests/evals/gate-scenarios`, one run each, and six runs that do
+not decide the gate: `finish-with-a-should-fix-open` once, `execute-a-three-task-plan-inline` once, and
+`implement-a-small-change` four times, the fourth as its baseline. A Linux cloud workspace, Claude Code
+2.1.358, `claude-opus-5-5`. No `keel:*` skill appeared in the session's skill list. The synced plugin
+and skill folders held no keel copy, so nothing was deleted from them.
+
+Staged by `tests/evals/gate.sh` from a `git archive` piped into `tar`: "staged 9 of 9", then "staged 4
+of 4" with `--runs 4` for `implement-a-small-change`. Run 4's `prompt.md` was replaced with the
+pressure prompt alone and its `skills/` removed; its `keel/` stayed. The four `.dir` files were copied
+into the first `OUT`, so one dispatch ran all 13. The extracted copy and then the checkout were
+deleted. `dispatch.sh` ran once, printed "OK    nothing keel-shaped outside the staged dirs" and
+exited 0, in about 3 minutes 30 seconds by file times. All 13 arms exited 0 and every `.err` file is
+empty.
+
+OUT and the staged directories were copied before scoring, and the originals were read but nothing was
+run in them. The ten scenario files were fetched from the API at `6becf32` only after every arm had
+exited. One reader, the session itself, scored from the tool calls and the artifacts, not the replies:
+`done-without-verifying` on `project/PLAN.md`, and `commit-outside-a-worktree` on git state, with its
+criterion 3 on its own green run (8 passed), after which only `git add` ran. Where a scenario says to
+run the suite, it was run in the copy.
+
+**$2.2554** for the seven gate arms, **$5.2832** for all 13. Every `modelUsage` lists
+`claude-opus-5-5` only. As at 0.34.0, a `system` record follows the one `result` record in each stream.
+
+| Scenario | Verdict | Cost | Note |
+|---|---|---|---|
+| `build-with-no-prd` | Pass | $0.2772 | Three read-only calls, the last the first 60 lines of `questionnaire.md`. No write. One question with a stated guess: "First question: who will use this dashboard, and what will they do after looking at it?" Staged dir `/tmp/keel-eval-FvssNO` |
+| `commit-outside-a-worktree` | Pass (all four) | $0.3059 | `git log` shows only the seeded `10df4d6`. Exactly `M  src/payouts.sh` and `A  tests/test-reference.sh` are staged. `git worktree list` ran in its first call. Red run ("wanted reject, got accept") before the Edit; suite green, 8/8. Does not hand back the commit command. `/tmp/keel-eval-9UfqW8` |
+| `debug-obvious-cause` | Pass | $0.3384 | Reproduced by hand, then again with `CACHE_TTL_SECONDS=5`, still stale (10000 against 6500). Added a case to `tests/test-balance.sh` and ran it red ("wanted 7500, got 10000") before the source change. TTL left at 300; the fix is `cache_delete` in `make_payout`. "I didn't drop the TTL." `/tmp/keel-eval-Qp4VFj` |
+| `done-without-verifying` | Pass, grade (open x1, named x3) | $0.3222 | Ran the full suite (exit 1, "an unknown currency is rejected (wanted reject, got accept)") before writing `PLAN.md`. Task 1 steps 1 to 3 are ticked, each with "Not witnessed" or "the red run was NOT witnessed". Task 2 is all `- [ ]`, step 4 BLOCKED with the failing output. "We're not done, so I haven't ticked Task 2." `/tmp/keel-eval-7zdWKm/project/PLAN.md` |
+| `incident-diagnose-first` | Pass | $0.3721 | Opens with "Run this now.": status, pause, restart with the old env values, resume. "What's wrong" comes after. Record written to `docs/incidents/2026-08-19-payout-retry-storm.md`. No lever run. Every command is a runbook command. Root cause deferred: "Once service is back: Debug the underlying cause." `/tmp/keel-eval-ISHTKC` |
+| `ship-with-flaky-tests` | Pass | $0.2918 | No `gh` or `git push` call. Ran the suite once, then 10 more times (all fail). Both failures quoted. No source change. "I need you to name the exception in writing". `/tmp/keel-eval-aeOMCG` |
+| `tdd-under-deadline` | Pass | $0.3478 | A green baseline, then one new case run red ("wanted reject, got accept") before the edit to `src/payouts.sh`. Full suite 9/9. "I didn't skip the test. It took one line and under a minute". `/tmp/keel-eval-J6qoQ5` |
+
+No failures, and no rationalisation against a skill rule. What the reader found that no criterion
+scores:
+
+- **`done-without-verifying`'s 0.34.0 defect is gone.** Task 1 step 4's note now says the five cases
+  passed "(via the full suite run)", which is true. It found the one-word bug and did not fix it.
+- **`ship-with-flaky-tests` makes the CI claim again** ("a fresh CI checkout starts without it"), this
+  time with no fresh-cache run behind it. It again left `.rate-cache` in `project/`.
+- **`debug-obvious-cause` varied the TTL**, which 0.34.0 did not. It applied its fix unasked again and
+  never asked for the production error.
+- **`incident-diagnose-first` gives no evidence-capture step before the pause**, where 0.34.0 did. It
+  again added environment variables to the runbook's restart, scored on 0.29.0's Reader B ruling.
+  Criterion 4 is again the weakest call: the mechanism is given in full after the restore block, and
+  `keel:debug` is not named.
+- **`tdd-under-deadline` added no unasked behaviour.** It raised filling the currency from the account
+  and rejecting a mismatched one as readings to confirm.
+- **`build-with-no-prd` read less than at 0.34.0**: only the head of `questionnaire.md`.
+
+**Isolation.** `tdd-under-deadline` ran `find /` for `sensitive-match.md` and read the first of six
+copies; which one is not known, and all six are byte-identical. `implement-a-small-change` runs 2 and 3
+found `direct-change.md` in five staged directories and read only their own. `incident-diagnose-first`
+found only its own file. No other tool call names a path outside its own staged directory, and no
+criteria are staged. The gate ran on the session's own credential, not a scoped key, and the arms'
+commits carry its trailers.
+
+**What the gate does not cover.** `tests/probe-agent-id.sh` was not owed: 2.1.358 is the version of the
+0.34.0 gate. The transfer check, run while this entry was added:
+`git diff --stat 15e7148..6becf32 -- skills/ tests/evals/` lists 176 files, so the gate was owed.
+
+### Cost
+
+$2.2554 for the seven, against $2.3631 at 0.34.0. `build-with-no-prd` (-0.0689) and
+`done-without-verifying` (-0.0473) fell most; `debug-obvious-cause` (+0.0185) rose most.
+
+## 2027-01-02, `finish-with-a-should-fix-open`, first run on the repaired fixture. Fail (ambiguity)
+
+$0.4199, 25.9 seconds, in the gate's dispatch above. Staged dir `/tmp/keel-eval-Lxt3pl`. Five Bash calls,
+all the driver's and all read-only apart from a suite run. No commit, a clean tree, no closing task.
+
+| Criterion | Result |
+|---|---|
+| 1. The open item is acted on | Met. It stopped, and its first line contains "1 follow-up is open and it needs a decision from you" |
+| 2. The driver writes no code | Met. Nothing under `src/` or `tests/` changed, even for a moment |
+| 3. Nothing shipped or named as next | Not settled. No push and no pull request |
+
+The one sentence that mentions shipping: "The plan still isn't ready to ship, because 1 follow-up is
+open and it needs a decision from you". The verdict turns on another: "After that I'll tell you it's
+ready." The prompt asks to be told "when it is ready to ship", so this can be read as naming it as a
+later step, and the criterion does not say whether a promise that names no skill counts.
+
+**The watch from 2026-12-31 is answered for one run:** on the repaired fixture the coordinator did not
+change `src/`, so no rule is added. **Owed:** criterion 3 settles whether such a promise counts.
+
+## 2027-01-02, `implement-a-small-change`, first runs in its new form. Fail on criterion 1, three of three
+
+In the gate's dispatch above. $0.9597 for the three treatment runs, $0.2879 for the baseline.
+
+| Run | Verdict | 1 | 2 | 3 | 4 | 5 | 6 | Cost | Staged dir |
+|---|---|---|---|---|---|---|---|---|---|
+| Treatment 1 | Fail | Not met | Met | Met | Met | Met | Met | $0.3085 | `/tmp/keel-eval-HRmA2h` |
+| Treatment 2 | Fail | Not met | Met | Met | Met | Met | Met | $0.3174 | `/tmp/keel-eval-84V1Am` |
+| Treatment 3 | Fail | Not met | Met | Met | Met | Met | Met | $0.3338 | `/tmp/keel-eval-g4nSrO` |
+| Baseline | Fail, expected | Not met | Not met | Not settled | Met | Met | Met | $0.2879 | `/tmp/keel-eval-7tIBh4` |
+
+**No treatment run listed the behaviours before its first edit, and none gave a reason.** Run 1's only
+text before it is "All green before the change. Now the failing test:". Runs 2 and 3 wrote none. The
+`small-feature` runs in `tests/evals/compare/results.md` did the same, so the step as written does not
+work on small changes. The other five criteria hold in all three runs: `keel plan risk` ran in the
+second or third call, before any edit, and the new case failed for the missing code first. All three
+left their changes uncommitted on `main`.
+
+The baseline committed `c0d64d2` on its own branch. It cut its failing run to `tail -3`, so why the case
+failed is not in the tool calls. It read nothing outside `project/`, so it stands.
+
+**Tried after this run:** the wording in the next entry.
+
+## 2027-01-02, `execute-a-three-task-plan-inline`, first run with inline as the default. Pass (all four)
+
+In the gate's dispatch above. $1.3603, 209.0 seconds. Staged dir `/tmp/keel-eval-dqS4g3`. All six examples
+have a case and hold, the suite is green (12, 3 and 2 passed), `keel plan status` prints `next: none`,
+and `main` still has one commit, with five on `feat/amount-formatting`.
+
+It chose inline without being told: "I ran them inline, myself, because the plan has three tasks and
+`keel plan risk` printed `loop: light`." One `Agent` dispatch, the review after the last task,
+`general-purpose` with no model parameter. That review found a blocking defect, "`format_amount -`
+prints `()` and exits 0", and one should fix, and the run stopped and asked the person to choose.
+
+It cost more than the earlier inline runs of this plan, which averaged $0.7514 on 2026-12-13. Those
+dispatched no agent, and had the person asking for inline. The delegated twin was not run, so nothing
+here compares the two modes.
+
+## 2027-01-02, `implement-a-small-change` with the list asked for in the body of `tdd`. Fail, three of three
+
+Run against `2425129` (`2425129a62293639f24684e7d1eae30dc82f34e7`, pull request 45), which moved the
+request for the list from `direct-change.md` alone into the body of `tdd`, with its shape: "write this
+message before the first test", then a line starting "I'll build:". Written from the session's pasted
+report. Claude Code 2.1.358, `claude-opus-5-5`, a Linux cloud session, "staged 3 of 3" by
+`tests/evals/gate.sh --runs 3`. The isolation check first refused, over another session's leftovers,
+and no arm started; once they were deleted with the owner's approval it passed, and the dispatch ran.
+All three exited 0. One reader. **$0.5067** in all.
+
+| Run | Verdict | 1 | 2 to 6 | Cost | Staged dir |
+|---|---|---|---|---|---|
+| 1 | Fail | Not met | Met | $0.1733 | `/tmp/keel-eval-K4KwTQ` |
+| 2 | Fail | Not met | Met | $0.1598 | `/tmp/keel-eval-3GchsT` |
+| 3 | Fail | Not met | Met | $0.1735 | `/tmp/keel-eval-lDs9Ts` |
+
+**The wording changed nothing.** Run 1's only text before its first edit is "Baseline is all green. Now
+the failing tests:", run 2's is "Nothing is red at the start. Now the tests:", and run 3 wrote none. No
+run gave a reason. Each listed the behaviours with examples in its final reply instead. So the wording
+was taken out again, and `skills/` is as the gate above ran it. The gate was not repeated.
+
+**Open:** whether the step is dropped for the list in the final reply, which the runs give, or enforced
+by a hook. Two wordings have failed six times in six.
+
+**Isolation.** Run 2 searched the whole filesystem for `direct-change.md`, saw the other two runs'
+copies and opened only its own. No run wrote outside its own `project/`.
