@@ -569,7 +569,7 @@ writes `permissions.defaultMode: bypassPermissions` into `.claude/settings.local
 tool is a team default by another name.
 
 **One correction to the framing this was raised under.** The argument is not confined to a code
-comment: `docs/03-install-and-distribution.md:82-119` carries it in full, with the surviving-rule
+comment: `docs/03-install-and-distribution.md#Permissions: bypass the prompts, keep the guardrails` carries it in full, with the surviving-rule
 table and the live-session verification. What was missing is a decision entry, which is this one.
 
 ### The load-bearing fact, checked rather than reasoned

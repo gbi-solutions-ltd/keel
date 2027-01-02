@@ -265,6 +265,20 @@ the directory is the security posture of real services, named, and it lives only
 clone. `.claude/` is published, so there is no 404 check for it. A local clone shows what you
 built. The API shows what people can read.
 
+**6. Move `stable` to the release.** Installs come from the `stable` branch (ADR-0032), so until this
+step nobody gets the release. Do it only after step 5 passes:
+
+```bash
+git fetch origin tag v0.17.0
+git push origin 'v0.17.0^{commit}:refs/heads/stable'
+gh api repos/gbi-solutions-ltd/keel/git/ref/heads/stable -q .object.sha   # the tag's commit
+git rev-parse 'v0.17.0^{commit}'                                          # the same
+```
+
+Never force it. git refuses a push that would take `stable` backwards, and an older version would not
+reach anyone already on the newer one. To withdraw a bad release, publish a fixed one. Never delete
+`stable`: every install and update fails while it is missing.
+
 ## Symptoms
 
 | Symptom | Likely cause | Action |
@@ -278,6 +292,7 @@ built. The API shows what people can read.
 | A validator reports a broken citation into `docs/audits/` on the owner's machine | The private clone is behind, or missing a file | Pull it |
 | The sweep prints `OK` with "generic patterns only" | The deny list is absent on this machine | Do not push. Restore `~/.config/keel/internal-deny-list.txt` and re-sweep |
 | Push protection rejects a push | A test fixture shaped like a credential | Fix at the cause, not the unblock link. Sweep per provider: the first sweep missed a Stripe key by searching the OpenAI shape. *Recorded* |
+| A release reaches nobody, and `claude plugin update keel@gbi` says the old version is the latest | `stable` was not moved | Section 4, step 6 |
 | A skill fix reaches nobody after a release | a `plugin.json` disagrees with `VERSION` | The cache is keyed on `plugin.json`. Bump all three. *Recorded* |
 | A `main...release/X.Y.Z` range gives obviously wrong counts | Local `main` is behind `origin/main` | `git fetch` first. It has produced a wrong artifact before |
 | The release commit passes CI on the PR and fails the same checks on `main` | A `producer \| grep -q` under `pipefail`, not the tree. grep leaves at the first match and the producer's 141 fails the pipeline | Read the failures for a common shape before re-running. Fix the pipeline, not the thing it accused |
@@ -292,7 +307,7 @@ built. The API shows what people can read.
 - **Do not re-dispatch an eval arm whose staged directory still exists.** It is the same arm at
   full price, and scoring is reading.
 - **Do not quietly turn a documentation change into a release to get it published.** Plugin
-  installs are keyed by version, so a commit on `main` with no tag reaches no installed user, which
+  installs come from `stable`, so a commit on `main` reaches no user until a release, which
   is a reason to land the change through a pull request and release when one is due, not a reason to
   cut a release for it.
 - **Do not add `keel-internal` as a remote of this working copy, and never push its history: it is

@@ -1076,7 +1076,7 @@ Expected: PASS.
 
 - [x] **Step 5: Update the README usage block**
 
-`README.md:43-44` lists `keel doctor` and `keel doctor --fast` in the project-commands usage block.
+`README.md#keel doctor --fast` lists `keel doctor` and `keel doctor --fast` in the project-commands usage block.
 Add a third line directly after them: `keel doctor --json --fast         # machine-readable, for a
 fleet script to consume`.
 
